@@ -150,7 +150,7 @@ test('2.31.0 the website Worker refreshes SC Intel on its own every six hours an
     if(/api\.star-citizen\.wiki/.test(u))return {ok:true,json:async()=>n.fetchJson(u)};const t=await n.fetchText(u);return {ok:true,text:async()=>t};}catch{return {ok:false,status:404};}};
   assert.deepEqual(await intelTick(env,fetcher,NOW),{refreshed:true,news:7});assert.equal(calls,5);
   assert.deepEqual(await intelTick(env,fetcher,NOW+3600000),{skipped:'fresh'});assert.equal(calls,5);assert.equal((await intelTick(env,fetcher,NOW+6*3600000+1)).refreshed,true);
-  const res=await intelApi(env);assert.equal(res.status,200);const d=await res.json();assert.equal(d.news[0].id,undefined,'only what the page shows');assert.equal(d.news[0].title,'This Week in Star Citizen');
+  const res=await intelApi(env,NOW);assert.equal(res.status,200);const d=await res.json();assert.equal(d.news[0].id,undefined,'only what the page shows');assert.equal(d.news[0].title,'This Week in Star Citizen');
   assert.deepEqual(d.releases.map(x=>x.channel+' '+x.version),['LIVE 4.10.3','PTU 5.0']);assert.equal(d.spotlights[0].id,'iae2956');assert.equal(d.patches.length,4);
   // every source down: the last good copy is kept, and tried again after an hour rather than every tick
   const dead=async()=>({ok:false,status:500});assert.deepEqual(await intelTick(env,dead,NOW+13*3600000),{failed:true});assert.equal((await (await intelApi(env)).json()).news.length,7);

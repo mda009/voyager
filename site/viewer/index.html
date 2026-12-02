@@ -544,6 +544,16 @@ header.top{position:sticky;top:0;z-index:25;margin:0 -16px;padding:10px 16px;bac
   </div>
  </section>
 
+ <!-- Viewer game calls (2.42.0): start a game yourself; one call for everyone every cooldown -->
+ <section id="calls" data-tab="live" aria-labelledby="h-calls" hidden>
+  <div class="card req-card">
+   <div class="gw-top"><span class="kind" id="h-calls">Call a game</span><span class="when" id="call-state"></span></div>
+   <p class="lede small" id="call-lede" style="margin:8px 0 12px"></p>
+   <div class="req-opts" id="call-opts"></div>
+   <p class="lede small" id="call-last" style="margin:10px 0 0" hidden></p>
+  </div>
+ </section>
+
  <!-- Viewer requests (2.24.0): ask the streamer for something; each option once per stream (2.30.0) -->
  <section id="requests" data-tab="live" aria-labelledby="h-requests" hidden>
   <div class="card req-card">
@@ -751,7 +761,7 @@ header.top{position:sticky;top:0;z-index:25;margin:0 -16px;padding:10px 16px;bac
  <footer><p id="updated">Updates every few minutes while the stream tools are running.</p><p><a href="manual.pdf" target="_blank" rel="noopener">Voyager member manual (PDF)</a></p><p>Voyager community site. Giveaway entry happens in stream chat only; this site never asks for passwords or payment.</p></footer>
 </div>
 <script src="fair-draw.js"></script>
-<script src="companion.js?v=2.40.0" defer></script>
+<script src="companion.js?v=2.42.0" defer></script>
 <script>
 (()=>{'use strict';
 // ?embed=1: shown inside another site. Report our height so the host page can size its frame.
@@ -803,6 +813,11 @@ const COMMANDS=[
   [['!fire B5','!shot B5'],'Shoots that square (a letter for the column, a number for the row). You can also just type the square, like B5. A square that is already shot costs nothing. Cheers ping the sonar and gifted subs call an air strike for the whole crew, but only shots earn tickets.','From the moment the fleet is sighted until it is sunk or time runs out.',['6 seconds','Free','All platforms']]]],
  ['Bounty Hunt','A crew hunt MDA starts: a wanted ship is hiding and chat closes a search ring on it before it jumps. Every hunter who tracked earns giveaway tickets on a capture, and the MVP a few more.',[
   [['!track','!hunt'],'Joins the hunt, then tightens the search ring each time it counts. Cheers fire a scanner pulse and gifted subs launch wingmen that help the whole crew, but only !track earns tickets.','From the moment the bounty is posted until the target is caught or jumps.',['8 seconds','Free','All platforms']]]],
+ ['Call a game','Start a game for the whole stream yourself, in chat or with the Call a game buttons on the Live tab. One game can be called every 45 minutes, by anyone, and not while another game is running.',[
+  [['!battleship'],'Starts a Battleship battle.','When you fancy sinking a fleet.',['One call per 45 minutes for everyone','While live']],
+  [['!bountyhunt','!bounty'],'Starts a Bounty Hunt.','When chat is busy enough to track a target.',['One call per 45 minutes for everyone','While live']],
+  [['!prospect'],'Starts a Prospect Run.','When the crew wants a mining contract.',['One call per 45 minutes for everyone','While live']],
+  [['!boss'],'Calls the Dreadnought.','When the fleet is ready for a fight.',['One call per 45 minutes for everyone','While live']]]],
  ['Prospect Run','A crew contract MDA starts: mine the rock, jump the cargo home through a pirate interdiction, sell it at the peak. Type any of the three during a run and you are on the crew. Everyone who flew earns giveaway tickets: 8 for a Gold haul, 5 for Silver, 3 for Bronze.',[
   [['!mine'],'Phase 1: keeps your laser on the rock for 10 seconds. About half the miners at a time holds the charge in the green window; everyone at once overcharges it and loses ore.','While the rock is being mined. Take turns rather than spamming.',['6 seconds','Mining phase']],
   [['!fire'],'Phase 2: hits the pirate that pulls the freighter out of the jump. The longer it lives, the more cargo is shot loose.','As soon as the interdiction alarm shows.',['6 seconds','Hauling phase']],

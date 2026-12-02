@@ -30,6 +30,7 @@ import {Payer} from './payer.mjs';
 import {YoutubeSubs} from './youtube-subs.mjs';
 import {Intel} from './intel.mjs';
 import {Requests} from './requests.mjs';
+import {GameCalls} from './game-calls.mjs';
 import {Doorframe} from './doorframe.mjs';
 import {ProspectRun} from './prospect.mjs';
 import {BountyHunt} from './bounty.mjs';
@@ -167,6 +168,7 @@ const bot=new StreamerBot({onOtherChat:chat=>{
   try{bounty.chat(chat);}catch{}
   try{battleship.chat(chat);}catch{}
   try{raffle.chat(chat);}catch{}
+  try{gameCalls.chat(chat);}catch{}
   // Kick and YouTube (2.20.8): same direct commands as Twitch, except Voyager Versus (Twitch only).
   const word=chat.text.trim().toLowerCase().split(/\s+/)[0];
   if(word==='!voyager'){voyagerCommand(chat);return;}
@@ -194,6 +196,7 @@ onStats:p=>{try{const m=p?.metrics?.twitch?.subscriptions;if(p?.ok!==false&&m&&m
   try{bounty.chat({...chat,platform:chat.platform||'twitch'});}catch{}
   try{battleship.chat({...chat,platform:chat.platform||'twitch'});}catch{}
   try{raffle.chat({...chat,platform:chat.platform||'twitch'});}catch{}
+  try{gameCalls.chat({...chat,platform:chat.platform||'twitch'});}catch{}
   // Dreadnought (2.20.3): Twitch !join and !fire also work straight from chat, so a missing Streamer.bot command trigger
   // can't stop the fight. The action's copy of the same message is ignored (already boarded / !fire cooldown).
   const word=chat.text.trim().toLowerCase().split(/\s+/)[0];
@@ -234,7 +237,7 @@ publicSite?.setCompanion(()=>{
     dreadnought:{...d,history:boss.history.slice(0,6)},
     ranks:{ladder:rv.ranks,top:rv.members.slice(0,25),promotions:rv.promotions},
     medals:{catalogue:cat,honour:medals.leaderboard(10),recent:medals.state.recent.slice(0,12)},
-    intel:intel.share(),requests:(()=>{const r=requests.share();if(r&&!prospect.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='prospect');if(r&&!battleship.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='battleship');return r;})(),raffle:raffle.share(),prospect:prospect.share(),bounty:bounty.share(),battleship:battleship.share(), // game off: viewers cannot ask for it either
+    intel:intel.share(),requests:(()=>{const r=requests.share();if(r&&!prospect.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='prospect');if(r&&!battleship.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='battleship');return r;})(),calls:gameCalls.share(),raffle:raffle.share(),prospect:prospect.share(),bounty:bounty.share(),battleship:battleship.share(), // game off: viewers cannot ask for it either
     quiz:(()=>{const b=engage.quizBoard(10);return {all:b.all,stream:b.stream};})()};
 });
 publicSite?.setCrew(()=>cards.crewRows(2000));
@@ -289,7 +292,13 @@ const bounty=await new BountyHunt({dataDir,key:chat=>engage.key(chat),onTickets:
 const raffle=await new Raffle({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''})}).load();
 // 2.24.0 viewer requests from the companion website: read from the site's Worker, checked here, shown on an overlay and in chat.
-const requests=await new Requests({dataDir,siteUrl:()=>publicSite?.view?.().siteUrl||'',round:()=>engage?.state?.stream?.id||0,onAir:()=>Date.now()-lastChatAt<10*60000,
+// 2.42.0: viewers call a game from chat or the website; one shared cooldown for all games.
+const crewName=name=>{const k=String(name||'').toLowerCase();try{return cards.crewRows(5000).find(r=>String(r.name||'').toLowerCase()===k)?.name||null;}catch{return null;}};
+const gameBusy=()=>boss.active()?boss.settings.name||'The Dreadnought':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':battleship.active()?'Battleship':['calling','countdown','battle'].includes(game.phase)?'A Versus battle':'';
+const gameCalls=await new GameCalls({dataDir,busy:gameBusy,onAir:()=>Date.now()-lastChatAt<10*60000,known:crewName,
+  starters:{battleship:{on:()=>battleship.settings.enabled,start:()=>battleship.start({})},bounty:{on:()=>bounty.settings.enabled,start:()=>bounty.start({})},prospect:{on:()=>prospect.settings.enabled,start:()=>prospect.start({})},dreadnought:{on:()=>true,start:by=>boss.call({by})}},
+  say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''}),log:m=>console.log('[calls] '+m)}).load();
+const requests=await new Requests({dataDir,calls:gameCalls,siteUrl:()=>publicSite?.view?.().siteUrl||'',round:()=>engage?.state?.stream?.id||0,onAir:()=>Date.now()-lastChatAt<10*60000,
   known:name=>{const k=String(name||'').toLowerCase();try{return cards.crewRows(5000).find(r=>String(r.name||'').toLowerCase()===k)?.name||null;}catch{return null;}},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''}),log:m=>console.log('[requests] '+m)}).load();
 // 2.41.0: YouTube's subscriber number for a "YouTube subscribers" goal; reaching the goal queues its tickets and says so in chat.
@@ -394,10 +403,11 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/api/requests/latest'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');response(res,200,requests.latest());return;} // the in-app alert: a name and a label
     if(url.pathname.startsWith('/api/requests')){
       if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Viewer requests.'});return;}
-      if(url.pathname==='/api/requests'&&req.method==='GET'){response(res,200,{...requests.view(),connected:bot.status.connected});return;}
+      if(url.pathname==='/api/requests'&&req.method==='GET'){response(res,200,{...requests.view(),calls:gameCalls.view(),connected:bot.status.connected});return;}
       if(url.pathname==='/api/requests/log'&&req.method==='GET'){response(res,200,{csv:requests.csv(),...requests.history({q:url.searchParams.get('q')||'',limit:2000})});return;}
       if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json')){response(res,405,{message:'Method not allowed.'});return;}
       try{const input=await body(req,65536);
+        if(url.pathname==='/api/requests/calls'){response(res,200,{ok:true,calls:input?.reset===true?gameCalls.reset():gameCalls.configure(input||{})});return;}
         if(url.pathname==='/api/requests/settings'){response(res,200,{ok:true,...requests.configure(input||{})});return;}
         if(url.pathname==='/api/requests/mark'){response(res,200,{ok:true,...requests.mark(String(input?.id||''),String(input?.status||''))});return;}
         if(url.pathname==='/api/requests/test'){response(res,200,{ok:true,...requests.test(String(input?.key||''))});return;}

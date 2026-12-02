@@ -56,6 +56,20 @@
 
 <div class="rq-grid">
 <div style="display:flex;flex-direction:column;gap:16px">
+<section class="card rq-card" id="calls-card">
+<div class="card-heading"><div><span class="eyebrow">VIEWER GAME CALLS</span><h2>Viewers can start a game themselves</h2></div><span class="st-pill" id="calls-pill" data-state="wait">—</span></div>
+<p class="st-hint" id="calls-note"></p>
+<form class="rq-form" id="calls-form" autocomplete="off">
+<label class="check"><input type="checkbox" name="enabled"> Viewers can call a game</label>
+<label class="check"><input type="checkbox" name="chat"> With a chat command</label>
+<label class="check"><input type="checkbox" name="website"> With the buttons on the website</label>
+<label class="check"><input type="checkbox" name="onlyLive"> Only while the stream is live</label>
+<label>Minutes between viewer-called games (all games share it)<input type="number" name="cooldownMinutes" min="1" max="720" style="width:110px"></label>
+<div style="grid-column:1/-1"><span class="eyebrow" style="display:block;margin-bottom:8px">GAMES THEY CAN CALL</span><div id="calls-games" style="display:grid;gap:8px"></div></div>
+<div class="rq-row" style="grid-column:1/-1"><button type="button" class="primary" id="calls-save">Save</button><button type="button" id="calls-reset">Let the next call through now</button></div>
+</form>
+<p class="st-hint">Works like <code>!versus</code>: the first viewer to call starts the game for everyone, then nobody can call another until the time is up. A call is turned away while any game (or a Versus battle) is running. Games you start yourself are never held back by this timer. Website calls need the viewer to have picked their crew card.</p>
+</section>
 <section class="card rq-card">
 <div class="card-heading"><div><span class="eyebrow">ON / OFF</span><h2>What viewers can ask for right now</h2></div><span class="st-pill" id="on-pill" data-state="wait">—</span></div>
 <div class="rq-switches" id="switches"></div>
@@ -102,8 +116,8 @@
 </div>
 </main>
 </div>
-<script src="requests-control.js?v=2.30.0"></script>
-<script src="voyager-shell.js?v=2.41.1"></script>
+<script src="requests-control.js?v=2.42.0"></script>
+<script src="voyager-shell.js?v=2.42.0"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>

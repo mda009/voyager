@@ -1,0 +1,82 @@
+/* Voyager viewer game calls (2.42.0). Viewers can start a game themselves, the way !versus calls a battle: a chat
+   command per game, and a button per game on the website. One shared cooldown (45 minutes by default) covers every
+   game, so only one viewer-called game can start in that time. A call is refused while any game is already running.
+
+   Chat:     !battleship · !bountyhunt (or !bounty) · !prospect · !boss
+   Website:  the buttons post to the site's Worker (/api/request, keys callbattleship, callbounty, callprospect,
+             calldreadnought); this host reads the Worker's list (requests.mjs poll) and hands those entries to web().
+   The streamer starting a game from Voyager Control never uses, or is blocked by, the viewer cooldown. */
+import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
+import {join} from 'node:path';
+
+export const CALL_GAMES=[
+  {key:'battleship',label:'Battleship',words:['!battleship'],join:'type !fire A1 to shoot'},
+  {key:'bounty',label:'Bounty Hunt',words:['!bountyhunt','!bounty'],join:'type !track to hunt'},
+  {key:'prospect',label:'Prospect Run',words:['!prospect'],join:'type !mine to join the crew'},
+  {key:'dreadnought',label:'Dreadnought',words:['!boss'],join:'type !join to board'}];
+export const CALL_DEFAULTS={enabled:true,cooldownMinutes:45,onlyLive:true,chat:true,website:true,games:{battleship:true,bounty:true,prospect:true,dreadnought:true}};
+const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
+const mins=ms=>{const m=Math.ceil(ms/60000);return m+' minute'+(m===1?'':'s');};
+export const webKey=key=>'call'+key;
+
+export function normalizeCallSettings(raw={},base=CALL_DEFAULTS){
+  const r=raw&&typeof raw==='object'?raw:{},cd=Number(r.cooldownMinutes??base.cooldownMinutes);
+  if(!Number.isFinite(cd)||cd<1||cd>720)throw new Error('The time between viewer-called games is 1 to 720 minutes.');
+  const on=(k)=>r[k]===undefined?base[k]:!!r[k],games={};for(const g of CALL_GAMES)games[g.key]=r.games?.[g.key]===undefined?base.games[g.key]!==false:!!r.games[g.key];
+  return {enabled:on('enabled'),cooldownMinutes:Math.round(cd),onlyLive:on('onlyLive'),chat:on('chat'),website:on('website'),games};
+}
+
+export class GameCalls{
+  // starters: {battleship:{on():bool, start(by)}, …}. busy(): the name of whatever is running now, or ''. known(name): crew display name or null.
+  constructor({dataDir,starters={},busy=()=>'',onAir=()=>false,known=()=>null,say=()=>{},now=Date.now,log=()=>{}}={}){
+    this.dataDir=dataDir;this.file=join(dataDir,'game-calls.json');this.starters=starters;this.busy=busy;this.onAir=onAir;this.known=known;this.say=say;this.now=now;this.log=log;
+    this.settings=normalizeCallSettings({});this.last=null;this.history=[];this.seen=new Set();this.toldAt=0;
+  }
+  async load(){try{const raw=JSON.parse(await readFile(this.file,'utf8'));this.settings=normalizeCallSettings(raw.settings||{});if(raw.last&&Number(raw.last.at)>0)this.last={at:Number(raw.last.at),key:clean(raw.last.key,20),label:clean(raw.last.label,30),name:clean(raw.last.name,60),source:raw.last.source==='website'?'website':'chat'};
+    this.history=(Array.isArray(raw.history)?raw.history:[]).slice(0,100);}catch{}return this;}
+  async persist(){try{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,JSON.stringify({schema:1,settings:this.settings,last:this.last,history:this.history.slice(0,100)},null,1));await rename(tmp,this.file);}catch{}}
+  configure(raw={}){this.settings=normalizeCallSettings({...this.settings,...raw,games:{...this.settings.games,...(raw.games||{})}});void this.persist();return this.view();}
+  reset(){this.last=null;void this.persist();return this.view();}
+  readyAt(){return this.last?this.last.at+this.settings.cooldownMinutes*60000:0;}
+  cooldownLeft(now=this.now()){return Math.max(0,this.readyAt()-now);}
+  open(){return this.settings.enabled&&(!this.settings.onlyLive||!!this.onAir());}
+  // The games a viewer may call right now (switched on here AND the game itself is switched on).
+  games(){return CALL_GAMES.filter(g=>this.settings.games[g.key]&&this.starters[g.key]&&this.starters[g.key].on()!==false);}
+  // One call. Returns {ok:true,game} or {ok:false,reason,message}. Nothing is said in chat here; chat()/web() decide that.
+  call({key,name,source='chat'}={}){
+    const g=CALL_GAMES.find(x=>x.key===key),who=clean(name,60)||'A viewer',now=this.now();
+    if(!this.settings.enabled||!g||!this.games().includes(g))return {ok:false,reason:'off',message:''};
+    if(!this.open())return {ok:false,reason:'closed',message:'Games can be called while the stream is live.'};
+    const running=this.busy();if(running)return {ok:false,reason:'busy',message:running+' is running. Call a game when it has finished.'};
+    const left=this.cooldownLeft(now);if(left>0)return {ok:false,reason:'cooldown',left,message:'The next game can be called in '+mins(left)+' ('+this.last.label+' was called by '+this.last.name+').'};
+    try{this.starters[g.key].start(who);}catch(e){return {ok:false,reason:'start',message:g.label+' cannot start right now: '+clean(e?.message,160)};}
+    this.last={at:now,key:g.key,label:g.label,name:who,source};this.history.unshift({...this.last});this.history=this.history.slice(0,100);void this.persist();
+    this.log('game call: '+who+' → '+g.label+' ('+source+')');
+    const line='🎮 '+who+' called '+g.label+(source==='website'?' from the website':'')+'! Everyone: '+g.join+'. Next viewer call in '+this.settings.cooldownMinutes+' minutes.';
+    Promise.resolve().then(()=>this.say(line)).catch(()=>{});
+    return {ok:true,game:g};
+  }
+  // A chat line. Refusals are answered at most once every 20 seconds so a row of calls cannot flood chat.
+  chat(chat){
+    if(!this.settings.enabled||!this.settings.chat)return null;const word=clean(chat?.text,40).toLowerCase().split(' ')[0];if(word[0]!=='!')return null;
+    const g=CALL_GAMES.find(x=>x.words.includes(word));if(!g)return null;
+    const r=this.call({key:g.key,name:chat.name||chat.login,source:'chat'});
+    if(!r.ok&&r.message&&this.now()-this.toldAt>=20000){this.toldAt=this.now();const line='@'+(clean(chat.name||chat.login,60)||'viewer')+' '+r.message;Promise.resolve().then(()=>this.say(line)).catch(()=>{});}
+    return r;
+  }
+  // Is this Worker entry a game call? (requests.mjs asks before treating it as an ordinary request.)
+  isWeb(r){const k=clean(r?.key,20).toLowerCase();return CALL_GAMES.some(g=>webKey(g.key)===k);}
+  // A website call read from the Worker. Old entries (the app was closed) and repeats are dropped silently.
+  web(r){
+    const id=clean(r?.id,40),k=clean(r?.key,20).toLowerCase(),g=CALL_GAMES.find(x=>webKey(x.key)===k);if(!id||!g||this.seen.has(id))return {ok:false,reason:'seen'};this.seen.add(id);if(this.seen.size>2000)this.seen=new Set([...this.seen].slice(-500));
+    if(!this.settings.website)return {ok:false,reason:'off'};if(this.now()-(Number(r.at)||0)>3*60000)return {ok:false,reason:'old'};
+    const name=this.known(clean(r.name,60));if(!name)return {ok:false,reason:'unknown name'};
+    return this.call({key:g.key,name,source:'website'});
+  }
+  // What the public website gets: the buttons, and when the next call is possible.
+  share(){const games=this.settings.enabled&&this.settings.website?this.games():[],now=this.now();
+    return {open:this.open()&&this.settings.website,cooldownMinutes:this.settings.cooldownMinutes,readyAt:this.cooldownLeft(now)>0?this.readyAt():0,busy:this.busy()||'',
+      last:this.last?{name:this.last.name,label:this.last.label,at:this.last.at}:null,options:games.map(g=>({key:webKey(g.key),label:g.label,command:this.settings.chat?g.words[0]:''}))};}
+  view(){const now=this.now();return {settings:this.settings,open:this.open(),readyAt:this.readyAt(),left:this.cooldownLeft(now),busy:this.busy()||'',last:this.last,history:this.history.slice(0,20),
+    games:CALL_GAMES.map(g=>({key:g.key,label:g.label,words:g.words,enabled:this.settings.games[g.key],gameOn:!!this.starters[g.key]&&this.starters[g.key].on()!==false}))};}
+}

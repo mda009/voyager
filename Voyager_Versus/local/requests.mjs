@@ -32,7 +32,8 @@ export function normalizeRequestSettings(raw={},base=REQUEST_DEFAULTS){
 export class Requests{
   // siteUrl(): the public website (https://…/) or ''. known(name): the crew display name for a typed name, or null.
   // round(): the current stream id. onAir(): is the stream live. say(text): chat. fetchJson: the network (injected in tests).
-  constructor({dataDir,siteUrl=()=>'',known=()=>null,round=()=>0,onAir=()=>false,say=()=>{},now=Date.now,fetchJson=null,log=()=>{}}={}){
+  constructor({dataDir,siteUrl=()=>'',known=()=>null,round=()=>0,onAir=()=>false,say=()=>{},now=Date.now,fetchJson=null,log=()=>{},calls=null}={}){
+    this.calls=calls; // 2.42.0: viewer game calls travel through the same Worker list
     this.dataDir=dataDir;this.file=join(dataDir,'requests.json');this.siteUrl=siteUrl;this.known=known;this.round=round;this.onAir=onAir;this.say=say;this.now=now;this.log=log;
     this.fetchJson=fetchJson||(async url=>{const r=await fetch(url,{headers:{accept:'application/json'},signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});
     this.settings=normalizeRequestSettings({});this.items=[];this.cursor=0;this.seen=new Set();this.alerts=[];this.alert=null;this.status={ok:null,at:0,message:'Not checked yet'};this.busy=false;this.seq=0;this.last=null;this.lastSeq=0;
@@ -65,9 +66,9 @@ export class Requests{
   }
   // Read the Worker's list. Every 10 s from the host tick while requests are on and a site address is set.
   async poll(){
-    if(this.busy||!this.settings.enabled)return null;const site=this.siteUrl();if(!site){this.status={ok:null,at:this.now(),message:'No website address set (Public website)'};return null;}
+    if(this.busy||!(this.settings.enabled||this.calls?.settings.enabled&&this.calls.settings.website))return null;const site=this.siteUrl();if(!site){this.status={ok:null,at:this.now(),message:'No website address set (Public website)'};return null;}
     this.busy=true;try{const d=await this.fetchJson(site.replace(/\/+$/,'')+'/api/requests?after='+this.cursor);const list=Array.isArray(d?.requests)?d.requests:[];let taken=0;
-      for(const r of list.sort((a,b)=>(a.at||0)-(b.at||0))){if(this.accept(r).ok)taken++;this.cursor=Math.max(this.cursor,Number(r.at)||0);}
+      for(const r of list.sort((a,b)=>(a.at||0)-(b.at||0))){if(this.calls?.isWeb(r)){try{this.calls.web(r);}catch{}}else if(this.accept(r).ok)taken++;this.cursor=Math.max(this.cursor,Number(r.at)||0);}
       this.status={ok:true,at:this.now(),message:'Connected to the website'};if(list.length)void this.persist();return {taken,seen:list.length};
     }catch(e){this.status={ok:false,at:this.now(),message:/404|503/.test(e.message)?'The website has no request service yet (it deploys with the site)':'Could not reach the website: '+(e.message||'failed')};return null;}
     finally{this.busy=false;}

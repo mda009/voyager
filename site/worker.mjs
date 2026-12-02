@@ -174,10 +174,19 @@ export async function requestApi(req,env,url,fetcher=fetch,now=Date.now()){
   if(!name||!/^[a-z0-9]{1,20}$/.test(key)||!/^[a-f0-9]{16,40}$/.test(dev))return json({message:'Pick your card first, then choose what to request.'},400);
   // The streamer's current options and whether requests are open come from the public feed.
   let feed=null;try{const r=await fetcher(env.FEED_URL+(env.FEED_URL.includes('?')?'&':'?')+'t='+Math.floor(now/20000));if(r.ok)feed=await r.json();}catch{}
-  const rq=feed?.requests;if(!rq?.open||now-(feed.generatedAt||0)>STALE_MS)return json({message:'Requests are closed right now — they open while the stream is live.'},409);
-  if(!(rq.options||[]).some(o=>o.key===key))return json({message:'That is not on the request list any more.'},400);
-  const round=Number(rq.round)||0,list=await requestList(env,now),who=name.toLowerCase();
-  if(list.some(r=>r.round===round&&r.key===key&&(r.name.toLowerCase()===who||r.dev===dev)))return json({message:'You have already asked for that this stream.'},409);
+  // 2.42.0: a game call (keys call…) starts a game instead of asking for one. The Voyager app has the final say on the
+  // cooldown; the feed's copy only saves a pointless call. One call per name and per device every 2 minutes.
+  const cl=feed?.calls,isCall=/^call/.test(key)&&(cl?.options||[]).some(o=>o.key===key);
+  if(isCall){
+    if(!cl.open||now-(feed.generatedAt||0)>STALE_MS)return json({message:'Games can be called while the stream is live.'},409);
+    if(cl.readyAt>now)return json({message:'The next game can be called in '+Math.ceil((cl.readyAt-now)/60000)+' min.'},409);
+  }else{
+    const rq=feed?.requests;if(!rq?.open||now-(feed.generatedAt||0)>STALE_MS)return json({message:'Requests are closed right now — they open while the stream is live.'},409);
+    if(!(rq.options||[]).some(o=>o.key===key))return json({message:'That is not on the request list any more.'},400);
+  }
+  const round=Number(feed.requests?.round)||0,list=await requestList(env,now),who=name.toLowerCase();
+  if(isCall){if(list.some(r=>/^call/.test(r.key)&&now-r.at<120000&&(r.name.toLowerCase()===who||r.dev===dev)))return json({message:'You have just called a game. Give it a moment.'},409);}
+  else if(list.some(r=>r.round===round&&r.key===key&&(r.name.toLowerCase()===who||r.dev===dev)))return json({message:'You have already asked for that this stream.'},409);
   const net=(await sha((req.headers.get('cf-connecting-ip')||'')+':'+new Date(now).toISOString().slice(0,10))).slice(0,16);
   if(list.filter(r=>r.net===net&&now-r.at<24*3600000).length>=REQ_PER_NETWORK)return json({message:'Too many requests from this network today.'},429);
   const entry={id:(await sha(who+':'+round+':'+key+':'+now)).slice(0,20),name,key,at:now,round,dev,net};

@@ -359,7 +359,7 @@ async function loadCrew(force=false){
   try{const saved=localStorage.getItem('voyager-me');if(saved&&!selected){const me=crew.find(m=>m.key===saved);if(me)show(me,false);}}catch{}
   // The card on screen follows the new data (it used to stay as first drawn until the page was reopened).
   try{if(selected){const fresh=crew.find(m=>m.key===selected.key&&m.platform===selected.platform)||crew.find(m=>m.key===selected.key);if(fresh&&document.activeElement!==$('crew-search')&&JSON.stringify(fresh)!==JSON.stringify(selected))show(fresh,false);}}catch{}
-  renderHome();try{renderRequests();}catch{}
+  renderHome();try{renderRequests();}catch{}try{renderCalls();}catch{}
   return crew;}catch{$('crew-note').textContent='The crew list isn’t available right now. Try again in a few minutes.';return null;}finally{crewLoading=null;}})();
  return crewLoading;
 }
@@ -554,6 +554,24 @@ $('ntf-test').onclick=async()=>{try{const r=await fetch('api/push/test',{method:
 $('ntf-prompt-on').onclick=()=>{go('notify');push.enable();};$('ntf-prompt-x').onclick=()=>{store.set('voyager-ntf-later','1');$('ntf-prompt').hidden=true;};
 push.init();
 
+// ---------- viewer game calls (2.42.0): a button per game; one call for everyone every cooldown ----------
+let callBusy=false,callSentAt=0;
+function renderCalls(){
+ const sec=$('calls');if(!sec)return;const c=feed?.calls;sec.hidden=EMBED||!c||!c.options?.length;if(sec.hidden)return;
+ const me=store.get('voyager-me'),meName=me&&crew?crew.find(m=>m.key===me)?.name:me,now=Date.now(),left=Math.max(0,(c.readyAt||0)-now),min=Math.ceil(left/60000),sent=now-callSentAt<45000;
+ const ready=c.open&&!left&&!c.busy;
+ $('call-state').textContent=!c.open?'Closed':c.busy?'Game running':left?'Ready in '+min+' min':'Ready';
+ $('call-lede').textContent=!c.open?'Games can be called while the stream is live. Come back when it is on air.':c.busy?c.busy+' is running right now. A new game can be called when it has finished.':left?'A game was called recently. The next one can be called in '+min+' minute'+(min===1?'':'s')+'.':!me?'Find your card first, then start a game for the whole stream. One game can be called every '+c.cooldownMinutes+' minutes.':sent?'Called. If nobody beat you to it, the game starts on stream within a few seconds.':'Start a game for the whole stream'+(meName?', '+meName:'')+'. One game can be called every '+c.cooldownMinutes+' minutes, by anyone, so choose well.';
+ const box=$('call-opts');box.textContent='';
+ for(const o of c.options){const b=el('button','','▶ '+o.label);b.type='button';if(o.command)b.append(el('small','',' or '+o.command+' in chat'));b.disabled=!ready||callBusy||sent;
+  b.onclick=async()=>{if(!me){toast('Find your card first');go('crew');setTimeout(()=>$('crew-search')?.focus(),250);return;}
+   callBusy=true;renderCalls();try{const r=await fetch('api/request',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:meName||me,key:o.key,device:deviceId()})});const d=await r.json().catch(()=>({}));
+    if(r.ok){callSentAt=Date.now();toast(o.label+' called — watch the stream');}else toast(d.message||'The call could not be sent');
+   }catch{toast('The call could not be sent');}callBusy=false;renderCalls();};
+  box.append(b);}
+ const last=$('call-last');last.hidden=!c.last;if(c.last)last.textContent='Last called: '+c.last.label+(c.last.name?' by '+c.last.name:'')+' · '+new Date(c.last.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+}
+setInterval(()=>{try{if(feed?.calls?.readyAt)renderCalls();}catch{}},20000);
 // ---------- viewer requests (2.24.0); 2.30.0: each option once per person per stream ----------
 function deviceId(){let d=store.get('voyager-device');if(!/^[a-f0-9]{32}$/.test(d||'')){d=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');store.set('voyager-device',d);}return d;}
 let reqBusy=false;
@@ -597,7 +615,7 @@ function renderWatch(){
 // ---------- feed ----------
 addEventListener('voyager:feed',e=>{
  feed=e.detail;
- try{renderNow();}catch{}try{renderHome();}catch{}try{renderWatch();}catch{}try{renderRequests();}catch{}try{push.render();}catch{}try{renderDread();}catch{}try{renderProspect();}catch{}try{renderBounty();}catch{}try{renderBattleship();}catch{}try{renderRaffle();}catch{}try{renderRanks();}catch{}try{renderMedals();}catch{}try{renderSquad();}catch{}try{renderLog();}catch{}try{renderIntel();}catch{}
+ try{renderNow();}catch{}try{renderHome();}catch{}try{renderWatch();}catch{}try{renderRequests();}catch{}try{renderCalls();}catch{}try{push.render();}catch{}try{renderDread();}catch{}try{renderProspect();}catch{}try{renderBounty();}catch{}try{renderBattleship();}catch{}try{renderRaffle();}catch{}try{renderRanks();}catch{}try{renderMedals();}catch{}try{renderSquad();}catch{}try{renderLog();}catch{}try{renderIntel();}catch{}
  $('arena').hidden=$('versus').hidden;
  $('find').hidden=!feed.crew;
  renderTabs();

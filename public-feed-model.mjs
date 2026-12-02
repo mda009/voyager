@@ -367,6 +367,10 @@ export function projectCompanion(raw,settings=DEFAULT_SETTINGS,online=true,crewC
     const all=list(raw.quiz.all).slice(0,LIMITS.leaders).map(row).filter(r=>r.name&&r.correct),stream=list(raw.quiz.stream).slice(0,LIMITS.leaders).map(row).filter(r=>r.name&&r.correct);
     if(all.length||stream.length)out.quiz={all,stream};}
   // 2.24.0 viewer requests: what can be asked for, whether asking is open, and (with names shown) who has asked this stream.
+  // 2.42.0 viewer game calls: a button per game, and when the next call is possible.
+  if(show.requests&&raw.calls&&typeof raw.calls==='object'){const x=raw.calls,opts=list(x.options).slice(0,8).map(o=>({key:clean(o?.key,20).toLowerCase().replace(/[^a-z0-9]/g,''),label:clean(o?.label,30),command:clean(o?.command,20)})).filter(o=>/^call/.test(o.key)&&o.label);
+    if(opts.length)out.calls={open:x.open===true,cooldownMinutes:int(x.cooldownMinutes,1,720)??45,readyAt:time(x.readyAt),busy:clean(x.busy,40),options:opts,
+      last:x.last&&typeof x.last==='object'&&clean(x.last.label,30)?{name:s.showNames?clean(x.last.name,LIMITS.name):'',label:clean(x.last.label,30),at:time(x.last.at)}:null};}
   if(show.requests&&raw.requests&&typeof raw.requests==='object'){const x=raw.requests,opts=list(x.options).slice(0,10).map(o=>({key:clean(o?.key,20).toLowerCase().replace(/[^a-z0-9]/g,''),label:clean(o?.label,30)})).filter(o=>o.key&&o.label);
     if(opts.length)out.requests={open:x.open===true,round:int(x.round,0,1e15)??0,options:opts,
       recent:s.showNames?list(x.recent).slice(0,30).map(r=>({name:clean(r?.name,LIMITS.name),label:clean(r?.label,30),at:time(r?.at),done:r?.done===true})).filter(r=>r.name&&r.label):[],

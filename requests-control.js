@@ -2,7 +2,7 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),hosted=location.protocol==='http:'&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname);
 const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!==undefined)n.textContent=x;return n;};
-let token='',view=null,editing=false,options=null;
+let token='',view=null,editing=false,options=null,calls=null,callsEditing=false;
 const notice=(text,bad)=>{const n=$('notice');n.hidden=!text;n.textContent=text||'';n.dataset.state=bad?'error':'ok';};
 async function api(path,body){
   if(!token)token=(await(await fetch('/api/admin')).json()).token;
@@ -41,7 +41,18 @@ function renderLog(){const q=$('log-q').value.trim().toLowerCase(),log=view.log|
 $('log-q').oninput=()=>{if(view)renderLog();};
 $('log-save').onclick=async()=>{try{const d=await api('/api/requests/log');const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+d.csv],{type:'text/csv'}));a.download='voyager-requests-'+new Date().toISOString().slice(0,10)+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);notice('Saved '+d.total+' requests.');}catch(e){notice(e.message,true);}};
 $('log-clear').onclick=async()=>{if(!confirm('Delete the log of earlier streams? This stream\'s requests stay.'))return;try{view=await api('/api/requests/log/clear',{});notice('Earlier streams deleted from the log.');render();}catch(e){notice(e.message,true);}};
-async function load(){try{view=await api('/api/requests');render();}catch(e){notice(e.message,true);}}
+// 2.42.0: viewer game calls (chat commands and website buttons, one shared cooldown).
+function renderCalls(){const c=calls;if(!c)return;const f=$('calls-form').elements,s=c.settings;
+  if(!callsEditing){for(const k of ['enabled','chat','website','onlyLive'])f[k].checked=!!s[k];f.cooldownMinutes.value=s.cooldownMinutes;
+    const box=$('calls-games');box.textContent='';for(const g of c.games){const l=el('label','check');const i=document.createElement('input');i.type='checkbox';i.name='game-'+g.key;i.checked=!!g.enabled;l.append(i,' '+g.label+' ');l.append(el('code','',g.words.join(' or ')));if(!g.gameOn)l.append(el('small','',' (the game itself is switched off)'));box.append(l);}}
+  const pill=$('calls-pill'),min=Math.ceil(c.left/60000);pill.dataset.state=!s.enabled?'wait':c.left||c.busy||!c.open?'wait':'ok';pill.textContent=!s.enabled?'Off':!c.open?'Closed · stream not live':c.busy?'Game running':c.left?'Next call in '+min+' min':'Ready to be called';
+  $('calls-note').textContent=(c.last?'Last call: '+c.last.label+' by '+c.last.name+' ('+(c.last.source==='website'?'website':'chat')+', '+ago(c.last.at)+'). ':'No game has been called by a viewer yet. ')+(c.busy?c.busy+' is running now.':'');
+  $('calls-reset').disabled=!c.left;}
+$('calls-form').addEventListener('input',()=>{callsEditing=true;});
+$('calls-save').onclick=async()=>{const f=$('calls-form').elements,games={};for(const g of calls?.games||[])games[g.key]=!!f['game-'+g.key]?.checked;
+  try{calls=(await api('/api/requests/calls',{enabled:f.enabled.checked,chat:f.chat.checked,website:f.website.checked,onlyLive:f.onlyLive.checked,cooldownMinutes:Number(f.cooldownMinutes.value),games})).calls;callsEditing=false;notice('Game call settings saved. The website follows within a minute.');renderCalls();}catch(e){notice(e.message,true);}};
+$('calls-reset').onclick=async()=>{try{calls=(await api('/api/requests/calls',{reset:true})).calls;notice('The timer is cleared: the next viewer call goes through.');renderCalls();}catch(e){notice(e.message,true);}};
+async function load(){try{const d=await api('/api/requests');calls=d.calls||calls;view=d;render();renderCalls();}catch(e){notice(e.message,true);}}
 $('settings-form').addEventListener('input',()=>{editing=true;});
 $('opt-add').onclick=()=>{options.push({key:'',label:'',enabled:true});editing=true;renderOptions();$('options').querySelector('.rq-opt:last-child input')?.focus();};
 $('save').onclick=async()=>{const f=$('settings-form').elements;try{view=await api('/api/requests/settings',{enabled:f.enabled.checked,onlyLive:f.onlyLive.checked,chat:f.chat.checked,overlay:f.overlay.checked,sound:f.sound.checked,appAlert:f.appAlert.checked,overlaySeconds:Number(f.overlaySeconds.value),options});editing=false;notice('Saved. The website picks it up within a minute.');render();}catch(e){notice(e.message,true);}};

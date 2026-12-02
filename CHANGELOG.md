@@ -2,6 +2,17 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.42.0 (2 December 2026)
+
+**Viewers can call and start a game themselves, from chat or the website. One game every 45 minutes.**
+
+- **Chat commands, like `!versus`:** `!battleship`, `!bountyhunt` (or `!bounty`), `!prospect` and `!boss` (the Dreadnought). The first viewer to call starts the game for everyone and chat is told who called it.
+- **Website buttons:** a new **Call a game** card on the Live tab has a button for each game. It shows when the next call is possible and what was called last. The viewer needs to have picked their crew card.
+- **One shared timer:** after a viewer-called game, nobody can call another (any game, chat or website) for 45 minutes. A call is also turned away while any game or a Versus battle is running, and while the stream is not live.
+- **Your controls** are on Games & events › Viewer requests: on/off, chat and website separately, the minutes, which games can be called, and **Let the next call through now**. Games you start yourself never use the timer and are never held back by it.
+- A game that is switched off on its own page cannot be called and its button is hidden.
+- Viewer-called games are real games (not practice), so they award tickets as usual when a ticketed giveaway is collecting.
+
 ## 2.41.1 (20 November 2026)
 
 **Battleship is now one of the website request buttons.**
