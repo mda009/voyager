@@ -20,6 +20,7 @@ export const CALL_GAMES=[
 // announce = an on-screen card (the viewer request overlay) when a game becomes ready to call.
 export const CALL_DEFAULTS={enabled:true,cooldownMinutes:45,onlyLive:true,chat:true,website:true,perGame:true,announce:true,announceSeconds:10,remindMinutes:15,games:{battleship:true,bounty:true,prospect:true,dreadnought:true,quiz:true}};
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
+const GAP_MS=20000; // after a game ends, before the next may start or a card may show
 const mins=ms=>{const m=Math.ceil(ms/60000);return m+' minute'+(m===1?'':'s');};
 export const webKey=key=>'call'+key;
 
@@ -37,7 +38,7 @@ export class GameCalls{
   constructor({dataDir,starters={},busy=()=>'',onAir=()=>false,known=()=>null,say=()=>{},now=Date.now,log=()=>{}}={}){
     this.dataDir=dataDir;this.file=join(dataDir,'game-calls.json');this.starters=starters;this.busy=busy;this.onAir=onAir;this.known=known;this.say=say;this.now=now;this.log=log;
     this.settings=normalizeCallSettings({});this.last=null;this.history=[];this.seen=new Set();this.toldAt=0;
-    this.times={};this.told={};this.flags={};this.onReady=()=>{};this.onWait=()=>{};this.waitAt={}; // told: when each game was last announced as ready (0 = not yet) // times: when each game was last viewer-called; told: games already announced as ready
+    this.queue=[];this.times={};this.told={};this.flags={};this.onReady=()=>{};this.onWait=()=>{};this.waitAt={}; // told: when each game was last announced as ready (0 = not yet) // times: when each game was last viewer-called; told: games already announced as ready
   }
   async load(){try{const raw=JSON.parse(await readFile(this.file,'utf8'));this.settings=normalizeCallSettings(raw.settings||{});if(raw.last&&Number(raw.last.at)>0)this.last={at:Number(raw.last.at),key:clean(raw.last.key,20),label:clean(raw.last.label,30),name:clean(raw.last.name,60),source:raw.last.source==='website'?'website':'chat'};
     this.history=(Array.isArray(raw.history)?raw.history:[]).slice(0,100);if(raw.flags&&typeof raw.flags==='object')this.flags={...raw.flags};
@@ -45,6 +46,7 @@ export class GameCalls{
   async persist(){try{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,JSON.stringify({schema:1,settings:this.settings,last:this.last,flags:this.flags,times:this.times,history:this.history.slice(0,100)},null,1));await rename(tmp,this.file);}catch{}}
   configure(raw={}){this.settings=normalizeCallSettings({...this.settings,...raw,games:{...this.settings.games,...(raw.games||{})}});void this.persist();return this.view();}
   // Clear the timers: every game (or just one) can be called straight away.
+  clearQueue(){this.queue=[];return this.view();}
   reset(key){if(key&&this.settings.perGame)delete this.times[key];else{this.last=null;this.times={};}void this.persist();return this.view();}
   // When a game can next be called. With its own timer that is 45 minutes after IT was last called; with the shared timer, after ANY game was.
   readyAt(key){const cd=this.settings.cooldownMinutes*60000;if(this.settings.perGame&&key)return this.times[key]?this.times[key]+cd:0;return this.last?this.last.at+cd:0;}
@@ -57,10 +59,21 @@ export class GameCalls{
     const g=CALL_GAMES.find(x=>x.key===key),who=clean(name,60)||'A viewer',now=this.now();
     if(!this.settings.enabled||!g||!this.games().includes(g))return {ok:false,reason:'off',message:''};
     if(!this.open())return {ok:false,reason:'closed',message:'Games can be called while the stream is live.'};
-    const running=this.busy();if(running)return {ok:false,reason:'busy',message:running+' is running. Call a game when it has finished.'};
-    const left=this.cooldownLeft(now,g.key);if(left>0)return {ok:false,reason:'cooldown',left,message:this.settings.perGame?g.label+' can be called again in '+mins(left)+'.':'The next game can be called in '+mins(left)+' ('+this.last.label+' was called by '+this.last.name+').'};
+    if(this.queue.some(q=>q.key===g.key))return {ok:false,reason:'queued',message:g.label+' is already in the queue (number '+(this.queue.findIndex(q=>q.key===g.key)+1)+').'};
+    const left0=this.cooldownLeft(now,g.key);
+    // 2.48.0: games never start on top of each other. A call made while something is running, or while other calls are
+    // waiting, joins a queue (one place per game) and starts by itself when its turn comes.
+    const running=this.busy(),settling=now-(this.busyAt||0)<GAP_MS;
+    if(left0<=0&&(running||this.queue.length||settling)){this.queue.push({key:g.key,label:g.label,name:who,source,at:now,tries:0});const pos=this.queue.length;this.log('game queued: '+who+' → '+g.label+' (#'+pos+')');
+      const line='⏳ '+who+' queued '+g.label+(source==='website'?' from the website':'')+'. It starts '+(pos===1?'as soon as '+(running||'the last game')+' has finished.':'after '+this.queue.slice(0,pos-1).map(q=>q.label).join(', ')+' (number '+pos+' in the queue).');
+      Promise.resolve().then(()=>this.say(line)).catch(()=>{});return {ok:true,queued:true,position:pos,game:g};}
+    const left=left0;if(left>0)return {ok:false,reason:'cooldown',left,message:this.settings.perGame?g.label+' can be called again in '+mins(left)+'.':'The next game can be called in '+mins(left)+' ('+this.last.label+' was called by '+this.last.name+').'};
+    return this.begin(g,who,source,now);
+  }
+  // Actually start a game and start its timer.
+  begin(g,who,source,now=this.now()){
     try{this.starters[g.key].start(who);}catch(e){return {ok:false,reason:'start',message:g.label+' cannot start right now: '+clean(e?.message,160)};}
-    this.last={at:now,key:g.key,label:g.label,name:who,source};this.times[g.key]=now;if(this.settings.perGame)this.told[g.key]=false;else this.told={};this.history.unshift({...this.last});this.history=this.history.slice(0,100);void this.persist();
+    this.busyAt=now;this.last={at:now,key:g.key,label:g.label,name:who,source};this.times[g.key]=now;if(this.settings.perGame)this.told[g.key]=false;else this.told={};this.history.unshift({...this.last});this.history=this.history.slice(0,100);void this.persist();
     this.log('game call: '+who+' → '+g.label+' ('+source+')');
     const line='🎮 '+who+' called '+g.label+(source==='website'?' from the website':'')+'! Everyone: '+g.join+'. '+(this.settings.perGame?g.label+' can be called again':'Next viewer call')+' in '+this.settings.cooldownMinutes+' minutes.';
     Promise.resolve().then(()=>this.say(line)).catch(()=>{});
@@ -89,9 +102,18 @@ export class GameCalls{
   // Called every second. When a game becomes ready to call (its timer reaches zero, or the stream goes live with it ready)
   // it is announced once on screen: the game and the command that calls it. Games that become ready together share one card.
   tick(now=this.now()){
-    if(!this.settings.enabled||!this.settings.announce)return null;if(!this.open()){this.told={};return null;}
+    if(!this.settings.enabled||!this.open()){if(this.queue.length){this.queue=[];}if(!this.open())this.told={};return null;}
     // Never over a game: nothing while one is running, nor for 20 seconds after it (its result card is still up).
-    if(this.busy()){this.busyAt=now;return null;}if(now-(this.busyAt||0)<20000)return null;
+    if(this.busy()){this.busyAt=now;return null;}if(now-(this.busyAt||0)<GAP_MS)return null;
+    // 2.48.0: the queue. The next waiting game starts now. A game that cannot start yet (its own short cooldown) is tried
+    // again every 5 seconds for 3 minutes, then given up; a call that has waited 45 minutes is dropped.
+    while(this.queue.length){const q=this.queue[0],g=CALL_GAMES.find(x=>x.key===q.key);
+      if(!g||!this.games().includes(g)||now-q.at>45*60000||this.cooldownLeft(now,q.key)>0){this.queue.shift();continue;}
+      if(now<(q.retryAt||0))return null;const r=this.begin(g,q.name,q.source,now);
+      if(r.ok){this.queue.shift();return null;}
+      q.tries++;q.retryAt=now+5000;if(q.tries>=36){this.queue.shift();const line='⏳ '+g.label+' could not start and has left the queue. '+clean(r.message,160);Promise.resolve().then(()=>this.say(line)).catch(()=>{});continue;}
+      return null;}
+    if(!this.settings.announce)return null;
     // First time: as soon as it is ready. After that (2.47.0): a reminder every remindMinutes for as long as nobody calls it.
     const every=this.settings.remindMinutes*60000,fresh=this.games().filter(g=>!this.told[g.key]&&this.cooldownLeft(now,g.key)<=0),again=every>0?this.games().filter(g=>this.told[g.key]&&this.cooldownLeft(now,g.key)<=0&&now-this.told[g.key]>=every):[];
     const ready=fresh.length?fresh:again;if(!ready.length)return null;for(const g of ready)this.told[g.key]=now;
@@ -100,12 +122,12 @@ export class GameCalls{
   }
   // What the public website gets: the buttons, and when the next call is possible.
   share(){const games=this.settings.enabled&&this.settings.website?this.games():[],now=this.now();
-    return {open:this.open()&&this.settings.website,cooldownMinutes:this.settings.cooldownMinutes,perGame:this.settings.perGame,readyAt:!this.settings.perGame&&this.cooldownLeft(now)>0?this.readyAt():0,busy:this.busy()||'',
+    return {open:this.open()&&this.settings.website,queue:this.queue.map(q=>webKey(q.key)),cooldownMinutes:this.settings.cooldownMinutes,perGame:this.settings.perGame,readyAt:!this.settings.perGame&&this.cooldownLeft(now)>0?this.readyAt():0,busy:this.busy()||'',
       last:this.last?{name:this.last.name,label:this.last.label,at:this.last.at}:null,options:games.map(g=>({key:webKey(g.key),label:g.label,command:this.settings.chat?g.words[0]:'',readyAt:this.cooldownLeft(now,g.key)>0?this.readyAt(g.key):0}))};}
   // A game was played (however it was started): its reminder clock starts again.
   played(key){if(this.told[key])this.told[key]=this.now();}
   // For the on-screen Versus timer: which games can be called right now, and when the others can.
-  strip(){const now=this.now(),on=this.settings.enabled&&this.open();return {open:on,busy:this.busy()||'',games:on?this.games().map(g=>({label:g.label,command:this.settings.chat?g.words[0]:'',readyAt:this.cooldownLeft(now,g.key)>0?this.readyAt(g.key):0})):[]};}
-  view(){const now=this.now();return {settings:this.settings,open:this.open(),readyAt:this.readyAt(),left:this.cooldownLeft(now),busy:this.busy()||'',last:this.last,history:this.history.slice(0,20),
+  strip(){const now=this.now(),on=this.settings.enabled&&this.open();return {open:on,busy:this.busy()||'',queue:this.queue.map(q=>q.label),games:on?this.games().map(g=>({label:g.label,command:this.settings.chat?g.words[0]:'',readyAt:this.cooldownLeft(now,g.key)>0?this.readyAt(g.key):0})):[]};}
+  view(){const now=this.now();return {settings:this.settings,queue:this.queue.map(q=>({key:q.key,label:q.label,name:q.name,source:q.source,at:q.at})),open:this.open(),readyAt:this.readyAt(),left:this.cooldownLeft(now),busy:this.busy()||'',last:this.last,history:this.history.slice(0,20),
     games:CALL_GAMES.map(g=>({key:g.key,label:g.label,words:g.words,readyAt:this.readyAt(g.key),left:this.cooldownLeft(now,g.key),enabled:this.settings.games[g.key],gameOn:!!this.starters[g.key]&&this.starters[g.key].on()!==false}))};}
 }

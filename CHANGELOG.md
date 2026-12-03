@@ -2,6 +2,19 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.48.0 (3 December 2026)
+
+**Called games queue up: they start one after another, never on top of each other.**
+
+- **A queue instead of a refusal.** If a game is called while another game, a quiz round or a Versus battle is running, it now joins a queue and starts by itself about 20 seconds after the one before it finishes (time for the result card to clear). If several games are called at once, the first starts and the rest line up in the order they were called.
+- **One place per game.** A game already in the queue cannot be queued again, and a game whose own 45-minute timer is still running does not queue. A game's timer starts when it actually starts, not when it was queued.
+- **Chat is told** who queued what and where it stands: "⏳ NAME queued Bounty Hunt. It starts as soon as Battleship has finished."
+- **Website:** while a game is running the buttons stay live and read "tap to queue"; a queued game shows QUEUED and its place.
+- **Versus timer:** the badge shows what is up next ("UP NEXT: BOUNTY HUNT +2").
+- **Versus too:** `!versus` can no longer call a battle while Battleship, Bounty Hunt, Prospect Run or a quiz round is running (it already could not during a Dreadnought fight).
+- **Safety valves:** a queued game that cannot start is tried again for three minutes and then dropped with a word in chat; a call that has waited 45 minutes is dropped; the queue empties when the stream ends. **Clear the queue** is on the Viewer requests page.
+- Ready and reminder announcements wait until the queue is empty.
+
 ## 2.47.0 (3 December 2026)
 
 **Ready reminders every 15 minutes, ready games on the Versus timer, and a countdown on screen when a game is called too early.**

@@ -88,4 +88,5 @@ test('2.47.0 the timer panel lists the games that can be called now, the next on
   v=gamesView(p,{elapsedMs:4000});assert.equal(v.next.value,'00:26','counts down between snapshots');
   assert.deepEqual(gamesView(p,{elapsedMs:6000}).ready,[],'stale');assert.deepEqual(gamesView(p,{connected:false}).ready,[]);
   assert.deepEqual(gamesView({...p,calls:{...p.calls,busy:'Battleship'}}).ready,[],'nothing is callable while a game runs');assert.deepEqual(gamesView({...p,calls:{...p.calls,open:false}}).ready,[]);assert.deepEqual(gamesView({serverTime:1}).ready,[]);
+  v=gamesView({...p,calls:{...p.calls,busy:'Battleship',queue:['Bounty Hunt','Prospect Run']}});assert.deepEqual(v.queue,['Bounty Hunt','Prospect Run'],'2.48.0: games waiting their turn');assert.deepEqual(gamesView(p).queue,[]);
 });

@@ -18,7 +18,7 @@ test('a viewer calls a game from chat; one call for everyone every 45 minutes; n
   const t=await make(),{c}=t;c.configure({perGame:false,announce:false}); // the shared timer of 2.42.0
   assert.equal(c.chat({text:'hello',name:'NebulaKnight'}),null);assert.equal(c.chat({text:'!fire A1',name:'NebulaKnight'}),null);
   assert.equal(c.chat({text:'!battleship',name:'NebulaKnight'}).ok,true);assert.deepEqual(t.started,[['battleship','NebulaKnight']]);await tick();assert.match(t.said[0],/NebulaKnight called Battleship.*!fire.*45 minutes/);
-  let r=c.chat({text:'!bounty',name:'OrbitOtter'});assert.equal(r.reason,'busy');await tick();assert.match(t.said[1],/@OrbitOtter battleship is running/i);
+  let r=c.chat({text:'!bounty',name:'OrbitOtter'});assert.equal(r.reason,'cooldown','with one shared timer nothing else can be called, so nothing queues');await tick();assert.match(t.said[1],/@OrbitOtter The next game can be called in 45 minutes/);
   t.end();t.add(5000);r=c.chat({text:'!prospect',name:'OrbitOtter'});assert.equal(r.reason,'cooldown');await tick();assert.equal(t.said.length,2,'refusals are not repeated within 20 seconds');
   t.add(44*60000);r=c.chat({text:'!boss',name:'OrbitOtter'});assert.equal(r.reason,'cooldown');await tick();assert.match(t.said[2],/next game can be called in 1 minute \(Battleship was called by NebulaKnight\)/);
   t.add(60000);assert.equal(c.chat({text:'!bountyhunt',name:'OrbitOtter'}).ok,true);assert.deepEqual(t.started[1],['bounty','OrbitOtter']);
@@ -112,4 +112,34 @@ test('2.47.0 cards on the request overlay never overlap: one at a time, a pause 
   now+=10001;assert.equal(rq.overlay().alert,null);now+=1000;assert.equal(rq.overlay().alert,null,'still leaving the screen');now+=600;o=rq.overlay();
   assert.equal(o.alert.kind,'wait');assert.equal(o.enabled,true);assert.deepEqual([o.alert.label,o.alert.by,o.alert.until-o.alert.at],['Bounty Hunt','QuasarJo',10000]);
   assert.equal(rq.announceWait({label:'Bounty Hunt',readyAt:now+60000}),null,'that game is on screen now');now+=10001;assert.equal(rq.overlay().alert,null);
+});
+
+test('2.48.0 games never start on top of each other: calls made together queue up and start one after another',async()=>{
+  const t=await make(),{c}=t;c.configure({announce:false});
+  // Four viewers call four games at the same moment.
+  assert.deepEqual(c.chat({text:'!battleship',name:'NebulaKnight'}).queued,undefined);assert.deepEqual(t.started.map(x=>x[0]),['battleship']);
+  let r=c.chat({text:'!bountyhunt',name:'AuroraFox'});assert.equal(r.ok,true);assert.equal(r.queued,true);assert.equal(r.position,1);
+  r=c.web({id:'w1',key:'callprospect',name:'aurorafox',at:t.now()});assert.equal(r.queued,true);assert.equal(r.position,2);
+  r=c.chat({text:'!boss',name:'QuasarJo'});assert.equal(r.position,3);assert.deepEqual(t.started.map(x=>x[0]),['battleship'],'only one game is running');
+  await tick();assert.match(t.said[1],/AuroraFox queued Bounty Hunt\. It starts as soon as battleship has finished\./);assert.match(t.said[2],/queued Prospect Run from the website\. It starts after Bounty Hunt \(number 2 in the queue\)/);
+  // The same game cannot take a second place; a game whose own timer is running does not queue.
+  r=c.chat({text:'!bounty',name:'OrbitOtter'});assert.equal(r.reason,'queued');assert.equal(c.chat({text:'!battleship',name:'OrbitOtter'}).reason,'cooldown');
+  assert.deepEqual(c.share().queue,['callbounty','callprospect','calldreadnought']);assert.deepEqual(c.strip().queue,['Bounty Hunt','Prospect Run','Dreadnought']);assert.equal(c.view().queue[0].name,'AuroraFox');
+  // Nothing starts while Battleship runs, nor in the 20 seconds after it ends.
+  t.add(60000);c.tick();assert.equal(t.started.length,1);t.end();t.add(1000);c.tick();assert.equal(t.started.length,1);t.add(18000);c.tick();assert.equal(t.started.length,1);
+  t.add(1100);c.tick();assert.deepEqual(t.started[1],['bounty','AuroraFox']);await tick();assert.match(t.said.at(-1),/AuroraFox called Bounty Hunt!/);assert.equal(c.cooldownLeft(t.now(),'bounty'),45*60000,'its timer starts when it starts');
+  c.tick();assert.equal(t.started.length,2,'one at a time');t.add(90000);c.tick();t.end();t.add(21000);c.tick();assert.deepEqual(t.started[2],['prospect','AuroraFox']);
+  // A call made in the gap between two queued games joins the back instead of jumping in.
+  t.add(60000);c.tick();t.end();t.add(5000);r=c.chat({text:'!boss',name:'OrbitOtter'});assert.equal(r.reason,'queued');
+  t.add(16000);c.tick();assert.deepEqual(t.started[3],['dreadnought','QuasarJo']);assert.equal(c.view().queue.length,0);
+  // Going off air, or clearing by hand, empties the queue.
+  t.end();t.add(46*60000);assert.equal(c.chat({text:'!battleship',name:'A'}).ok,true);assert.equal(c.chat({text:'!bounty',name:'B'}).queued,true);assert.equal(c.clearQueue().queue.length,0);
+  assert.equal(c.chat({text:'!bounty',name:'B'}).queued,true);t.live(false);c.tick();assert.equal(c.queue.length,0);
+});
+test('2.48.0 a queued game that cannot start yet is tried again, then dropped with a word in chat',async()=>{
+  const t=await make({fail:'prospect'}),{c}=t;c.configure({announce:false});
+  c.chat({text:'!battleship',name:'A'});assert.equal(c.chat({text:'!prospect',name:'B'}).queued,true);assert.equal(c.chat({text:'!bounty',name:'C'}).position,2);
+  t.end();t.add(21000);c.tick();assert.equal(t.started.length,1);assert.equal(c.queue[0].tries,1);c.tick();assert.equal(c.queue[0].tries,1,'not every second');
+  for(let i=0;i<36;i++){t.add(5001);c.tick();}await tick();assert.ok(t.said.some(x=>/Prospect Run could not start and has left the queue/.test(x)));
+  assert.deepEqual(t.started.at(-1),['bounty','C'],'the next in line goes ahead');
 });

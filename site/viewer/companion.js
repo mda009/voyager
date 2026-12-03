@@ -573,10 +573,10 @@ function renderCalls(){
 // Once a second: each game's countdown, and whether its button can be pressed.
 function tickCalls(){
  const c=feed?.calls;if(!c||!callBtns.length)return;const now=Date.now(),me=store.get('voyager-me'),sent=now-callSentAt<45000;let readyN=0,soon=0;
- for(const x of callBtns){const at=Math.max(x.o.readyAt||0,c.readyAt||0),left=Math.max(0,at-now),ready=c.open&&!left&&!c.busy;if(!left)readyN++;else if(!soon||left<soon)soon=left;
-  x.b.disabled=!ready||callBusy||sent;x.b.classList.toggle('ready',ready);x.timer.textContent=left?mmss(left):c.busy?'after this game':c.open?'READY':'ready when live';}
+ for(const x of callBtns){const at=Math.max(x.o.readyAt||0,c.readyAt||0),left=Math.max(0,at-now),qi=(c.queue||[]).indexOf(x.o.key),ready=c.open&&!left&&qi<0;if(!left)readyN++;else if(!soon||left<soon)soon=left;
+  x.b.disabled=!ready||callBusy||sent;x.b.classList.toggle('ready',ready&&!c.busy);x.timer.textContent=qi>=0?'QUEUED · '+(qi+1):left?mmss(left):c.busy||(c.queue||[]).length?'tap to queue':c.open?'READY':'ready when live';}
  $('call-state').textContent=!c.open?'Closed':c.busy?'Game running':readyN?readyN+' ready':'Next in '+mmss(soon);
- $('call-lede').textContent=!c.open?'Games can be called while the stream is live. Come back when it is on air.':c.busy?c.busy+' is running right now. A new game can be called when it has finished.':sent?'Called. If nobody beat you to it, the game starts on stream within a few seconds.':!me?'Find your card first, then start a game for the whole stream.':(c.perGame?'Start a game for the whole stream. Each game has its own '+c.cooldownMinutes+'-minute timer, and anyone can call it when it reaches zero.':'Start a game for the whole stream. One game can be called every '+c.cooldownMinutes+' minutes, by anyone, so choose well.');
+ $('call-lede').textContent=!c.open?'Games can be called while the stream is live. Come back when it is on air.':sent?'Called. It starts on stream within a few seconds, or joins the queue if a game is already running.':c.busy?c.busy+' is running right now. Call another game and it joins the queue: games start one after another, never on top of each other.':!me?'Find your card first, then start a game for the whole stream.':(c.perGame?'Start a game for the whole stream. Each game has its own '+c.cooldownMinutes+'-minute timer, and anyone can call it when it reaches zero.':'Start a game for the whole stream. One game can be called every '+c.cooldownMinutes+' minutes, by anyone, so choose well.');
 }
 setInterval(()=>{try{tickCalls();}catch{}},1000);
 // ---------- viewer requests (2.24.0); 2.30.0: each option once per person per stream ----------

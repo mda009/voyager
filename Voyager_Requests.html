@@ -70,9 +70,9 @@
 <label>Seconds an announcement stays on screen<input type="number" name="announceSeconds" min="4" max="60" style="width:110px"></label>
 <label>Remind every (minutes) while a game is ready and not played, 0 = never<input type="number" name="remindMinutes" min="0" max="240" style="width:110px"></label>
 <div style="grid-column:1/-1"><span class="eyebrow" style="display:block;margin-bottom:8px">GAMES THEY CAN CALL</span><div id="calls-games" style="display:grid;gap:8px"></div></div>
-<div class="rq-row" style="grid-column:1/-1"><button type="button" class="primary" id="calls-save">Save</button><button type="button" id="calls-reset">Make every game ready now</button><button type="button" id="calls-test">Show a test announcement</button></div>
+<div class="rq-row" style="grid-column:1/-1"><button type="button" class="primary" id="calls-save">Save</button><button type="button" id="calls-reset">Make every game ready now</button><button type="button" id="calls-test">Show a test announcement</button><button type="button" id="calls-queue" hidden>Clear the queue</button></div>
 </form>
-<p class="st-hint">Works like <code>!versus</code>: the first viewer to call starts the game for everyone, then that game cannot be called again until its timer is up (untick <b>Each game has its own timer</b> to make one timer cover every game). A call is turned away while any game (or a Versus battle) is running. Games you start yourself never use these timers. Website calls need the viewer to have picked their crew card.</p>
+<p class="st-hint">Works like <code>!versus</code>: the first viewer to call starts the game for everyone, then that game cannot be called again until its timer is up (untick <b>Each game has its own timer</b> to make one timer cover every game). Games never start on top of each other: a call made while a game, a quiz round or a Versus battle is running joins a queue (one place per game) and starts by itself about 20 seconds after the one before it ends. Games you start yourself never use these timers. Website calls need the viewer to have picked their crew card.</p>
 <p class="st-hint">The ready announcement appears on the <b>Viewer request alert</b> source in OBS (address under Overlay, below) when a timer reaches zero, and when you go live with games ready, and again as a reminder for as long as nobody plays it. It shows the game and the command that calls it. If someone types a game's command before its timer is up, the same source shows that game's countdown. Cards are shown one at a time and never over a running game. The <b>Next-battle timer</b> source (the Versus timer) also shows which games are ready.</p>
 </section>
 <section class="card rq-card">
@@ -121,8 +121,8 @@
 </div>
 </main>
 </div>
-<script src="requests-control.js?v=2.47.0"></script>
-<script src="voyager-shell.js?v=2.47.0"></script>
+<script src="requests-control.js?v=2.48.0"></script>
+<script src="voyager-shell.js?v=2.48.0"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>

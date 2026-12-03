@@ -204,6 +204,8 @@ onStats:p=>{try{const m=p?.metrics?.twitch?.subscriptions;if(p?.ok!==false&&m&&m
   // groups and points); if that action can't be reached, Voyager builds the card from the Points Ledger data it has.
   if(word==='!voyager'){voyagerCommand({...chat,platform:'twitch'});return;}
   if(boss.active()&&(word==='!join'||word==='!fire'||word==='!shoot')){try{boss.receive({kind:word.slice(1),platform:'twitch',userId:chat.userId,login:chat.login,name:chat.name,direct:true});}catch{}return;}
+  // 2.48.0: a Versus battle cannot be called over another game either.
+  {const other=otherGameBusy();if(other&&['lobby','cooldown','result'].includes(game.phase)&&/^!versus\b/i.test(chat.text.trim())){const now=Date.now(),last=failures.get(chat.login)||0;if(now-last>4000){game.note(`${chat.name}: Voyager Versus is paused while ${other} is on.`,'system');failures.set(chat.login,now);}return;}}
   if(boss.busy()&&/^!versus\b/i.test(chat.text.trim())){const now=Date.now(),last=failures.get(chat.login)||0;if(now-last>4000){game.note(`${chat.name}: Voyager Versus is paused while the Dreadnought fight is on.`,'system');failures.set(chat.login,now);}return;}
   let result;try{result=game.command(chat);}catch{game.paused=true;game.note('Cannot save battle cooldown or stream entries. Check host storage and restart.');return;}
   // Accepted match transitions are announced by MatchChat; weapon feedback stays on-screen.
@@ -296,7 +298,8 @@ const raffle=await new Raffle({dataDir,key:chat=>engage.key(chat),onTickets:g=>{
 // 2.24.0 viewer requests from the companion website: read from the site's Worker, checked here, shown on an overlay and in chat.
 // 2.42.0: viewers call a game from chat or the website; one shared cooldown for all games.
 const crewName=name=>{const k=String(name||'').toLowerCase();try{return cards.crewRows(5000).find(r=>String(r.name||'').toLowerCase()===k)?.name||null;}catch{return null;}};
-const gameBusy=()=>engage.quizRound()?'Bridge Quiz':boss.active()?boss.settings.name||'The Dreadnought':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':battleship.active()?'Battleship':['calling','countdown','battle'].includes(game.phase)?'A Versus battle':'';
+const otherGameBusy=()=>{try{return engage.quizRound()?'Bridge Quiz':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':battleship.active()?'Battleship':'';}catch{return '';}};
+const gameBusy=()=>engage.quizRound()?'Bridge Quiz':boss.active()?boss.settings.name||'The Dreadnought':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':battleship.active()?'Battleship':['calling','countdown','battle','result'].includes(game.phase)?'A Versus battle':'';
 const gameCalls=await new GameCalls({dataDir,busy:gameBusy,onAir:()=>Date.now()-lastChatAt<10*60000,known:crewName,
   starters:{battleship:{on:()=>battleship.settings.enabled,start:()=>battleship.start({})},bounty:{on:()=>bounty.settings.enabled,start:()=>bounty.start({})},prospect:{on:()=>prospect.settings.enabled,start:()=>prospect.start({})},dreadnought:{on:()=>true,start:by=>boss.call({by})},quiz:{on:()=>engage.state.settings.quiz.enabled,running:()=>!!engage.quizRound(),start:by=>engage.startRound({by})}},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''}),log:m=>console.log('[calls] '+m)}).load();
@@ -415,6 +418,7 @@ const server=http.createServer(async(req,res)=>{
       if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json')){response(res,405,{message:'Method not allowed.'});return;}
       try{const input=await body(req,65536);
         if(url.pathname==='/api/requests/calls'){if(input?.testAnnounce===true){const v=gameCalls.view(),g=v.games.filter(x=>x.enabled&&x.gameOn).slice(0,1);requests.announce({games:g.map(x=>({label:x.label,command:v.settings.chat?x.words[0]:''})),website:v.settings.website,seconds:v.settings.announceSeconds,test:true});response(res,200,{ok:true,calls:v});return;}
+          if(input?.clearQueue===true){response(res,200,{ok:true,calls:gameCalls.clearQueue()});return;}
           response(res,200,{ok:true,calls:input?.reset===true?gameCalls.reset(typeof input.game==='string'?input.game:''):gameCalls.configure(input||{})});return;}
         if(url.pathname==='/api/requests/settings'){response(res,200,{ok:true,...requests.configure(input||{})});return;}
         if(url.pathname==='/api/requests/mark'){response(res,200,{ok:true,...requests.mark(String(input?.id||''),String(input?.status||''))});return;}
@@ -578,7 +582,7 @@ const server=http.createServer(async(req,res)=>{
         if(url.pathname==='/api/engage/settings'){response(res,200,{ok:true,...engage.configure(input)});return;}
         if(url.pathname==='/api/engage/quiz/board/reset'){engage.resetQuizBoard();response(res,200,{ok:true,...engage.view()});return;}
         if(url.pathname==='/api/engage/quiz/ask'){engage.ask(input.id||'');response(res,200,{ok:true,...engage.view()});return;}
-        if(url.pathname==='/api/engage/quiz/round'){engage.startRound({});response(res,200,{ok:true,...engage.view()});return;}
+        if(url.pathname==='/api/engage/quiz/round'){{const on=gameBusy();if(on)throw new Error(on+' is running. Start the quiz round when it has finished.');}engage.startRound({});response(res,200,{ok:true,...engage.view()});return;}
         if(url.pathname==='/api/engage/quiz/cancel'){engage.cancelQuiz();response(res,200,{ok:true,...engage.view()});return;}
         if(url.pathname==='/api/engage/quiz/bank'){engage.setBank(input.bank);response(res,200,{ok:true,...engage.view()});return;}
         if(url.pathname==='/api/engage/quiz/starters'){engage.loadStarters();response(res,200,{ok:true,...engage.view()});return;}
