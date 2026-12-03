@@ -2,6 +2,22 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.50.0 (4 December 2026)
+
+**Auto-pay guard: points cannot be paid out over and over.**
+
+Three separate stops, so a single fault can no longer repeat a payment:
+
+- **No repeats.** Auto-pay keeps its own record on disk of what it has paid (member, reason, size) for 21 days. A reward
+  is paid no more often than Voyager has separate rewards on file under that exact reason, even after a restart and even
+  if the books lose track of it. A refused repeat is marked paid and listed as "Repeat payments stopped".
+- **Daily limits.** Auto-pay gives one member at most 2,500 points a day and everyone together at most 15,000 (both
+  editable on Missions › Points owed › Points check; 0 = no limit). Anything over is held: it stays owed and is listed,
+  and you can pay it by hand if it is right. Your busiest day on record was about 4,000 in total and 1,175 to one member.
+- **Live check.** The points check now also runs every 5 minutes while you are live. If it finds a Voyager reward paid
+  too often, it switches **Pay automatically** off straight away and shows why. It stays off until you tick it again.
+- The guard covers auto-pay. **Pay all owed now** (paying by hand) is not limited by it.
+
 ## 2.49.0 (4 December 2026)
 
 **Points check after each stream.**

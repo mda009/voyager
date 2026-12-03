@@ -334,6 +334,8 @@ function auditGames(){const out=[],add=(game,list,at)=>{for(const h of list||[])
   try{add('quiz',engage.state.quiz.history,h=>h.at);}catch{}return out;}
 const pointsAudit=await new PointsAudit({dataDir,games:auditGames,skip:m=>AUDIT_BUCKETS.test(m.name||''),
   expected:()=>{try{return (community?.payables()||[]).filter(p=>p.key&&p.reward>0).map(p=>({key:p.key,reason:Payer.reason(p),reward:p.reward}));}catch{return [];}},
+  onFault:(r,found,over)=>{try{if(r.final&&Date.now()-r.end>45*60000)return; // an old stream: report it, but do not stop today's payments for it
+    if(payer?.pause('The points check found '+found.length+' reward'+(found.length===1?'':'s')+' paid too often this stream ('+over.toLocaleString('en-US')+' points too many), e.g. '+(found[0].name?found[0].name+': ':'')+found[0].text))console.log('[points-check] auto-pay paused');}catch{}},
   log:m=>console.log('[points-check] '+m)}).load();
 // 2.48.2: one-click correction for the repeated Dreadnought MVP bonus (reads the Points Ledger's own files; takes back through the ledger).
 const mvpFix=await new MvpCorrection({dataDir,balances:()=>community?.state.members||{},call:(op,a)=>{if(!payer)throw new Error('The Points Ledger is not available.');return payer.call(op,a);},

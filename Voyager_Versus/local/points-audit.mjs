@@ -108,7 +108,8 @@ export function audit({start,end,movements=[],games=[],expected=[],skip=()=>fals
 }
 
 export class PointsAudit{
-  constructor({dataDir,folder=ledgerFolder,games=()=>[],expected=()=>[],skip=()=>false,now=Date.now,log=()=>{},onReport=()=>{}}={}){
+  constructor({dataDir,folder=ledgerFolder,games=()=>[],expected=()=>[],skip=()=>false,now=Date.now,log=()=>{},onReport=()=>{},onFault=()=>{}}={}){
+    this.onFault=onFault;this.seen={start:0,excess:0}; // 2.50.0: a Voyager reward paid too often is reported the moment it is found, and again only if it grows
     this.dataDir=dataDir;this.file=join(dataDir,'points-audit.json');this.folder=folder;this.games=games;this.expected=expected;this.skip=skip;this.now=now;this.log=log;this.onReport=onReport;
     this.settings={...AUDIT_DEFAULTS};this.reports=[];this.busy=false;this.error='';this.checkedAt=0;}
   async load(){try{const raw=JSON.parse(await readFile(this.file,'utf8'));this.settings=normalizeAuditSettings(raw.settings||{});if(Array.isArray(raw.reports))this.reports=raw.reports.slice(0,20);}catch{}return this;}
@@ -122,12 +123,14 @@ export class PointsAudit{
       const now=this.now(),moves=await readMovements(this.dir(),now-36*3600000),streams=findStreams(moves),st=streams[streams.length-1];this.checkedAt=now;this.error='';
       if(!st){if(!auto)throw new Error('No stream was found in the Points Ledger for the last day and a half.');return null;}
       const ended=now-st.end>=this.settings.quietMinutes*MIN,prev=this.reports.find(r=>Math.abs(r.start-st.start)<GAP);
-      if(auto&&(!ended||(prev&&prev.final)))return null;
+      if(auto&&prev&&prev.final)return null; // 2.50.0: while the stream is live the check runs too (quietly), so a fault is caught within minutes
       const from=st.start-5*MIN,games=(this.games()||[]).filter(g=>g.at>=from&&g.at<=now&&!g.practice);
       const report={...audit({start:st.start,end:st.end,movements:moves.filter(m=>m.at>=from),games,expected:this.expected()||[],skip:this.skip,settings:this.settings}),at:now,final:ended,auto};
       this.reports=[report,...this.reports.filter(r=>r!==prev)].slice(0,20);await this.persist();
-      this.log((ended?'stream':'stream so far')+' checked: '+report.verdict+', '+report.total+' points to '+report.earners+' members, '+report.faults+' fault(s), '+report.excess+' points too many');
-      if(auto||ended)try{this.onReport(report);}catch{}
+      if(ended||!auto||report.faults)this.log((ended?'stream':'stream so far')+' checked: '+report.verdict+', '+report.total+' points to '+report.earners+' members, '+report.faults+' fault(s), '+report.excess+' points too many');
+      if(ended)try{this.onReport(report);}catch{}
+      const mine=report.flags.filter(f=>f.level==='fault'&&['repeat','amount','games'].includes(f.kind)),over=mine.reduce((a,f)=>a+f.excess,0);
+      if(mine.length){const same=Math.abs(this.seen.start-st.start)<GAP;if(!same||over>this.seen.excess){this.seen={start:st.start,excess:over};try{this.onFault(report,mine,over);}catch{}}}
       return report;
     }catch(e){this.error=String(e?.message||'failed').slice(0,200);if(!auto)throw e;return null;}
     finally{this.busy=false;}

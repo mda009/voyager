@@ -66,6 +66,12 @@ function render(){
   // 2.21.12 auto-pay status
   const ap=view.autoPay,cb=$('autopay'),pill=$('autopay-pill');if(ap&&cb){if(document.activeElement!==cb)cb.checked=!!ap.enabled;
     const ago=at=>at?Math.max(0,Math.round((Date.now()-at)/60000))+' min ago':'';
+    // 2.50.0 over-allocation guard: why auto-pay was switched off, what it refused to pay twice, what it is holding
+    const gn=$('guard-note');if(gn){const parts=[];if(ap.pausedBy&&!ap.enabled)parts.push('Auto-pay was switched off by the points check ('+ago(ap.pausedAt)+'): '+ap.pausedBy+' Tick Pay automatically to switch it back on once you have looked.');
+      if(ap.held?.length)parts.push('Held, over the daily limit: '+ap.held.slice(0,6).map(h=>h.name+' '+h.reward+' ('+h.title+')').join('; ')+(ap.held.length>6?' and '+(ap.held.length-6)+' more':'')+'. They stay owed; pay by hand if they are right.');
+      if(ap.stopped?.length)parts.push('Repeat payments stopped: '+ap.stopped.slice(0,4).map(h=>h.name+' '+h.reward+' ('+h.title+')').join('; ')+'.');
+      gn.hidden=!parts.length;gn.textContent=parts.join(' ');
+      if(ap.guard){if(document.activeElement!==$('guard-member'))$('guard-member').value=ap.guard.memberDayLimit;if(document.activeElement!==$('guard-day'))$('guard-day').value=ap.guard.dayLimit;}}
     if(!ap.enabled){pill.dataset.state='';pill.textContent='Off · pay by hand';}
     else if(ap.busy){pill.dataset.state='wait';pill.textContent='Paying…';}
     else if(ap.last?.failed){pill.dataset.state='warn';pill.textContent=ap.last.failed+' failed '+ago(ap.last.at)+(ap.last.message?' · '+ap.last.message.slice(0,80):'');}
@@ -164,6 +170,7 @@ function renderCheck(){const v=pcheck;if(!v||!$('pcheck'))return;const n=x=>Numb
   for(const c of t.querySelectorAll('th,td')){c.style.padding='5px 8px';c.style.textAlign=c.cellIndex?'right':'left';c.style.borderBottom='1px solid rgba(151,223,255,.1)';c.style.whiteSpace='nowrap';}}
 async function loadCheck(){try{pcheck=await api('/api/community/points-check');}catch(e){pcheck={settings:{maxEarned:1000,enabled:true},latest:null,error:e.message};}renderCheck();}
 $('pcheck-run').onclick=async()=>{if(pchecking)return;pchecking=true;renderCheck();try{pcheck=await api('/api/community/points-check/run',{});notice('Points check finished.');}catch(e){notice(e.message);}pchecking=false;renderCheck();};
+for(const [id,f] of [['guard-member','memberDayLimit'],['guard-day','dayLimit']])$(id).onchange=async()=>{try{const r=await api('/api/community/autopay',{[f]:Number($(id).value)});view.autoPay=r.autoPay;render();notice('Daily limit saved.');}catch(e){notice(e.message);}};
 $('pcheck-on').onchange=async()=>{try{pcheck=await api('/api/community/points-check/settings',{enabled:$('pcheck-on').checked});}catch(e){notice(e.message);}renderCheck();};
 $('pcheck-max').onchange=async()=>{try{pcheck=await api('/api/community/points-check/settings',{maxEarned:Number($('pcheck-max').value)});notice('Saved. It applies from the next check.');}catch(e){notice(e.message);}renderCheck();};
 // 2.48.2: one-click correction for the Dreadnought MVP bonus that auto-pay repeated (12 Nov – 4 Dec 2026).

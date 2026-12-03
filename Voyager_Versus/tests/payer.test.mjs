@@ -58,3 +58,25 @@ test('2.48.1 a reward is paid once: the Dreadnought MVP ("<fight>-mvp") is recor
   let hits=0;const p2=new Payer({dataDir:await dir(),community:broken,now:()=>now,uuid:()=>'z'+(++n),run:async a=>{if(a.pointsOperation==='admin_apply')hits++;setTimeout(()=>p2.resolve({type:'voyager.points.v1',requestId:a.requestId,ok:true,planId:'plan',operation:a.pointsOperation}),1);return {ok:true};}});
   await p2.load();await p2.tick({connected:true});for(let i=0;i<4;i++){now+=11*60000;await p2.tick({connected:true});}assert.equal(hits,1);
 });
+
+test('2.50.0 guard: a reward is not paid twice even after a restart and lost books; daily limits hold the rest; a check can pause auto-pay',async()=>{
+  let now=Date.parse('2026-12-05T10:00:00Z'),n=0,applied=[];const dataDir=await dir();
+  let rows=[{week:'f1-mvp',missionId:'boss',key:'twitch:1',name:'NebulaKnight',reward:50,title:'The Dreadnought MVP · 1,770 damage',scope:'boss',payable:true,status:'owed'}];
+  // books that never remember (the 2.48.0 fault): every row looks owed for ever
+  const amnesiac={payKey:(w,m,k)=>w+'|'+m+'|'+k,payables:()=>rows.map(r=>({...r})),recordPayout(){},isPaid:()=>false};
+  const make=async()=>{const p=new Payer({dataDir,community:amnesiac,now:()=>now,uuid:()=>'g'+(++n),run:async a=>{if(a.pointsOperation==='admin_apply')applied.push(a.adminPlanId);setTimeout(()=>p.resolve({type:'voyager.points.v1',requestId:a.requestId,ok:true,planId:'plan',operation:a.pointsOperation}),1);return {ok:true};}});return p.load();};
+  let p=await make();assert.equal((await p.tick({connected:true})).paid,1);await p.saving;
+  for(let i=0;i<3;i++){now+=11*60000;p=await make();const r=await p.tick({connected:true});assert.equal(r.paid,0,'a fresh start does not pay it again');}
+  assert.equal(applied.length,1);assert.equal(p.view().stopped[0].name,'NebulaKnight');
+  // two separate rewards with the same wording (two identical crew surges) are both paid, a third is not
+  const surge=k=>({week:now,missionId:'surge-'+k,key:'twitch:2',name:'OrbitOtter',reward:100,title:'Crew surge x1.5: 200 bits',scope:'surge',label:'Crew surge 5/12/2026',payable:true,status:'owed'});
+  rows=[surge('a'),surge('b')];now+=11*60000;p=await make();assert.equal((await p.tick({connected:true})).paid,2);now+=11*60000;p=await make();assert.equal((await p.tick({connected:true})).paid,0);assert.equal(applied.length,3);
+  // daily limits: over the member's limit it is held, not paid, and stays owed
+  p=await make();p.configure({memberDayLimit:300,dayLimit:0});rows=[{week:now,missionId:'big',key:'twitch:2',name:'OrbitOtter',reward:150,title:'Fleet Gifter',scope:'week',payable:true,status:'owed'},{week:now,missionId:'ok',key:'twitch:3',name:'AuroraFox',reward:150,title:'Fleet Gifter',scope:'week',payable:true,status:'owed'}];
+  now+=11*60000;let r=await p.tick({connected:true});assert.equal(r.paid,1,'AuroraFox is paid; OrbitOtter already had 200 today');assert.deepEqual(p.view().held.map(h=>[h.name,h.why]),[['OrbitOtter','member']]);assert.equal(p.view().paidToday,400);
+  p.configure({memberDayLimit:0,dayLimit:450});now+=11*60000;await p.tick({connected:true});assert.deepEqual(p.view().held.map(h=>h.why),['day'],'the limit for everyone together');
+  now+=24*3600000;p.configure({dayLimit:15000});assert.equal((await p.tick({connected:true})).paid,1,'a new day, and it was still owed');
+  // a check can switch auto-pay off; it stays off, with the reason, until you switch it back on
+  assert.equal(p.pause('The points check found 1 reward paid too often.'),true);await p.saving;const q=await make();assert.equal(q.view().enabled,false);assert.match(q.view().pausedBy,/paid too often/);assert.equal(await q.tick({connected:true}),null);assert.equal(q.pause('again'),false);
+  q.configure({enabled:true});assert.equal(q.view().pausedBy,'');
+});

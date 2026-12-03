@@ -61,13 +61,13 @@ test('watch time is held to the length of the stream; big unexplained movements 
 });
 
 test('the check runs by itself once the stream has ended, once, from the ledger files',async()=>{
-  const folder=await mkdtemp(join(tmpdir(),'voyager-audit-ledger-')),dataDir=await mkdtemp(join(tmpdir(),'voyager-audit-'));let now=T0+60*MIN;const got=[];
+  const folder=await mkdtemp(join(tmpdir(),'voyager-audit-ledger-')),dataDir=await mkdtemp(join(tmpdir(),'voyager-audit-'));let now=T0+60*MIN;const got=[],faults=[];
   const line=m=>JSON.stringify({kind:'movement',key:m.key,name:m.name,delta:m.delta,actionLabel:m.label,happenedAt:m.at,at:m.at+3000})+'\n';
   const m=clean();for(let i=0;i<6;i++)m.push(mv('twitch:2','OrbitOtter',50,V('Bounty Hunt MVP (Game MVP)'),T0+(30+i*10)*MIN));
   await writeFile(join(folder,'ledger-2026-12-05.jsonl'),'﻿'+m.map(line).join('')+'{"kind":"label"}\nnot json "movement"\n'+JSON.stringify({kind:'movement',key:'twitch:1',delta:null})+'\n');
   assert.equal((await readMovements(folder,T0-MIN)).length,m.length);
-  const a=await new PointsAudit({dataDir,folder,now:()=>now,games:()=>[{game:'bounty',at:T0+29*MIN,mvpPoints:50},{game:'bounty',at:T0+10*MIN,mvpPoints:50,practice:true},{game:'bounty',at:T0-600*MIN,mvpPoints:50}],onReport:r=>got.push(r)}).load();
-  now=T0+190*MIN;assert.equal(await a.tick(),null,'still live 10 minutes after the last watch-time point: wait');
+  const a=await new PointsAudit({dataDir,folder,now:()=>now,games:()=>[{game:'bounty',at:T0+29*MIN,mvpPoints:50},{game:'bounty',at:T0+10*MIN,mvpPoints:50,practice:true},{game:'bounty',at:T0-600*MIN,mvpPoints:50}],onReport:r=>got.push(r),onFault:(r,f,over)=>faults.push(over)}).load();
+  now=T0+190*MIN;const during=await a.tick();assert.equal(during.final,false,'still live: checked quietly');assert.equal(got.length,0);assert.equal(faults.length,1,'but a reward paid too often is raised at once');assert.equal(faults[0],250);await a.tick();assert.equal(faults.length,1,'and not again while it has not grown');
   const live=await a.run();assert.equal(live.final,false);assert.equal(live.verdict,'fault');assert.equal(got.length,0,'a look during the stream is not the end-of-stream report');
   now=T0+215*MIN;const r=await a.tick();assert.equal(r.final,true);assert.equal(r.excess,250);assert.equal(r.gamesPlayed,1,'practice runs and earlier streams are not counted');assert.equal(got.length,1);
   assert.equal(await a.tick(),null,'checked once');assert.equal(a.view().history.length,1);assert.equal(a.view().latest.verdict,'fault');
