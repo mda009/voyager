@@ -1,15 +1,17 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voyager • OBS Battleship</title><link rel="icon" href="brand-assets/voyager.png">
-<link rel="stylesheet" href="voyager-game-hud.css?v=2.42.0">
+<link rel="stylesheet" href="voyager-game-hud.css?v=2.43.0">
 <style>
-/* Voyager Battleship stage (2.42.0): an OBS browser source, 1920 × 1080 (any 16:9 size works). Invisible until a battle is
+/* Voyager Battleship stage (2.43.0): an OBS browser source, 1920 × 1080 (any 16:9 size works). Invisible until a battle is
    started from Voyager Control › Battleship. Reads /api/battleship/overlay from the local host and draws the grid (misses,
    hits, sunk ships, sonar contacts, air strikes) under the same HUD as the Dreadnought: lobby splash, nameplate and bar,
    clock, crew panel with the MVP, feed, legend, banners and the result card.
-   ?preview=1 plays a simulated battle for placing the source; ?backdrop=0 leaves the background transparent. */
+   ?preview=1 plays a simulated battle for placing the source; ?backdrop=0 leaves the background transparent.
+   2.43.0: the sea, ships and effects are 3D (battleship-3d.js). ?quality=high|medium|low pins the picture resolution
+   (it otherwise lowers itself if frames run late); ?flat=1 uses the earlier flat drawing. */
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
 #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;opacity:0;transition:opacity .8s;overflow:hidden}
 #stage.on{opacity:1}
-#cv{position:absolute;inset:0;width:1920px;height:1080px}
+#cv,#gl{position:absolute;inset:0;width:1920px;height:1080px}
 /* the enemy fleet roster, right of the board */
 #roster{position:absolute;right:40px;top:196px;width:330px;padding:16px 18px;background:var(--panel);border:1px solid var(--line);clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%)}
 #roster h4{margin:0 0 6px;font:700 14px/1 var(--font);letter-spacing:4px;color:var(--muted)}
@@ -20,6 +22,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 #roster .s small{display:block;font:700 11px/1.2 var(--font);letter-spacing:2px;color:var(--muted);margin-top:3px}
 </style></head>
 <body><div id="stage">
+ <canvas id="gl" width="1920" height="1080"></canvas>
  <canvas id="cv" width="1920" height="1080"></canvas>
  <div class="gh" id="hud">
   <div class="gh-plate" id="plate" hidden><div class="eyebrow">⚠ ENEMY FLEET · HIDDEN ON THE GRID</div><div class="name">Battleship</div><div class="gh-bar hot" id="bar"><i></i><span id="bartext"></span></div><div class="gh-tags" id="tags"></div></div>
@@ -34,12 +37,16 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
   <div class="gh-preview" id="preview-tag" hidden>PREVIEW · SIMULATED CHAT</div>
  </div>
 </div>
-<script>
+<script type="module">
+import {createSea} from './battleship-3d.js?v=2.43.0';
 (()=>{'use strict';
-const BUILD='2.42.0'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
+const BUILD='2.43.0'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
 const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d'),q=new URLSearchParams(location.search),preview=q.has('preview'),stageIn=q.get('stage')==='1',backdrop=q.get('backdrop')!=='0',W=1920,H=1080,LETTERS='ABCDEFGHIJ';
 const BOARD={x:602,y:244,s:716}; // the grid square
-let aside=false,S=null,offset=0,phase='',gameId='',seen=0,resultAt=0,leadKey='',shipKey='',prevCells='';
+let aside=false,S=null,offset=0,phase='',gameId='',seen=0,resultAt=0,leadKey='',shipKey='',prevCells='',lastMark=-1,lastFrame=0;
+// The 3D sea. If this PC cannot make a WebGL picture the flat drawing below is used instead.
+let sea=null;if(q.get('flat')!=='1'){try{sea=createSea($('gl'),{solo:!backdrop,quality:q.get('quality')||''});}catch(e){console.warn('Battleship 3D is not available; using the flat board.',e);sea=null;}}
+if(!sea)$('gl').hidden=true;const P={x:0,y:0};
 const fx=[],floats=[],planes=[];let sonarAt=0;
 const stars=Array.from({length:160},(_,i)=>({x:(i*397)%W,y:(i*653)%H,r:.7+(i%5)*.4,p:i*.7}));
 const setText=(id,v)=>{const e=$(id);if(e.textContent!==v)e.textContent=v;};
@@ -51,20 +58,21 @@ function feed(text,cls){const d=document.createElement('div');d.className=cls||'
 const cellSize=n=>BOARD.s/n,centre=(i,n)=>({x:BOARD.x+(i%n+.5)*cellSize(n),y:BOARD.y+(Math.floor(i/n)+.5)*cellSize(n)});
 const indexOf=(lab,n)=>{const c=LETTERS.indexOf(String(lab)[0]),r=Number(String(lab).slice(1))-1;return c<0||!(r>=0)?-1:r*n+c;};
 function events(b,now){
-  for(const e of b.events||[]){if(e.seq<=seen)continue;seen=e.seq;const n=b.size||8,i=indexOf(String(e.cell).split(' ')[0],n),at=i>=0?centre(i,n):null;
+  for(const e of b.events||[]){if(e.seq<=seen)continue;seen=e.seq;const n=b.size||8,i=indexOf(String(e.cell).split(' ')[0],n),at=i>=0?{i,...centre(i,n)}:null;
     if(e.kind==='join')feed(e.name+' joined the gun crew','join');
-    else if(e.kind==='miss'){if(at)floats.push({text:e.name+' · '+e.cell+' · MISS',x:at.x,y:at.y,at:now,c:'#cfe6ff'});}
-    else if(e.kind==='hit'){if(at)floats.push({text:e.name+' · '+e.cell+' · HIT!',x:at.x,y:at.y,at:now,c:'#ffb060'});feed('💥 '+e.name+' hit at '+e.cell,'bits');}
-    else if(e.kind==='sunk'){if(at)floats.push({text:e.name+' SANK THE '+String(e.extra).toUpperCase(),x:at.x,y:at.y,at:now,c:'#ff4d5e'});feed('☠ '+e.name+' sank the '+e.extra+' at '+e.cell,'alert');banner(String(e.extra).toUpperCase()+' SUNK · '+e.name.toUpperCase());flash();}
-    else if(e.kind==='sonar'){sonarAt=now;feed('⚡ '+e.name+' cheered '+fmt(e.extra)+' · sonar contact'+(String(e.cell).includes(' ')?'s':'')+' at '+(e.cell||'nothing'),'bits');banner('SONAR PING · '+e.name.toUpperCase());}
+    else if(e.kind==='miss'){if(at)floats.push({text:e.name+' · '+e.cell+' · MISS',i:at.i,x:at.x,y:at.y,at:now,c:'#cfe6ff'});}
+    else if(e.kind==='hit'){if(at)floats.push({text:e.name+' · '+e.cell+' · HIT!',i:at.i,x:at.x,y:at.y,at:now,c:'#ffb060'});feed('💥 '+e.name+' hit at '+e.cell,'bits');}
+    else if(e.kind==='sunk'){if(at)floats.push({text:e.name+' SANK THE '+String(e.extra).toUpperCase(),i:at.i,x:at.x,y:at.y,at:now,c:'#ff4d5e'});feed('☠ '+e.name+' sank the '+e.extra+' at '+e.cell,'alert');banner(String(e.extra).toUpperCase()+' SUNK · '+e.name.toUpperCase());flash();}
+    else if(e.kind==='sonar'){sonarAt=now;if(sea)sea.sonar();feed('⚡ '+e.name+' cheered '+fmt(e.extra)+' · sonar contact'+(String(e.cell).includes(' ')?'s':'')+' at '+(e.cell||'nothing'),'bits');banner('SONAR PING · '+e.name.toUpperCase());}
     else if(e.kind==='strike'){for(const lab of String(e.cell).split(' ')){const k=indexOf(lab,n);if(k>=0)planes.push({to:centre(k,n),at:now+planes.length*120});}feed('★ '+e.name+' gifted '+e.extra+' sub'+(e.extra==='1'?'':'s')+' · air strike on '+e.cell,'gift');banner('AIR STRIKE · '+e.name.toUpperCase());}}
 }
 // New marks on the grid get a splash or an explosion.
-function diff(b,now){const c=b.cells||'';if(c.length===prevCells.length)for(let i=0;i<c.length;i++){if(c[i]===prevCells[i])continue;const p=centre(i,b.size);
+function diff(b,now){const c=b.cells||'';if(sea){if(c.length===prevCells.length){let k=0;for(let i=0;i<c.length;i++){if(c[i]===prevCells[i])continue;const hit=c[i]==='x'||(c[i]==='s'&&prevCells[i]!=='x');if(c[i]==='o'||hit){sea.shot(i,hit,k*.12,k>0);lastMark=i;k++;}}}prevCells=c;return;}
+  if(c.length===prevCells.length)for(let i=0;i<c.length;i++){if(c[i]===prevCells[i])continue;const p=centre(i,b.size);
     if(c[i]==='o')fx.push({k:'splash',...p,at:now});else if(c[i]==='x'||(c[i]==='s'&&prevCells[i]!=='x'))fx.push({k:'boom',...p,at:now,parts:Array.from({length:16},()=>({a:Math.random()*6.28,v:60+Math.random()*130}))});}
   prevCells=c;}
 function hud(b,now){
-  if(b.id!==gameId){gameId=b.id;phase='';$('feed').textContent='';fx.length=0;floats.length=0;planes.length=0;prevCells='';const qs=(b.events||[]).map(e=>e.seq);seen=!qs.length?seen:b.phase==='lobby'?Math.min(...qs)-1:Math.max(...qs);if(b.phase!=='lobby')prevCells=b.cells||'';}
+  if(b.id!==gameId){gameId=b.id;phase='';lastMark=-1;if(sea)sea.reset();$('feed').textContent='';fx.length=0;floats.length=0;planes.length=0;prevCells='';const qs=(b.events||[]).map(e=>e.seq);seen=!qs.length?seen:b.phase==='lobby'?Math.min(...qs)-1:Math.max(...qs);if(b.phase!=='lobby')prevCells=b.cells||'';}
   if(b.phase!==phase){const was=phase;phase=b.phase;
     $('lobby').hidden=phase!=='lobby';for(const id of ['plate','clock','fleet','legend','roster'])$(id).hidden=phase==='lobby';$('result').hidden=true;
     if(phase==='battle'&&was)banner('OPEN FIRE');
@@ -92,6 +100,15 @@ function hud(b,now){
 function hull(cells,n,col,fill){const cs=cellSize(n),a=centre(cells[0],n),z=centre(cells[cells.length-1],n),pad=cs*.2,x=Math.min(a.x,z.x)-cs/2+pad,y=Math.min(a.y,z.y)-cs/2+pad,w=Math.abs(z.x-a.x)+cs-pad*2,h=Math.abs(z.y-a.y)+cs-pad*2,r=Math.min(w,h)/2;
   g.beginPath();g.moveTo(x+r,y);g.lineTo(x+w-r,y);g.arc(x+w-r,y+r,r,-1.57,0);g.lineTo(x+w,y+h-r);g.arc(x+w-r,y+h-r,r,0,1.57);g.lineTo(x+r,y+h);g.arc(x+r,y+h-r,r,1.57,3.14);g.lineTo(x,y+r);g.arc(x+r,y+r,r,3.14,4.71);g.closePath();
   if(fill){g.fillStyle=fill;g.fill();}g.strokeStyle=col;g.lineWidth=3;g.stroke();}
+// 3D: the sea draws the board; this canvas only carries the lettering on top of it.
+function draw3d(b,now,frameMs){
+  g.clearRect(0,0,W,H);const lobby=b.phase==='lobby'||!b.size,n=b.size||8,cells=lobby?'':(b.cells||'');
+  planes.length=0;fx.length=0;sea.board(lobby?0:n,cells,lobby?[]:b.ships,lastMark);sea.frame(Math.min(.05,frameMs/1000),!lobby,frameMs);
+  if(lobby||(b.phase==='result'&&!$('result').hidden))return;
+  g.font='700 30px Rajdhani,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=5;g.strokeStyle='rgba(4,8,14,.8)';g.fillStyle='#bfe4ff';
+  for(let k=0;k<n;k++){sea.edge(k,'top',P);g.strokeText(LETTERS[k],P.x,P.y);g.fillText(LETTERS[k],P.x,P.y);sea.edge(k,'left',P);g.strokeText(String(k+1),P.x,P.y);g.fillText(String(k+1),P.x,P.y);}
+  g.textBaseline='alphabetic';for(let i=floats.length-1;i>=0;i--){const f=floats[i],k=(now-f.at)/2200;if(k>=1){floats.splice(i,1);continue;}sea.project(f.i,0,P);g.globalAlpha=k<.8?1:(1-k)/.2;g.font='700 26px Rajdhani,sans-serif';g.lineWidth=6;const y=P.y-46-k*30;g.strokeText(f.text,P.x,y);g.fillStyle=f.c;g.fillText(f.text,P.x,y);}g.globalAlpha=1;
+}
 function draw(b,now){
   g.clearRect(0,0,W,H);
   if(backdrop){const bg=g.createRadialGradient(620,260,0,960,540,1300);bg.addColorStop(0,'#10243c');bg.addColorStop(1,'#04070d');g.fillStyle=bg;g.fillRect(0,0,W,H);
@@ -142,7 +159,9 @@ function sim(now){
 function frame(){const now=Date.now()+offset;
   if(preview&&(!S||String(S.id).startsWith('preview')))S=sim(now);
   $('stage').classList.toggle('on',!!S&&!aside);$('preview-tag').hidden=!(preview&&S&&String(S.id).startsWith('preview'));
-  if(S){hud(S,now);draw(S,now);}
+  // Nothing is drawn (and the graphics card does no work) while no battle is on screen.
+  const real=performance.now(),frameMs=lastFrame?real-lastFrame:16.7;lastFrame=real;
+  if(S&&!aside){hud(S,now);if(sea)draw3d(S,now,frameMs);else draw(S,now);}else if(S)hud(S,now);
   requestAnimationFrame(frame);}
 async function poll(){try{const d=await(await fetch('/api/battleship/overlay',{cache:'no-store'})).json();if(d.version&&d.version!==BUILD&&q.get('v')!==d.version){const u=new URL(location.href);u.searchParams.set('v',d.version);location.replace(u.href);return;}
     offset=d.serverAt-Date.now();aside=!!d.stage&&!stageIn;if(d.battle)S=d.battle;else if(S&&!String(S.id).startsWith('preview')){S=null;phase='';gameId='';}}catch{}setTimeout(poll,400);}
