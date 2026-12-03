@@ -301,6 +301,7 @@ const gameCalls=await new GameCalls({dataDir,busy:gameBusy,onAir:()=>Date.now()-
 const requests=await new Requests({dataDir,calls:gameCalls,siteUrl:()=>publicSite?.view?.().siteUrl||'',round:()=>engage?.state?.stream?.id||0,onAir:()=>Date.now()-lastChatAt<10*60000,
   known:name=>{const k=String(name||'').toLowerCase();try{return cards.crewRows(5000).find(r=>String(r.name||'').toLowerCase()===k)?.name||null;}catch{return null;}},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''}),log:m=>console.log('[requests] '+m)}).load();
+gameCalls.onReady=card=>{requests.announce(card);console.log('[calls] ready: '+card.games.map(g=>g.label).join(', '));};
 // 2.41.0: YouTube's subscriber number for a "YouTube subscribers" goal; reaching the goal queues its tickets and says so in chat.
 const youtubeSubs=community?await new YoutubeSubs({dataDir,onReading:r=>{try{community.youtubeSubs(r);}catch{}},log:m=>console.log('[youtube] '+m)}).load():null;
 if(community){
@@ -407,7 +408,8 @@ const server=http.createServer(async(req,res)=>{
       if(url.pathname==='/api/requests/log'&&req.method==='GET'){response(res,200,{csv:requests.csv(),...requests.history({q:url.searchParams.get('q')||'',limit:2000})});return;}
       if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json')){response(res,405,{message:'Method not allowed.'});return;}
       try{const input=await body(req,65536);
-        if(url.pathname==='/api/requests/calls'){response(res,200,{ok:true,calls:input?.reset===true?gameCalls.reset():gameCalls.configure(input||{})});return;}
+        if(url.pathname==='/api/requests/calls'){if(input?.testAnnounce===true){const v=gameCalls.view(),g=v.games.filter(x=>x.enabled&&x.gameOn).slice(0,1);requests.announce({games:g.map(x=>({label:x.label,command:v.settings.chat?x.words[0]:''})),website:v.settings.website,seconds:v.settings.announceSeconds,test:true});response(res,200,{ok:true,calls:v});return;}
+          response(res,200,{ok:true,calls:input?.reset===true?gameCalls.reset(typeof input.game==='string'?input.game:''):gameCalls.configure(input||{})});return;}
         if(url.pathname==='/api/requests/settings'){response(res,200,{ok:true,...requests.configure(input||{})});return;}
         if(url.pathname==='/api/requests/mark'){response(res,200,{ok:true,...requests.mark(String(input?.id||''),String(input?.status||''))});return;}
         if(url.pathname==='/api/requests/test'){response(res,200,{ok:true,...requests.test(String(input?.key||''))});return;}
@@ -686,6 +688,7 @@ let ticks=0,lastStatsAsk=0,lastPointsAsk=0;const timer=setInterval(()=>{
   // 2.21.7: a live-subscriber goal needs Twitch's count: ask Stream Stats within seconds of connecting and every 5 minutes after (any dashboard's own request is heard too).
   if(ticks%50===0&&bot.status.connected&&Date.now()-lastStatsAsk>300000&&(community?.state.goals||[]).some(g=>g.metric==='activeSubs')){lastStatsAsk=Date.now();void runAction('Voyager - Stream Stats',{requestId:randomUUID(),includeSupport:'0'});}
   if(ticks%50===10&&youtubeSubs)void youtubeSubs.tick({wanted:(community?.state.goals||[]).some(g=>g.metric==='youtubeSubs')}).catch(()=>{});
+  if(ticks%10===5){try{gameCalls.tick();}catch{}}
   if(ticks%10===0){try{engage.tick();engage.observePilots();}catch{}community?.roll(Date.now());void publicSite?.tick();void pilots.tick();void rewards.tick();void announcements.tick();void matchChat.tick();}
   // Medals: read the action's export every minute, work out medals every 30 s, post grouped chat lines.
   if(ticks%600===50)void medalSync();

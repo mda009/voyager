@@ -554,24 +554,31 @@ $('ntf-test').onclick=async()=>{try{const r=await fetch('api/push/test',{method:
 $('ntf-prompt-on').onclick=()=>{go('notify');push.enable();};$('ntf-prompt-x').onclick=()=>{store.set('voyager-ntf-later','1');$('ntf-prompt').hidden=true;};
 push.init();
 
-// ---------- viewer game calls (2.42.0): a button per game; one call for everyone every cooldown ----------
-let callBusy=false,callSentAt=0;
+// ---------- viewer game calls (2.42.0; 2.45.0: a timer on every game) ----------
+let callBusy=false,callSentAt=0;const callBtns=[];
+const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60);return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(t%60).padStart(2,'0');};
 function renderCalls(){
- const sec=$('calls');if(!sec)return;const c=feed?.calls;sec.hidden=EMBED||!c||!c.options?.length;if(sec.hidden)return;
- const me=store.get('voyager-me'),meName=me&&crew?crew.find(m=>m.key===me)?.name:me,now=Date.now(),left=Math.max(0,(c.readyAt||0)-now),min=Math.ceil(left/60000),sent=now-callSentAt<45000;
- const ready=c.open&&!left&&!c.busy;
- $('call-state').textContent=!c.open?'Closed':c.busy?'Game running':left?'Ready in '+min+' min':'Ready';
- $('call-lede').textContent=!c.open?'Games can be called while the stream is live. Come back when it is on air.':c.busy?c.busy+' is running right now. A new game can be called when it has finished.':left?'A game was called recently. The next one can be called in '+min+' minute'+(min===1?'':'s')+'.':!me?'Find your card first, then start a game for the whole stream. One game can be called every '+c.cooldownMinutes+' minutes.':sent?'Called. If nobody beat you to it, the game starts on stream within a few seconds.':'Start a game for the whole stream'+(meName?', '+meName:'')+'. One game can be called every '+c.cooldownMinutes+' minutes, by anyone, so choose well.';
- const box=$('call-opts');box.textContent='';
- for(const o of c.options){const b=el('button','','▶ '+o.label);b.type='button';if(o.command)b.append(el('small','',' or '+o.command+' in chat'));b.disabled=!ready||callBusy||sent;
+ const sec=$('calls');if(!sec)return;const c=feed?.calls;sec.hidden=EMBED||!c||!c.options?.length;callBtns.length=0;if(sec.hidden)return;
+ const me=store.get('voyager-me'),meName=me&&crew?crew.find(m=>m.key===me)?.name:me;
+ const box=$('call-opts');box.textContent='';box.classList.add('call-grid');
+ for(const o of c.options){const b=el('button','call-btn'),name=el('b','','▶ '+o.label),timer=el('span','call-timer',''),cmd=el('small','',o.command?'or type '+o.command+' in chat':'');b.type='button';b.append(name,timer,cmd);
   b.onclick=async()=>{if(!me){toast('Find your card first');go('crew');setTimeout(()=>$('crew-search')?.focus(),250);return;}
-   callBusy=true;renderCalls();try{const r=await fetch('api/request',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:meName||me,key:o.key,device:deviceId()})});const d=await r.json().catch(()=>({}));
+   callBusy=true;tickCalls();try{const r=await fetch('api/request',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:meName||me,key:o.key,device:deviceId()})});const d=await r.json().catch(()=>({}));
     if(r.ok){callSentAt=Date.now();toast(o.label+' called — watch the stream');}else toast(d.message||'The call could not be sent');
-   }catch{toast('The call could not be sent');}callBusy=false;renderCalls();};
-  box.append(b);}
+   }catch{toast('The call could not be sent');}callBusy=false;tickCalls();};
+  box.append(b);callBtns.push({o,b,timer});}
  const last=$('call-last');last.hidden=!c.last;if(c.last)last.textContent='Last called: '+c.last.label+(c.last.name?' by '+c.last.name:'')+' · '+new Date(c.last.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ tickCalls();
 }
-setInterval(()=>{try{if(feed?.calls?.readyAt)renderCalls();}catch{}},20000);
+// Once a second: each game's countdown, and whether its button can be pressed.
+function tickCalls(){
+ const c=feed?.calls;if(!c||!callBtns.length)return;const now=Date.now(),me=store.get('voyager-me'),sent=now-callSentAt<45000;let readyN=0,soon=0;
+ for(const x of callBtns){const at=Math.max(x.o.readyAt||0,c.readyAt||0),left=Math.max(0,at-now),ready=c.open&&!left&&!c.busy;if(!left)readyN++;else if(!soon||left<soon)soon=left;
+  x.b.disabled=!ready||callBusy||sent;x.b.classList.toggle('ready',ready);x.timer.textContent=left?mmss(left):c.busy?'after this game':c.open?'READY':'ready when live';}
+ $('call-state').textContent=!c.open?'Closed':c.busy?'Game running':readyN?readyN+' ready':'Next in '+mmss(soon);
+ $('call-lede').textContent=!c.open?'Games can be called while the stream is live. Come back when it is on air.':c.busy?c.busy+' is running right now. A new game can be called when it has finished.':sent?'Called. If nobody beat you to it, the game starts on stream within a few seconds.':!me?'Find your card first, then start a game for the whole stream.':(c.perGame?'Start a game for the whole stream. Each game has its own '+c.cooldownMinutes+'-minute timer, and anyone can call it when it reaches zero.':'Start a game for the whole stream. One game can be called every '+c.cooldownMinutes+' minutes, by anyone, so choose well.');
+}
+setInterval(()=>{try{tickCalls();}catch{}},1000);
 // ---------- viewer requests (2.24.0); 2.30.0: each option once per person per stream ----------
 function deviceId(){let d=store.get('voyager-device');if(!/^[a-f0-9]{32}$/.test(d||'')){d=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');store.set('voyager-device',d);}return d;}
 let reqBusy=false;

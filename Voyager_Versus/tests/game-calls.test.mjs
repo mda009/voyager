@@ -15,7 +15,7 @@ async function make(over={}){
   return {c,started,said,on,set:v=>{now=v;},add:ms=>{now+=ms;},end:()=>{running='';},live:v=>{live=v;},now:()=>now};
 }
 test('a viewer calls a game from chat; one call for everyone every 45 minutes; never while a game runs',async()=>{
-  const t=await make(),{c}=t;
+  const t=await make(),{c}=t;c.configure({perGame:false,announce:false}); // the shared timer of 2.42.0
   assert.equal(c.chat({text:'hello',name:'NebulaKnight'}),null);assert.equal(c.chat({text:'!fire A1',name:'NebulaKnight'}),null);
   assert.equal(c.chat({text:'!battleship',name:'NebulaKnight'}).ok,true);assert.deepEqual(t.started,[['battleship','NebulaKnight']]);await tick();assert.match(t.said[0],/NebulaKnight called Battleship.*!fire.*45 minutes/);
   let r=c.chat({text:'!bounty',name:'OrbitOtter'});assert.equal(r.reason,'busy');await tick();assert.match(t.said[1],/@OrbitOtter battleship is running/i);
@@ -36,7 +36,7 @@ test('switches: off, a game off, the game itself off, chat off, not live, a star
   await c.persist();const again=await new GameCalls({dataDir:c.dataDir}).load();assert.equal(again.settings.enabled,false);assert.equal(again.settings.games.bounty,false);
 });
 test('a website call travels Worker → request poll → game start, for known crew names only, once',async()=>{
-  const t=await make(),{c}=t;c.configure({cooldownMinutes:45});
+  const t=await make(),{c}=t;c.configure({cooldownMinutes:45,perGame:false,announce:false});
   const store=new Map(),env={FEED_URL:'https://x.test/feed.json',PUSH:{get:async(k,type)=>store.has(k)?(type==='json'?JSON.parse(store.get(k)):store.get(k)):null,put:async(k,v)=>{store.set(k,v);}}};
   const feed=()=>({schema:1,generatedAt:t.now(),requests:{open:true,round:4,options:[{key:'quiz',label:'Bridge Quiz'}]},calls:c.share()});
   const fetcher=async()=>({ok:true,json:async()=>feed()});
@@ -55,4 +55,34 @@ test('a website call travels Worker → request poll → game start, for known c
   t.end();t.add(3*60000);const r=await post({name:'AuroraFox',key:webKey('prospect'),device:dev('a')});assert.equal(r.status,409);assert.match((await r.json()).message,/next game can be called in 42 min/);
   // A call that sat in the list while the app was closed is not acted on later.
   assert.equal(c.web({id:'late',key:'callbounty',name:'AuroraFox',at:t.now()-10*60000}).reason,'old');
+});
+
+test('2.45.0 each game has its own timer; a game is announced on screen once when it becomes ready, with its command',async()=>{
+  const t=await make(),{c}=t,cards=[];c.onReady=x=>cards.push(x);assert.equal(c.settings.perGame,true);assert.equal(c.settings.announceSeconds,10);
+  // Going live with everything ready: one card naming all four.
+  let card=c.tick();assert.deepEqual(card.games.map(g=>g.label+' '+g.command),['Battleship !battleship','Bounty Hunt !bountyhunt','Prospect Run !prospect','Dreadnought !boss']);assert.equal(card.seconds,10);assert.equal(c.tick(),null,'said once');
+  assert.equal(c.chat({text:'!battleship',name:'NebulaKnight'}).ok,true);await tick();assert.match(t.said[0],/Battleship can be called again in 45 minutes/);
+  assert.equal(c.tick(),null,'nothing while a game is running');t.end();t.add(60000);
+  // Another game straight away: its own timer has not started. Battleship itself is refused.
+  let r=c.chat({text:'!battleship',name:'OrbitOtter'});assert.equal(r.reason,'cooldown');await tick();assert.match(t.said[1],/@OrbitOtter Battleship can be called again in 44 minutes\./);
+  assert.equal(c.chat({text:'!bountyhunt',name:'OrbitOtter'}).ok,true);t.end();
+  const sh=c.share();assert.equal(sh.perGame,true);assert.equal(sh.readyAt,0);assert.deepEqual(sh.options.map(o=>o.readyAt>0),[true,true,false,false]);assert.equal(sh.options[0].readyAt,1.8e12+45*60000);
+  t.add(43*60000);assert.equal(c.tick(),null);t.add(60000+1);card=c.tick();assert.deepEqual(card.games.map(g=>g.key),['battleship'],'Battleship is back first');
+  t.add(60000);assert.deepEqual(c.tick().games.map(g=>g.key),['bounty']);assert.equal(c.cards,undefined);assert.equal(cards.length,3);
+  // Off air the flags clear, so the next stream announces again; switching announcements off is respected.
+  t.live(false);assert.equal(c.tick(),null);t.live(true);assert.equal(c.tick().games.length,4);c.configure({announce:false});t.live(false);c.tick();t.live(true);assert.equal(c.tick(),null);
+  assert.equal(c.reset('battleship').games[0].left,0);
+  await c.persist();const again=await new GameCalls({dataDir:c.dataDir,now:t.now}).load();assert.ok(again.times.bounty>0);assert.equal(again.settings.perGame,true);
+  assert.throws(()=>c.configure({announceSeconds:2}),/4 to 60/);
+});
+test('2.45.0 the ready card rides the viewer request overlay for its own time, even with requests switched off, and the Worker checks each game\'s timer',async()=>{
+  let now=1.8e12;const rq=await new Requests({dataDir:await mkdtemp(join(tmpdir(),'voyager-rq-')),now:()=>now}).load();rq.configure({enabled:false});
+  assert.equal(rq.overlay().alert,null);rq.announce({games:[{label:'Battleship',command:'!battleship'}],website:true,seconds:10});
+  let o=rq.overlay();assert.equal(o.enabled,true);assert.equal(o.alert.kind,'ready');assert.deepEqual(o.alert.games,[{label:'Battleship',command:'!battleship'}]);assert.equal(o.alert.until-o.alert.at,10000);
+  now+=9000;assert.equal(rq.overlay().alert.kind,'ready');now+=1001;o=rq.overlay();assert.equal(o.alert,null);assert.equal(o.enabled,false);
+  const store=new Map(),env={FEED_URL:'https://x.test/feed.json',PUSH:{get:async(k,type)=>store.has(k)?(type==='json'?JSON.parse(store.get(k)):store.get(k)):null,put:async(k,v)=>{store.set(k,v);}}};
+  const feed={schema:1,generatedAt:now,requests:{open:false,round:1,options:[]},calls:{open:true,perGame:true,readyAt:0,options:[{key:'callbattleship',label:'Battleship',readyAt:now+30*60000},{key:'callbounty',label:'Bounty Hunt',readyAt:0}]}};
+  const post=body=>requestApi(new Request('https://x.test/api/request',{method:'POST',body:JSON.stringify(body)}),env,new URL('https://x.test/api/request'),async()=>({ok:true,json:async()=>feed}),now);
+  const r=await post({name:'AuroraFox',key:'callbattleship',device:'a'.repeat(32)});assert.equal(r.status,409);assert.match((await r.json()).message,/Battleship can be called again in 30 min/);
+  assert.equal((await post({name:'AuroraFox',key:'callbounty',device:'a'.repeat(32)})).status,200);
 });

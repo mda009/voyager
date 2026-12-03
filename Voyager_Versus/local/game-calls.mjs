@@ -14,7 +14,9 @@ export const CALL_GAMES=[
   {key:'bounty',label:'Bounty Hunt',words:['!bountyhunt','!bounty'],join:'type !track to hunt'},
   {key:'prospect',label:'Prospect Run',words:['!prospect'],join:'type !mine to join the crew'},
   {key:'dreadnought',label:'Dreadnought',words:['!boss'],join:'type !join to board'}];
-export const CALL_DEFAULTS={enabled:true,cooldownMinutes:45,onlyLive:true,chat:true,website:true,games:{battleship:true,bounty:true,prospect:true,dreadnought:true}};
+// 2.45.0: perGame = every game has its own timer (off = one timer shared by all games, as in 2.42.0);
+// announce = an on-screen card (the viewer request overlay) when a game becomes ready to call.
+export const CALL_DEFAULTS={enabled:true,cooldownMinutes:45,onlyLive:true,chat:true,website:true,perGame:true,announce:true,announceSeconds:10,games:{battleship:true,bounty:true,prospect:true,dreadnought:true}};
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const mins=ms=>{const m=Math.ceil(ms/60000);return m+' minute'+(m===1?'':'s');};
 export const webKey=key=>'call'+key;
@@ -23,7 +25,8 @@ export function normalizeCallSettings(raw={},base=CALL_DEFAULTS){
   const r=raw&&typeof raw==='object'?raw:{},cd=Number(r.cooldownMinutes??base.cooldownMinutes);
   if(!Number.isFinite(cd)||cd<1||cd>720)throw new Error('The time between viewer-called games is 1 to 720 minutes.');
   const on=(k)=>r[k]===undefined?base[k]:!!r[k],games={};for(const g of CALL_GAMES)games[g.key]=r.games?.[g.key]===undefined?base.games[g.key]!==false:!!r.games[g.key];
-  return {enabled:on('enabled'),cooldownMinutes:Math.round(cd),onlyLive:on('onlyLive'),chat:on('chat'),website:on('website'),games};
+  const sec=Number(r.announceSeconds??base.announceSeconds);if(!Number.isFinite(sec)||sec<4||sec>60)throw new Error('The ready announcement stays on screen for 4 to 60 seconds.');
+  return {enabled:on('enabled'),cooldownMinutes:Math.round(cd),onlyLive:on('onlyLive'),chat:on('chat'),website:on('website'),perGame:on('perGame'),announce:on('announce'),announceSeconds:Math.round(sec),games};
 }
 
 export class GameCalls{
@@ -31,14 +34,18 @@ export class GameCalls{
   constructor({dataDir,starters={},busy=()=>'',onAir=()=>false,known=()=>null,say=()=>{},now=Date.now,log=()=>{}}={}){
     this.dataDir=dataDir;this.file=join(dataDir,'game-calls.json');this.starters=starters;this.busy=busy;this.onAir=onAir;this.known=known;this.say=say;this.now=now;this.log=log;
     this.settings=normalizeCallSettings({});this.last=null;this.history=[];this.seen=new Set();this.toldAt=0;
+    this.times={};this.told={};this.onReady=()=>{}; // times: when each game was last viewer-called; told: games already announced as ready
   }
   async load(){try{const raw=JSON.parse(await readFile(this.file,'utf8'));this.settings=normalizeCallSettings(raw.settings||{});if(raw.last&&Number(raw.last.at)>0)this.last={at:Number(raw.last.at),key:clean(raw.last.key,20),label:clean(raw.last.label,30),name:clean(raw.last.name,60),source:raw.last.source==='website'?'website':'chat'};
-    this.history=(Array.isArray(raw.history)?raw.history:[]).slice(0,100);}catch{}return this;}
-  async persist(){try{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,JSON.stringify({schema:1,settings:this.settings,last:this.last,history:this.history.slice(0,100)},null,1));await rename(tmp,this.file);}catch{}}
+    this.history=(Array.isArray(raw.history)?raw.history:[]).slice(0,100);
+    for(const g of CALL_GAMES){const at=Number(raw.times?.[g.key])||(this.history.find(h=>h.key===g.key)?.at)||0;if(at>0)this.times[g.key]=at;}}catch{}return this;}
+  async persist(){try{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,JSON.stringify({schema:1,settings:this.settings,last:this.last,times:this.times,history:this.history.slice(0,100)},null,1));await rename(tmp,this.file);}catch{}}
   configure(raw={}){this.settings=normalizeCallSettings({...this.settings,...raw,games:{...this.settings.games,...(raw.games||{})}});void this.persist();return this.view();}
-  reset(){this.last=null;void this.persist();return this.view();}
-  readyAt(){return this.last?this.last.at+this.settings.cooldownMinutes*60000:0;}
-  cooldownLeft(now=this.now()){return Math.max(0,this.readyAt()-now);}
+  // Clear the timers: every game (or just one) can be called straight away.
+  reset(key){if(key&&this.settings.perGame)delete this.times[key];else{this.last=null;this.times={};}void this.persist();return this.view();}
+  // When a game can next be called. With its own timer that is 45 minutes after IT was last called; with the shared timer, after ANY game was.
+  readyAt(key){const cd=this.settings.cooldownMinutes*60000;if(this.settings.perGame&&key)return this.times[key]?this.times[key]+cd:0;return this.last?this.last.at+cd:0;}
+  cooldownLeft(now=this.now(),key){return Math.max(0,this.readyAt(key)-now);}
   open(){return this.settings.enabled&&(!this.settings.onlyLive||!!this.onAir());}
   // The games a viewer may call right now (switched on here AND the game itself is switched on).
   games(){return CALL_GAMES.filter(g=>this.settings.games[g.key]&&this.starters[g.key]&&this.starters[g.key].on()!==false);}
@@ -48,11 +55,11 @@ export class GameCalls{
     if(!this.settings.enabled||!g||!this.games().includes(g))return {ok:false,reason:'off',message:''};
     if(!this.open())return {ok:false,reason:'closed',message:'Games can be called while the stream is live.'};
     const running=this.busy();if(running)return {ok:false,reason:'busy',message:running+' is running. Call a game when it has finished.'};
-    const left=this.cooldownLeft(now);if(left>0)return {ok:false,reason:'cooldown',left,message:'The next game can be called in '+mins(left)+' ('+this.last.label+' was called by '+this.last.name+').'};
+    const left=this.cooldownLeft(now,g.key);if(left>0)return {ok:false,reason:'cooldown',left,message:this.settings.perGame?g.label+' can be called again in '+mins(left)+'.':'The next game can be called in '+mins(left)+' ('+this.last.label+' was called by '+this.last.name+').'};
     try{this.starters[g.key].start(who);}catch(e){return {ok:false,reason:'start',message:g.label+' cannot start right now: '+clean(e?.message,160)};}
-    this.last={at:now,key:g.key,label:g.label,name:who,source};this.history.unshift({...this.last});this.history=this.history.slice(0,100);void this.persist();
+    this.last={at:now,key:g.key,label:g.label,name:who,source};this.times[g.key]=now;if(this.settings.perGame)this.told[g.key]=false;else this.told={};this.history.unshift({...this.last});this.history=this.history.slice(0,100);void this.persist();
     this.log('game call: '+who+' → '+g.label+' ('+source+')');
-    const line='🎮 '+who+' called '+g.label+(source==='website'?' from the website':'')+'! Everyone: '+g.join+'. Next viewer call in '+this.settings.cooldownMinutes+' minutes.';
+    const line='🎮 '+who+' called '+g.label+(source==='website'?' from the website':'')+'! Everyone: '+g.join+'. '+(this.settings.perGame?g.label+' can be called again':'Next viewer call')+' in '+this.settings.cooldownMinutes+' minutes.';
     Promise.resolve().then(()=>this.say(line)).catch(()=>{});
     return {ok:true,game:g};
   }
@@ -73,10 +80,18 @@ export class GameCalls{
     const name=this.known(clean(r.name,60));if(!name)return {ok:false,reason:'unknown name'};
     return this.call({key:g.key,name,source:'website'});
   }
+  // Called every second. When a game becomes ready to call (its timer reaches zero, or the stream goes live with it ready)
+  // it is announced once on screen: the game and the command that calls it. Games that become ready together share one card.
+  tick(now=this.now()){
+    if(!this.settings.enabled||!this.settings.announce)return null;if(!this.open()){this.told={};return null;}if(this.busy())return null;
+    const ready=this.games().filter(g=>!this.told[g.key]&&this.cooldownLeft(now,g.key)<=0);if(!ready.length)return null;for(const g of ready)this.told[g.key]=true;
+    const card={games:ready.map(g=>({key:g.key,label:g.label,command:this.settings.chat?g.words[0]:''})),website:this.settings.website,seconds:this.settings.announceSeconds};
+    try{this.onReady(card);}catch{}return card;
+  }
   // What the public website gets: the buttons, and when the next call is possible.
   share(){const games=this.settings.enabled&&this.settings.website?this.games():[],now=this.now();
-    return {open:this.open()&&this.settings.website,cooldownMinutes:this.settings.cooldownMinutes,readyAt:this.cooldownLeft(now)>0?this.readyAt():0,busy:this.busy()||'',
-      last:this.last?{name:this.last.name,label:this.last.label,at:this.last.at}:null,options:games.map(g=>({key:webKey(g.key),label:g.label,command:this.settings.chat?g.words[0]:''}))};}
+    return {open:this.open()&&this.settings.website,cooldownMinutes:this.settings.cooldownMinutes,perGame:this.settings.perGame,readyAt:!this.settings.perGame&&this.cooldownLeft(now)>0?this.readyAt():0,busy:this.busy()||'',
+      last:this.last?{name:this.last.name,label:this.last.label,at:this.last.at}:null,options:games.map(g=>({key:webKey(g.key),label:g.label,command:this.settings.chat?g.words[0]:'',readyAt:this.cooldownLeft(now,g.key)>0?this.readyAt(g.key):0}))};}
   view(){const now=this.now();return {settings:this.settings,open:this.open(),readyAt:this.readyAt(),left:this.cooldownLeft(now),busy:this.busy()||'',last:this.last,history:this.history.slice(0,20),
-    games:CALL_GAMES.map(g=>({key:g.key,label:g.label,words:g.words,enabled:this.settings.games[g.key],gameOn:!!this.starters[g.key]&&this.starters[g.key].on()!==false}))};}
+    games:CALL_GAMES.map(g=>({key:g.key,label:g.label,words:g.words,readyAt:this.readyAt(g.key),left:this.cooldownLeft(now,g.key),enabled:this.settings.games[g.key],gameOn:!!this.starters[g.key]&&this.starters[g.key].on()!==false}))};}
 }

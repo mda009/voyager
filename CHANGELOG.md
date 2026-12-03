@@ -2,6 +2,17 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.45.0 (3 December 2026)
+
+**Each callable game now has its own 45-minute timer, shown on the website, and an on-screen announcement when a game is ready.**
+
+- **A timer on every game.** Battleship, Bounty Hunt, Prospect Run and the Dreadnought each have their own 45-minute timer. Calling one starts only that game's timer; the others stay ready. (Before, one timer covered all four.) A call is still turned away while any game or a Versus battle is running.
+- **Website:** the Call a game card on the Live tab now shows a button for each game with a live countdown, or READY, and the chat command underneath.
+- **On-screen announcement:** when a game's timer reaches zero, a card appears on stream for 10 seconds naming the game and the command that calls it, for example "Battleship is ready · type !battleship in chat, or press Call a game on the Voyager website". When you go live with games ready, one card names them all. It waits for a running game to finish.
+- **Where it shows:** on the **Viewer request alert** source (the same OBS source as request alerts; it works even with viewer requests switched off). If that source is not in your scene yet, add it from Sources, or use the address on the Viewer requests page.
+- **Your controls** (Games & events › Viewer requests): Each game has its own timer (untick for the old single timer), Announce on screen when a game is ready, how long the card stays, Make every game ready now, and Show a test announcement.
+- With separate timers, viewers can call up to four games in 45 minutes instead of one, each awarding tickets as usual. Untick a game, or untick Each game has its own timer, if that is more than you want.
+
 ## 2.44.0 (3 December 2026)
 
 **Bounty Hunt is now 3D, and Prospect Run is sharper and has a real backdrop. Both are tuned for OBS the same way as Battleship.**

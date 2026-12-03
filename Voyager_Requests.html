@@ -64,11 +64,15 @@
 <label class="check"><input type="checkbox" name="chat"> With a chat command</label>
 <label class="check"><input type="checkbox" name="website"> With the buttons on the website</label>
 <label class="check"><input type="checkbox" name="onlyLive"> Only while the stream is live</label>
-<label>Minutes between viewer-called games (all games share it)<input type="number" name="cooldownMinutes" min="1" max="720" style="width:110px"></label>
+<label class="check"><input type="checkbox" name="perGame"> Each game has its own timer</label>
+<label class="check"><input type="checkbox" name="announce"> Announce on screen when a game is ready</label>
+<label>Minutes before a game can be called again<input type="number" name="cooldownMinutes" min="1" max="720" style="width:110px"></label>
+<label>Seconds the ready announcement stays on screen<input type="number" name="announceSeconds" min="4" max="60" style="width:110px"></label>
 <div style="grid-column:1/-1"><span class="eyebrow" style="display:block;margin-bottom:8px">GAMES THEY CAN CALL</span><div id="calls-games" style="display:grid;gap:8px"></div></div>
-<div class="rq-row" style="grid-column:1/-1"><button type="button" class="primary" id="calls-save">Save</button><button type="button" id="calls-reset">Let the next call through now</button></div>
+<div class="rq-row" style="grid-column:1/-1"><button type="button" class="primary" id="calls-save">Save</button><button type="button" id="calls-reset">Make every game ready now</button><button type="button" id="calls-test">Show a test announcement</button></div>
 </form>
-<p class="st-hint">Works like <code>!versus</code>: the first viewer to call starts the game for everyone, then nobody can call another until the time is up. A call is turned away while any game (or a Versus battle) is running. Games you start yourself are never held back by this timer. Website calls need the viewer to have picked their crew card.</p>
+<p class="st-hint">Works like <code>!versus</code>: the first viewer to call starts the game for everyone, then that game cannot be called again until its timer is up (untick <b>Each game has its own timer</b> to make one timer cover every game). A call is turned away while any game (or a Versus battle) is running. Games you start yourself never use these timers. Website calls need the viewer to have picked their crew card.</p>
+<p class="st-hint">The ready announcement appears on the <b>Viewer request alert</b> source in OBS (address under Overlay, below) when a timer reaches zero, and when you go live with games ready. It shows the game and the command that calls it.</p>
 </section>
 <section class="card rq-card">
 <div class="card-heading"><div><span class="eyebrow">ON / OFF</span><h2>What viewers can ask for right now</h2></div><span class="st-pill" id="on-pill" data-state="wait">—</span></div>
@@ -116,8 +120,8 @@
 </div>
 </main>
 </div>
-<script src="requests-control.js?v=2.42.0"></script>
-<script src="voyager-shell.js?v=2.44.0"></script>
+<script src="requests-control.js?v=2.45.0"></script>
+<script src="voyager-shell.js?v=2.45.0"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>
