@@ -2,6 +2,26 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.49.0 (4 December 2026)
+
+**Points check after each stream.**
+
+- When a stream ends, Voyager reads the Points Ledger for that stream and sense-checks what every member was given
+  against how long the stream ran, how many games were played and what Voyager itself owed. The result is on
+  Missions › Points owed › **Points check**. It only reports: nothing is paid or removed from there.
+- A stream is a run of watch-time points in the ledger; it counts as ended 30 minutes after the last one. Voyager has to
+  be open at that time (or press **Check now** next time you open it; the last day and a half is covered).
+- Faults (points that should not have been paid, with the amount):
+  - a Voyager reward paid to the same member more often than it can happen in one stream;
+  - a reward paid at a different size from the one Voyager has on file;
+  - more game MVP bonuses than games were played (Battleship, Bounty Hunt, Prospect Run, Dreadnought);
+  - more watch-time points than the stream was long.
+- For review: a single unexplained movement of 500 points or more, a member earning more than 1,000 points in the
+  stream (subs, bits, raids and purchases aside; you can change the figure), and a "first words" bonus paid twice.
+- The card shows the stream's length, the games played, where the points came from, each finding, and who earned what.
+- **Check now** runs it during a stream as well ("stream so far").
+- Run against the copied ledger, it flags the repeated MVP bonus in every stream from 12 November onward.
+
 ## 2.48.3 (4 December 2026)
 
 **Ranks and promotions follow the corrected points.**

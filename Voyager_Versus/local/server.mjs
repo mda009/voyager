@@ -28,6 +28,7 @@ import {Sources} from './sources.mjs';
 import {Rotation} from './rotation.mjs';
 import {Payer} from './payer.mjs';
 import {MvpCorrection} from './mvp-correction.mjs';
+import {PointsAudit} from './points-audit.mjs';
 import {YoutubeSubs} from './youtube-subs.mjs';
 import {Intel} from './intel.mjs';
 import {Requests} from './requests.mjs';
@@ -326,6 +327,14 @@ if(community&&!community.state.payKeyFix2481){try{let n=0;for(const p of communi
   if(old?.status==='paid'){community.state.payouts[community.payKey(p.week,p.missionId,p.key)]={status:'paid',at:old.at,note:'Already paid (recorded by the 2.48.1 repeat-payment fix)'};n++;}}
   community.state.payKeyFix2481=true;community.persist();console.log('[auto-pay] 2.48.1 fix: '+n+' reward(s) marked as already paid');}catch(e){console.error('[auto-pay] 2.48.1 fix failed',e?.message);}}
 const payer=community?await new Payer({dataDir,community,run:args=>actions.doAction('Voyager - Points Ledger',args),uuid:randomUUID,log:m=>console.log('[auto-pay] '+m)}).load():null;
+// 2.49.0: end-of-stream points check (reads the Points Ledger's own files; reports only).
+const AUDIT_BUCKETS=/^mdavoyager(silver|gold|platinum)$/i;
+function auditGames(){const out=[],add=(game,list,at)=>{for(const h of list||[]){const t=Number(at(h))||0;if(t)out.push({game,at:t,mvpPoints:Number(h.mvpPoints??h.mvpBonus)||0,practice:!!h.practice});}};
+  try{add('battleship',battleship.history,h=>h.at);}catch{}try{add('bounty',bounty.history,h=>h.at);}catch{}try{add('prospect',prospect.history,h=>h.at);}catch{}try{add('dreadnought',boss.history,h=>h.endedAt);}catch{}
+  try{add('quiz',engage.state.quiz.history,h=>h.at);}catch{}return out;}
+const pointsAudit=await new PointsAudit({dataDir,games:auditGames,skip:m=>AUDIT_BUCKETS.test(m.name||''),
+  expected:()=>{try{return (community?.payables()||[]).filter(p=>p.key&&p.reward>0).map(p=>({key:p.key,reason:Payer.reason(p),reward:p.reward}));}catch{return [];}},
+  log:m=>console.log('[points-check] '+m)}).load();
 // 2.48.2: one-click correction for the repeated Dreadnought MVP bonus (reads the Points Ledger's own files; takes back through the ledger).
 const mvpFix=await new MvpCorrection({dataDir,balances:()=>community?.state.members||{},call:(op,a)=>{if(!payer)throw new Error('The Points Ledger is not available.');return payer.call(op,a);},
   lifetime:(key,amount)=>{const cur=cards.memberLife(key);if(!cur)throw new Error('not in the points list');cards.correctLifetime(key,Math.max(0,Math.round(cur.lifetime-amount)));},
@@ -470,6 +479,7 @@ const server=http.createServer(async(req,res)=>{
       // The OBS panel reads this without the control token (local only, no member keys), like /api/live-overlay.
       if(url.pathname==='/api/community/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');sourceSeen.community=Date.now();response(res,200,{...community.overlay(),stage:stage.active(...stageState())});return;}
       if(!validToken(req)){response(res,403,{message:'Open the local Missions or Seasons page.'});return;}
+      if(url.pathname==='/api/community/points-check'&&req.method==='GET'){response(res,200,{ok:true,...pointsAudit.view()});return;}
       if(url.pathname==='/api/community/mvp-correction'&&req.method==='GET'){try{response(res,200,{ok:true,connected:bot.status.connected,...await mvpFix.plan()});}catch(e){response(res,200,{ok:false,message:e?.message||'Could not read the Points Ledger.',rows:[]});}return;}
       if(url.pathname==='/api/community'&&req.method==='GET'){community.roll(Date.now());response(res,200,{...community.view(),sourceAt:sourceSeen.community,autoPay:payer?.view()||null,youtube:youtubeSubs?.view()||null,ticketGrants:ticketGranter.view()});return;}
       if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json')){response(res,405,{message:'Method not allowed.'});return;}
@@ -485,6 +495,8 @@ const server=http.createServer(async(req,res)=>{
         if(url.pathname==='/api/community/goal-tickets'){response(res,200,{ok:true,...community.queueYoutubeTickets(String(input?.id||''),true)});return;}
         if(url.pathname==='/api/community/panel'){response(res,200,{ok:true,panel:community.setPanel(input||{})});return;}
         if(url.pathname==='/api/community/payout'){response(res,200,community.recordPayout(input||{}));return;}
+        if(url.pathname==='/api/community/points-check/run'){const r=await pointsAudit.run();response(res,200,{ok:true,report:r,...pointsAudit.view()});return;}
+        if(url.pathname==='/api/community/points-check/settings'){response(res,200,{ok:true,...pointsAudit.configure(input||{})});return;}
         if(url.pathname==='/api/community/mvp-correction'){if(!bot.status.connected&&(await mvpFix.plan()).toTake>0)throw new Error('Voyager is not connected to Streamer.bot, so the Points Ledger cannot be reached.');if(input?.confirm!=='REMOVE')throw new Error('Not confirmed.');response(res,200,await mvpFix.apply({lifetime:input?.lifetime!==false}));return;}
         if(url.pathname==='/api/community/autopay'){response(res,200,{ok:true,autoPay:payer?payer.configure(input||{}):null});return;}
         response(res,404,{message:'Not found.'});
@@ -715,6 +727,7 @@ let ticks=0,lastStatsAsk=0,lastPointsAsk=0;const timer=setInterval(()=>{
   if(ticks%10===0){try{engage.tick();engage.observePilots();}catch{}community?.roll(Date.now());void publicSite?.tick();void pilots.tick();void rewards.tick();void announcements.tick();void matchChat.tick();}
   // Medals: read the action's export every minute, work out medals every 30 s, post grouped chat lines.
   if(ticks%600===50)void medalSync();
+  if(ticks%3000===1500)void pointsAudit.tick().catch(()=>{}); // every 5 minutes: checks a stream once it has ended
   if(ticks%300===0)medalTick();
   if(ticks%100===0&&bot.status.connected)medals.tickChat();
   if(ticks%300===150)rankTick();

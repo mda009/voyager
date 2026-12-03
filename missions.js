@@ -147,6 +147,25 @@ async function detectAllocation(){
   if(untouched)try{await applyAlign(detected.gift,detected.sub,true);notice('Subscriber rewards were matched to your Currency System ('+(detected.gift??detected.sub)+' per gift).');}catch(e){notice(e.message,true);}
 }
 setInterval(()=>{if(!autoTried)detectAllocation();},3000);
+// 2.49.0: end-of-stream points check (reads the Points Ledger; reports only).
+let pcheck=null,pchecking=false;
+function renderCheck(){const v=pcheck;if(!v||!$('pcheck'))return;const n=x=>Number(x||0).toLocaleString(),r=v.latest,pill=$('pcheck-pill');
+  if(document.activeElement!==$('pcheck-max'))$('pcheck-max').value=v.settings.maxEarned;$('pcheck-on').checked=!!v.settings.enabled;$('pcheck-run').disabled=pchecking;
+  const ul=$('pcheck-flags');ul.textContent='';
+  if(!r){pill.textContent=pchecking?'Checking…':v.error?'Ledger not found':'No stream checked yet';pill.dataset.state=v.error?'error':'wait';$('pcheck-stats').textContent=v.error||'';$('pcheck-more').hidden=true;return;}
+  pill.textContent=pchecking?'Checking…':r.verdict==='fault'?n(r.excess)+' points too many':r.verdict==='review'?r.flagCount+' to review':'All in order';pill.dataset.state=pchecking?'wait':r.verdict==='fault'?'error':r.verdict==='review'?'wait':'ok';
+  const d=new Date(r.start),h=Math.floor(r.minutes/60),m=r.minutes%60;
+  $('pcheck-stats').textContent=(r.final?'Stream of ':'Stream so far, ')+d.toLocaleDateString()+' '+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+' · '+(h?h+' h ':'')+m+' min · '+(r.gamesPlayed?r.games.map(g=>g.played+' '+g.name+(g.game==='quiz'?' questions':'')).join(', '):'no games')+' · '+n(r.total)+' points to '+n(r.earners)+' members ('+r.groups.slice(0,4).map(g=>g.name+' '+n(g.points)).join(', ')+')'+(v.error?' · '+v.error:'');
+  if(!r.flags.length)ul.append(el('li','','Nothing unusual: every reward was paid once, at its own size, and watch time matches the length of the stream.'));
+  for(const f of r.flags.slice(0,40)){const li=el('li');li.append(el('b','',(f.level==='fault'?'Fault':'Review')+(f.name?' · '+f.name:'')+': '),document.createTextNode(f.text+(f.excess?' '+n(f.excess)+' too many.':'')));if(f.level==='fault')li.style.color='#ff9d8a';ul.append(li);}
+  if(r.flagCount>40)ul.append(el('li','','…and '+(r.flagCount-40)+' more.'));
+  const t=$('pcheck-table');t.textContent='';$('pcheck-more').hidden=!r.members.length;const head=el('tr');for(const c of ['Member','Earned','Watch time','Voyager rewards','Stream events','Other','Flags'])head.append(el('th','',c));t.append(head);
+  for(const x of r.members.slice(0,40)){const g=x.groups||{},tr=el('tr');for(const c of [x.name,n(x.earned),n(g.watch),n(g.voyager),n(g.events),n((g.first||0)+(g.unclassified||0)+(g.other||0)+(g.membership||0)),x.flags||''])tr.append(el('td','',c));t.append(tr);}
+  for(const c of t.querySelectorAll('th,td')){c.style.padding='5px 8px';c.style.textAlign=c.cellIndex?'right':'left';c.style.borderBottom='1px solid rgba(151,223,255,.1)';c.style.whiteSpace='nowrap';}}
+async function loadCheck(){try{pcheck=await api('/api/community/points-check');}catch(e){pcheck={settings:{maxEarned:1000,enabled:true},latest:null,error:e.message};}renderCheck();}
+$('pcheck-run').onclick=async()=>{if(pchecking)return;pchecking=true;renderCheck();try{pcheck=await api('/api/community/points-check/run',{});notice('Points check finished.');}catch(e){notice(e.message);}pchecking=false;renderCheck();};
+$('pcheck-on').onchange=async()=>{try{pcheck=await api('/api/community/points-check/settings',{enabled:$('pcheck-on').checked});}catch(e){notice(e.message);}renderCheck();};
+$('pcheck-max').onchange=async()=>{try{pcheck=await api('/api/community/points-check/settings',{maxEarned:Number($('pcheck-max').value)});notice('Saved. It applies from the next check.');}catch(e){notice(e.message);}renderCheck();};
 // 2.48.2: one-click correction for the Dreadnought MVP bonus that auto-pay repeated (12 Nov – 4 Dec 2026).
 let fixPlan=null,fixing=false;
 function renderFix(){const sec=$('mvpfix'),p=fixPlan;if(!sec)return;if(!p){sec.hidden=true;return;}
@@ -164,7 +183,7 @@ $('mvpfix-go').onclick=async()=>{const p=fixPlan;if(!p||fixing)return;const life
   if(p.toTake>0||p.lifetimeLeft>0)if(!confirm('Remove '+Number(p.toTake).toLocaleString()+' points from '+p.rows.filter(r=>r.take>0).length+' members\' balances'+(life?', and bring their lifetime points down by the overpaid amount':'')+'?\n\nEach removal is an audited Points Ledger adjustment and shows in Points history. This cannot be undone in one click.'))return;
   fixing=true;renderFix();try{const r=await api('/api/community/mvp-correction',{confirm:'REMOVE',lifetime:life});const bad=r.results.filter(x=>!x.ok);notice('Correction finished: '+Number(r.last.took).toLocaleString()+' points removed from '+r.results.filter(x=>x.took>0).length+' members'+(r.last.lifetime?', lifetime points corrected':'')+(r.ranks?.changes?.length?'. Ranks: '+r.ranks.changes.map(c=>c.name+' '+c.fromName+' → '+c.toName).join(', '):'')+(r.ranks?.removedPromotions?'. '+r.ranks.removedPromotions+' promotion'+(r.ranks.removedPromotions===1?'':'s')+' removed from the promotions list':'')+(bad.length?'. '+bad.length+' could not be done: '+bad.map(x=>x.name+' ('+x.message+')').join('; '):'.'),bad.length>0);}catch(e){notice(e.message,true);}
   fixing=false;await loadFix();load();};
-if(!hosted){$('not-hosted').hidden=false;}else{load();loadFix();setInterval(()=>{if(!paying&&!document.querySelector('.cm-missions :focus'))load();},30000);}
+if(!hosted){$('not-hosted').hidden=false;}else{load();loadFix();loadCheck();setInterval(()=>{if(!pchecking&&document.activeElement!==$('pcheck-max'))loadCheck();},60000);setInterval(()=>{if(!paying&&!document.querySelector('.cm-missions :focus'))load();},30000);}
 if(window.VoyagerPointsConnection&&new URLSearchParams(location.search).get('demo')!=='1'){
   points=new window.VoyagerPointsConnection(window.VOYAGER_CONFIG||{});
   points.addEventListener('status',e=>{const s=$('points-status'),st=e.detail?.state;s.dataset.state=st==='live'?'ok':st==='error'||st==='offline'?'error':'wait';s.textContent=st==='live'?'Points Ledger connected':'Points Ledger · '+(e.detail?.message||st);render();if(st==='live')detectAllocation();else renderAlign();});

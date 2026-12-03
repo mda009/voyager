@@ -42,6 +42,16 @@
 <div class="cm-pay-actions" style="flex-wrap:wrap;gap:10px"><label style="display:flex;align-items:center;gap:8px;font:700 13px Rajdhani,'Segoe UI',sans-serif;letter-spacing:.4px"><input type="checkbox" id="autopay"> Pay automatically</label><span class="st-pill" id="autopay-pill" data-state="wait">—</span><button type="button" id="pay-all">Pay all owed now</button><span class="st-note" id="pay-summary"></span></div>
 <p class="st-hint" id="autopay-hint">With <b>Pay automatically</b> on (2.21.12), Voyager pays everything in this list itself through the Points Ledger as soon as it is owed and Streamer.bot is connected — muster and quiz points, Dreadnought victories and MVP bonuses, Versus champion bonuses, mission rewards, community-goal payouts, surge bonuses. Failed rows say why and are retried every 10 minutes; rows without a points account wait for you. Switch it off to go back to paying by hand.</p>
 <ul class="cm-owed" id="owed"></ul>
+<section id="pcheck" style="margin-top:18px;border-top:1px solid rgba(151,223,255,.16);padding-top:14px">
+<div class="card-heading"><div><span class="eyebrow">AFTER EACH STREAM</span><h2>Points check</h2></div><span class="st-pill" id="pcheck-pill" data-state="wait">Checking…</span></div>
+<p class="st-hint" id="pcheck-note">When a stream ends, Voyager reads the Points Ledger for that stream and checks what every member was given against how long the stream ran, how many games were played and what Voyager itself owed. It only reports; nothing is paid or removed from here.</p>
+<div id="pcheck-stats" class="st-hint" style="font-weight:700"></div>
+<ul class="cm-owed" id="pcheck-flags"></ul>
+<details id="pcheck-more" hidden><summary class="st-hint" style="cursor:pointer">Who earned what this stream</summary><div style="overflow-x:auto"><table class="cm-table" id="pcheck-table" style="width:100%;font-size:13px;border-collapse:collapse"></table></div></details>
+<div class="cm-pay-actions" style="flex-wrap:wrap;gap:10px;margin-top:10px"><button type="button" id="pcheck-run">Check now</button>
+<label style="display:flex;align-items:center;gap:8px;font:700 13px Rajdhani,'Segoe UI',sans-serif;letter-spacing:.4px"><input type="checkbox" id="pcheck-on"> Check automatically after each stream</label>
+<label class="st-hint" style="display:flex;align-items:center;gap:6px">Flag a member earning more than <input type="number" id="pcheck-max" min="100" step="100" style="width:90px"> points</label></div>
+</section>
 <section id="mvpfix" hidden style="margin-top:18px;border-top:1px solid rgba(151,223,255,.16);padding-top:14px">
 <div class="card-heading"><div><span class="eyebrow">CORRECTION</span><h2>Repeated MVP bonus</h2></div><span class="st-pill" id="mvpfix-pill" data-state="wait">Checking…</span></div>
 <p class="st-hint" id="mvpfix-note"></p>
@@ -58,8 +68,8 @@
 <script src="giveaway-connection.js"></script>
 <script src="points-model.js?v=4.4"></script>
 <script src="points-connection.js?v=4.4"></script>
-<script src="missions.js?v=2.48.3"></script>
-<script src="voyager-shell.js?v=2.48.3"></script>
+<script src="missions.js?v=2.49.0"></script>
+<script src="voyager-shell.js?v=2.49.0"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>
