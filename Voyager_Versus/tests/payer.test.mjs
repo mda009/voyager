@@ -38,3 +38,23 @@ test('Auto-pay: a refused row is marked failed with the reason and retried after
   p.configure({enabled:false});assert.equal(p.view().enabled,false);await p.saving;const again=await new Payer({dataDir:p.dataDir,community:c,now:()=>now}).load();assert.equal(again.enabled,false,'the switch persists');
   function RETRY(){return 10*60*1000+1;}
 });
+
+test('2.48.1 a reward is paid once: the Dreadnought MVP ("<fight>-mvp") is recorded under the name it is looked up by, and is never paid twice in a session even if the books fail',async()=>{
+  const {Community}=await import('../local/community.mjs');
+  let now=Date.UTC(2026,11,3,8);const c=await new Community({dataDir:await dir(),now:()=>now}).load();
+  c.receive([{key:'twitch:1',name:'NebulaKnight',login:'nebulaknight',capturedIn:10}]);
+  c.setBoss(()=>[{id:1794904774371,title:'The Dreadnought defeated',reward:100,pilots:[{key:'twitch:1',name:'NebulaKnight',platform:'twitch'}]},{id:'1794904774371-mvp',title:'The Dreadnought MVP · 1,770 damage',reward:50,pilots:[{key:'twitch:1',name:'NebulaKnight',platform:'twitch'}]}]);
+  let n=0,applied=0;const p=new Payer({dataDir:await dir(),community:c,now:()=>now,uuid:()=>'q'+(++n),run:async a=>{if(a.pointsOperation==='admin_apply')applied++;setTimeout(()=>p.resolve({type:'voyager.points.v1',requestId:a.requestId,ok:true,planId:'plan-'+a.requestId,operation:a.pointsOperation}),1);return {ok:true};}});
+  await p.load();assert.equal((await p.tick({connected:true})).paid,2);assert.equal(applied,2);
+  assert.deepEqual(c.payables().filter(x=>x.scope==='boss').map(x=>x.status),['paid','paid'],'both are on the books as paid');
+  assert.ok(c.state.payouts['1794904774371-mvp|boss|twitch:1'],'under its real name');assert.equal(Object.keys(c.state.payouts).some(k=>k.startsWith('null|')),false);assert.doesNotMatch(c.state.payouts['1794904774371-mvp|boss|twitch:1'].note,/Invalid Date/);
+  for(let i=0;i<5;i++){now+=11*60000;assert.equal(await p.tick({connected:true}),null,'nothing more to pay, ever');}assert.equal(applied,2);
+  // A long mission id is no longer cut short when it is recorded.
+  const at=now; c.extraPayables=()=>[{missionId:'versus-stage-d117c42f-2bed-4bc1-a216-90d458b6ade8_0',title:'Versus stage bonus',reward:5,key:'twitch:1',name:'NebulaKnight',platform:'twitch',week:at,scope:'versus',label:'Versus'}];
+  assert.equal((await p.tick({connected:true})).paid,1);now+=11*60000;assert.equal(await p.tick({connected:true}),null);assert.equal(applied,3);
+  assert.throws(()=>c.recordPayout({week:undefined,missionId:'boss',key:'twitch:1',status:'paid'}),/cannot be identified/);
+  // Even if the books cannot be written, the same row is not paid again by this running app.
+  const broken={payKey:(w,m,k)=>w+'|'+m+'|'+k,payables:()=>[{week:'x-mvp',missionId:'boss',key:'twitch:2',name:'OrbitOtter',reward:50,title:'MVP',scope:'boss',payable:true,status:'owed'}],recordPayout(){throw new Error('disk full');},isPaid:()=>false};
+  let hits=0;const p2=new Payer({dataDir:await dir(),community:broken,now:()=>now,uuid:()=>'z'+(++n),run:async a=>{if(a.pointsOperation==='admin_apply')hits++;setTimeout(()=>p2.resolve({type:'voyager.points.v1',requestId:a.requestId,ok:true,planId:'plan',operation:a.pointsOperation}),1);return {ok:true};}});
+  await p2.load();await p2.tick({connected:true});for(let i=0;i<4;i++){now+=11*60000;await p2.tick({connected:true});}assert.equal(hits,1);
+});

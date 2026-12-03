@@ -2,6 +2,17 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.48.1 (4 December 2026)
+
+**Fix: auto-pay was paying the Dreadnought MVP bonus again every 10 minutes.**
+
+- **What went wrong.** When auto-pay paid a Dreadnought MVP's 50-point bonus, Voyager wrote "paid" in its books under the wrong name, so the bonus still looked owed and was paid again every 10 minutes for as long as Voyager was open and that fight was among the last ten. It affected only the Dreadnought MVP bonus. Missions, muster, victories, goals, surges and the new game MVP bonuses were recorded correctly and paid once.
+- **Fixed.** A reward is now recorded under exactly the name it is looked up by, whatever that name looks like, and long reward names are no longer cut short when recorded.
+- **Second lock.** Once this app has paid a reward it will not pay that reward again while it is running, even if the books could not be written. A reward that cannot be identified is refused rather than recorded under a wrong name.
+- **On first start after updating**, the MVP bonuses that were already paid are marked as paid, so the fix does not pay each of them one more time.
+- The reason shown in the Points Ledger for an MVP bonus now carries the date instead of "Invalid Date".
+- The extra points already paid are still in those members' balances. Nothing is taken back automatically.
+
 ## 2.48.0 (3 December 2026)
 
 **Called games queue up: they start one after another, never on top of each other.**

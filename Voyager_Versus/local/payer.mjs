@@ -14,7 +14,7 @@ export class Payer{
   // voyager.points.v1 broadcast carrying the same requestId.
   constructor({dataDir,community,run=null,now=Date.now,uuid=()=>Math.random().toString(16).slice(2),log=()=>{}}={}){
     this.dataDir=dataDir;this.file=join(dataDir,'payer.json');this.community=community;this.run=run;this.now=now;this.uuid=uuid;this.log=log;
-    this.enabled=true;this.waiters=new Map();this.tried=new Map();this.busy=false;this.last={at:0,paid:0,failed:0,message:''};this.history=[];
+    this.enabled=true;this.waiters=new Map();this.tried=new Map();this.done=new Set();this.busy=false;this.last={at:0,paid:0,failed:0,message:''};this.history=[];
   }
   async load(){try{const raw=JSON.parse(await readFile(this.file,'utf8'));if(raw.enabled!==undefined)this.enabled=!!raw.enabled;}catch{}return this;}
   async persist(){await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,JSON.stringify({schema:1,enabled:this.enabled}));await rename(tmp,this.file);}
@@ -29,8 +29,9 @@ export class Payer{
       Promise.resolve().then(()=>this.run({...args,requestId,pointsOperation:operation})).then(r=>{if(r&&r.ok===false){this.waiters.delete(requestId);clearTimeout(timer);reject(new Error(r.message||'Could not run the Points Ledger.'));}}).catch(e=>{this.waiters.delete(requestId);clearTimeout(timer);reject(e);});
     });
   }
-  static reason(p){return (p.scope==='boss'?'Voyager Dreadnought: '+p.title+' ('+new Date(p.week).toLocaleDateString()+')':p.scope==='season'?p.title+' ('+p.label+')':p.scope==='surge'||p.scope==='versus'||p.scope==='engage'?p.title+' ('+p.label+')':'Mission: '+p.title+' (week of '+new Date(p.week).toLocaleDateString()+')').slice(0,200);}
-  due(){const now=this.now();return (this.community?.payables?.()||[]).filter(p=>p.payable&&p.status!=='paid'&&p.status!=='accruing'&&p.reward>0).filter(p=>{const t=this.tried.get(this.community.payKey(p.week,p.missionId,p.key));return !t||now-t>RETRY_MS;});}
+  static reason(p){return (p.scope==='boss'?'Voyager Dreadnought: '+p.title+' ('+new Date(parseInt(p.week,10)).toLocaleDateString()+')':p.scope==='season'?p.title+' ('+p.label+')':p.scope==='surge'||p.scope==='versus'||p.scope==='engage'?p.title+' ('+p.label+')':'Mission: '+p.title+' (week of '+new Date(p.week).toLocaleDateString()+')').slice(0,200);}
+  // 2.48.1: a reward this app has paid is never paid again while the app runs, whatever the books say (this.done).
+  due(){const now=this.now();return (this.community?.payables?.()||[]).filter(p=>p.payable&&p.status!=='paid'&&p.status!=='accruing'&&p.reward>0).filter(p=>!this.done.has(this.community.payKey(p.week,p.missionId,p.key))).filter(p=>{const t=this.tried.get(this.community.payKey(p.week,p.missionId,p.key));return !t||now-t>RETRY_MS;});}
   // Called every few seconds with whether Streamer.bot is connected. Pays what is due, one row at a time.
   async tick({connected=false}={}){
     if(!this.enabled||!connected||!this.run||this.busy)return null;
@@ -45,12 +46,14 @@ export class Payer{
           if(!plan?.planId)throw new Error(plan?.error||'No preview returned.');
           const result=await this.call('admin_apply',{adminPlanId:plan.planId,adminConfirm:'APPLY',adminClearConfirm:''});
           if(result?.ok===false)throw new Error(result.error||'Not applied.');
-          this.community.recordPayout({week:p.week,missionId:p.missionId,key:p.key,status:'paid',note:'Auto-paid · '+reason});paid++;
+          this.done.add(k); // the points are in the ledger: from here this row must never be paid again
+          try{this.community.recordPayout({week:p.week,missionId:p.missionId,key:p.key,status:'paid',note:'Auto-paid · '+reason});}catch(e){this.log('PAID BUT NOT RECORDED '+p.name+' · '+p.title+' · '+(e?.message||''));}
+          if(!this.community.isPaid?.(p))this.log('WARNING: '+p.title+' for '+p.name+' still shows as owed after being paid; it will not be paid again this session.');paid++;
           this.history.unshift({at:this.now(),name:p.name,reward:p.reward,title:p.title,ok:true});
           this.log('paid '+p.reward+' to '+p.name+' · '+p.title);
         }catch(e){
           failed++;lastMsg=e?.message||'failed';
-          this.community.recordPayout({week:p.week,missionId:p.missionId,key:p.key,status:'failed',note:'Auto-pay: '+lastMsg});
+          if(!this.done.has(k))try{this.community.recordPayout({week:p.week,missionId:p.missionId,key:p.key,status:'failed',note:'Auto-pay: '+lastMsg});}catch{}
           this.history.unshift({at:this.now(),name:p.name,reward:p.reward,title:p.title,ok:false,message:lastMsg});
           this.log('FAILED '+p.reward+' to '+p.name+' · '+p.title+' · '+lastMsg);
           if(/not connected|Could not run|No answer/i.test(lastMsg))break; // Streamer.bot is the problem, not the row: stop and try again later

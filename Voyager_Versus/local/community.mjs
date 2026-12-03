@@ -296,7 +296,12 @@ export class Community{
     for(const m of this.state.missions.filter(x=>x.enabled))for(const r of this.progressFor(m).filter(x=>x.done))out.push({missionId:m.id,title:m.title,reward:m.reward,key:r.key,name:r.name,platform:r.platform,...(r.account===false?{account:false}:{})});
     return out;
   }
-  payKey(week,missionId,key){return week+'|'+missionId+'|'+key;}
+  // 2.48.1: ONE way to name a payout, used both to look a reward up and to record it as paid. Before this, recording
+  // turned any id that was not a plain number (the Dreadnought MVP's "<fight>-mvp") into "null" and cut long mission
+  // ids short, so the record never matched, the reward stayed "owed", and auto-pay paid it again every 10 minutes.
+  payWeek(week){if(typeof week==='number')return Number.isFinite(week)?week:'invalid';const t=clean(week,60);return /^\d{1,16}$/.test(t)?Number(t):t||'invalid';}
+  payKey(week,missionId,key){return this.payWeek(week)+'|'+clean(missionId,80)+'|'+clean(key,120);}
+  isPaid(p){return this.state.payouts[this.payKey(p.week,p.missionId,p.key)]?.status==='paid';}
   // Who is owed what, this week and last week, with payment status.
   payables(){
     const s=this.state,rows=[];
@@ -446,7 +451,8 @@ export class Community{
   }
   recordPayout({week,missionId,key,status,note}){
     if(!['paid','failed'].includes(status))throw new Error('Unknown payout status.');
-    const k=this.payKey(int(week,0,1e15),clean(missionId,32),clean(key,120));
+    if(this.payWeek(week)==='invalid'||!clean(missionId,80)||!clean(key,120))throw new Error('That payout cannot be identified, so it was not recorded.');
+    const k=this.payKey(week,missionId,key);
     if(this.state.payouts[k]?.status==='paid')return {ok:true,already:true};
     this.state.payouts[k]={status,at:this.now(),note:clean(note,200)};
     const keys=Object.keys(this.state.payouts);if(keys.length>5000)for(const old of keys.slice(0,keys.length-5000))delete this.state.payouts[old];

@@ -319,6 +319,11 @@ if(community){
     void runActionResult('Voyager - Medals',{medalSay:('🎉 '+g.title+' reached: '+g.target.toLocaleString('en-US')+' YouTube subscribers! Every YouTube crew member gets '+[g.tickets?g.tickets+' giveaway tickets':'',g.reward?g.reward.toLocaleString('en-US')+' Voyager points':''].filter(Boolean).join(' and ')+'. Thank you!').slice(0,450),medalSayPlatform:''}).catch(()=>{});};
   if(youtubeSubs?.reading)try{community.youtubeSubs(youtubeSubs.reading);}catch{}
 }
+// 2.48.1, once: rewards that were paid while their record was being written under the wrong name ("null|boss|<member>")
+// are marked paid under their real name, so the fix does not pay each of them one more time.
+if(community&&!community.state.payKeyFix2481){try{let n=0;for(const p of community.payables()){if(p.status==='paid')continue;const old=community.state.payouts['null|'+String(p.missionId).slice(0,32)+'|'+p.key];
+  if(old?.status==='paid'){community.state.payouts[community.payKey(p.week,p.missionId,p.key)]={status:'paid',at:old.at,note:'Already paid (recorded by the 2.48.1 repeat-payment fix)'};n++;}}
+  community.state.payKeyFix2481=true;community.persist();console.log('[auto-pay] 2.48.1 fix: '+n+' reward(s) marked as already paid');}catch(e){console.error('[auto-pay] 2.48.1 fix failed',e?.message);}}
 const payer=community?await new Payer({dataDir,community,run:args=>actions.doAction('Voyager - Points Ledger',args),uuid:randomUUID,log:m=>console.log('[auto-pay] '+m)}).load():null;
 if(community)community.onPoints=list=>{try{moments.points(list);}catch{}};medals.onStreak=list=>{try{moments.streaks(list);}catch{}};
 function packet(){const snapshot=game.snapshot();let calls=null;try{calls=gameCalls.strip();}catch{}for(const r of snapshot.result?.rewards||[])r.status=economy.data.rewards.find(x=>x.id===r.id)?.status||r.status;return {serverTime:Date.now(),version:VERSION,calls,stage:stage.mode(...stageState())==='versus',game:snapshot,connection:bot.status,rewards:rewards.snapshot(),announcements:announcements.snapshot(),matchChat:matchChat.snapshot(),entries:entries.snapshot(),pilotLeaderboard:pilots.snapshot()};}
