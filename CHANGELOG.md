@@ -2,6 +2,22 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.48.3 (4 December 2026)
+
+**Ranks and promotions follow the corrected points.**
+
+- The one-click correction (Missions › Points owed › Repeated MVP bonus) now also adjusts ranks. Each member's rank is
+  worked out again from their corrected lifetime points, and the table shows "rank now → rank after" for every member
+  before you press the button.
+- Promotions those members received during the fault (10 November onward) that they no longer hold are removed from the
+  promotions list, so they stop showing on the website and in Moments. Genuine promotions, and anything from before the
+  fault, stay. A promotion card or chat line still waiting for one of them is dropped.
+- It is done quietly: no chat lines and no card pop-ups, and nobody is "promoted" a second time when they earn their way
+  back. Their next genuine promotion is announced from the corrected rank.
+- If the points were already corrected with 2.48.2, the button reads "Adjust ranks and promotions" and does just that;
+  it does not need Streamer.bot for that step.
+- Membership tiers bought with points are not changed.
+
 ## 2.48.2 (4 December 2026)
 
 **One-click correction: take back the Dreadnought MVP points that auto-pay paid too many times.**

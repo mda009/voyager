@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {Cards,normalizeCardSettings,memberId} from '../local/cards.mjs';
+import {Cards,RANKS,normalizeCardSettings,memberId} from '../local/cards.mjs';
 import {Medals} from '../local/medals.mjs';
 import {TIERS,cardHTML} from '../dist/card-template.mjs';
 
@@ -237,4 +237,24 @@ test('2.36.0 update lifetime points: find any member by name, set a total, and p
   cards.correctLifetime('kick:7',60000);const after=cards.memberLife('kick:7');assert.equal(after.lifetime,60000);assert.equal(after.fixed,true);assert.equal(after.place,1);assert.ok(after.rank>=cards.memberLife('twitch:1').rank);
   m['kick:7'].value=250;assert.equal(cards.memberLife('kick:7').lifetime,60250,'later earnings add on');assert.equal(cards.memberLife('kick:7').balance,0,'the balance is not touched');
   cards.correctLifetime('kick:7',null);assert.equal(cards.memberLife('kick:7').lifetime,250);assert.equal(cards.memberLife('nobody:1'),null);
+});
+
+test('2.48.3: after a lifetime correction ranks are settled quietly and promotions no longer held are removed',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'voyager-cards-settle-')),said=[];let now=Date.parse('2026-12-04T00:00:00Z');
+  const members={'twitch:1':{name:'NebulaKnight',login:'nebulaknight',value:900},'twitch:2':{name:'OrbitOtter',login:'orbitotter',value:700},'twitch:3':{name:'AuroraFox',login:'aurorafox',value:100}};
+  const cards=await new Cards({dataDir:dir,now:()=>now,say:t=>said.push(t),community:()=>({state:{members},standings:()=>[]})}).load();
+  cards.configure({enabled:true,ranks:true,promoChat:true,promoMin:1,rankPoints:[0,500,1000,2500,5000,10000,25000,50000,100000,175000,250000,500000]});
+  cards.tickRanks();                                    // first reading: ranks recorded quietly
+  members['twitch:1'].value=6000;members['twitch:2'].value=1200;now+=1000;cards.tickRanks();   // inflated by the repeated bonus
+  assert.equal(cards.state.promotions.length,2);assert.equal(cards.state.ranks['twitch:1'],4);
+  const old={at:Date.parse('2026-10-01T00:00:00Z'),key:'twitch:1',name:'NebulaKnight',platform:'twitch',from:5,to:6};cards.state.promotions.push(old);
+  const pre=cards.rankPreview({'twitch:1':5000,'twitch:2':100});assert.deepEqual(pre.map(c=>[c.name,c.fromName,c.toName,c.after]).sort(),[['NebulaKnight',RANKS[4].name,RANKS[2].name,1000],['OrbitOtter',RANKS[2].name,RANKS[2].name,1100]].filter(x=>x[1]!==x[2]));
+  cards.correctLifetime('twitch:1',1000);cards.correctLifetime('twitch:2',1100);cards.state.ranks['twitch:1']=4; // as left by a correction made before this version
+  const since=Date.parse('2026-11-10T00:00:00Z'),dry=cards.settleRanks(['twitch:1','twitch:2'],{dry:true,since});assert.equal(dry.changes.length,1);assert.equal(dry.removedPromotions,1);assert.equal(cards.state.ranks['twitch:1'],4,'a dry run changes nothing');
+  const out=cards.settleRanks(['twitch:1','twitch:2'],{since});assert.deepEqual(out.changes.map(c=>[c.name,c.from,c.to]),[['NebulaKnight',4,2]]);
+  assert.deepEqual(cards.state.promotions.map(p=>[p.name,p.to]),[['OrbitOtter',2],['NebulaKnight',6]],'the false promotion goes; a genuine one and one from before the fault stay');
+  assert.equal(cards.state.promoChat.some(x=>x.text.startsWith('NebulaKnight is now')),false);assert.equal(cards.state.queue.some(q=>q.card?.promotion&&q.card.name==='NebulaKnight'),false);
+  const n=cards.state.promotions.length;now+=1000;assert.deepEqual(cards.tickRanks(),[],'nobody is promoted again by the correction');assert.equal(cards.state.promotions.length,n);
+  members['twitch:1'].value+=1600;now+=1000;assert.deepEqual(cards.tickRanks().map(p=>[p.from,p.to]),[[2,3]],'and the next genuine promotion is announced from the corrected rank');
+  assert.deepEqual(cards.settleRanks(['twitch:1','twitch:2'],{since}),{changes:[],removedPromotions:0},'safe to run again');
 });

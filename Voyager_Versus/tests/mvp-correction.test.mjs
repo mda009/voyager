@@ -47,3 +47,15 @@ test('a refused removal is reported and can be run again; a dead connection stop
   let r=await c.apply();assert.equal(r.last.failed,2);assert.equal(r.last.took,0);assert.equal((await c.plan()).toTake,2500,'still to do');
   mode='dead';r=await c.apply();assert.equal(r.results.length,1,'stopped at the first');mode='ok';r=await c.apply();assert.equal(r.last.took,2500);
 });
+
+test('ranks and the promotions list follow the corrected lifetime points; a rank-only run needs no ledger call',async()=>{
+  const folder=await ledger(),calls=[],settled=[];const bal={'twitch:1':{name:'NebulaKnight',balance:9000},'twitch:2':{name:'OrbitOtter',balance:300}};
+  const ranks={preview:adjust=>{calls.push(adjust);return [{key:'twitch:1',name:'NebulaKnight',from:5,to:4,fromName:'Commander',toName:'Lieutenant Commander'},{key:'twitch:7',name:'CometCass',from:8,to:9,fromName:'Rear Admiral',toName:'Vice Admiral'}];},
+    settle:(keys,o)=>{settled.push([keys.slice().sort(),o]);return {changes:[{key:'twitch:1',name:'NebulaKnight',from:5,to:4,fromName:'Commander',toName:'Lieutenant Commander'}],removedPromotions:2};}};
+  const c=await new MvpCorrection({dataDir:await mkdtemp(join(tmpdir(),'voyager-fix3-')),folder,balances:()=>bal,ranks,lifetime:()=>{},call:async(op,a)=>op==='admin_preview'?{ok:true,planId:'p'}:{ok:true}}).load();
+  let p=await c.plan();assert.deepEqual(calls[0],{'twitch:1':2050,'twitch:2':450});assert.deepEqual(p.rows.map(r=>[r.name,r.rankFrom,r.rankTo]),[['NebulaKnight','Commander','Lieutenant Commander'],['OrbitOtter','','']]);
+  assert.deepEqual(p.rankOthers.map(x=>x.name),['CometCass'],'someone whose place moves is listed separately');assert.equal(p.toSettle,0,'nothing to tidy before any correction');
+  const r=await c.apply({lifetime:true});assert.deepEqual(r.ranks.changes.map(c=>c.name),['NebulaKnight']);assert.equal(r.last.ranksChanged,1);assert.equal(r.last.promotionsRemoved,2);
+  const last=settled.at(-1);assert.deepEqual(last[0],['twitch:1','twitch:2']);assert.ok(!last[1].dry);assert.ok(last[1].since>0,'promotions from before the fault are left alone');
+  p=await c.plan();assert.equal(p.toSettle,3,'the dry run reports what is still to tidy');
+});

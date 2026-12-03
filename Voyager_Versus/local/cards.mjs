@@ -178,6 +178,32 @@ export class Cards{
     const {rows,place}=this.board(),row=rows.find(r=>r.key===key);if(row)this.state.ranks[key]=this.rankOf(row.value,place.get(key));else delete this.state.ranks[key];
     this.persist();return this.ranksView();
   }
+  // 2.48.3: what a lifetime correction would do to ranks. adjust = {key: points to take off}. Returns every member whose
+  // rank would change, the corrected members themselves and anyone whose place on the board moves across a rank that
+  // depends on place (the three admiral ranks).
+  rankPreview(adjust={}){
+    const members=this.community()?.state?.members||{},{rows,place}=this.board();
+    const next=rows.map(r=>({key:r.key,value:Math.max(0,r.value-(Number(adjust[r.key])||0))})).filter(r=>r.value>0||adjust[r.key]).sort((a,b)=>b.value-a.value),np=new Map();next.forEach((r,i)=>np.set(r.key,i+1));
+    const out=[];for(const r of rows){const from=this.rankOf(r.value,place.get(r.key)),n=next.find(x=>x.key===r.key),to=n?this.rankOf(n.value,np.get(r.key)):0;if(from!==to)out.push({key:r.key,name:clean(members[r.key]?.name||r.key,60),from,to,fromName:RANKS[from].name,toName:RANKS[to].name,lifetime:r.value,after:n?n.value:0});}
+    return out;
+  }
+  // 2.48.3: after lifetime points have been corrected. The rank Voyager remembers for each of these members is brought to
+  // the rank they hold now, and promotions in the log that they no longer hold are removed (with any promotion card or
+  // chat line still waiting). dry=true only counts. Nobody else's record is touched; anyone who moves UP because of the
+  // change is promoted in the ordinary way on the next check.
+  settleRanks(keys=[],{dry=false,since=0}={}){
+    if(this.memo)this.memo.board=null;const set=new Set(keys),members=this.community()?.state?.members||{},{rows,place}=this.board(),now=new Map(rows.map(r=>[r.key,this.rankOf(r.value,place.get(r.key))]));
+    const changes=[];for(const key of set){const cur=now.get(key)??0,was=this.state.ranks[key];if(was!==undefined&&cur<was)changes.push({key,name:clean(members[key]?.name||key,60),from:was,to:cur,fromName:RANKS[was].name,toName:RANKS[cur].name});}
+    const gone=(this.state.promotions||[]).filter(p=>set.has(p.key)&&p.at>=since&&p.to>(now.get(p.key)??0));
+    if(!dry&&(changes.length||gone.length)){
+      for(const c of changes)this.state.ranks[c.key]=c.to;
+      this.state.promotions=(this.state.promotions||[]).filter(p=>!gone.includes(p));
+      const names=new Set(gone.map(p=>p.name));this.state.promoChat=(this.state.promoChat||[]).filter(x=>![...names].some(n=>String(x.text||'').startsWith(n+' is now ')));
+      this.state.queue=(this.state.queue||[]).filter(q=>!(q.card?.promotion&&names.has(q.card.name)));
+      this.persist();
+    }
+    return {changes,removedPromotions:gone.length};
+  }
   rankOf(lifetime,place){
     const pts=this.state.settings.rankPoints;let i=0;
     for(let k=RANKS.length-1;k>=0;k--){if(lifetime>=pts[k]&&(!RANKS[k].top||(place&&place<=RANKS[k].top))){i=k;break;}}
