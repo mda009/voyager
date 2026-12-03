@@ -10,7 +10,7 @@ async function api(path,body){
   const d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false)throw new Error(d.message||'Voyager answered '+r.status);return d;
 }
 const ago=t=>{const s=Math.round((Date.now()-t)/1000);return s<60?'just now':s<3600?Math.round(s/60)+' min ago':s<86400?Math.round(s/3600)+' h ago':new Date(t).toLocaleDateString([],{day:'numeric',month:'short'});};
-const NUMS=['ticketsGold','ticketsSilver','ticketsBronze','ticketsFail','mvpTickets','scoreGold','scoreSilver','contractSeconds','mineSeconds','haulSeconds','sellSeconds','cooldownSeconds'];
+const NUMS=['ticketsGold','ticketsSilver','ticketsBronze','ticketsFail','mvpTickets','mvpPoints','scoreGold','scoreSilver','contractSeconds','mineSeconds','haulSeconds','sellSeconds','cooldownSeconds'];
 function fill(){const f=$('settings-form'),s=view.settings;f.announce.checked=s.announce;for(const k of NUMS)f[k].value=s[k];}
 function render(){
   const r=view.run,s=view.settings,left=Math.ceil((view.cooldownLeft||0)/1000),pill=$('state-pill');

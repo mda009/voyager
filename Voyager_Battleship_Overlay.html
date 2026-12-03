@@ -1,12 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voyager • OBS Battleship</title><link rel="icon" href="brand-assets/voyager.png">
-<link rel="stylesheet" href="voyager-game-hud.css?v=2.45.0">
+<link rel="stylesheet" href="voyager-game-hud.css?v=2.46.0">
 <style>
-/* Voyager Battleship stage (2.45.0): an OBS browser source, 1920 × 1080 (any 16:9 size works). Invisible until a battle is
+/* Voyager Battleship stage (2.46.0): an OBS browser source, 1920 × 1080 (any 16:9 size works). Invisible until a battle is
    started from Voyager Control › Battleship. Reads /api/battleship/overlay from the local host and draws the grid (misses,
    hits, sunk ships, sonar contacts, air strikes) under the same HUD as the Dreadnought: lobby splash, nameplate and bar,
    clock, crew panel with the MVP, feed, legend, banners and the result card.
    ?preview=1 plays a simulated battle for placing the source; ?backdrop=0 leaves the background transparent.
-   2.45.0: the sea, ships and effects are 3D (battleship-3d.js). ?quality=high|medium|low pins the picture resolution
+   2.46.0: the sea, ships and effects are 3D (battleship-3d.js). ?quality=high|medium|low pins the picture resolution
    (it otherwise lowers itself if frames run late); ?flat=1 uses the earlier flat drawing. */
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
 #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;opacity:0;transition:opacity .8s;overflow:hidden}
@@ -38,9 +38,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
  </div>
 </div>
 <script type="module">
-import {createSea} from './battleship-3d.js?v=2.45.0';
+import {createSea} from './battleship-3d.js?v=2.46.0';
 (()=>{'use strict';
-const BUILD='2.45.0'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
+const BUILD='2.46.0'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
 const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d'),q=new URLSearchParams(location.search),preview=q.has('preview'),stageIn=q.get('stage')==='1',backdrop=q.get('backdrop')!=='0',W=1920,H=1080,LETTERS='ABCDEFGHIJ';
 const BOARD={x:602,y:244,s:716}; // the grid square
 let aside=false,S=null,offset=0,phase='',gameId='',seen=0,resultAt=0,leadKey='',shipKey='',prevCells='',lastMark=-1,lastFrame=0;
@@ -92,7 +92,7 @@ function hud(b,now){
   if(phase==='result'&&b.result&&$('result').hidden&&now-resultAt>(b.result.outcome==='victory'?2800:b.result.outcome==='defeat'?4500:300)){
     const r=b.result,win=r.outcome==='victory',card=$('result');card.className='gh-card '+(win?'win':'lost');
     setText('resulteyebrow',win?'★ VICTORY':r.outcome==='empty'?'NO GUN CREW':'☠ THE FLEET ESCAPED');setText('resulttitle',win?'Enemy fleet sunk':r.outcome==='empty'?'Nobody manned the guns':r.sunk+' of '+r.ships+' ships sunk');
-    $('resultmvp').hidden=!r.mvp;if(r.mvp){setText('mvpname',r.mvp.name);setText('mvpline',r.mvp.hits+' HIT'+(r.mvp.hits===1?'':'S')+(r.mvp.sinks?' · '+r.mvp.sinks+' SUNK':'')+(r.mvpTickets?' · +'+r.mvpTickets+' TICKET'+(r.mvpTickets===1?'':'S'):''));}
+    $('resultmvp').hidden=!r.mvp;if(r.mvp){setText('mvpname',r.mvp.name);setText('mvpline',r.mvp.hits+' HIT'+(r.mvp.hits===1?'':'S')+(r.mvp.sinks?' · '+r.mvp.sinks+' SUNK':'')+(r.mvpTickets?' · +'+r.mvpTickets+' TICKET'+(r.mvpTickets===1?'':'S'):'')+(r.mvpPoints?' · +'+r.mvpPoints+' VOYAGER POINTS':''));}
     setText('resultline',win?(r.practice?'Practice battle: no tickets. Fine shooting.':r.tickets?'Every player who fired earns '+r.tickets+' giveaway ticket'+(r.tickets===1?'':'s'):'Fine shooting, gun crew'):r.outcome==='empty'?'The enemy fleet sails on.':'Time ran out. No tickets are awarded.');
     const st=$('resultstats');st.textContent='';for(const [lab,value] of [['PLAYERS',r.players],['SHOTS',fmt(r.shots)],['ACCURACY',r.accuracy+'%'],[win?'TIME TO SPARE':'SHIPS SUNK',win?mmss(r.secondsLeft*1000):r.sunk+' / '+r.ships]]){const x=document.createElement('div'),v=document.createElement('b');v.textContent=String(value);x.append(v,lab);st.append(x);}
     card.hidden=false;for(const id of ['plate','clock','fleet','legend','roster'])$(id).hidden=true;$('feed').textContent='';}

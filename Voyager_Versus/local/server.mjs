@@ -280,13 +280,15 @@ const doorframe=await new Doorframe({dataDir,key:chat=>engage.key(chat),stream:(
   reward:(id,title,points,label,who)=>{try{engage.addReward(id,title,points,label,who);engage.persist(true);}catch{}},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''})}).load();
 // 2.33.0 Prospect Run: mine, haul, sell — the crew game only the streamer can start. Pays giveaway tickets; feeds Voyager Medals.
-const prospect=await new ProspectRun({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{try{medals.observeProspect(r);}catch{}},
+// 2.46.0: the MVP of a won game also earns Voyager points. They are listed under Missions › Points owed (and paid by auto-pay) like muster points.
+function gameMvp(title,slug,r){try{const m=(r?.crewList||[]).find(x=>x.mvp);if(!m||!(r.mvpPoints>0)||r.practice)return;engage.addReward(slug+'-mvp-'+r.id,title+' MVP',r.mvpPoints,'Game MVP',{key:m.key,name:m.name,platform:m.platform});engage.persist(true);}catch{}}
+const prospect=await new ProspectRun({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{try{medals.observeProspect(r);}catch{}gameMvp('Prospect Run','prospect',r);},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''})}).load();
 // 2.37.0 Bounty Hunt: chat closes a search ring on a wanted ship. !track is free; cheers and gifted subs help the whole crew.
 // 2.40.0 Battleship: chat calls squares to find and sink a hidden enemy fleet. Shots are free; cheers ping the sonar and gifted subs call air strikes.
-const battleship=await new Battleship({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{try{medals.observeBattleship(r);}catch{}},
+const battleship=await new Battleship({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{try{medals.observeBattleship(r);}catch{}gameMvp('Battleship','battleship',r);},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''})}).load();
-const bounty=await new BountyHunt({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{try{medals.observeBounty(r);}catch{}},
+const bounty=await new BountyHunt({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{try{medals.observeBounty(r);}catch{}gameMvp('Bounty Hunt','bounty',r);},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''})}).load();
 // 2.34.0 Raffle: ten minutes to join with !raffle, a random ticket each, up to five winners who get giveaway tickets. Only the streamer can start one.
 const raffle=await new Raffle({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},
@@ -294,13 +296,16 @@ const raffle=await new Raffle({dataDir,key:chat=>engage.key(chat),onTickets:g=>{
 // 2.24.0 viewer requests from the companion website: read from the site's Worker, checked here, shown on an overlay and in chat.
 // 2.42.0: viewers call a game from chat or the website; one shared cooldown for all games.
 const crewName=name=>{const k=String(name||'').toLowerCase();try{return cards.crewRows(5000).find(r=>String(r.name||'').toLowerCase()===k)?.name||null;}catch{return null;}};
-const gameBusy=()=>boss.active()?boss.settings.name||'The Dreadnought':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':battleship.active()?'Battleship':['calling','countdown','battle'].includes(game.phase)?'A Versus battle':'';
+const gameBusy=()=>engage.quizRound()?'Bridge Quiz':boss.active()?boss.settings.name||'The Dreadnought':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':battleship.active()?'Battleship':['calling','countdown','battle'].includes(game.phase)?'A Versus battle':'';
 const gameCalls=await new GameCalls({dataDir,busy:gameBusy,onAir:()=>Date.now()-lastChatAt<10*60000,known:crewName,
-  starters:{battleship:{on:()=>battleship.settings.enabled,start:()=>battleship.start({})},bounty:{on:()=>bounty.settings.enabled,start:()=>bounty.start({})},prospect:{on:()=>prospect.settings.enabled,start:()=>prospect.start({})},dreadnought:{on:()=>true,start:by=>boss.call({by})}},
+  starters:{battleship:{on:()=>battleship.settings.enabled,start:()=>battleship.start({})},bounty:{on:()=>bounty.settings.enabled,start:()=>bounty.start({})},prospect:{on:()=>prospect.settings.enabled,start:()=>prospect.start({})},dreadnought:{on:()=>true,start:by=>boss.call({by})},quiz:{on:()=>engage.state.settings.quiz.enabled,running:()=>!!engage.quizRound(),start:by=>engage.startRound({by})}},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''}),log:m=>console.log('[calls] '+m)}).load();
 const requests=await new Requests({dataDir,calls:gameCalls,siteUrl:()=>publicSite?.view?.().siteUrl||'',round:()=>engage?.state?.stream?.id||0,onAir:()=>Date.now()-lastChatAt<10*60000,
   known:name=>{const k=String(name||'').toLowerCase();try{return cards.crewRows(5000).find(r=>String(r.name||'').toLowerCase()===k)?.name||null;}catch{return null;}},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''}),log:m=>console.log('[requests] '+m)}).load();
+engage.onTickets=g=>{ticketGranter.grant(g);}; // 2.46.0: a correct quiz answer wins a giveaway ticket
+// 2.46.0, once: 10 tickets a win in every callable game (only where the figure is still the old default).
+if(!gameCalls.flags.rewards2460){try{if(bounty.settings.tickets===5)bounty.configure({tickets:10});if(battleship.settings.tickets===5)battleship.configure({tickets:10});if(prospect.settings.ticketsGold===8)prospect.configure({ticketsGold:10});}catch{}gameCalls.flags.rewards2460=true;void gameCalls.persist();}
 gameCalls.onReady=card=>{requests.announce(card);console.log('[calls] ready: '+card.games.map(g=>g.label).join(', '));};
 // 2.41.0: YouTube's subscriber number for a "YouTube subscribers" goal; reaching the goal queues its tickets and says so in chat.
 const youtubeSubs=community?await new YoutubeSubs({dataDir,onReading:r=>{try{community.youtubeSubs(r);}catch{}},log:m=>console.log('[youtube] '+m)}).load():null;
@@ -572,6 +577,7 @@ const server=http.createServer(async(req,res)=>{
         if(url.pathname==='/api/engage/settings'){response(res,200,{ok:true,...engage.configure(input)});return;}
         if(url.pathname==='/api/engage/quiz/board/reset'){engage.resetQuizBoard();response(res,200,{ok:true,...engage.view()});return;}
         if(url.pathname==='/api/engage/quiz/ask'){engage.ask(input.id||'');response(res,200,{ok:true,...engage.view()});return;}
+        if(url.pathname==='/api/engage/quiz/round'){engage.startRound({});response(res,200,{ok:true,...engage.view()});return;}
         if(url.pathname==='/api/engage/quiz/cancel'){engage.cancelQuiz();response(res,200,{ok:true,...engage.view()});return;}
         if(url.pathname==='/api/engage/quiz/bank'){engage.setBank(input.bank);response(res,200,{ok:true,...engage.view()});return;}
         if(url.pathname==='/api/engage/quiz/starters'){engage.loadStarters();response(res,200,{ok:true,...engage.view()});return;}

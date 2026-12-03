@@ -38,15 +38,15 @@ test('!report: once a stream, grouped chat line, streaks across streams, and a p
 });
 
 test('Bridge Quiz: first correct answer wins, answers are forgiving, time runs out with no winner',async()=>{
-  const {e,said,at}=await make();
+  const {e,said,at}=await make();const grants=[];e.onTickets=g=>grants.push(g);
   e.setBank([{q:'Which planet has the Great Red Spot?',a:['Jupiter']},{q:'Closest star?',a:'Proxima Centauri|Proxima'}]);
   const q=e.ask(e.state.quiz.bank[0].id);assert.match(said.at(-1),/BRIDGE QUIZ: Which planet/);assert.equal(said.to.at(-1),'','the quiz is for everyone: all platforms');assert.throws(()=>e.ask(),/already running/);
   e.chat(msg('Rook','saturn?'));assert.equal(e.state.quiz.active.winner,null);
   e.chat(msg('Nova','it is JUPITER!!'));assert.equal(e.state.quiz.active.winner.name,'Nova');e.chat(msg('Rook','jupiter'));assert.equal(e.state.quiz.active.winner.name,'Nova');
   assert.equal(e.overlay().quiz?.winner?.name,'Nova','the winner shows on screen');at(9000);assert.ok(e.overlay().quiz,'still showing the winner at 9 s');at(1500);assert.equal(e.overlay().quiz,null,'2.21.6: the question leaves 10 s after a correct answer, not at the end of the clock');
-  assert.equal(e.rewardBatches()[0].pilots[0].name,'Nova');assert.equal(e.rewardBatches()[0].reward,5,'2.20.94: 5 points a correct answer');
+  assert.equal(e.rewardBatches().length,0,'2.46.0: no points for a correct answer any more');assert.equal(grants.length,1);assert.deepEqual(grants[0].grants,[{key:'twitch:id-Nova',name:'Nova',login:'nova',tickets:1}]);assert.match(grants[0].id,/^quiz-/);assert.match(said.at(-1),/Nova got it! The answer was Jupiter\. \+1 giveaway ticket\./);
   e.ask(e.state.quiz.bank[1].id);at(61000);e.tick();assert.match(said.at(-1),/Nobody got it\. The answer was Proxima Centauri/);
-  assert.equal(e.overlay().quiz?.answer,'Proxima Centauri');assert.equal(q.reward,5);
+  assert.equal(e.overlay().quiz?.answer,'Proxima Centauri');assert.equal(q.reward,0);assert.equal(q.tickets,1);assert.equal(grants.length,1,'no winner, no ticket');
 });
 
 test('Squadrons: enlist, chat counts per stream up to the cap, missions, damage and Versus wins add up; switching waits 30 days',async()=>{
@@ -91,7 +91,7 @@ test('!report: accounts are per platform, and a saved reward above the 2-point c
   const {writeFile}=await import('node:fs/promises');
   await writeFile(join(dir,'engage.json'),JSON.stringify({schema:1,settings:{report:{enabled:true,reward:5},quiz:{reward:40}}}));
   const e=await new Engage({dataDir:dir,say:()=>{},boss:()=>null}).load();
-  assert.equal(e.state.settings.report.reward,2,'5 becomes 2');assert.equal(e.state.settings.quiz.reward,40,'other settings survive (a hand-set quiz reward is kept by the 2.20.94 bank migration)');
+  assert.equal(e.state.settings.report.reward,2,'5 becomes 2');assert.equal(e.state.settings.quiz.reward,0,'2.46.0: quiz points are switched to a ticket once');assert.equal(e.state.settings.quiz.tickets,1);
   // The same person on Twitch and Kick is two accounts: two musters, 2 points each.
   assert.equal(e.chat(msg('Nova','!report','twitch')).ok,true);assert.equal(e.chat(msg('Nova','!report','kick')).ok,true);assert.equal(e.chat(msg('Nova','!report','twitch')).already,true);
   assert.deepEqual(e.rewardBatches()[0].pilots.map(p=>p.key),['twitch:id-Nova','kick:id-Nova']);assert.equal(e.rewardBatches()[0].reward,2);
@@ -113,7 +113,7 @@ test('2.26.0 quiz bank 4: the harder Star Citizen & general knowledge set replac
   assert.ok(qs.includes('What is the name of Orison\'s spaceport?'),'new set loaded');assert.ok(!qs.includes('What does CIG call its fork of CryEngine that runs Star Citizen?'),'2.21.13 starter replaced');assert.ok(!qs.includes('Which studio develops Star Citizen?'),'2.20.94 starter replaced');assert.ok(qs.includes('What is my cat called?'),'own question kept');
   assert.ok(!qs.includes('What chat command shows your Voyager membership card?'),'old Voyager-command starter replaced');
   assert.ok(!qs.includes('Which planet has the Great Red Spot?'),'2.20.22 starter replaced');assert.equal(new Set(qs).size,qs.length,'no duplicates');
-  assert.equal(e.state.settings.quiz.reward,5);assert.equal(e.state.quiz.bankVersion,4);
+  assert.equal(e.state.settings.quiz.reward,0,'2.46.0: the quiz now pays a ticket');assert.equal(e.state.quiz.bankVersion,4);
   assert.ok(e.state.quiz.bank.length>=220);
   e.loadStarters();assert.ok(!e.state.quiz.bank.some(x=>x.q==='What is my cat called?'),'reload replaces everything');
 });
@@ -123,7 +123,7 @@ test('2.21.4: a saved quiz reward of 10 (the old manual figure) becomes 5 once; 
   const dir=await mkdtemp(join(tmpdir(),'voyager-quiz5-'));
   await writeFile(join(dir,'engage.json'),JSON.stringify({schema:1,settings:{quiz:{reward:10}},quiz:{bank:[],bankVersion:2}}));
   const e=await new Engage({dataDir:dir,now:()=>1000,say:()=>{}}).load();
-  assert.equal(e.state.settings.quiz.reward,5);assert.equal(e.state.quizReward5,true);
+  assert.equal(e.state.settings.quiz.reward,0,'2.46.0: then to 0, with 1 ticket instead');assert.equal(e.state.settings.quiz.tickets,1);assert.equal(e.state.quizReward5,true);assert.equal(e.state.quizTickets2460,true);
   e.configure({quiz:{reward:40}});await e.persist(true);
   const again=await new Engage({dataDir:dir,now:()=>2000,say:()=>{}}).load();assert.equal(again.state.settings.quiz.reward,40,'only once');
 });
@@ -184,4 +184,20 @@ test('2.26.0: a question is asked once and never again — not after edits, a re
 test('2.27.1: Reset per-stream counters clears the !report muster again — everyone can report afresh',async()=>{
   const {e}=await make();assert.equal(e.chat(msg('Nova','!report')).ok,true);
   e.newStream();assert.equal(e.chat(msg('Nova','!report')).ok,true,'reported before the reset: may report again');assert.equal(e.chat(msg('Nova','!report')).already,true);
+});
+
+test('2.46.0 a quiz round asks ten questions in a row, one ticket to each winner, and ends by itself',async()=>{
+  const {e,said,at}=await make();const grants=[];e.onTickets=g=>grants.push(g);
+  e.setBank(Array.from({length:12},(_,i)=>({q:'Question number '+(i+1)+'?',a:['answer'+(i+1)]})));e.configure({quiz:{seconds:30,roundGap:5}});
+  const answerOf=()=>e.state.quiz.active.a[0];
+  const rd=e.startRound({by:'NebulaKnight'});assert.equal(rd.total,10);assert.match(said.at(-2),/BRIDGE QUIZ ROUND called by NebulaKnight: 10 questions.*1 giveaway ticket/);assert.match(said.at(-1),/BRIDGE QUIZ 1\/10: /);
+  assert.throws(()=>e.startRound(),/already running/);
+  e.chat(msg('Nova',answerOf()));assert.equal(grants.length,1);e.tick();assert.equal(e.state.quiz.active.winner.name,'Nova','the gap: no new question yet');
+  at(5100);e.tick();assert.match(said.at(-1),/BRIDGE QUIZ 2\/10: /);
+  at(31000);e.tick();assert.match(said.at(-1),/Nobody got it/);at(5100);e.tick();assert.match(said.at(-1),/BRIDGE QUIZ 3\/10: /,'a question nobody answers still counts');
+  for(let i=3;i<=10;i++){e.chat(msg(i%2?'Nova':'Rook',answerOf()));at(5100);e.tick();}
+  assert.equal(e.quizRound(),null);assert.match(said.at(-1),/Quiz round over: 10 questions\. Top of the round: Nova with 5 correct\./);assert.equal(grants.length,9);assert.ok(grants.every(g=>g.grants[0].tickets===1));
+  assert.equal(e.rewardBatches().length,0);assert.equal(e.view().quiz.remaining,2);
+  // only two questions are left: the next round is two long; then there is nothing to ask
+  assert.equal(e.startRound().total,2);e.cancelQuiz();assert.equal(e.quizRound(),null);
 });

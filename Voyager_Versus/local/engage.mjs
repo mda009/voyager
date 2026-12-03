@@ -16,7 +16,8 @@ export const REPORT_MAX=2;
 export const ENGAGE_DEFAULTS={
   relay:{enabled:true,threshold:50,damagePct:2,perUserSeconds:5},
   report:{enabled:true,reward:2},
-  quiz:{enabled:true,reward:5,seconds:60,autoMinutes:0}, // 2.20.94: 5 points a correct answer
+  // 2.46.0: a correct answer wins a giveaway ticket (tickets) rather than Voyager points (reward, now 0); a round asks roundQuestions in a row.
+  quiz:{enabled:true,reward:0,tickets:1,seconds:60,autoMinutes:0,roundQuestions:10,roundGap:8},
   squadrons:{enabled:true,names:{red:'Red Wing',gold:'Gold Wing',blue:'Blue Wing'},chat:1,chatCap:60,mission:25,damageDiv:10,versusWin:50},
   arrivals:{enabled:true,minTier:'silver',ranks:true},
   log:{enabled:true,perStream:3}
@@ -286,7 +287,8 @@ export function normalizeEngageSettings(raw={},base=ENGAGE_DEFAULTS){
   for(const k of Object.keys(ENGAGE_DEFAULTS))if(r[k]?.enabled!==undefined)s[k].enabled=r[k].enabled===true;
   if(r.relay){for(const [k,min,max] of [['threshold',5,1000],['damagePct',1,20],['perUserSeconds',0,60]])if(r.relay[k]!==undefined)s.relay[k]=int(r.relay[k],min,max,'Comms Relay '+k);}
   if(r.report?.reward!==undefined)s.report.reward=int(r.report.reward,0,REPORT_MAX,'The !report reward');
-  if(r.quiz){if(r.quiz.reward!==undefined)s.quiz.reward=int(r.quiz.reward,0,REWARD_MAX,'The quiz reward');if(r.quiz.seconds!==undefined)s.quiz.seconds=int(r.quiz.seconds,15,600,'Quiz time (seconds)');if(r.quiz.autoMinutes!==undefined)s.quiz.autoMinutes=int(r.quiz.autoMinutes,0,240,'Automatic quiz (minutes)');}
+  if(r.quiz){if(r.quiz.reward!==undefined)s.quiz.reward=int(r.quiz.reward,0,REWARD_MAX,'The quiz reward');if(r.quiz.seconds!==undefined)s.quiz.seconds=int(r.quiz.seconds,15,600,'Quiz time (seconds)');if(r.quiz.autoMinutes!==undefined)s.quiz.autoMinutes=int(r.quiz.autoMinutes,0,240,'Automatic quiz (minutes)');
+    if(r.quiz.tickets!==undefined)s.quiz.tickets=int(r.quiz.tickets,0,100,'Quiz tickets');if(r.quiz.roundQuestions!==undefined)s.quiz.roundQuestions=int(r.quiz.roundQuestions,1,30,'Questions in a round');if(r.quiz.roundGap!==undefined)s.quiz.roundGap=int(r.quiz.roundGap,3,120,'Seconds between questions');}
   if(r.squadrons){const q=r.squadrons;
     if(q.names)for(const k of SQUADRONS)if(q.names[k]!==undefined){const n=clean(q.names[k],24);if(!n)throw new Error('Every squadron needs a name.');s.squadrons.names[k]=n;}
     for(const [k,min,max] of [['chat',0,100],['chatCap',0,1000],['mission',0,1000],['damageDiv',1,1000],['versusWin',0,1000]])if(q[k]!==undefined)s.squadrons[k]=int(q[k],min,max,'Squadron '+k);}
@@ -320,6 +322,8 @@ export class Engage{
       this.state.quiz.bank=[...QUIZ_STARTERS.map(x=>({id:randomUUID().slice(0,8),...x})),...kept];this.state.quiz.bankVersion=QUIZ_BANK_VERSION;if(this.state.settings.quiz.reward===25)this.state.settings.quiz.reward=5;this.persist(true);}
     // 2.21.4: the quiz pays 5 points a correct answer (asked for in 2.20.94); a saved 10 or 25 from before becomes 5 once.
     if(!this.state.quizReward5){if([10,25].includes(this.state.settings.quiz.reward))this.state.settings.quiz.reward=5;this.state.quizReward5=true;this.persist(true);}
+    // 2.46.0: the quiz pays 1 giveaway ticket a correct answer instead of points (once; both can be changed afterwards).
+    {const q=this.state.settings.quiz;if(!this.state.quizTickets2460){q.reward=0;q.tickets=1;this.state.quizTickets2460=true;this.persist(true);}if(!Number.isInteger(q.tickets))q.tickets=1;if(!Number.isInteger(q.roundQuestions))q.roundQuestions=10;if(!Number.isInteger(q.roundGap))q.roundGap=8;if(this.state.quiz.round)this.state.quiz.round=null;}
     if(!Array.isArray(this.state.quiz.asked)){this.state.quiz.asked=[...new Set((this.state.quiz.history||[]).map(h=>norm(h.q)).filter(Boolean))];this.persist(true);}
     // 2.25.0: start the Bridge Quiz leaderboard from the quiz wins still on file (the reward records kept for payouts).
     if(!this.state.quiz.scores){this.state.quiz.scores={};for(const b of [...(this.state.rewards||[])].reverse())if(String(b.id).startsWith('quiz-'))for(const p of b.pilots||[]){const st=this.state.stream;this.state.stream={id:-1};this.quizScore(p,b.reward,b.at);this.state.stream=st;}this.persist(true);}}}catch{}return this;}
@@ -398,8 +402,8 @@ export class Engage{
     if(pick&&used.has(norm(pick.q)))throw new Error('That question has already been asked. Questions are never repeated.');
     if(!pick){const pool=bank.filter(x=>!used.has(norm(x.q)));if(!pool.length)throw new Error('Every question has been asked. Add new questions (questions are never repeated).');pick=pool[Math.floor(this.random()*pool.length)];}
     q.asked.push(norm(pick.q));if(q.asked.length>5000)q.asked=q.asked.slice(-5000);
-    const now=this.now();q.active={id:randomUUID().slice(0,8),qid:pick.id,q:pick.q,a:pick.a,reward:s.reward,startedAt:now,endsAt:now+s.seconds*1000,winner:null};
-    this.say('🧠 BRIDGE QUIZ: '+pick.q+' · First correct answer in chat wins '+s.reward+' Voyager points ('+s.seconds+'s).');
+    const now=this.now(),rd=q.round;q.active={id:randomUUID().slice(0,8),qid:pick.id,q:pick.q,a:pick.a,reward:s.reward,tickets:s.tickets||0,startedAt:now,endsAt:now+s.seconds*1000,winner:null,...(rd?{n:rd.done+1,of:rd.total}:{})};
+    this.say('🧠 BRIDGE QUIZ'+(rd?' '+(rd.done+1)+'/'+rd.total:'')+': '+pick.q+' · First correct answer in chat wins '+(this.quizPrize(q.active)||'the round')+' ('+s.seconds+'s).');
     this.toast('quiz',{q:pick.q});this.persist(true);return q.active;
   }
   answer(who,text){
@@ -408,15 +412,29 @@ export class Engage{
     a.winner={key:who.key,name:who.name,platform:who.platform,at:now};
     if(a.reward>0)this.addReward('quiz-'+a.id,'Bridge Quiz: '+a.q.slice(0,40),a.reward,'Bridge Quiz',who);
     this.state.quiz.history=[{id:a.id,qid:a.qid,q:a.q,answer:a.a[0],winner:a.winner,at:now},...this.state.quiz.history].slice(0,50);
-    this.quizScore(who,a.reward,now);
-    this.say('🧠 '+who.name+' got it! The answer was '+a.a[0]+'. +'+a.reward+' Voyager points.');
+    if(a.tickets>0)try{this.onTickets?.({id:'quiz-'+a.id,reason:'Bridge Quiz: '+a.q.slice(0,40),grants:[{key:who.key,name:who.name,login:who.login||'',tickets:a.tickets}]});}catch{}
+    this.quizScore(who,a.reward,now,a.tickets||0);const rd=this.state.quiz.round;if(rd){rd.done++;rd.wins[who.key]={name:who.name,n:(rd.wins[who.key]?.n||0)+1};rd.nextAt=now+(this.state.settings.quiz.roundGap||8)*1000;}
+    this.say('🧠 '+who.name+' got it! The answer was '+a.a[0]+'.'+(this.quizPrize(a)?' +'+this.quizPrize(a)+'.':''));
     this.toast('quizwin',{name:who.name,platform:who.platform,answer:a.a[0],q:a.q});this.persist(true);return true;
   }
+  quizPrize(a){return [a.tickets>0?a.tickets+' giveaway ticket'+(a.tickets===1?'':'s'):'',a.reward>0?a.reward+' Voyager points':''].filter(Boolean).join(' and ');}
+  // 2.46.0: a round = roundQuestions asked one after another (a short gap between them). Started from Voyager Control or by a viewer call.
+  quizRound(){return this.state.quiz.round||null;}
+  startRound({by=''}={}){
+    const s=this.state.settings.quiz,q=this.state.quiz;if(!s.enabled)throw new Error('Turn the Bridge Quiz on first.');if(q.round)throw new Error('A quiz round is already running.');if(q.active&&!q.active.winner&&this.now()<q.active.endsAt)throw new Error('A question is already running.');
+    const used=new Set(q.asked||[]),left=q.bank.filter(x=>!used.has(norm(x.q))).length;if(!left)throw new Error('Every question has been asked. Add new questions (questions are never repeated).');
+    const total=Math.min(s.roundQuestions||10,left);q.round={id:randomUUID().slice(0,8),total,done:0,nextAt:0,wins:{},by:clean(by,60),startedAt:this.now()};
+    this.say('🧠 BRIDGE QUIZ ROUND'+(q.round.by?' called by '+q.round.by:'')+': '+total+' question'+(total===1?'':'s')+', first correct answer in chat wins each one'+(s.tickets>0?' and '+s.tickets+' giveaway ticket'+(s.tickets===1?'':'s'):'')+'.');
+    try{this.ask();}catch(e){q.round=null;throw e;}return q.round;
+  }
+  endRound(say=true){const q=this.state.quiz,rd=q.round;if(!rd)return false;q.round=null;
+    if(say){const top=Object.values(rd.wins).sort((a,b)=>b.n-a.n)[0];this.say('🧠 Quiz round over: '+rd.done+' question'+(rd.done===1?'':'s')+'.'+(top?' Top of the round: '+top.name+' with '+top.n+' correct.':' Nobody scored this time.'));}
+    this.persist(true);return true;}
   // Bridge Quiz leaderboard (2.25.0): correct answers and points awarded per viewer, all-time and for the current stream.
-  quizScore(who,points,now=this.now()){const sc=this.state.quiz.scores||(this.state.quiz.scores={}),stream=this.state.stream?.id||0;
+  quizScore(who,points,now=this.now(),tickets=0){const sc=this.state.quiz.scores||(this.state.quiz.scores={}),stream=this.state.stream?.id||0;
     const r=sc[who.key]||(sc[who.key]={name:who.name,platform:who.platform,correct:0,points:0,last:0,stream:0,sCorrect:0,sPoints:0});
     if(r.stream!==stream){r.stream=stream;r.sCorrect=0;r.sPoints=0;}
-    r.name=who.name;r.platform=who.platform;r.correct++;r.points+=Math.max(0,Number(points)||0);r.sCorrect++;r.sPoints+=Math.max(0,Number(points)||0);r.last=now;}
+    r.name=who.name;r.platform=who.platform;r.correct++;r.points+=Math.max(0,Number(points)||0);r.sCorrect++;r.sPoints+=Math.max(0,Number(points)||0);r.tickets=(r.tickets||0)+tickets;r.last=now;}
   quizBoard(limit=10){const sc=Object.values(this.state.quiz.scores||{}),stream=this.state.stream?.id||0,n=Math.max(1,Math.min(25,limit|0||10));
     const rank=(rows,c,p)=>rows.filter(r=>r[c]>0).sort((a,b)=>b[c]-a[c]||b[p]-a[p]||a.last-b.last).slice(0,n).map((r,i)=>({place:i+1,name:r.name,platform:r.platform,correct:r[c],points:r[p]}));
     const a=this.state.quiz.active,live=a&&!a.winner&&this.now()<a.endsAt;
@@ -424,7 +442,7 @@ export class Engage{
       last:this.state.quiz.history[0]?{name:this.state.quiz.history[0].winner?.name||'',at:this.state.quiz.history[0].at}:null};}
   resetQuizBoard(){this.state.quiz.scores={};this.persist(true);return true;}
   quizStatus(){const a=this.state.quiz.active;if(a&&!a.winner&&this.now()<a.endsAt)this.say('🧠 BRIDGE QUIZ: '+a.q+' · '+Math.ceil((a.endsAt-this.now())/1000)+'s left.');return null;}
-  cancelQuiz(){const a=this.state.quiz.active;if(!a)throw new Error('No question is running.');this.state.quiz.active=null;this.persist(true);return true;}
+  cancelQuiz(){const a=this.state.quiz.active;if(!a&&!this.state.quiz.round)throw new Error('No question is running.');if(this.state.quiz.round)this.endRound(false);this.state.quiz.active=null;this.persist(true);return true;}
   setBank(list){
     if(!Array.isArray(list)||list.length>500)throw new Error('Up to 500 questions.');
     this.state.quiz.bank=list.map(x=>{const q=clean(x?.q,160);const a=(Array.isArray(x?.a)?x.a:String(x?.a||'').split('|')).map(v=>clean(v,60)).filter(Boolean).slice(0,6);
@@ -502,8 +520,10 @@ export class Engage{
   // ---------- once a second ----------
   tick(){
     const now=this.now(),s=this.state.settings;
-    const a=this.state.quiz.active;if(a&&!a.winner&&now>a.endsAt&&!a.closed){a.closed=true;this.say('🧠 Time! Nobody got it. The answer was '+a.a[0]+'.');this.state.quiz.history=[{id:a.id,qid:a.qid,q:a.q,answer:a.a[0],winner:null,at:now},...this.state.quiz.history].slice(0,50);this.toast('quizend',{answer:a.a[0],q:a.q});this.persist(true);}
-    if(s.quiz.enabled&&s.quiz.autoMinutes>0&&now-this.lastChatAt<10*60000&&now-(this.state.quiz.lastAutoAt||0)>=s.quiz.autoMinutes*60000&&(!a||a.winner||now>a.endsAt)){this.state.quiz.lastAutoAt=now;try{this.ask();}catch{}}
+    const a=this.state.quiz.active;if(a&&!a.winner&&now>a.endsAt&&!a.closed){a.closed=true;this.say('🧠 Time! Nobody got it. The answer was '+a.a[0]+'.');this.state.quiz.history=[{id:a.id,qid:a.qid,q:a.q,answer:a.a[0],winner:null,at:now},...this.state.quiz.history].slice(0,50);this.toast('quizend',{answer:a.a[0],q:a.q});{const rd=this.state.quiz.round;if(rd){rd.done++;rd.nextAt=now+(s.quiz.roundGap||8)*1000;}}this.persist(true);}
+    // a round asks its next question after the gap, and ends after the last one (or when the questions run out)
+    {const rd=this.state.quiz.round,cur=this.state.quiz.active,idle=!cur||cur.winner||now>cur.endsAt;if(rd&&idle&&now>=rd.nextAt){if(rd.done>=rd.total||!s.quiz.enabled)this.endRound();else{try{this.ask();}catch{this.endRound();}}}}
+    if(s.quiz.enabled&&!this.state.quiz.round&&s.quiz.autoMinutes>0&&now-this.lastChatAt<10*60000&&now-(this.state.quiz.lastAutoAt||0)>=s.quiz.autoMinutes*60000&&(!a||a.winner||now>a.endsAt)){this.state.quiz.lastAutoAt=now;try{this.ask();}catch{}}
     // The muster line goes to the platform the reports came from: Kick reports are announced on Kick only (2.20.25).
     if(this.pendingReports.length&&now-this.reportSaidAt>5000){const list=this.pendingReports.splice(0,25);this.reportSaidAt=now;const r=s.report.reward;
       for(const platform of [...new Set(list.map(x=>x.platform))]){const mine=list.filter(x=>x.platform===platform);
@@ -524,7 +544,7 @@ export class Engage{
     const stream=st.stream.id,muster=st.muster.find(m=>m.stream===stream);
     return {settings:st.settings,defaults:ENGAGE_DEFAULTS,stream:{id:stream,lastAt:st.stream.lastAt},relay:this.relayView(),chatOut:this.chatOut,
       muster:{count:muster?.crew.length||0,crew:(muster?.crew||[]).slice(-40).reverse()},
-      quiz:{bank:st.quiz.bank.map(x=>({...x,asked:(st.quiz.asked||[]).includes(norm(x.q))})),remaining:st.quiz.bank.filter(x=>!(st.quiz.asked||[]).includes(norm(x.q))).length,active:st.quiz.active,history:st.quiz.history.slice(0,15),board:this.quizBoard(10)},
+      quiz:{bank:st.quiz.bank.map(x=>({...x,asked:(st.quiz.asked||[]).includes(norm(x.q))})),remaining:st.quiz.bank.filter(x=>!(st.quiz.asked||[]).includes(norm(x.q))).length,round:st.quiz.round?{total:st.quiz.round.total,done:st.quiz.round.done,by:st.quiz.round.by}:null,active:st.quiz.active,history:st.quiz.history.slice(0,15),board:this.quizBoard(10)},
       squadrons:{standings:this.standings(),members:Object.keys(st.squadrons.members).length,history:st.squadrons.history.slice(0,8),weekId:st.squadrons.week.id,panel:!!st.panel&&!(st.panel.until&&this.now()>st.panel.until),panelUntil:st.panel?.until||0},
       log:st.log.filter(e=>!e.hidden).slice(0,80),rewards:st.rewards.slice(0,12).map(b=>({title:b.title,label:b.label,reward:b.reward,count:b.pilots.length,at:b.at}))};
   }

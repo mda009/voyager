@@ -13,10 +13,12 @@ export const CALL_GAMES=[
   {key:'battleship',label:'Battleship',words:['!battleship'],join:'type !fire A1 to shoot'},
   {key:'bounty',label:'Bounty Hunt',words:['!bountyhunt','!bounty'],join:'type !track to hunt'},
   {key:'prospect',label:'Prospect Run',words:['!prospect'],join:'type !mine to join the crew'},
-  {key:'dreadnought',label:'Dreadnought',words:['!boss'],join:'type !join to board'}];
+  {key:'dreadnought',label:'Dreadnought',words:['!boss'],join:'type !join to board'},
+  // 2.46.0: a Bridge Quiz round (ten questions). !quiz keeps its old meaning (repeat the question) while a round is running.
+  {key:'quiz',label:'Bridge Quiz',words:['!quiz','!bridgequiz'],join:'be first to answer each question in chat'}];
 // 2.45.0: perGame = every game has its own timer (off = one timer shared by all games, as in 2.42.0);
 // announce = an on-screen card (the viewer request overlay) when a game becomes ready to call.
-export const CALL_DEFAULTS={enabled:true,cooldownMinutes:45,onlyLive:true,chat:true,website:true,perGame:true,announce:true,announceSeconds:10,games:{battleship:true,bounty:true,prospect:true,dreadnought:true}};
+export const CALL_DEFAULTS={enabled:true,cooldownMinutes:45,onlyLive:true,chat:true,website:true,perGame:true,announce:true,announceSeconds:10,games:{battleship:true,bounty:true,prospect:true,dreadnought:true,quiz:true}};
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const mins=ms=>{const m=Math.ceil(ms/60000);return m+' minute'+(m===1?'':'s');};
 export const webKey=key=>'call'+key;
@@ -34,12 +36,12 @@ export class GameCalls{
   constructor({dataDir,starters={},busy=()=>'',onAir=()=>false,known=()=>null,say=()=>{},now=Date.now,log=()=>{}}={}){
     this.dataDir=dataDir;this.file=join(dataDir,'game-calls.json');this.starters=starters;this.busy=busy;this.onAir=onAir;this.known=known;this.say=say;this.now=now;this.log=log;
     this.settings=normalizeCallSettings({});this.last=null;this.history=[];this.seen=new Set();this.toldAt=0;
-    this.times={};this.told={};this.onReady=()=>{}; // times: when each game was last viewer-called; told: games already announced as ready
+    this.times={};this.told={};this.flags={};this.onReady=()=>{}; // times: when each game was last viewer-called; told: games already announced as ready
   }
   async load(){try{const raw=JSON.parse(await readFile(this.file,'utf8'));this.settings=normalizeCallSettings(raw.settings||{});if(raw.last&&Number(raw.last.at)>0)this.last={at:Number(raw.last.at),key:clean(raw.last.key,20),label:clean(raw.last.label,30),name:clean(raw.last.name,60),source:raw.last.source==='website'?'website':'chat'};
-    this.history=(Array.isArray(raw.history)?raw.history:[]).slice(0,100);
+    this.history=(Array.isArray(raw.history)?raw.history:[]).slice(0,100);if(raw.flags&&typeof raw.flags==='object')this.flags={...raw.flags};
     for(const g of CALL_GAMES){const at=Number(raw.times?.[g.key])||(this.history.find(h=>h.key===g.key)?.at)||0;if(at>0)this.times[g.key]=at;}}catch{}return this;}
-  async persist(){try{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,JSON.stringify({schema:1,settings:this.settings,last:this.last,times:this.times,history:this.history.slice(0,100)},null,1));await rename(tmp,this.file);}catch{}}
+  async persist(){try{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,JSON.stringify({schema:1,settings:this.settings,last:this.last,flags:this.flags,times:this.times,history:this.history.slice(0,100)},null,1));await rename(tmp,this.file);}catch{}}
   configure(raw={}){this.settings=normalizeCallSettings({...this.settings,...raw,games:{...this.settings.games,...(raw.games||{})}});void this.persist();return this.view();}
   // Clear the timers: every game (or just one) can be called straight away.
   reset(key){if(key&&this.settings.perGame)delete this.times[key];else{this.last=null;this.times={};}void this.persist();return this.view();}
@@ -67,6 +69,7 @@ export class GameCalls{
   chat(chat){
     if(!this.settings.enabled||!this.settings.chat)return null;const word=clean(chat?.text,40).toLowerCase().split(' ')[0];if(word[0]!=='!')return null;
     const g=CALL_GAMES.find(x=>x.words.includes(word));if(!g)return null;
+    if(this.starters[g.key]?.running?.())return null; // already going: the game's own handler answers (for example !quiz repeats the question)
     const r=this.call({key:g.key,name:chat.name||chat.login,source:'chat'});
     if(!r.ok&&r.message&&this.now()-this.toldAt>=20000){this.toldAt=this.now();const line='@'+(clean(chat.name||chat.login,60)||'viewer')+' '+r.message;Promise.resolve().then(()=>this.say(line)).catch(()=>{});}
     return r;

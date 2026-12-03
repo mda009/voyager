@@ -40,7 +40,7 @@ test('a battle: lobby, shots once every 6 seconds, hits, misses, sinkings, victo
   let last=null;for(const c of ships.slice(1)){skip(RULES.pace);last=g.chat(msg('Ada',L(c)));}
   assert.equal(last.won,true);assert.equal(g.game.phase,'result');const res=g.game.result;assert.equal(res.outcome,'victory');assert.equal(res.players,2,'Cy never fired');assert.equal(res.sunk,3);
   assert.equal(res.mvp.name,'Ada');assert.equal(res.mvp.hits,6);assert.equal(res.mvp.sinks,3);assert.equal(res.shots,8);assert.equal(res.accuracy,88);
-  assert.deepEqual(grants[0].grants.map(x=>[x.name,x.tickets]).sort(),[['Ada',7],['Bo',5]]);assert.match(grants[0].id,/^battleship-/);
+  assert.deepEqual(grants[0].grants.map(x=>[x.name,x.tickets]).sort(),[['Ada',12],['Bo',10]]);assert.match(grants[0].id,/^battleship-/);
   assert.equal(results[0].crewList.find(x=>x.name==='Bo').firstHit,true);assert.equal(results[0].crewList.find(x=>x.name==='Ada').firstHit,false);
   const o=g.overlay().battle;assert.ok(o.ships.every(s=>s.sunk&&s.cells.length===s.len));assert.equal(o.cells.split('').filter(c=>c==='s').length,7);assert.equal(o.cells[sea[0]],'o');
   assert.match(said.at(-1),/ENEMY FLEET SUNK.*MVP: Ada/);run(RULES.result+200);assert.equal(g.game,null);assert.equal(g.stats.won,1);assert.equal(g.history[0].outcome,'victory');
@@ -56,7 +56,7 @@ test('cheers ping the sonar and gifted subs call air strikes: they help the crew
   for(let i=0;i<20;i++)g.support(gift('Gifter',50)); // far more strikes than squares
   assert.equal(g.game.phase,'battle','air strikes never land the final hit');assert.equal(g.remaining(),1);assert.equal(g.game.grid.filter(v=>!v).length,1,'only the last ship square is left');
   const lastCell=g.game.grid.findIndex(v=>!v);assert.equal(g.chat(msg('Free',L(lastCell))).won,true);
-  const r=g.game.result;assert.equal(r.mvp.name,'Free');assert.equal(r.players,1,'only people who fired are players');assert.deepEqual(grants[0].grants.map(x=>[x.name,x.tickets]),[['Free',7]]);void skip;
+  const r=g.game.result;assert.equal(r.mvp.name,'Free');assert.equal(r.players,1,'only people who fired are players');assert.deepEqual(grants[0].grants.map(x=>[x.name,x.tickets]),[['Free',12]]);void skip;
 });
 
 test('time runs out: the fleet is shown and nothing is paid; practice battles and the off switch pay nothing; the board grows with the crew',async()=>{

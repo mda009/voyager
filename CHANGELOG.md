@@ -2,6 +2,18 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.46.0 (3 December 2026)
+
+**Bridge Quiz rounds that viewers can call, with a ticket for every correct answer; 10 tickets a win and 50 points for the MVP in every game.**
+
+- **Quiz rounds.** A round asks 10 questions one after another (a few seconds between them). The first correct answer to each question wins **1 giveaway ticket** for the active ticketed giveaway, instead of Voyager points. Chat is told the question number (3/10) and, at the end, who topped the round.
+- **Viewers can call a round** like the other games: `!quiz` in chat (or `!bridgequiz`), or the new Bridge Quiz button on the website's Call a game card. It has its own 45-minute timer and its own on-screen "ready" announcement. While a round is running, `!quiz` still repeats the current question.
+- **You can start one too:** Chat engagement › Bridge Quiz › Start a round. Ask one question still works, and also pays a ticket. Tickets per answer, optional points per answer and questions per round are settings there.
+- **Questions are never repeated**, so each round uses up 10. The shipped set has 227 questions; the page shows how many are left, and a round is shorter if fewer than 10 remain. Add your own questions to keep rounds going.
+- **10 tickets a win.** Bounty Hunt and Battleship now pay every winning player 10 tickets (was 5), and Prospect Run pays 10 for Gold (was 8). Saved figures that you had changed yourself are left alone. The Dreadnought already paid 10.
+- **50 Voyager points for the MVP.** The MVP of a won Bounty Hunt, Battleship or Prospect Run now also earns 50 Voyager points, as the Dreadnought's MVP already did. They appear under Missions › Points owed and are paid by auto-pay if it is on. The MVP's extra tickets are unchanged. Each game's page has the new setting.
+- Tickets need a ticketed giveaway that is collecting, and Ticket Giveaway v1.5 in Streamer.bot, as before.
+
 ## 2.45.0 (3 December 2026)
 
 **Each callable game now has its own 45-minute timer, shown on the website, and an on-screen announcement when a game is ready.**

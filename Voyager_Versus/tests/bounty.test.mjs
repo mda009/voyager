@@ -23,9 +23,9 @@ test('a hunt: lobby, tracking once every 8 seconds closes the ring, capture pays
   g.chat(msg('Cy'));let rounds=0;
   while(g.hunt.phase==='hunt'&&rounds<60){skip(RULES.pace);g.chat(msg('Ada'));if(g.hunt.phase==='hunt'&&rounds%2===0)g.chat(msg('Bo'));rounds++;}
   assert.equal(g.hunt.phase,'result');const r=g.hunt.result;assert.equal(r.outcome,'captured');assert.equal(r.hunters,3);assert.equal(r.fix,100);
-  assert.equal(r.mvp.name,'Ada');assert.equal(r.tickets,5);assert.equal(r.mvpTickets,2);
+  assert.equal(r.mvp.name,'Ada');assert.equal(r.tickets,10);assert.equal(r.mvpTickets,2);assert.equal(r.mvpPoints,50,'2.46.0: the MVP also earns Voyager points');
   assert.equal(grants.length,1);assert.match(grants[0].id,/^bounty-/);
-  assert.deepEqual(grants[0].grants.map(x=>[x.name,x.tickets]).sort(),[['Ada',7],['Bo',5],['Cy',5]]);
+  assert.deepEqual(grants[0].grants.map(x=>[x.name,x.tickets]).sort(),[['Ada',12],['Bo',10],['Cy',10]]);
   assert.equal(results[0].crewList.find(x=>x.name==='Ada').mvp,true);assert.match(said.at(-1),/BOUNTY CLAIMED.*MVP: Ada/);
   run(RULES.result+200);assert.equal(g.hunt,null);assert.equal(g.stats.captured,1);assert.equal(g.history[0].outcome,'captured');
 });
@@ -41,7 +41,7 @@ test('cheers and gifted subs help the crew but cannot land the final fix, earn t
   run(RULES.wingEvery*3);assert.equal(g.hunt.phase,'hunt','wingmen never complete it either');
   skip(RULES.pace);assert.equal(g.chat(msg('Free')).captured,true);
   const r=g.hunt.result;assert.equal(r.mvp.name,'Free');assert.equal(r.finalFix,'Free');assert.equal(r.hunters,1,'only people who tracked are hunters');
-  assert.deepEqual(grants[0].grants.map(x=>[x.name,x.tickets]),[['Free',7]]);
+  assert.deepEqual(grants[0].grants.map(x=>[x.name,x.tickets]),[['Free',12]]);
   assert.deepEqual(g.overlay().hunt.leaders.map(x=>x.name)[0],'Free');
 });
 

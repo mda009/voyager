@@ -12,11 +12,11 @@ import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 
 export const WORDS=['!track','!hunt'];
-export const BOUNTY_DEFAULTS={enabled:true,announce:true,practice:false,mvpFreeOnly:true,lobbySeconds:30,huntSeconds:240,cooldownSeconds:120,tickets:5,mvpTickets:2};
+export const BOUNTY_DEFAULTS={enabled:true,announce:true,practice:false,mvpFreeOnly:true,lobbySeconds:30,huntSeconds:240,cooldownSeconds:120,tickets:10,mvpTickets:2,mvpPoints:50}; // 2.46.0: 10 tickets a win; the MVP also earns Voyager points
 // goal = base + perHunter × hunters, in "fixes". A !track is 1 fix; 100 bits is 2 (up to bitsCap a cheer); a wingman adds 1 every 6 s.
 export const RULES={pace:8000,base:10,perHunter:8,bitsMin:100,bitsPer:50,bitsCap:12,wingEvery:6000,wingCap:30,result:25000};
-const LIMITS={lobbySeconds:[10,120],huntSeconds:[60,600],cooldownSeconds:[0,3600],tickets:[0,100],mvpTickets:[0,100]};
-const LABELS={lobbySeconds:'Seconds to join before the hunt',huntSeconds:'Hunt seconds',cooldownSeconds:'Cooldown between hunts',tickets:'Tickets for each hunter',mvpTickets:'Extra tickets for the MVP'};
+const LIMITS={lobbySeconds:[10,120],huntSeconds:[60,600],cooldownSeconds:[0,3600],tickets:[0,100],mvpTickets:[0,100],mvpPoints:[0,100000]};
+const LABELS={lobbySeconds:'Seconds to join before the hunt',huntSeconds:'Hunt seconds',cooldownSeconds:'Cooldown between hunts',tickets:'Tickets for each hunter',mvpTickets:'Extra tickets for the MVP',mvpPoints:'Voyager points for the MVP'};
 export const TARGETS=[
   {name:'“Nine-Tails” Marrow',ship:'Marauder gunship',zone:'the Kessel Drift'},
   {name:'Captain Ilse Varn',ship:'Blockade runner',zone:'the Ashfall Reach'},
@@ -107,7 +107,7 @@ export class BountyHunt{
     const h=this.hunt,s=this.settings,all=[...h.hunters.values()],crew=all.filter(m=>m.tracks>0),top=this.mvp();
     const outcome=win?'captured':crew.length||all.length?'escaped':'empty',each=h.practice||!win?0:s.tickets,extra=h.practice||!win?0:s.mvpTickets,last=h.hunters.get(h.lastFix);
     h.result={outcome,target:h.target.name,hunters:crew.length,tracks:crew.reduce((a,m)=>a+m.tracks,0),bits:all.reduce((a,m)=>a+m.bits,0),gifts:all.reduce((a,m)=>a+m.gifts,0),
-      fix:win?100:Math.floor(h.fix*100),secondsLeft:Math.max(0,Math.round((h.phaseEndsAt-now)/1000)),tickets:each,mvpTickets:extra,practice:h.practice,
+      fix:win?100:Math.floor(h.fix*100),secondsLeft:Math.max(0,Math.round((h.phaseEndsAt-now)/1000)),tickets:each,mvpTickets:extra,mvpPoints:h.practice||!win||!top?0:s.mvpPoints,practice:h.practice,
       mvp:top?{name:top.m.name,platform:top.m.platform,tracks:top.m.tracks,score:top.score}:null,finalFix:win&&last?last.name:''};
     h.phase='result';h.phaseAt=now;h.phaseEndsAt=now+RULES.result;
     if(!h.practice){

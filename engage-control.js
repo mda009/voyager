@@ -49,7 +49,7 @@ function render(){
   if(a&&!a.winner&&Date.now()<a.endsAt+2000){live.append(el('span','eyebrow','LIVE · '+Math.max(0,Math.ceil((a.endsAt-Date.now())/1000))+'s left'),el('b','',a.q),el('span','st-hint','Answer: '+a.a.join(' | ')+' · +'+a.reward+' points'));}
   else if(a?.winner)live.append(el('span','eyebrow','LAST QUESTION'),el('b','',a.winner.name+' won · '+a.a[0]),el('span','st-hint',a.q));
   else live.append(el('span','st-hint','No question running. Ask one, or set automatic questions.'));
-  $('quiz-cancel').disabled=!(a&&!a.winner&&Date.now()<a.endsAt);
+  $('quiz-cancel').disabled=!(a&&!a.winner&&Date.now()<a.endsAt)&&!view.quiz.round;$('quiz-round').disabled=!!view.quiz.round;$('quiz-round').textContent=view.quiz.round?'Round running · '+view.quiz.round.done+' of '+view.quiz.round.total+' asked':'Start a round of '+(s.quiz.roundQuestions||10);$('quiz-cancel').textContent=view.quiz.round?'Stop the round':'Cancel question';
   {const b=view.quiz.board||{},rows=($('board-scope').checked?b.stream:b.all)||[],bl=$('quiz-board');bl.textContent='';if(!rows.length)bl.append(el('li','muted',$('board-scope').checked?'Nobody has answered correctly this stream yet.':'Nobody has answered correctly yet.'));
    for(const r of rows){const li=el('li');li.append(el('b','','#'+r.place+' '+r.name),el('span','',r.correct+' correct'+(PLAT[r.platform]?' · '+PLAT[r.platform]:'')),el('span','r',r.points.toLocaleString()+' pts'));bl.append(li);}
    $('board-url').textContent=location.origin+'/control/Voyager_Quiz_Leaderboard_Panel.html';}
@@ -79,6 +79,7 @@ $('save').onclick=async()=>{try{const sq=read('sq-form');
   view={...view,...await api('/api/engage/settings',{relay:read('relay-form'),report:read('report-form'),quiz:read('quiz-form'),arrivals:read('arr-form'),log:read('log-form'),
     squadrons:{enabled:sq.enabled,names:{red:sq.red,gold:sq.gold,blue:sq.blue},chat:sq.chat,chatCap:sq.chatCap,mission:sq.mission,damageDiv:sq.damageDiv,versusWin:sq.versusWin}})};
   editing=false;notice('Chat engagement settings saved.');render();}catch(e){notice(e.message,true);}};
+$('quiz-round').onclick=async()=>{try{view={...view,...await api('/api/engage/quiz/round',{})};notice('Quiz round started in chat and on stream.');render();}catch(e){notice(e.message,true);}};
 $('quiz-ask').onclick=async()=>{try{view={...view,...await api('/api/engage/quiz/ask',{})};notice('Question asked in chat and on stream.');render();}catch(e){notice(e.message,true);}};
 $('quiz-cancel').onclick=async()=>{try{view={...view,...await api('/api/engage/quiz/cancel',{})};notice('Question cancelled.');render();}catch(e){notice(e.message,true);}};
 $('bank-add').onclick=()=>{bank.push({id:'',q:'',a:[]});renderBank();};

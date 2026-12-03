@@ -11,7 +11,7 @@ async function api(path,body){
 }
 const ago=t=>{const s=Math.round((Date.now()-t)/1000);return s<60?'just now':s<3600?Math.round(s/60)+' min ago':s<86400?Math.round(s/3600)+' h ago':new Date(t).toLocaleDateString([],{day:'numeric',month:'short'});};
 const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
-const NUMS=['tickets','mvpTickets','lobbySeconds','huntSeconds','cooldownSeconds'],OUT={captured:'Captured',escaped:'Escaped',empty:'No hunters'};
+const NUMS=['tickets','mvpTickets','mvpPoints','lobbySeconds','huntSeconds','cooldownSeconds'],OUT={captured:'Captured',escaped:'Escaped',empty:'No hunters'};
 function fill(){const f=$('settings-form'),s=view.settings;f.announce.checked=s.announce;f.mvpFreeOnly.checked=s.mvpFreeOnly;for(const k of NUMS)f[k].value=s[k];}
 function render(){
   const h=view.hunt,s=view.settings,left=Math.ceil((view.cooldownLeft||0)/1000),pill=$('state-pill');

@@ -13,15 +13,15 @@ import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 
 export const WORDS=['!fire','!shot','!shoot'];
-export const BATTLESHIP_DEFAULTS={enabled:true,announce:true,practice:false,mvpFreeOnly:true,lobbySeconds:30,battleSeconds:240,cooldownSeconds:120,tickets:5,mvpTickets:2};
+export const BATTLESHIP_DEFAULTS={enabled:true,announce:true,practice:false,mvpFreeOnly:true,lobbySeconds:30,battleSeconds:240,cooldownSeconds:120,tickets:10,mvpTickets:2,mvpPoints:50}; // 2.46.0: 10 tickets a win; the MVP also earns Voyager points
 export const RULES={pace:6000,bitsMin:100,bitsPer:100,sonarCap:3,strikeCap:5,result:25000};
 // The board is chosen when the battle starts, from how many players signed on in the lobby.
 export const FLEETS=[
   {upTo:3,size:6,ships:[['Frigate',3],['Corvette',2],['Scout',2]]},
   {upTo:11,size:8,ships:[['Cruiser',4],['Frigate',3],['Corvette',3],['Scout',2]]},
   {upTo:Infinity,size:10,ships:[['Flagship',5],['Cruiser',4],['Frigate',3],['Corvette',3],['Scout',2]]}];
-const LIMITS={lobbySeconds:[10,120],battleSeconds:[60,600],cooldownSeconds:[0,3600],tickets:[0,100],mvpTickets:[0,100]};
-const LABELS={lobbySeconds:'Seconds to join before the battle',battleSeconds:'Battle seconds',cooldownSeconds:'Cooldown between battles',tickets:'Tickets for each player',mvpTickets:'Extra tickets for the MVP'};
+const LIMITS={lobbySeconds:[10,120],battleSeconds:[60,600],cooldownSeconds:[0,3600],tickets:[0,100],mvpTickets:[0,100],mvpPoints:[0,100000]};
+const LABELS={lobbySeconds:'Seconds to join before the battle',battleSeconds:'Battle seconds',cooldownSeconds:'Cooldown between battles',tickets:'Tickets for each player',mvpTickets:'Extra tickets for the MVP',mvpPoints:'Voyager points for the MVP'};
 const PLATFORMS=['twitch','youtube','kick'],LETTERS='ABCDEFGHIJ';
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 
@@ -138,7 +138,7 @@ export class Battleship{
     const g=this.game,s=this.settings,all=[...g.players.values()],crew=all.filter(m=>m.shots>0),top=this.mvp();
     const outcome=win?'victory':all.length?'defeat':'empty',each=g.practice||!win?0:s.tickets,extra=g.practice||!win?0:s.mvpTickets,shots=crew.reduce((a,m)=>a+m.shots,0),hits=crew.reduce((a,m)=>a+m.hits,0);
     g.result={outcome,players:crew.length,shots,hits,accuracy:shots?Math.round(100*hits/shots):0,sunk:g.ships.filter(x=>x.hits>=x.len).length,ships:g.ships.length,bits:all.reduce((a,m)=>a+m.bits,0),gifts:all.reduce((a,m)=>a+m.gifts,0),
-      secondsLeft:Math.max(0,Math.round((g.phaseEndsAt-now)/1000)),tickets:each,mvpTickets:extra,practice:g.practice,mvp:top?{name:top.name,platform:top.platform,hits:top.hits,sinks:top.sinks}:null};
+      secondsLeft:Math.max(0,Math.round((g.phaseEndsAt-now)/1000)),tickets:each,mvpTickets:extra,mvpPoints:g.practice||!win||!top?0:s.mvpPoints,practice:g.practice,mvp:top?{name:top.name,platform:top.platform,hits:top.hits,sinks:top.sinks}:null};
     g.phase='result';g.phaseAt=now;g.phaseEndsAt=now+RULES.result;
     if(!g.practice){
       const st=this.stats;st.battles++;st[win?'won':'lost']++;st.players+=crew.length;st.shots+=shots;

@@ -86,7 +86,7 @@ export class Requests{
   test(key){const opt=this.settings.options.find(o=>o.key===key)||this.settings.options[0];if(!opt)throw new Error('Add something to request first.');const r=this.accept({id:'test-'+this.now(),name:'Sample Viewer',key:opt.key,at:this.now()},{test:true});if(!r.ok)throw new Error('Could not show the test ('+r.reason+').');return this.view();}
   tally(){const cur=this.current().filter(i=>i.status!=='dismissed'&&!i.test);return this.settings.options.filter(o=>o.enabled).map(o=>({key:o.key,label:o.label,count:cur.filter(i=>i.key===o.key).length}));}
   // 2.45.0: a "game ready to call" card on the same overlay (shown even when viewer requests are switched off).
-  announce(card){const games=(card?.games||[]).slice(0,4).map(g=>({label:clean(g.label,30),command:clean(g.command,20)})).filter(g=>g.label);if(!games.length)return null;
+  announce(card){const games=(card?.games||[]).slice(0,6).map(g=>({label:clean(g.label,30),command:clean(g.command,20)})).filter(g=>g.label);if(!games.length)return null;
     const a={id:++this.seq,kind:'ready',games,website:!!card.website,seconds:Math.max(4,Math.min(60,Number(card.seconds)||10)),test:!!card.test};this.alerts=this.alerts.filter(x=>x.kind!=='ready');this.alerts.unshift(a);return a;}
   // The OBS overlay: one alert at a time, each for overlaySeconds (a ready card for its own time).
   overlay(){const now=this.now();if(this.alert&&now>=this.alert.until)this.alert=null;if(!this.alert&&this.alerts.length){const a=this.alerts.shift();this.alert={...a,at:now,until:now+(a.kind==='ready'?a.seconds:this.settings.overlaySeconds)*1000};}

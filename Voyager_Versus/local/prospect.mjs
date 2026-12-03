@@ -15,13 +15,13 @@ import {randomUUID} from 'node:crypto';
 
 export const COMMANDS=['mine','fire','sell'];
 export const PROSPECT_DEFAULTS={enabled:true,announce:true,practice:false,contractSeconds:20,mineSeconds:60,haulSeconds:60,sellSeconds:30,cooldownSeconds:120,
-  ticketsGold:8,ticketsSilver:5,ticketsBronze:3,ticketsFail:1,mvpTickets:2,scoreGold:260,scoreSilver:180};
+  ticketsGold:10,ticketsSilver:5,ticketsBronze:3,ticketsFail:1,mvpTickets:2,mvpPoints:50,scoreGold:260,scoreSilver:180};
 // The rock holds 220 CU. Window = where the laser breaks rock. One command per person every 6 s (chat-safe, like the Dreadnought preset).
 // Laser charge heads for 1.15 × the share of miners who typed !mine in the last 10 s, so the window needs about half to
 // two-thirds of the miners keeping it up: not everyone at once.
 export const RULES={ore:220,window:[.55,.78],pace:6000,peak:1.15,active:10000,rate:.2,overLoss:.015,overCap:.6,spool:10000,grace:4000,cargoLoss:.006,cargoCap:.3,escapeLoss:.15,result:20000};
-const LIMITS={contractSeconds:[5,60],mineSeconds:[30,120],haulSeconds:[30,120],sellSeconds:[15,60],cooldownSeconds:[0,3600],ticketsGold:[0,100],ticketsSilver:[0,100],ticketsBronze:[0,100],ticketsFail:[0,100],mvpTickets:[0,100],scoreGold:[1,400],scoreSilver:[1,400]};
-const LABELS={contractSeconds:'Contract card seconds',mineSeconds:'Mining seconds',haulSeconds:'Hauling seconds',sellSeconds:'Selling seconds',cooldownSeconds:'Cooldown between runs',ticketsGold:'Tickets for Gold',ticketsSilver:'Tickets for Silver',ticketsBronze:'Tickets for Bronze',ticketsFail:'Tickets when the cargo is lost',mvpTickets:'Extra tickets for the MVP',scoreGold:'Haul score for Gold',scoreSilver:'Haul score for Silver'};
+const LIMITS={contractSeconds:[5,60],mineSeconds:[30,120],haulSeconds:[30,120],sellSeconds:[15,60],cooldownSeconds:[0,3600],ticketsGold:[0,100],ticketsSilver:[0,100],ticketsBronze:[0,100],ticketsFail:[0,100],mvpTickets:[0,100],mvpPoints:[0,100000],scoreGold:[1,400],scoreSilver:[1,400]};
+const LABELS={contractSeconds:'Contract card seconds',mineSeconds:'Mining seconds',haulSeconds:'Hauling seconds',sellSeconds:'Selling seconds',cooldownSeconds:'Cooldown between runs',ticketsGold:'Tickets for Gold',ticketsSilver:'Tickets for Silver',ticketsBronze:'Tickets for Bronze',ticketsFail:'Tickets when the cargo is lost',mvpTickets:'Extra tickets for the MVP',mvpPoints:'Voyager points for the MVP',scoreGold:'Haul score for Gold',scoreSilver:'Haul score for Silver'};
 const GRADE={gold:'Gold haul',silver:'Silver haul',bronze:'Bronze haul',fail:'Cargo lost'};
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -118,7 +118,7 @@ export class ProspectRun{
   finish(now){
     const r=this.run,s=this.settings,score=Math.round(r.cargo*(r.price||0)),grade=r.cargo<=0||score<=0?'fail':score>=s.scoreGold?'gold':score>=s.scoreSilver?'silver':'bronze';
     const each=r.practice?0:{gold:s.ticketsGold,silver:s.ticketsSilver,bronze:s.ticketsBronze,fail:s.ticketsFail}[grade],crew=[...r.crew.values()],top=this.leaders(1)[0]||null,extra=r.practice||grade==='fail'?0:s.mvpTickets;
-    r.result={mvp:top?{name:top.name,platform:top.platform,acts:top.acts}:null,mvpTickets:extra,grade,title:GRADE[grade],score,ore:r.ore,lost:r.lost,cargo:r.cargo,price:r.price||0,crew:crew.length,tickets:each,practice:r.practice,cracked:r.cracked,pirate:r.killedAt?'destroyed':r.pirate?'escaped':'none',clean:grade==='gold'&&r.lost===0&&r.over===0};
+    r.result={mvp:top?{name:top.name,platform:top.platform,acts:top.acts}:null,mvpTickets:extra,mvpPoints:r.practice||grade==='fail'||!top?0:s.mvpPoints,grade,title:GRADE[grade],score,ore:r.ore,lost:r.lost,cargo:r.cargo,price:r.price||0,crew:crew.length,tickets:each,practice:r.practice,cracked:r.cracked,pirate:r.killedAt?'destroyed':r.pirate?'escaped':'none',clean:grade==='gold'&&r.lost===0&&r.over===0};
     r.phase='result';r.phaseAt=now;r.phaseEndsAt=now+RULES.result;
     if(!r.practice){
       const st=this.stats;st.runs++;st[grade]++;st.best=Math.max(st.best,score);st.delivered+=r.cargo;
