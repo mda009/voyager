@@ -2,6 +2,18 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.48.2 (4 December 2026)
+
+**One-click correction: take back the Dreadnought MVP points that auto-pay paid too many times.**
+
+- **Where:** Missions & goals › Missions › Points owed, a new card called **Repeated MVP bonus**. It appears only if your Points Ledger shows repeated MVP payments.
+- **What it shows:** each member affected, how many times they were paid and for how many MVP wins, how much that is over, their balance now, what will be removed and what they will have afterwards. The figures are read from the Points Ledger's own records at the moment you open the page.
+- **One button, Remove the overpaid points.** Each removal is an ordinary audited Points Ledger adjustment with the reason "Correction: repeated Dreadnought MVP bonus", so it shows in Points history. Every member keeps one bonus for each MVP win.
+- **Members who have already spent some of it** are taken to 0. The Points Ledger does not allow a negative balance, so the part already spent is shown but not removed and is not carried as a debt.
+- **Lifetime points** (rank progression) come down by the full overpaid amount as well. Untick the box to leave lifetime points alone.
+- **Safe to press again.** What has been taken back is recorded and is also recognised in the ledger, so nobody is corrected twice. If one removal fails (for example Streamer.bot drops out), the rest are reported and you can run it again.
+- It needs Voyager connected to Streamer.bot. It does not undo tier upgrades bought with the extra points.
+
 ## 2.48.1 (4 December 2026)
 
 **Fix: auto-pay was paying the Dreadnought MVP bonus again every 10 minutes.**

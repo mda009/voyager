@@ -42,6 +42,13 @@
 <div class="cm-pay-actions" style="flex-wrap:wrap;gap:10px"><label style="display:flex;align-items:center;gap:8px;font:700 13px Rajdhani,'Segoe UI',sans-serif;letter-spacing:.4px"><input type="checkbox" id="autopay"> Pay automatically</label><span class="st-pill" id="autopay-pill" data-state="wait">—</span><button type="button" id="pay-all">Pay all owed now</button><span class="st-note" id="pay-summary"></span></div>
 <p class="st-hint" id="autopay-hint">With <b>Pay automatically</b> on (2.21.12), Voyager pays everything in this list itself through the Points Ledger as soon as it is owed and Streamer.bot is connected — muster and quiz points, Dreadnought victories and MVP bonuses, Versus champion bonuses, mission rewards, community-goal payouts, surge bonuses. Failed rows say why and are retried every 10 minutes; rows without a points account wait for you. Switch it off to go back to paying by hand.</p>
 <ul class="cm-owed" id="owed"></ul>
+<section id="mvpfix" hidden style="margin-top:18px;border-top:1px solid rgba(151,223,255,.16);padding-top:14px">
+<div class="card-heading"><div><span class="eyebrow">CORRECTION</span><h2>Repeated MVP bonus</h2></div><span class="st-pill" id="mvpfix-pill" data-state="wait">Checking…</span></div>
+<p class="st-hint" id="mvpfix-note"></p>
+<div style="overflow-x:auto"><table class="cm-table" id="mvpfix-table" style="width:100%;font-size:13px;border-collapse:collapse"></table></div>
+<label style="display:flex;align-items:center;gap:8px;margin:10px 0;font:700 13px Rajdhani,'Segoe UI',sans-serif;letter-spacing:.4px"><input type="checkbox" id="mvpfix-life" checked> Also bring lifetime points (rank progression) down by the overpaid amount</label>
+<div class="cm-pay-actions"><button type="button" class="primary" id="mvpfix-go">Remove the overpaid points</button><button type="button" id="mvpfix-refresh">Check again</button></div>
+</section>
 </aside>
 </div>
 <p class="st-hint cm-foot">Progress uses data Voyager already has: points earned (Points Ledger), Voyager Versus wins, and Twitch subs, YouTube memberships and Kick subs (Voyager - Community Tracker). Rewards are always points, never giveaway tickets. Weeks start Monday 12:00 am on this PC. Keep Voyager running (or the Public website page open) so progress updates.</p>
@@ -51,8 +58,8 @@
 <script src="giveaway-connection.js"></script>
 <script src="points-model.js?v=4.4"></script>
 <script src="points-connection.js?v=4.4"></script>
-<script src="missions.js?v=2.21.12"></script>
-<script src="voyager-shell.js?v=2.48.1"></script>
+<script src="missions.js?v=2.48.2"></script>
+<script src="voyager-shell.js?v=2.48.2"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>

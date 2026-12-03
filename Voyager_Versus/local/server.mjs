@@ -27,6 +27,7 @@ import {Stage} from './stage.mjs';
 import {Sources} from './sources.mjs';
 import {Rotation} from './rotation.mjs';
 import {Payer} from './payer.mjs';
+import {MvpCorrection} from './mvp-correction.mjs';
 import {YoutubeSubs} from './youtube-subs.mjs';
 import {Intel} from './intel.mjs';
 import {Requests} from './requests.mjs';
@@ -325,6 +326,9 @@ if(community&&!community.state.payKeyFix2481){try{let n=0;for(const p of communi
   if(old?.status==='paid'){community.state.payouts[community.payKey(p.week,p.missionId,p.key)]={status:'paid',at:old.at,note:'Already paid (recorded by the 2.48.1 repeat-payment fix)'};n++;}}
   community.state.payKeyFix2481=true;community.persist();console.log('[auto-pay] 2.48.1 fix: '+n+' reward(s) marked as already paid');}catch(e){console.error('[auto-pay] 2.48.1 fix failed',e?.message);}}
 const payer=community?await new Payer({dataDir,community,run:args=>actions.doAction('Voyager - Points Ledger',args),uuid:randomUUID,log:m=>console.log('[auto-pay] '+m)}).load():null;
+// 2.48.2: one-click correction for the repeated Dreadnought MVP bonus (reads the Points Ledger's own files; takes back through the ledger).
+const mvpFix=await new MvpCorrection({dataDir,balances:()=>community?.state.members||{},call:(op,a)=>{if(!payer)throw new Error('The Points Ledger is not available.');return payer.call(op,a);},
+  lifetime:(key,amount)=>{const cur=cards.memberLife(key);if(!cur)throw new Error('not in the points list');cards.correctLifetime(key,Math.max(0,Math.round(cur.lifetime-amount)));},log:m=>console.log('[mvp-correction] '+m)}).load();
 if(community)community.onPoints=list=>{try{moments.points(list);}catch{}};medals.onStreak=list=>{try{moments.streaks(list);}catch{}};
 function packet(){const snapshot=game.snapshot();let calls=null;try{calls=gameCalls.strip();}catch{}for(const r of snapshot.result?.rewards||[])r.status=economy.data.rewards.find(x=>x.id===r.id)?.status||r.status;return {serverTime:Date.now(),version:VERSION,calls,stage:stage.mode(...stageState())==='versus',game:snapshot,connection:bot.status,rewards:rewards.snapshot(),announcements:announcements.snapshot(),matchChat:matchChat.snapshot(),entries:entries.snapshot(),pilotLeaderboard:pilots.snapshot()};}
 const failures=new Map();
@@ -465,6 +469,7 @@ const server=http.createServer(async(req,res)=>{
       // The OBS panel reads this without the control token (local only, no member keys), like /api/live-overlay.
       if(url.pathname==='/api/community/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');sourceSeen.community=Date.now();response(res,200,{...community.overlay(),stage:stage.active(...stageState())});return;}
       if(!validToken(req)){response(res,403,{message:'Open the local Missions or Seasons page.'});return;}
+      if(url.pathname==='/api/community/mvp-correction'&&req.method==='GET'){try{response(res,200,{ok:true,connected:bot.status.connected,...await mvpFix.plan()});}catch(e){response(res,200,{ok:false,message:e?.message||'Could not read the Points Ledger.',rows:[]});}return;}
       if(url.pathname==='/api/community'&&req.method==='GET'){community.roll(Date.now());response(res,200,{...community.view(),sourceAt:sourceSeen.community,autoPay:payer?.view()||null,youtube:youtubeSubs?.view()||null,ticketGrants:ticketGranter.view()});return;}
       if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json')){response(res,405,{message:'Method not allowed.'});return;}
       try{
@@ -479,6 +484,7 @@ const server=http.createServer(async(req,res)=>{
         if(url.pathname==='/api/community/goal-tickets'){response(res,200,{ok:true,...community.queueYoutubeTickets(String(input?.id||''),true)});return;}
         if(url.pathname==='/api/community/panel'){response(res,200,{ok:true,panel:community.setPanel(input||{})});return;}
         if(url.pathname==='/api/community/payout'){response(res,200,community.recordPayout(input||{}));return;}
+        if(url.pathname==='/api/community/mvp-correction'){if(!bot.status.connected)throw new Error('Voyager is not connected to Streamer.bot, so the Points Ledger cannot be reached.');if(input?.confirm!=='REMOVE')throw new Error('Not confirmed.');response(res,200,await mvpFix.apply({lifetime:input?.lifetime!==false}));return;}
         if(url.pathname==='/api/community/autopay'){response(res,200,{ok:true,autoPay:payer?payer.configure(input||{}):null});return;}
         response(res,404,{message:'Not found.'});
       }catch(e){response(res,400,{ok:false,message:e.message});}

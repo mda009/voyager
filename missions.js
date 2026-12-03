@@ -147,7 +147,24 @@ async function detectAllocation(){
   if(untouched)try{await applyAlign(detected.gift,detected.sub,true);notice('Subscriber rewards were matched to your Currency System ('+(detected.gift??detected.sub)+' per gift).');}catch(e){notice(e.message,true);}
 }
 setInterval(()=>{if(!autoTried)detectAllocation();},3000);
-if(!hosted){$('not-hosted').hidden=false;}else{load();setInterval(()=>{if(!paying&&!document.querySelector('.cm-missions :focus'))load();},30000);}
+// 2.48.2: one-click correction for the Dreadnought MVP bonus that auto-pay repeated (12 Nov – 4 Dec 2026).
+let fixPlan=null,fixing=false;
+function renderFix(){const sec=$('mvpfix'),p=fixPlan;if(!sec)return;if(!p){sec.hidden=true;return;}
+  if(p.ok===false){sec.hidden=false;$('mvpfix-pill').textContent='Ledger not found';$('mvpfix-pill').dataset.state='error';$('mvpfix-note').textContent=p.message;$('mvpfix-table').textContent='';$('mvpfix-go').disabled=true;return;}
+  sec.hidden=!p.rows.length;if(sec.hidden)return;const n=x=>Number(x||0).toLocaleString();
+  const left=p.toTake>0||(p.lifetimeLeft>0&&$('mvpfix-life').checked),pill=$('mvpfix-pill');pill.textContent=fixing?'Working…':p.toTake>0?n(p.toTake)+' points to remove':p.lifetimeLeft>0?'Balances done · lifetime to do':'Corrected';pill.dataset.state=fixing?'wait':left?'error':'ok';
+  $('mvpfix-note').textContent='Auto-pay repeated the Dreadnought MVP bonus every 10 minutes until 2.48.1. From the Points Ledger: '+n(p.total)+' points were paid too many times to '+p.rows.length+' members.'+(p.alreadyTaken?' Already taken back: '+n(p.alreadyTaken)+'.':'')+(p.toTake?' This removes '+n(p.toTake)+' from their balances now.':'')+(p.spent?' '+n(p.spent)+' had already been spent and cannot be removed (the ledger has no negative balances); those members go to 0.':'')+(p.last?' Last run: '+new Date(p.last.at).toLocaleString()+', '+n(p.last.took)+' removed'+(p.last.failed?', '+p.last.failed+' failed':'')+'.':'')+(p.connected===false?' Streamer.bot is not connected.':'');
+  const t=$('mvpfix-table');t.textContent='';const head=el('tr');for(const h of ['Member','Paid','Overpaid','Balance','Remove now','After','Taken back'])head.append(el('th','',h));t.append(head);
+  for(const r of p.rows){const tr=el('tr');for(const c of [r.name,r.payments+'× for '+r.wins+' win'+(r.wins===1?'':'s'),n(r.overpaid),r.balance===null?'?':n(r.balance),r.take?'−'+n(r.take)+(r.spent?' (+'+n(r.spent)+' spent)':''):'0',r.after===null?'?':n(r.after),n(r.taken)])tr.append(el('td','',c));t.append(tr);}
+  for(const c of t.querySelectorAll('th,td')){c.style.padding='5px 8px';c.style.textAlign=c.cellIndex?'right':'left';c.style.borderBottom='1px solid rgba(151,223,255,.1)';c.style.whiteSpace='nowrap';}
+  $('mvpfix-go').disabled=fixing||!left||p.connected===false;$('mvpfix-go').textContent=p.toTake>0?'Remove the overpaid points':'Correct lifetime points';}
+async function loadFix(){try{fixPlan=await api('/api/community/mvp-correction');}catch(e){fixPlan={ok:false,message:e.message,rows:[]};}renderFix();}
+$('mvpfix-refresh').onclick=()=>{$('mvpfix-pill').textContent='Checking…';loadFix();};$('mvpfix-life').onchange=renderFix;
+$('mvpfix-go').onclick=async()=>{const p=fixPlan;if(!p||fixing)return;const life=$('mvpfix-life').checked;
+  if(!confirm('Remove '+Number(p.toTake).toLocaleString()+' points from '+p.rows.filter(r=>r.take>0).length+' members\' balances'+(life?', and bring their lifetime points down by the overpaid amount':'')+'?\n\nEach removal is an audited Points Ledger adjustment and shows in Points history. This cannot be undone in one click.'))return;
+  fixing=true;renderFix();try{const r=await api('/api/community/mvp-correction',{confirm:'REMOVE',lifetime:life});const bad=r.results.filter(x=>!x.ok);notice('Correction finished: '+Number(r.last.took).toLocaleString()+' points removed from '+r.results.filter(x=>x.took>0).length+' members'+(r.last.lifetime?', lifetime points corrected':'')+(bad.length?'. '+bad.length+' could not be done: '+bad.map(x=>x.name+' ('+x.message+')').join('; '):'.'),bad.length>0);}catch(e){notice(e.message,true);}
+  fixing=false;await loadFix();load();};
+if(!hosted){$('not-hosted').hidden=false;}else{load();loadFix();setInterval(()=>{if(!paying&&!document.querySelector('.cm-missions :focus'))load();},30000);}
 if(window.VoyagerPointsConnection&&new URLSearchParams(location.search).get('demo')!=='1'){
   points=new window.VoyagerPointsConnection(window.VOYAGER_CONFIG||{});
   points.addEventListener('status',e=>{const s=$('points-status'),st=e.detail?.state;s.dataset.state=st==='live'?'ok':st==='error'||st==='offline'?'error':'wait';s.textContent=st==='live'?'Points Ledger connected':'Points Ledger · '+(e.detail?.message||st);render();if(st==='live')detectAllocation();else renderAlign();});
