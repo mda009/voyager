@@ -2,6 +2,13 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.51.1 (4 December 2026)
+
+- **Crew surge: each further hype train level adds one minute.** The surge starts at level 5 for 3 minutes; level 6
+  adds a minute to the time left, level 7 another, and so on (before: each level restarted a full 3 minutes). If the
+  surge has already run out when the next level is reached, it comes back for that one minute.
+- The minutes added per level can be changed, or set to 0, under Screen & overlays › Moments settings.
+
 ## 2.51.0 (4 December 2026)
 
 **Crew surge overhaul.**

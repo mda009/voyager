@@ -59,6 +59,7 @@
 <label>Crew surge from a Twitch hype train<select name="surge.hype"><option value="true">On: starts at the level below</option><option value="false">Off: only when I start one</option></select></label>
 <label>Hype train level that starts a surge (5 = above level 4)<input name="surge.hypeLevel" type="number" min="1" max="20"></label>
 <label>Surge lasts (min, fixed; supports do not extend it)<input name="surge.durationMinutes" type="number" min="1" max="60"></label>
+<label>Each further hype train level adds (min, 0 = nothing)<input name="surge.levelMinutes" type="number" min="0" max="30"></label>
 <label>Surge label<input name="surge.label" type="text" maxlength="24"></label>
 <label>Surge bonus on bits &amp; gifted subs<select name="surge.bonus"><option value="true">On: multiply their points</option><option value="false">Off: display only</option></select></label>
 <label>Surge multiplier (1.5 = half again)<input name="surge.multiplier" type="number" min="1" max="5" step="0.1"></label>
@@ -93,8 +94,8 @@
 </div>
 </main>
 </div>
-<script src="moments-control.js?v=2.51.0"></script>
-<script src="voyager-shell.js?v=2.51.0"></script>
+<script src="moments-control.js?v=2.51.1"></script>
+<script src="voyager-shell.js?v=2.51.1"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>

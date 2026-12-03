@@ -103,8 +103,8 @@ test('2.51.0 crew surge: only a hype train above level 4 or the streamer starts 
   m.fleet(g('a',3,'Gifter',2));m.fleet(g('b',5,'Cheerer',400));m.fleet(g('c',2,'Subber',1));m.fleet(g('d',1,'Follower',1));
   assert.deepEqual(m.bonuses.map(b=>[b.name,b.kind,b.base,b.bonus,b.multiplier]),[['Gifter','gift',200,100,1.5],['Cheerer','bits',400,200,1.5]],'gifted subs and bits only, the extra half');
   assert.equal(m.surge().until,T+3*60000,'supports do not extend the surge');assert.equal(m.surge().count,2);
-  at(60000);assert.equal(m.hypeTrain({type:'HypeTrainLevelUp',level:6}).until,T+5*60000,'the next level gives a fresh 3 minutes');
-  at(3*60000);assert.equal(m.surge().active,false);m.fleet(g('e',3,'Late',5));assert.equal(m.bonuses.length,2,'after the surge: no bonus');
+  at(60000);assert.equal(m.hypeTrain({type:'HypeTrainLevelUp',level:6}).until,T+4*60000,'2.51.1: the next level adds one minute');assert.equal(m.hypeTrain({type:'HypeTrainLevelUp',level:7}).until,T+5*60000,'and the one after that another');assert.equal(m.surge().level,7);
+  at(3*60000);assert.equal(m.surge().active,false);assert.equal(m.hypeTrain({type:'HypeTrainLevelUp',level:8}).until,T+6*60000,'a level reached after it ran out: one minute');at(60000);assert.equal(m.surge().active,false);at(-60000);m.clearSurge();m.fleet(g('e',3,'Late',5));assert.equal(m.bonuses.length,2,'after the surge: no bonus');
   m.hypeTrain({type:'HypeTrainEnd',level:6});assert.equal(m.hypeTrain({type:'HypeTrainLevelUp',level:5}).active,true,'a new train can start one again');m.clearSurge();assert.equal(m.surge().active,false);
   // by hand
   at(5*60000);const h=m.startSurge('manual');assert.equal(h.source,'manual');assert.equal(h.until,T+13*60000);at(3*60000);assert.equal(m.surge().active,false);

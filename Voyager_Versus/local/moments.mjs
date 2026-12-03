@@ -32,7 +32,7 @@ export const DEFAULTS={
   hintSeconds:20,hintQuietMinutes:10,
   // 2.51.0: a surge no longer starts because supports pile up. It starts only when a Twitch hype train reaches `hypeLevel`
   // (5 = "greater than level 4") or when the streamer starts one, and it lasts `durationMinutes` (3), never topped up by supports.
-  surge:{hype:true,hypeLevel:5,durationMinutes:3,label:'CREW SURGE',bonus:true,multiplier:1.5,pointsPerGift:100,pointsPerBit:1},
+  surge:{hype:true,hypeLevel:5,levelMinutes:1,durationMinutes:3,label:'CREW SURGE',bonus:true,multiplier:1.5,pointsPerGift:100,pointsPerBit:1},
   promoMin:7,promoSeconds:9,tickerCount:10,tickerMinutes:30,toastSeconds:6,
   pointsMin:5,pointsMax:6,pointsSeconds:4,streakMin:2,streakMax:5,streakSeconds:4,
   goalsStripTop:1010,
@@ -48,7 +48,7 @@ export function normalizeSettings(raw,base=DEFAULTS){
     s.hints=r.hints.map(h=>({cmd:clean(h?.cmd,24),text:clean(h?.text,60)})).filter(h=>h.cmd&&h.text);}
   for(const [k,min,max] of [['hintSeconds',5,120],['hintQuietMinutes',0,60],['promoMin',0,11],['promoSeconds',4,30],['tickerCount',3,20],['tickerMinutes',5,240],['toastSeconds',3,20],['goalsStripTop',0,1080],['pointsMin',1,100000],['pointsMax',1,12],['pointsSeconds',2,12],['streakMin',2,100],['streakMax',1,12],['streakSeconds',2,12]])
     if(r[k]!==undefined){const n=int(r[k],min,max);if(n===null)throw new Error(k+' must be a whole number between '+min+' and '+max+'.');s[k]=n;}
-  if(r.surge&&typeof r.surge==='object'){for(const [k,min,max] of [['hypeLevel',1,20],['durationMinutes',1,60]])if(r.surge[k]!==undefined){const n=int(r.surge[k],min,max);if(n===null)throw new Error('Crew surge '+k+' must be a whole number between '+min+' and '+max+'.');s.surge[k]=n;}
+  if(r.surge&&typeof r.surge==='object'){for(const [k,min,max] of [['hypeLevel',1,20],['levelMinutes',0,30],['durationMinutes',1,60]])if(r.surge[k]!==undefined){const n=int(r.surge[k],min,max);if(n===null)throw new Error('Crew surge '+k+' must be a whole number between '+min+' and '+max+'.');s.surge[k]=n;}
     if(r.surge.label!==undefined)s.surge.label=clean(r.surge.label,24)||'CREW SURGE';
     if(r.surge.bonus!==undefined)s.surge.bonus=r.surge.bonus===true;
     if(r.surge.hype!==undefined)s.surge.hype=r.surge.hype===true;
@@ -82,7 +82,12 @@ export class Moments{
   // A Twitch hype train event from Streamer.bot. Each level reached at or above the set level starts a surge once.
   hypeTrain({type='',level=0}={}){const s=this.settings.surge,n=Math.floor(Number(level)||0);
     if(type==='HypeTrainStart'||type==='HypeTrainEnd'){this.hypeSeen=0;if(type==='HypeTrainEnd')return null;}
-    if(!s.hype||n<s.hypeLevel||n<=(this.hypeSeen||0))return null;this.hypeSeen=n;return this.startSurge('hype',{level:n});}
+    if(!s.hype||n<s.hypeLevel||n<=(this.hypeSeen||0))return null;const first=!(this.hypeSeen>=s.hypeLevel);this.hypeSeen=n;
+    if(first)return this.startSurge('hype',{level:n}); // the level that starts it: the full window
+    // 2.51.1: every further level adds minutes to the surge (one by default); if it had already run out, it runs for those minutes
+    if(!s.levelMinutes)return null;const now=this.now(),add=s.levelMinutes*60000;
+    if(now<this.surgeUntil)this.surgeUntil+=add;else{this.surgeStartedAt=now;this.surgeCount=0;this.surgeUntil=now+add;}
+    this.surgeSource='hype';this.surgeLevel=n;this.push({kind:'surge',source:'hype',level:n,minutes:s.levelMinutes,added:true});return this.surge();}
   support(kind,name,extra={}){const s=this.settings.surge,now=this.now();if(now<this.surgeUntil&&(kind==='gift'||kind==='bits'))this.surgeCount++;
     const ev=this.push({kind:'support',sub:kind,name:clean(name,40),...extra});
     // 2.20.79: while a surge is on, bits and gifted subs earn the multiplier: the extra part is owed as a bonus (Missions › Points owed).
