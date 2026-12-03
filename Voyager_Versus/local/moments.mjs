@@ -30,7 +30,9 @@ export const DEFAULTS={
   elements:{hints:true,surge:true,dread:true,promo:true,next:true,ticker:true,toast:false,points:true,streak:true,goals:true},
   hints:[{cmd:'!voyager',text:'Shows your membership card'},{cmd:'!versus',text:'Challenge a pilot in the arena'},{cmd:'!report',text:'Report for duty and earn points'},{cmd:'!medals',text:'See the medals you have earned'}],
   hintSeconds:20,hintQuietMinutes:10,
-  surge:{count:5,windowMinutes:3,durationMinutes:5,label:'CREW SURGE',bonus:true,multiplier:1.5,pointsPerGift:100,pointsPerBit:1},
+  // 2.51.0: a surge no longer starts because supports pile up. It starts only when a Twitch hype train reaches `hypeLevel`
+  // (5 = "greater than level 4") or when the streamer starts one, and it lasts `durationMinutes` (3), never topped up by supports.
+  surge:{hype:true,hypeLevel:5,durationMinutes:3,label:'CREW SURGE',bonus:true,multiplier:1.5,pointsPerGift:100,pointsPerBit:1},
   promoMin:7,promoSeconds:9,tickerCount:10,tickerMinutes:30,toastSeconds:6,
   pointsMin:5,pointsMax:6,pointsSeconds:4,streakMin:2,streakMax:5,streakSeconds:4,
   goalsStripTop:1010,
@@ -46,9 +48,10 @@ export function normalizeSettings(raw,base=DEFAULTS){
     s.hints=r.hints.map(h=>({cmd:clean(h?.cmd,24),text:clean(h?.text,60)})).filter(h=>h.cmd&&h.text);}
   for(const [k,min,max] of [['hintSeconds',5,120],['hintQuietMinutes',0,60],['promoMin',0,11],['promoSeconds',4,30],['tickerCount',3,20],['tickerMinutes',5,240],['toastSeconds',3,20],['goalsStripTop',0,1080],['pointsMin',1,100000],['pointsMax',1,12],['pointsSeconds',2,12],['streakMin',2,100],['streakMax',1,12],['streakSeconds',2,12]])
     if(r[k]!==undefined){const n=int(r[k],min,max);if(n===null)throw new Error(k+' must be a whole number between '+min+' and '+max+'.');s[k]=n;}
-  if(r.surge&&typeof r.surge==='object'){for(const [k,min,max] of [['count',2,20],['windowMinutes',1,30],['durationMinutes',1,60]])if(r.surge[k]!==undefined){const n=int(r.surge[k],min,max);if(n===null)throw new Error('Crew surge '+k+' must be a whole number between '+min+' and '+max+'.');s.surge[k]=n;}
+  if(r.surge&&typeof r.surge==='object'){for(const [k,min,max] of [['hypeLevel',1,20],['durationMinutes',1,60]])if(r.surge[k]!==undefined){const n=int(r.surge[k],min,max);if(n===null)throw new Error('Crew surge '+k+' must be a whole number between '+min+' and '+max+'.');s.surge[k]=n;}
     if(r.surge.label!==undefined)s.surge.label=clean(r.surge.label,24)||'CREW SURGE';
     if(r.surge.bonus!==undefined)s.surge.bonus=r.surge.bonus===true;
+    if(r.surge.hype!==undefined)s.surge.hype=r.surge.hype===true;
     if(r.surge.multiplier!==undefined){const m=Math.round(Number(r.surge.multiplier)*100)/100;if(!Number.isFinite(m)||m<1||m>5)throw new Error('The crew surge multiplier must be between 1 and 5.');s.surge.multiplier=m;}
     for(const [k,min,max] of [['pointsPerGift',0,100000],['pointsPerBit',0,1000]])if(r.surge[k]!==undefined){const n=Number(r.surge[k]);if(!Number.isFinite(n)||n<min||n>max)throw new Error('Crew surge '+k+' must be between '+min+' and '+max+'.');s.surge[k]=Math.round(n*100)/100;}}
   if(r.layout&&typeof r.layout==='object')for(const k of Object.keys(LAYOUT_DEFAULTS)){const b=r.layout[k];if(!b||typeof b!=='object')continue;const d=LAYOUT_DEFAULTS[k],cur=s.layout[k];
@@ -61,18 +64,26 @@ export class Moments{
   constructor({dataDir,now=()=>Date.now(),boss=()=>null,game=()=>null,medals=()=>[],promotions=()=>[],medalToasts=()=>[],medalIcon=()=>''}={}){this.gameView=game;
     Object.assign(this,{dataDir,now,bossView:boss,medalsRecent:medals,promotionsList:promotions,medalToasts,medalIcon});
     this.settings=structuredClone(DEFAULTS);this.events=[];this.seq=0;this.seenFleet=new Set();this.fleetPrimed=false;this.medalSeen=0;this.medalPrimed=false;this.promoSeen=0;this.promoPrimed=false;
-    this.supports=[];this.surgeUntil=0;this.surgeCount=0;this.surgeStartedAt=0;this.bonuses=[];this.goals=null;this.goalsAt=0;this.lastBossPhase='';this.lastBossId='';this.lastCommandAt=0;this.revision=0;this.saving=Promise.resolve();
+    this.supports=[];this.surgeUntil=0;this.surgeCount=0;this.surgeStartedAt=0;this.surgeSource='';this.surgeLevel=0;this.hypeSeen=0;this.bonuses=[];this.goals=null;this.goalsAt=0;this.lastBossPhase='';this.lastBossId='';this.lastCommandAt=0;this.revision=0;this.saving=Promise.resolve();
   }
   get file(){return join(this.dataDir,'moments.json');}
-  async load(){try{const raw=JSON.parse(await readFile(this.file,'utf8'));this.settings=normalizeSettings(raw.settings||{});this.revision=Number(raw.revision)||0;this.bonuses=Array.isArray(raw.bonuses)?raw.bonuses.slice(-2000):[];}catch{}return this;}
-  persist(){const data=JSON.stringify({schema:1,settings:this.settings,revision:this.revision,bonuses:this.bonuses.slice(-2000)});this.saving=this.saving.then(async()=>{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,data);await rename(tmp,this.file);}).catch(()=>{});return this.saving;}
+  async load(){try{const raw=JSON.parse(await readFile(this.file,'utf8'));this.settings=normalizeSettings(raw.settings||{});this.surge2510=raw.surge2510===true;
+    if(!this.surge2510){this.settings.surge.durationMinutes=3;this.settings.surge.multiplier=1.5;this.settings.surge.hype=true;this.settings.surge.hypeLevel=5;this.surge2510=true;void this.persist();} // 2.51.0, once: the new surge rules
+    this.revision=Number(raw.revision)||0;this.bonuses=Array.isArray(raw.bonuses)?raw.bonuses.slice(-2000):[];}catch{}return this;}
+  persist(){const data=JSON.stringify({schema:1,surge2510:this.surge2510!==false,settings:this.settings,revision:this.revision,bonuses:this.bonuses.slice(-2000)});this.saving=this.saving.then(async()=>{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,data);await rename(tmp,this.file);}).catch(()=>{});return this.saving;}
   configure(raw){this.settings=normalizeSettings(raw,this.settings);this.revision++;void this.persist();return this.view();}
   setElement(key,on){if(!Object.hasOwn(ELEMENTS,key))throw new Error('Unknown element.');this.settings.elements[key]=!!on;this.revision++;void this.persist();return this.view();}
   // ---------- events ----------
   push(e){const ev={id:++this.seq,at:this.now(),...e};this.events=[ev,...this.events].slice(0,60);return ev;}
-  support(kind,name,extra={}){const s=this.settings.surge,now=this.now();this.supports=[...this.supports.filter(t=>now-t<=s.windowMinutes*60000),now];
-    if(this.supports.length>=s.count){if(now>=this.surgeUntil){this.surgeStartedAt=now;this.surgeCount=this.supports.length;}else this.surgeCount++;this.surgeUntil=now+s.durationMinutes*60000;}
-    else if(now<this.surgeUntil){this.surgeCount++;this.surgeUntil=now+s.durationMinutes*60000;}
+  // 2.51.0: start a crew surge. source 'manual' (the streamer) or 'hype' (a hype train reached the level). It runs for the
+  // set time from now; starting one while another runs gives a fresh full window. Supports never start or extend it.
+  startSurge(source='manual',{level=0}={}){const s=this.settings.surge,now=this.now();if(now>=this.surgeUntil){this.surgeStartedAt=now;this.surgeCount=0;}
+    this.surgeUntil=now+s.durationMinutes*60000;this.surgeSource=source==='hype'?'hype':'manual';this.surgeLevel=source==='hype'?Number(level)||0:0;this.push({kind:'surge',source:this.surgeSource,level:this.surgeLevel,minutes:s.durationMinutes});return this.surge();}
+  // A Twitch hype train event from Streamer.bot. Each level reached at or above the set level starts a surge once.
+  hypeTrain({type='',level=0}={}){const s=this.settings.surge,n=Math.floor(Number(level)||0);
+    if(type==='HypeTrainStart'||type==='HypeTrainEnd'){this.hypeSeen=0;if(type==='HypeTrainEnd')return null;}
+    if(!s.hype||n<s.hypeLevel||n<=(this.hypeSeen||0))return null;this.hypeSeen=n;return this.startSurge('hype',{level:n});}
+  support(kind,name,extra={}){const s=this.settings.surge,now=this.now();if(now<this.surgeUntil&&(kind==='gift'||kind==='bits'))this.surgeCount++;
     const ev=this.push({kind:'support',sub:kind,name:clean(name,40),...extra});
     // 2.20.79: while a surge is on, bits and gifted subs earn the multiplier: the extra part is owed as a bonus (Missions › Points owed).
     if(s.bonus&&s.multiplier>1&&now<this.surgeUntil&&(kind==='gift'||kind==='bits')&&!extra.test){const base=kind==='gift'?(Number(extra.amount)||1)*s.pointsPerGift:(Number(extra.amount)||0)*s.pointsPerBit;const bonus=Math.round(base*(s.multiplier-1));
@@ -113,12 +124,12 @@ export class Moments{
     const t=open[0],after=open[1];return {done:false,tier:t,label:TIER_LABEL[t],remaining:g[t].target-g[t].points,points:g[t].points,target:g[t].target,next:after?{tier:after,label:TIER_LABEL[after],target:g[after].target}:null};}
   // 2.20.67: the goals strip drawn by Voyager (Silver / Gold / Platinum from the same reading the next-celebration chip uses).
   goalsStrip(){const g=this.goals;if(!g||this.now()-this.goalsAt>120000)return null;return {at:this.goalsAt,tiers:TIERS.filter(t=>g[t]).map(t=>({tier:t,label:TIER_LABEL[t],points:g[t].points,target:g[t].target,reached:g[t].target>0&&g[t].points>=g[t].target}))};}
-  surge(){const now=this.now(),s=this.settings.surge;return {active:now<this.surgeUntil,until:this.surgeUntil,startedAt:this.surgeStartedAt,count:this.surgeCount,recent:this.supports.filter(t=>now-t<=s.windowMinutes*60000).length,label:s.label,bonus:s.bonus&&s.multiplier>1?s.multiplier:0,bonusOwed:this.bonuses.filter(b=>b.surgeAt===this.surgeStartedAt).reduce((a,b)=>a+b.bonus,0)};}
+  surge(){const now=this.now(),s=this.settings.surge;return {active:now<this.surgeUntil,until:this.surgeUntil,startedAt:this.surgeStartedAt,count:this.surgeCount,source:this.surgeSource,level:this.surgeLevel,hype:s.hype,hypeLevel:s.hypeLevel,minutes:s.durationMinutes,label:s.label,bonus:s.bonus&&s.multiplier>1?s.multiplier:0,bonusOwed:this.bonuses.filter(b=>b.surgeAt===this.surgeStartedAt).reduce((a,b)=>a+b.bonus,0)};}
   tick(){this.pollMedals();this.pollPromotions();this.pollBoss();}
   // Test buttons on the control page push a sample event (marked test, shown like a real one).
   test(kind){const samples={support:()=>this.support('gift','Sample Gifter',{amount:3,test:true}),medal:()=>this.push({kind:'medal',name:'Sample Pilot',platform:'twitch',medal:'watch',title:'Night Watch',grade:0,gradeName:'Bronze',test:true}),
     promo:()=>this.push({kind:'promo',name:'Sample Pilot',platform:'twitch',from:7,to:8,place:4,test:true}),versus:()=>this.push({kind:'versus',winner:'Sample Pilot',loser:'Sample Rival',duration:38,test:true}),
-    dread:()=>this.push({kind:'dread',outcome:'victory',speed:'hero',elapsed:98000,bonus:10,top:'Sample Pilot',pilots:7,test:true}),surge:()=>{const now=this.now();this.surgeStartedAt=now;this.surgeCount=this.settings.surge.count;this.surgeUntil=now+this.settings.surge.durationMinutes*60000;return {kind:'surge',test:true};},
+    dread:()=>this.push({kind:'dread',outcome:'victory',speed:'hero',elapsed:98000,bonus:10,top:'Sample Pilot',pilots:7,test:true}),surge:()=>{this.startSurge('manual');return {kind:'surge',test:true};},
     points:()=>this.points([{name:'Sample Pilot',platform:'twitch',amount:150,total:12650},{name:'Sample Rival',platform:'kick',amount:40,total:3200},{name:'Sample Scout',platform:'youtube',amount:10,total:410}]),
     streak:()=>this.streaks([{name:'Sample Pilot',platform:'twitch',streak:5,best:5},{name:'Sample Rival',platform:'twitch',streak:2,best:9}]),
     goals:()=>{this.goalsReading({samples:{silver:{points:22,targetPoints:25},gold:{points:22,targetPoints:50},platinum:{points:22,targetPoints:100}}});return {kind:'goals',test:true};}};

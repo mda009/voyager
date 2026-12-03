@@ -44,7 +44,7 @@ function renderHints(on){const el=$('hints'),hints=data?.hints||[];const quiet=d
   const h=hints[hintI%hints.length];$('hint-cmd').textContent=h.cmd;$('hint-text').textContent=h.text;const dots=$('hint-dots');if(dots.childElementCount!==hints.length){dots.replaceChildren(...hints.map(()=>node('i')));}
   [...dots.children].forEach((i,k)=>i.classList.toggle('on',k===hintI%hints.length));el.classList.add('on');}
 function renderSurge(on){const el=$('surge'),s=data?.surge;if(!on||!s?.active||now()>=s.until){el.classList.remove('on');return;}
-  const dur=Math.max(1,s.until-s.startedAt),left=s.until-now();$('surge-count').textContent=s.bonus?'×'+s.bonus:'×'+s.count;$('surge-label').textContent=(s.label||'CREW SURGE')+(s.bonus?' · BITS & GIFTS ×'+s.bonus:'');$('surge-sub').textContent=s.count+' SUPPORTS · '+mmss(left)+' LEFT'+(s.bonusOwed?' · +'+s.bonusOwed.toLocaleString()+' BONUS PTS':'');$('surge-bar').style.width=Math.max(0,Math.min(100,left/dur*100))+'%';el.classList.add('on');}
+  const dur=Math.max(1,s.until-s.startedAt),left=s.until-now();$('surge-count').textContent=s.bonus?'×'+s.bonus:'×'+s.count;$('surge-label').textContent=(s.label||'CREW SURGE')+(s.bonus?' · BITS & GIFTS ×'+s.bonus:'');$('surge-sub').textContent=(s.source==='hype'&&s.level?'HYPE TRAIN LEVEL '+s.level+' · ':'')+mmss(left)+' LEFT'+(s.bonusOwed?' · +'+s.bonusOwed.toLocaleString()+' BONUS PTS':'');$('surge-bar').style.width=Math.max(0,Math.min(100,left/dur*100))+'%';el.classList.add('on');}
 // 2.39.0: inside the stage the same HUD is the leaderboard panel for Prospect Run and Bounty Hunt.
 function renderGame(el,g){
   el.classList.toggle('lobby',g.tone==='gold');el.classList.toggle('shield',g.tone==='blue');el.classList.add('game');

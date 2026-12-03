@@ -36,7 +36,7 @@ function render(){
   $('vs-text').textContent=(g.open===false?'Entries are closed. ':'Entries are open. ')+(g.queue?.length?g.queue.length+' waiting. ':'')+'Per stream: one initiator and one challenger each.';
   const p=s.community?.panel;if(p){$('panel-pill').dataset.state=p.visible?'ok':'wait';$('panel-pill').textContent=p.visible?'On stream · '+(p.config?.kind||''):'Hidden';if(document.activeElement!==$('panel-kind')&&p.config?.kind)$('panel-kind').value=p.config.kind;}
   $('lo-pill').dataset.state=lo.visible===false?'wait':'ok';$('lo-pill').textContent=lo.visible===false?'Hidden':'Shown';
-  const su=s.mo?.surge,surgeOn=su?.until>Date.now();$('surge-start').classList.toggle('danger',!!surgeOn);$('surge-start').querySelector('small').textContent=surgeOn?'Surge on · '+Math.max(0,Math.round((su.until-Date.now())/60000))+' min left · press to end':'Bonus window on gifts and bits';
+  const su=s.mo?.surge,surgeOn=su?.until>Date.now();$('surge-start').classList.toggle('danger',!!surgeOn);$('surge-start').querySelector('small').textContent=surgeOn?'Surge on'+(su.source==='hype'?' (hype train level '+su.level+')':'')+' · '+Math.max(0,Math.ceil((su.until-Date.now())/1000))+' s left · press to end':(su?.minutes||3)+' minutes of ×'+(su?.bonus||1.5)+' on gifted subs and bits';
   $('fx-pill').dataset.state=fx.polling?'ok':'wait';$('fx-pill').textContent=fx.polling?'Overlay open':'Overlay not polling';
 }
 async function refresh(){
@@ -77,7 +77,7 @@ for(const t of ['silver','gold','platinum'])$('fx-'+t).onclick=()=>act($('fx-'+t
 $('fx-rearm').onclick=()=>act($('fx-rearm'),'Goal FX re-arm',()=>api('/api/goalfx/control',{kind:'rearm'}),'Re-armed.');
 $('card-preview').onclick=()=>act($('card-preview'),'Card preview',()=>api('/api/cards/preview',{tier:'gold',side:'front',tierUp:true}),'Showing on the card overlay.');
 $('quiz-ask').onclick=()=>act($('quiz-ask'),'Quiz question',()=>api('/api/engage/quiz/ask',{}),r=>r?.quiz?.active?'Asked: '+(r.quiz.active.question||r.quiz.active.q||'a question'):'Asked.');
-$('surge-start').onclick=()=>{const on=s.mo?.surge?.until>Date.now();if(on){act($('surge-start'),'Crew surge',()=>api('/api/moments/surge',{action:'clear'}),'Surge ended.');return;}act($('surge-start'),'Crew surge',()=>api('/api/moments/test',{kind:'surge'}),'Surge started.');};
+$('surge-start').onclick=()=>{const on=s.mo?.surge?.until>Date.now();if(on){act($('surge-start'),'Crew surge',()=>api('/api/moments/surge',{action:'clear'}),'Surge ended.');return;}act($('surge-start'),'Crew surge',()=>api('/api/moments/surge',{action:'start'}),'Surge started.');};
 $('fleet-test').onclick=()=>act($('fleet-test'),'Test support alert',()=>api('/api/streamerbot/run',{key:'fleet.test',stage:'1',name:'Nova Pilot',platform:'twitch'}));
 $('refresh').onclick=refresh;
 if(!hosted){$('not-hosted').hidden=false;}else{refresh();setInterval(()=>{if(!document.hidden)refresh();},5000);}

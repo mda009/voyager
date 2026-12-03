@@ -8,6 +8,12 @@ export function parseStreamOnline(payload){
   return {key:`twitch:${channelId}:${startedAt}`,channelId,startedAt};
 }
 // 2.20.70: Twitch watch streak shared in chat (Streamer.bot Twitch › Watch Streak event, or a viewermilestone chat message).
+// 2.51.0: Twitch hype train events. The level is read from wherever this Streamer.bot build puts it.
+export function parseHypeTrain(payload){
+  const type=payload?.event?.type;if(payload?.event?.source!=='Twitch'||!/^HypeTrain(Start|Update|LevelUp|End)$/.test(String(type)))return null;
+  const d=payload.data||{},level=Number(d.level??d.currentLevel??d.hypeTrain?.level??d.train?.level??d.Level??0);
+  return {type,level:Number.isFinite(level)?Math.floor(level):0};
+}
 export function parseWatchStreak(payload){
   const src=payload?.event?.source,type=payload?.event?.type;if(src!=='Twitch')return null;const d=payload.data;if(!d||d.isTest||d.meta?.isTest)return null;
   let streak=null;
@@ -49,8 +55,8 @@ export function parseOtherChat(payload){
   return {platform,userId:id,login,name,text,messageId:d.messageId||m?.id||d.id||null,demo:false,color:String(u.color||u.identity?.color||''),role:Number(u.role??0)||0,sub:!!(u.subscribed||u.isSubscriber||u.isMember)};
 }
 export class StreamerBot {
-  constructor({onOtherChat=()=>{},onChat=()=>{},onStatus=()=>{},onStreamOnline=()=>{},onBoss=()=>{},onMedals=()=>{},onCards=()=>{},onFleet=()=>{},onGoals=()=>{},onWatchStreak=()=>{},onStage=()=>{},onStats=()=>{},onTickets=()=>{},onPoints=()=>{},WebSocketImpl=globalThis.WebSocket,retryMs=3000}={}){
-    this.onTickets=onTickets;this.onStreamOnline=onStreamOnline;this.onOtherChat=onOtherChat;this.otherChat={kick:0,youtube:0,subscribed:null};this.onBoss=onBoss;this.onMedals=onMedals;this.onGoals=onGoals;this.onWatchStreak=onWatchStreak;this.onStage=onStage;this.onStats=onStats;this.onPoints=onPoints;this.onCards=onCards;this.onFleet=onFleet;this.rewardResponses=new Map();
+  constructor({onOtherChat=()=>{},onChat=()=>{},onStatus=()=>{},onStreamOnline=()=>{},onBoss=()=>{},onMedals=()=>{},onCards=()=>{},onFleet=()=>{},onGoals=()=>{},onWatchStreak=()=>{},onHypeTrain=()=>{},onStage=()=>{},onStats=()=>{},onTickets=()=>{},onPoints=()=>{},WebSocketImpl=globalThis.WebSocket,retryMs=3000}={}){
+    this.onTickets=onTickets;this.onStreamOnline=onStreamOnline;this.onOtherChat=onOtherChat;this.otherChat={kick:0,youtube:0,subscribed:null};this.onBoss=onBoss;this.onMedals=onMedals;this.onGoals=onGoals;this.onWatchStreak=onWatchStreak;this.onHypeTrain=onHypeTrain;this.hypeSubscribed=null;this.onStage=onStage;this.onStats=onStats;this.onPoints=onPoints;this.onCards=onCards;this.onFleet=onFleet;this.rewardResponses=new Map();
     this.pending=new Map();this.requestSequence=0;this.onChat=onChat;this.onStatus=onStatus;this.WebSocketImpl=WebSocketImpl;this.retryMs=retryMs;this.generation=0;this.socket=null;this.timer=null;this.handshake=null;this.wanted=false;this.seen=new Map();this.status={connected:false,message:'Streamer.bot disconnected'};
   }
   statusUpdate(connected,message){this.status={connected,message};this.onStatus(this.status);}
@@ -86,11 +92,13 @@ export class StreamerBot {
         // Separate request: an older Streamer.bot that doesn't know these events must not break the Twitch subscription.
         send({request:'Subscribe',id:'vv-subscribe-chat',events:{Kick:['ChatMessage'],YouTube:['Message']}});
         send({request:'Subscribe',id:'vv-subscribe-streak',events:{Twitch:['WatchStreak']}}); // 2.20.70: separate, older builds may not know it
+        send({request:'Subscribe',id:'vv-subscribe-hype',events:{Twitch:['HypeTrainStart','HypeTrainUpdate','HypeTrainLevelUp','HypeTrainEnd']}}); // 2.51.0: crew surge from a hype train
         return;
       }
       if(!authenticated||!subscribed)return;
       if(data.id==='vv-subscribe-chat'){this.otherChat.subscribed=data.status==='ok';return;}
       if(data.id==='vv-subscribe-streak'){this.watchStreakSubscribed=data.status==='ok';return;}
+      if(data.id==='vv-subscribe-hype'){this.hypeSubscribed=data.status==='ok';return;}
       if(data.id&&this.pending.has(data.id)){const p=this.pending.get(data.id);clearTimeout(p.timer);this.pending.delete(data.id);p.resolve(data);return;}
       // C# broadcasts can arrive before the DoAction acknowledgement. Retain only
       // bounded, correlated rewards replies; the dispatcher still verifies IDs.
@@ -121,6 +129,7 @@ export class StreamerBot {
       {let g=reply;for(let i=0;i<3&&g&&g.channel!=='mda009.voyager.goals';i++){g=typeof g.data==='string'?(()=>{try{return JSON.parse(g.data);}catch{return null;}})():g.data;}
         if(g&&g.channel==='mda009.voyager.goals'){if(g.samples)try{this.onGoals(g);}catch{}return;}}
       const streak=parseWatchStreak(data);if(streak){try{this.onWatchStreak(streak);}catch{}if(data.event?.type==='WatchStreak')return;}
+      const hype=parseHypeTrain(data);if(hype){try{this.onHypeTrain(hype);}catch{}return;}
       const online=parseStreamOnline(data);if(online){this.onStreamOnline(online);return;}
       const other=parseOtherChat(data);
       if(other){if(other.messageId){if(this.seen.has(other.messageId))return;this.seen.set(other.messageId,Date.now());}this.otherChat[other.platform]=Date.now();try{this.onOtherChat(other);}catch{}return;}

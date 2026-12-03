@@ -181,7 +181,7 @@ const bot=new StreamerBot({onOtherChat:chat=>{
   const members=p.users.filter(u=>u&&u.key&&u.pointsFresh!==false).map(u=>({key:u.key,name:u.name||u.login||'',login:u.login||'',capturedIn:Number.isFinite(Number(u.capturedIn))?Number(u.capturedIn):null,opening:u.captureOpeningPoints!==null&&u.captureOpeningPoints!==undefined&&Number.isFinite(Number(u.captureOpeningPoints))?Number(u.captureOpeningPoints):null,points:Number.isFinite(Number(u.points))?Number(u.points):null,tier:typeof u.tier==='string'?u.tier:'',vip:Array.isArray(u.groups)&&u.groups.includes('vip'),emerald:Array.isArray(u.groups)&&u.groups.includes('emerald')}));
   if(members.length)community.receive(members);}catch{}},
 onTickets:p=>{try{ticketGranter.resolve(p);}catch{}},
-onStats:p=>{try{const m=p?.metrics?.twitch?.subscriptions;if(p?.ok!==false&&m&&m.value!==null&&m.value!==undefined)community?.twitchSubs({value:m.value,at:Number(p.serverAt)||Date.now()});}catch{}},onWatchStreak:w=>{try{const r=medals.syncStreak(w);if(r)console.log('[streak] '+r.name+' shared a Twitch watch streak of '+r.streak+(r.before!==r.streak?' (Voyager had '+r.before+')':''));}catch{}},onMedals:ev=>{if(ev.type==='voyager.medals.data')medals.ingestExport(ev);else medals.command(ev);},onBoss:ev=>{
+onStats:p=>{try{const m=p?.metrics?.twitch?.subscriptions;if(p?.ok!==false&&m&&m.value!==null&&m.value!==undefined)community?.twitchSubs({value:m.value,at:Number(p.serverAt)||Date.now()});}catch{}},onHypeTrain:h=>{try{const r=moments.hypeTrain(h);if(r)console.log('[surge] hype train level '+h.level+': crew surge started for '+r.minutes+' min');}catch{}},onWatchStreak:w=>{try{const r=medals.syncStreak(w);if(r)console.log('[streak] '+r.name+' shared a Twitch watch streak of '+r.streak+(r.before!==r.streak?' (Voyager had '+r.before+')':''));}catch{}},onMedals:ev=>{if(ev.type==='voyager.medals.data')medals.ingestExport(ev);else medals.command(ev);},onBoss:ev=>{
   if(ev.kind==='call'&&!['lobby','result'].includes(game.phase)){game.note('Finish the Versus battle before calling the Dreadnought.','system');return;}
   // 2.37.0: cheers and gifted subs during a Bounty Hunt fire scanner pulses and launch wingmen (the Dreadnought ignores them when it is not here).
   if((ev.kind==='bits'||ev.kind==='gift')&&bounty.active()&&!boss.active()){try{bounty.support(ev);}catch{}return;}
@@ -557,13 +557,13 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/api/moments/overlay'&&req.method==='GET'){res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Cache-Control','no-store');response(res,200,{...moments.overlay(),stage:stage.active(...stageState())});return;}
     if(url.pathname.startsWith('/api/moments')){
       if(!validToken(req)){response(res,403,{message:'Open Voyager Control › On-screen moments.'});return;}
-      if(url.pathname==='/api/moments'&&req.method==='GET'){response(res,200,{...moments.view(),connected:bot.status.connected});return;}
+      if(url.pathname==='/api/moments'&&req.method==='GET'){response(res,200,{...moments.view(),connected:bot.status.connected,hypeEvents:bot.hypeSubscribed});return;}
       if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json')){response(res,405,{message:'Method not allowed.'});return;}
       try{const input=await body(req,65536);
         if(url.pathname==='/api/moments/settings'){response(res,200,{ok:true,...moments.configure(input||{})});return;}
         if(url.pathname==='/api/moments/element'){response(res,200,{ok:true,...moments.setElement(String(input?.key||''),input?.on===true)});return;}
         if(url.pathname==='/api/moments/test'){const ev=moments.test(String(input?.kind||''));response(res,200,{ok:true,event:ev});return;}
-        if(url.pathname==='/api/moments/surge'){moments.clearSurge();response(res,200,{ok:true,...moments.view()});return;}
+        if(url.pathname==='/api/moments/surge'){if(input?.action==='start')moments.startSurge('manual');else moments.clearSurge();response(res,200,{ok:true,...moments.view()});return;}
         response(res,404,{message:'Not found.'});}
       catch(e){response(res,400,{ok:false,message:e.message});}
       return;}

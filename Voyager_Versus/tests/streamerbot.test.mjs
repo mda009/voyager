@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {StreamerBot,authentication,parseChat,parseStreamOnline,parseWatchStreak} from '../local/streamerbot.mjs';
+import {StreamerBot,authentication,parseChat,parseStreamOnline,parseWatchStreak,parseHypeTrain} from '../local/streamerbot.mjs';
 import {Arena} from '../dist/engine.mjs';
 class FakeSocket {
   static all=[];
@@ -83,4 +83,11 @@ test('parseWatchStreak reads the Twitch Watch Streak event and a viewermilestone
   assert.equal(parseWatchStreak({event:{source:'Twitch',type:'ChatMessage'},data:{user:{id:'42',login:'nova'},text:'hello'}}),null);
   assert.equal(parseWatchStreak({event:{source:'Twitch',type:'WatchStreak'},data:{user:{id:'42',login:'nova'},systemMessage:'Nova watched 3 consecutive streams'}}).streak,3,'falls back to the system message');
   assert.equal(parseWatchStreak({event:{source:'Twitch',type:'WatchStreak'},data:{isTest:true,user:{id:'42',login:'nova'},watchStreak:2}}),null);
+});
+
+test('parseHypeTrain reads Twitch hype train events and their level (2.51.0)',()=>{
+  assert.deepEqual(parseHypeTrain({event:{source:'Twitch',type:'HypeTrainLevelUp'},data:{level:5,percent:.1}}),{type:'HypeTrainLevelUp',level:5});
+  assert.deepEqual(parseHypeTrain({event:{source:'Twitch',type:'HypeTrainUpdate'},data:{hypeTrain:{level:6}}}),{type:'HypeTrainUpdate',level:6});
+  assert.deepEqual(parseHypeTrain({event:{source:'Twitch',type:'HypeTrainEnd'},data:{}}),{type:'HypeTrainEnd',level:0});
+  assert.equal(parseHypeTrain({event:{source:'Twitch',type:'ChatMessage'},data:{level:9}}),null);assert.equal(parseHypeTrain({event:{source:'Kick',type:'HypeTrainLevelUp'},data:{level:9}}),null);
 });

@@ -2,6 +2,22 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.51.0 (4 December 2026)
+
+**Crew surge overhaul.**
+
+- A crew surge now starts in only two ways: a Twitch **hype train reaching level 5** (anything above level 4), or
+  **you starting one** from Live › Start a crew surge. Supports piling up no longer start one.
+- It lasts a fixed **3 minutes**. Supports do not extend it. Each further hype train level (6, 7, …) gives a fresh
+  3 minutes; pressing the Live button while one runs ends it.
+- While it runs, **gifted subs and bits only** earn ×1.5: the extra half is listed on Missions › Points owed and paid
+  with everything else. Subs, resubs, follows and raids earn no surge bonus.
+- The on-screen chip shows "HYPE TRAIN LEVEL n" when a hype train started it, and the time left.
+- Settings (Screen & overlays › Moments settings): hype trains on/off, the level, the minutes. Existing installs are
+  moved once to 3 minutes, ×1.5 and level 5.
+- Hype train events come from Streamer.bot (Twitch › Hype Train). If your Streamer.bot does not send them, the Moments
+  settings page says so and the manual button still works.
+
 ## 2.50.0 (4 December 2026)
 
 **Auto-pay guard: points cannot be paid out over and over.**
