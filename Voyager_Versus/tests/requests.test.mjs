@@ -19,7 +19,7 @@ test('a request from the website is accepted once per option per person per stre
   assert.deepEqual(said,['📨 Request from AuroraFox: Bridge Quiz (1 asking this stream)','📨 Request from NovaCaptain: Bridge Quiz (2 asking this stream)']);
   assert.equal(r.tally().find(t=>t.key==='quiz').count,2);assert.deepEqual(await r.poll(),{taken:0,seen:0},'nothing is read twice');
   const o=r.overlay();assert.equal(o.alert.name,'AuroraFox');assert.equal(o.alert.label,'Bridge Quiz');assert.equal(o.waiting,1);assert.equal(r.overlay().alert.name,'AuroraFox','stays for its time');
-  at(12001);assert.equal(r.overlay().alert.name,'NovaCaptain','then the next one');at(12001);assert.equal(r.overlay().alert,null);
+  at(12001);assert.equal(r.overlay().alert,null,'2.47.0: a moment with nothing on screen, so cards never overlap');at(1501);assert.equal(r.overlay().alert.name,'NovaCaptain','then the next one');at(12001);assert.equal(r.overlay().alert,null);
   r.mark('a1','done');assert.equal(r.share().recent.find(x=>x.name==='AuroraFox').done,true);r.mark('d1','dismissed');assert.equal(r.tally().find(t=>t.key==='quiz').count,1);
   setRound(6);push({id:'a3',name:'AuroraFox',key:'frenzy',at:now()+1});assert.equal((await r.poll()).taken,1,'a new stream: they may ask again');assert.equal(r.view().items.length,1);assert.equal(r.view().older,2);
 });

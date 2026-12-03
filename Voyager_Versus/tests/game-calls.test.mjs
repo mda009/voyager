@@ -58,7 +58,7 @@ test('a website call travels Worker → request poll → game start, for known c
 });
 
 test('2.45.0 each game has its own timer; a game is announced on screen once when it becomes ready, with its command',async()=>{
-  const t=await make(),{c}=t,cards=[];c.onReady=x=>cards.push(x);assert.equal(c.settings.perGame,true);assert.equal(c.settings.announceSeconds,10);
+  const t=await make(),{c}=t,cards=[];c.onReady=x=>cards.push(x);c.configure({remindMinutes:0});assert.equal(c.settings.perGame,true);assert.equal(c.settings.announceSeconds,10);
   // Going live with everything ready: one card naming all four.
   let card=c.tick();assert.deepEqual(card.games.map(g=>g.label+' '+g.command),['Battleship !battleship','Bounty Hunt !bountyhunt','Prospect Run !prospect','Dreadnought !boss']);assert.equal(card.seconds,10);assert.equal(c.tick(),null,'said once');
   assert.equal(c.chat({text:'!battleship',name:'NebulaKnight'}).ok,true);await tick();assert.match(t.said[0],/Battleship can be called again in 45 minutes/);
@@ -85,4 +85,31 @@ test('2.45.0 the ready card rides the viewer request overlay for its own time, e
   const post=body=>requestApi(new Request('https://x.test/api/request',{method:'POST',body:JSON.stringify(body)}),env,new URL('https://x.test/api/request'),async()=>({ok:true,json:async()=>feed}),now);
   const r=await post({name:'AuroraFox',key:'callbattleship',device:'a'.repeat(32)});assert.equal(r.status,409);assert.match((await r.json()).message,/Battleship can be called again in 30 min/);
   assert.equal((await post({name:'AuroraFox',key:'callbounty',device:'a'.repeat(32)})).status,200);
+});
+
+test('2.47.0 a ready game is announced again every 15 minutes until someone plays it; a command sent too early puts that game\'s countdown on screen',async()=>{
+  const t=await make(),{c}=t,cards=[],waits=[];c.onReady=x=>cards.push(x);c.onWait=x=>waits.push(x);assert.equal(c.settings.remindMinutes,15);
+  assert.equal(c.tick().games.length,4);assert.equal(cards[0].reminder,false);
+  t.add(14*60000);assert.equal(c.tick(),null);t.add(60000);let card=c.tick();assert.equal(card.reminder,true);assert.equal(card.games.length,4,'still ready, still nobody has called');
+  // Battleship is called; a second call a minute later shows its countdown instead.
+  assert.equal(c.chat({text:'!battleship',name:'NebulaKnight'}).ok,true);assert.equal(c.tick(),null,'nothing over a running game');t.end();t.add(60000);
+  assert.equal(c.chat({text:'!battleship',name:'OrbitOtter'}).reason,'cooldown');assert.equal(waits.length,1);assert.deepEqual([waits[0].label,waits[0].command,waits[0].by,waits[0].seconds],['Battleship','!battleship','OrbitOtter',10]);assert.equal(waits[0].readyAt-t.now(),44*60000);
+  assert.equal(c.chat({text:'!battleship',name:'QuasarJo'}).reason,'cooldown');assert.equal(waits.length,1,'not again within 20 seconds');t.add(21000);c.chat({text:'!battleship',name:'QuasarJo'});assert.equal(waits.length,2);
+  // The other three are reminded 15 minutes after their last card; Battleship is not (it is counting down).
+  t.add(14*60000);card=c.tick();assert.deepEqual(card.games.map(g=>g.key),['bounty','prospect','dreadnought']);assert.equal(card.reminder,true);
+  // The streamer plays Bounty Hunt from Voyager Control: its reminder clock starts again.
+  t.add(10*60000);c.played('bounty');t.add(5*60000);assert.deepEqual(c.tick().games.map(g=>g.key),['prospect','dreadnought']);
+  c.configure({remindMinutes:0});t.add(60*60000);assert.deepEqual(c.tick().games.map(g=>g.key),['battleship'],'its timer ended: announced once');t.add(60*60000);assert.equal(c.tick(),null,'reminders off');
+  assert.deepEqual(c.strip().games.map(g=>g.readyAt),[0,0,0,0]);assert.equal(c.strip().open,true);
+  assert.throws(()=>c.configure({remindMinutes:500}),/0 to 240/);
+});
+test('2.47.0 cards on the request overlay never overlap: one at a time, a pause between them, one countdown per game',async()=>{
+  let now=1.8e12;const rq=await new Requests({dataDir:await mkdtemp(join(tmpdir(),'voyager-rq2-')),now:()=>now}).load();
+  rq.announce({games:[{label:'Battleship',command:'!battleship'}],website:true,seconds:10});
+  rq.announceWait({label:'Bounty Hunt',command:'!bountyhunt',by:'OrbitOtter',readyAt:now+30*60000,seconds:10});rq.announceWait({label:'Bounty Hunt',command:'!bountyhunt',by:'QuasarJo',readyAt:now+30*60000,seconds:10});
+  assert.equal(rq.announceWait({label:'Prospect Run',readyAt:now-1}),null,'already ready: nothing to count down');
+  let o=rq.overlay();assert.equal(o.alert.kind,'ready');assert.equal(o.waiting,1,'the two early calls for one game are one card');
+  now+=10001;assert.equal(rq.overlay().alert,null);now+=1000;assert.equal(rq.overlay().alert,null,'still leaving the screen');now+=600;o=rq.overlay();
+  assert.equal(o.alert.kind,'wait');assert.equal(o.enabled,true);assert.deepEqual([o.alert.label,o.alert.by,o.alert.until-o.alert.at],['Bounty Hunt','QuasarJo',10000]);
+  assert.equal(rq.announceWait({label:'Bounty Hunt',readyAt:now+60000}),null,'that game is on screen now');now+=10001;assert.equal(rq.overlay().alert,null);
 });

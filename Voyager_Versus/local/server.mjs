@@ -135,7 +135,7 @@ function rankTick(){try{cards.tickRanks();}catch(e){console.warn('Ranks: '+e.mes
 let engage=null;
 // 2.28.0: tickets for the active ticketed giveaway, awarded by games (a Dreadnought victory) through the Ticket Giveaway action.
 const ticketGranter=await new TicketGranter({dataDir,run:args=>runActionResult('Voyager - Ticket Giveaway',args),log:m=>console.log('[tickets] '+m)}).load();
-const boss=await new BossFight({dataDir,say:text=>{void bossSay(text);},onResult:r=>{medals.observeBoss(r);try{engage?.observeBoss(r);}catch{}},onTickets:g=>{ticketGranter.grant(g);}}).load();
+const boss=await new BossFight({dataDir,say:text=>{void bossSay(text);},onResult:r=>{medals.observeBoss(r);try{engage?.observeBoss(r);}catch{}try{gameCalls.played('dreadnought');}catch{}},onTickets:g=>{ticketGranter.grant(g);}}).load();
 // 2.20.22 chat engagement: Comms Relay, !report, Bridge Quiz, Squadrons, arrival cards and the Captain's Log. Chat replies go out
 // through the Voyager - Medals action (it posts on Twitch, YouTube and Kick).
 engage=await new Engage({dataDir,say:(text,platform='')=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:['twitch','kick','youtube'].includes(platform)?platform:''}),boss:()=>boss,cards:()=>cards,community:()=>community,pilots:()=>savedRankings||[]}).load();
@@ -281,7 +281,7 @@ const doorframe=await new Doorframe({dataDir,key:chat=>engage.key(chat),stream:(
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''})}).load();
 // 2.33.0 Prospect Run: mine, haul, sell — the crew game only the streamer can start. Pays giveaway tickets; feeds Voyager Medals.
 // 2.46.0: the MVP of a won game also earns Voyager points. They are listed under Missions › Points owed (and paid by auto-pay) like muster points.
-function gameMvp(title,slug,r){try{const m=(r?.crewList||[]).find(x=>x.mvp);if(!m||!(r.mvpPoints>0)||r.practice)return;engage.addReward(slug+'-mvp-'+r.id,title+' MVP',r.mvpPoints,'Game MVP',{key:m.key,name:m.name,platform:m.platform});engage.persist(true);}catch{}}
+function gameMvp(title,slug,r){try{gameCalls.played(slug);}catch{}try{const m=(r?.crewList||[]).find(x=>x.mvp);if(!m||!(r.mvpPoints>0)||r.practice)return;engage.addReward(slug+'-mvp-'+r.id,title+' MVP',r.mvpPoints,'Game MVP',{key:m.key,name:m.name,platform:m.platform});engage.persist(true);}catch{}}
 const prospect=await new ProspectRun({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{try{medals.observeProspect(r);}catch{}gameMvp('Prospect Run','prospect',r);},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''})}).load();
 // 2.37.0 Bounty Hunt: chat closes a search ring on a wanted ship. !track is free; cheers and gifted subs help the whole crew.
@@ -303,9 +303,10 @@ const gameCalls=await new GameCalls({dataDir,busy:gameBusy,onAir:()=>Date.now()-
 const requests=await new Requests({dataDir,calls:gameCalls,siteUrl:()=>publicSite?.view?.().siteUrl||'',round:()=>engage?.state?.stream?.id||0,onAir:()=>Date.now()-lastChatAt<10*60000,
   known:name=>{const k=String(name||'').toLowerCase();try{return cards.crewRows(5000).find(r=>String(r.name||'').toLowerCase()===k)?.name||null;}catch{return null;}},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''}),log:m=>console.log('[requests] '+m)}).load();
-engage.onTickets=g=>{ticketGranter.grant(g);}; // 2.46.0: a correct quiz answer wins a giveaway ticket
+engage.onTickets=g=>{ticketGranter.grant(g);};engage.onRoundEnd=()=>{try{gameCalls.played('quiz');}catch{}}; // 2.46.0: a correct quiz answer wins a giveaway ticket
 // 2.46.0, once: 10 tickets a win in every callable game (only where the figure is still the old default).
 if(!gameCalls.flags.rewards2460){try{if(bounty.settings.tickets===5)bounty.configure({tickets:10});if(battleship.settings.tickets===5)battleship.configure({tickets:10});if(prospect.settings.ticketsGold===8)prospect.configure({ticketsGold:10});}catch{}gameCalls.flags.rewards2460=true;void gameCalls.persist();}
+gameCalls.onWait=card=>{requests.announceWait(card);};
 gameCalls.onReady=card=>{requests.announce(card);console.log('[calls] ready: '+card.games.map(g=>g.label).join(', '));};
 // 2.41.0: YouTube's subscriber number for a "YouTube subscribers" goal; reaching the goal queues its tickets and says so in chat.
 const youtubeSubs=community?await new YoutubeSubs({dataDir,onReading:r=>{try{community.youtubeSubs(r);}catch{}},log:m=>console.log('[youtube] '+m)}).load():null;
@@ -317,7 +318,7 @@ if(community){
 }
 const payer=community?await new Payer({dataDir,community,run:args=>actions.doAction('Voyager - Points Ledger',args),uuid:randomUUID,log:m=>console.log('[auto-pay] '+m)}).load():null;
 if(community)community.onPoints=list=>{try{moments.points(list);}catch{}};medals.onStreak=list=>{try{moments.streaks(list);}catch{}};
-function packet(){const snapshot=game.snapshot();for(const r of snapshot.result?.rewards||[])r.status=economy.data.rewards.find(x=>x.id===r.id)?.status||r.status;return {serverTime:Date.now(),stage:stage.mode(...stageState())==='versus',game:snapshot,connection:bot.status,rewards:rewards.snapshot(),announcements:announcements.snapshot(),matchChat:matchChat.snapshot(),entries:entries.snapshot(),pilotLeaderboard:pilots.snapshot()};}
+function packet(){const snapshot=game.snapshot();let calls=null;try{calls=gameCalls.strip();}catch{}for(const r of snapshot.result?.rewards||[])r.status=economy.data.rewards.find(x=>x.id===r.id)?.status||r.status;return {serverTime:Date.now(),version:VERSION,calls,stage:stage.mode(...stageState())==='versus',game:snapshot,connection:bot.status,rewards:rewards.snapshot(),announcements:announcements.snapshot(),matchChat:matchChat.snapshot(),entries:entries.snapshot(),pilotLeaderboard:pilots.snapshot()};}
 const failures=new Map();
 const allowedHosts=new Set([`127.0.0.1:${port}`,`localhost:${port}`]);
 function response(res,status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));}

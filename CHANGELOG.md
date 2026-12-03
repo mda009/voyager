@@ -2,6 +2,17 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.47.0 (3 December 2026)
+
+**Ready reminders every 15 minutes, ready games on the Versus timer, and a countdown on screen when a game is called too early.**
+
+- **Reminders.** A game that is ready and has not been played is announced again every 15 minutes ("Reminder · still ready to call") until someone calls it or you start it yourself. Games that are due together share one card.
+- **Versus timer.** The Next-battle timer source now also shows the callable games: a badge counts the games that are ready (or names the next one due and its time), and the bottom line takes turns between the Versus hint and each ready game with its command.
+- **Called too early.** If someone types a game's command, for example `!battleship`, before its timer is up, that game's live countdown is shown on screen for 10 seconds, with who called it and the command to use at zero. One card a game; repeats within 20 seconds are ignored.
+- **No overlapping.** Announcements are shown one at a time with a pause between them, never while a game, a quiz round or a Versus battle is running, and not for 20 seconds after one ends so they stay clear of its result card.
+- **Settings** (Games & events › Viewer requests): Remind every (minutes), 0 turns reminders off; Seconds an announcement stays on screen applies to all three kinds of card.
+- **In OBS:** the cards use the Viewer request alert source as before. The Versus timer keeps its address and size (640 × 240); refresh that source once after updating (right-click › Refresh, or restart OBS) so it loads the new page. After that it reloads itself when Voyager updates.
+
 ## 2.46.0 (3 December 2026)
 
 **Bridge Quiz rounds that viewers can call, with a ticket for every correct answer; 10 tickets a win and 50 points for the MVP in every game.**

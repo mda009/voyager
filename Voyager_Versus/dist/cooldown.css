@@ -24,3 +24,9 @@ footer{display:flex;align-items:center;gap:9px;color:#d6e7f6;font-size:19px;font
 #cooldown[data-mode=offline] .command{visibility:hidden}
 #cooldown[data-mode=hold] #timer-value,#cooldown[data-mode=busy] #timer-value{font-size:56px}
 @media(max-width:520px){#cooldown{padding:14px 16px}header{font-size:18px;letter-spacing:2px}#timer-value{font-size:62px}.command strong{font-size:28px}.command span{font-size:10px;letter-spacing:1px}#timer-label{font-size:13px;letter-spacing:1.4px}footer{font-size:17px}#cooldown[data-mode=hold] #timer-value,#cooldown[data-mode=busy] #timer-value{font-size:40px}}
+/* 2.47.0: callable games on the same panel */
+#games-badge{margin-left:auto;font-size:13px;letter-spacing:1.6px;color:#c0d2e5;border:1px solid rgba(192,210,229,.35);border-radius:999px;padding:3px 10px;text-shadow:none;background:rgba(3,9,22,.55)}
+#games-badge.on{color:#ffd56a;border-color:rgba(255,213,106,.6)}
+#games-badge+#preview-label{margin-left:10px}
+#cooldown.game footer{color:#ffe9b0}#cooldown.game .status-dot{background:#ffd56a;box-shadow:0 0 8px #ffd56a}
+footer b{color:#ffd56a;letter-spacing:1.2px}footer code{font:700 19px Rajdhani,Arial,sans-serif;color:#8fe9ff}

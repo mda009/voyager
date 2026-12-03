@@ -39,3 +39,13 @@ export function cooldownView(packet,{elapsedMs=0,connected=true}={}){
   if(game.cooldownRemaining>0)return {mode:'hold',label:'COOLDOWN COMPLETE',value:'SYNCING',hint:'Confirming the next call with Voyager…',progress:1,ready:false};
   return {mode:'ready',label:'BATTLE CALL AVAILABLE',value:'READY',hint:'Type !versus to call for a challenger',progress:1,ready:true};
 }
+
+// 2.47.0: the viewer-callable games (Battleship, Bounty Hunt, Prospect Run, Dreadnought, Bridge Quiz) shown on the same panel.
+// ready = can be called right now; next = the soonest of the others. Nothing is listed from a stale or disconnected snapshot.
+export function gamesView(packet,{elapsedMs=0,connected=true}={}){
+  const c=packet?.calls;if(!connected||!c||!c.open||elapsedMs>5000||!Array.isArray(c.games)||!Number.isFinite(packet.serverTime))return {ready:[],next:null,busy:''};
+  const now=packet.serverTime+Math.max(0,elapsedMs),ready=[],waiting=[];
+  for(const g of c.games){const label=String(g?.label||'').slice(0,30),command=String(g?.command||'').slice(0,20);if(!label)continue;const left=Math.max(0,(Number(g.readyAt)||0)-now);if(left>0)waiting.push({label,command,seconds:Math.ceil(left/1000)});else ready.push({label,command});}
+  waiting.sort((a,b)=>a.seconds-b.seconds);const busy=String(c.busy||'').slice(0,40);
+  return {ready:busy?[]:ready,next:waiting[0]?{...waiting[0],value:formatCooldown(waiting[0].seconds)}:null,busy};
+}

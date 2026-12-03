@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {Arena,CALL_COOLDOWN_MS} from '../dist/engine.mjs';
-import {cooldownView,formatCooldown} from '../dist/cooldown-state.mjs';
+import {cooldownView,formatCooldown,gamesView} from '../dist/cooldown-state.mjs';
 
 function fixture(){
   let now=2_000_000;
@@ -62,9 +62,9 @@ test('Availability distinguishes waiting challengers, battles, training and queu
 
 async function runClient(search=''){
   const code=(await readFile(new URL('../dist/cooldown.mjs',import.meta.url),'utf8')).replace(/^import .*;\r?\n/,'');
-  const elements=new Map();const element=id=>{if(!elements.has(id))elements.set(id,{textContent:'',hidden:true,dataset:{},style:{}});return elements.get(id);};
+  const elements=new Map();const element=id=>{if(!elements.has(id))elements.set(id,{textContent:'',hidden:true,dataset:{},style:{},classes:new Set(),classList:{toggle(c,on){const e=elements.get(id);on?e.classes.add(c):e.classes.delete(c);}},append(...x){const e=elements.get(id);e.textContent+=x.map(v=>typeof v==='string'?v:v.textContent).join('');}});return elements.get(id);};
   const events=[],intervals=[];
-  const sandbox={cooldownView,URLSearchParams,location:{hostname:'127.0.0.1',search},performance:{now:()=>1000},document:{getElementById:element,addEventListener:()=>{}},setInterval:fn=>intervals.push(fn),EventSource:class{constructor(url){assert.equal(url,'/api/events');events.push(this);}}};
+  const sandbox={cooldownView,gamesView,Date,sessionStorage:{getItem:()=>null,setItem:()=>{}},URLSearchParams,location:{hostname:'127.0.0.1',search},performance:{now:()=>1000},document:{getElementById:element,addEventListener:()=>{},createElement:()=>({textContent:''})},setInterval:fn=>intervals.push(fn),EventSource:class{constructor(url){assert.equal(url,'/api/events');events.push(this);}}};
   vm.runInNewContext(code,sandbox);
   return {element,events,intervals};
 }
@@ -80,4 +80,12 @@ test('Live browser client renders host events and clears READY on connection los
 
 test('Explicit timer preview is labelled and never connects to the host',async()=>{
   const {events,element}=await runClient('?preview=1');assert.equal(events.length,0);assert.equal(element('preview-label').hidden,false);assert.equal(element('timer-value').textContent,'00:12');
+});
+
+test('2.47.0 the timer panel lists the games that can be called now, the next one due, and nothing from a stale or busy host',()=>{
+  const p={serverTime:1000000,calls:{open:true,busy:'',games:[{label:'Battleship',command:'!battleship',readyAt:0},{label:'Bounty Hunt',command:'!bountyhunt',readyAt:1000000+90000},{label:'Bridge Quiz',command:'!quiz',readyAt:1000000+30000}]}};
+  let v=gamesView(p);assert.deepEqual(v.ready,[{label:'Battleship',command:'!battleship'}]);assert.deepEqual(v.next,{label:'Bridge Quiz',command:'!quiz',seconds:30,value:'00:30'});
+  v=gamesView(p,{elapsedMs:4000});assert.equal(v.next.value,'00:26','counts down between snapshots');
+  assert.deepEqual(gamesView(p,{elapsedMs:6000}).ready,[],'stale');assert.deepEqual(gamesView(p,{connected:false}).ready,[]);
+  assert.deepEqual(gamesView({...p,calls:{...p.calls,busy:'Battleship'}}).ready,[],'nothing is callable while a game runs');assert.deepEqual(gamesView({...p,calls:{...p.calls,open:false}}).ready,[]);assert.deepEqual(gamesView({serverTime:1}).ready,[]);
 });

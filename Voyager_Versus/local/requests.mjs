@@ -87,10 +87,15 @@ export class Requests{
   tally(){const cur=this.current().filter(i=>i.status!=='dismissed'&&!i.test);return this.settings.options.filter(o=>o.enabled).map(o=>({key:o.key,label:o.label,count:cur.filter(i=>i.key===o.key).length}));}
   // 2.45.0: a "game ready to call" card on the same overlay (shown even when viewer requests are switched off).
   announce(card){const games=(card?.games||[]).slice(0,6).map(g=>({label:clean(g.label,30),command:clean(g.command,20)})).filter(g=>g.label);if(!games.length)return null;
-    const a={id:++this.seq,kind:'ready',games,website:!!card.website,seconds:Math.max(4,Math.min(60,Number(card.seconds)||10)),test:!!card.test};this.alerts=this.alerts.filter(x=>x.kind!=='ready');this.alerts.unshift(a);return a;}
+    const a={id:++this.seq,kind:'ready',games,website:!!card.website,reminder:!!card.reminder,seconds:Math.max(4,Math.min(60,Number(card.seconds)||10)),test:!!card.test};this.alerts=this.alerts.filter(x=>x.kind!=='ready');this.alerts.unshift(a);return a;}
+  // 2.47.0: a game was called before its timer ran out: its countdown goes on screen. One waiting card per game; a card for a game already on screen is dropped.
+  announceWait(card){const label=clean(card?.label,30),readyAt=Number(card?.readyAt)||0;if(!label||readyAt<=this.now())return null;if(this.alert?.kind==='wait'&&this.alert.label===label)return null;
+    const a={id:++this.seq,kind:'wait',label,command:clean(card.command,20),by:clean(card.by,60),readyAt,seconds:Math.max(4,Math.min(60,Number(card.seconds)||10))};this.alerts=this.alerts.filter(x=>!(x.kind==='wait'&&x.label===label));if(this.alerts.filter(x=>x.kind==='wait').length>=3)return null;this.alerts.push(a);return a;}
   // The OBS overlay: one alert at a time, each for overlaySeconds (a ready card for its own time).
-  overlay(){const now=this.now();if(this.alert&&now>=this.alert.until)this.alert=null;if(!this.alert&&this.alerts.length){const a=this.alerts.shift();this.alert={...a,at:now,until:now+(a.kind==='ready'?a.seconds:this.settings.overlaySeconds)*1000};}
-    return {serverAt:now,enabled:this.settings.enabled&&this.settings.overlay||this.alert?.kind==='ready',sound:this.settings.sound,alert:this.alert,waiting:this.alerts.length,tally:this.tally().filter(t=>t.count)};}
+  // 2.47.0: cards never overlap: the next one waits until the last has finished AND had 1.5 s to leave the screen.
+  overlay(){const now=this.now();if(this.alert&&now>=this.alert.until){this.alert=null;this.gapUntil=now+1500;}
+    if(!this.alert&&this.alerts.length&&now>=(this.gapUntil||0)){let a=this.alerts.shift();while(a&&a.kind==='wait'&&a.readyAt<=now)a=this.alerts.shift();if(a)this.alert={...a,at:now,until:now+(a.kind==='ready'||a.kind==='wait'?a.seconds:this.settings.overlaySeconds)*1000};}
+    return {serverAt:now,enabled:this.settings.enabled&&this.settings.overlay||this.alert?.kind==='ready'||this.alert?.kind==='wait',sound:this.settings.sound,alert:this.alert,waiting:this.alerts.length,tally:this.tally().filter(t=>t.count)};}
   // What the public website gets.
   share(){const open=this.open(),cur=this.current().filter(i=>!i.test&&i.status!=='dismissed');
     return {open,round:this.round(),options:this.settings.enabled?this.settings.options.filter(o=>o.enabled).map(o=>({key:o.key,label:o.label})):[],

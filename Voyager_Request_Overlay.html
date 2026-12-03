@@ -51,6 +51,8 @@ em{display:block;font:500 15px/1.3 Inter,'Segoe UI',sans-serif;font-style:normal
 #count span{display:block;font:700 10px/1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:.2em;color:#a9bfd4;margin-top:4px}
 .go #count{animation:badge .5s cubic-bezier(.2,1.8,.4,1) 2s forwards}
 @keyframes badge{to{transform:scale(1)}}
+/* a game called too early: its countdown */
+.wait #card{border-top-color:#ffd56a}.wait small{color:#ffd56a}.wait b i{font-style:normal;font-variant-numeric:tabular-nums;color:#ffd56a;letter-spacing:.04em}
 /* a game is ready to call */
 .ready #card{border-color:rgba(114,216,255,.5);border-top-color:#72d8ff;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 18px 46px rgba(0,0,0,.5),0 0 38px rgba(114,216,255,.25)}
 .ready small,.ready b span,.ready #icon{color:#72d8ff}.ready #icon{background:rgba(114,216,255,.14);border-color:rgba(114,216,255,.45)}.ready #count{display:none}.ready #bar{background:#72d8ff}.ready b{font-size:38px}.ready em{font-size:19px;color:#dcecf9}.ready em code{font:700 22px Rajdhani,'Segoe UI',sans-serif;color:#ffd56a;background:rgba(255,213,106,.12);border:1px solid rgba(255,213,106,.4);border-radius:6px;padding:1px 8px;margin:0 2px}
@@ -71,15 +73,19 @@ const burst=$('burst');for(let i=0;i<22;i++){const s=document.createElement('i')
 // A whoosh-free, friendly three-note chime, timed to the burst.
 function chime(){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();const t0=audio.currentTime+1.12;[[784,0],[1047,.11],[1319,.22]].forEach(([f,d])=>{const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=f;
     g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.16,t0+d+.02);g.gain.exponentialRampToValueAtTime(.001,t0+d+.7);o.connect(g).connect(audio.destination);o.start(t0+d);o.stop(t0+d+.75);});}catch{}}
-function show(a,sound){alert=a;if(a.id!==shown){shown=a.id;const line=$('line'),ready=a.kind==='ready';line.textContent='';stage.classList.toggle('ready',ready);$('kind').textContent=ready?(a.games.length>1?'Games ready to call':'Game ready to call'):'Viewer request';
+const clock=ms=>{const t=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60);return (h?h+':'+String(m).padStart(2,'0'):String(m))+':'+String(t%60).padStart(2,'0');};
+function show(a,sound){alert=a;if(a.id!==shown){shown=a.id;const line=$('line'),ready=a.kind==='ready',wait=a.kind==='wait';line.textContent='';stage.classList.toggle('ready',ready||wait);stage.classList.toggle('wait',wait);$('kind').textContent=wait?'Not ready yet':ready?(a.reminder?(a.games.length>1?'Reminder · still ready to call':'Reminder · still ready to call'):a.games.length>1?'Games ready to call':'Game ready to call'):'Viewer request';
+    // 2.47.0: a game called before its timer ran out: its live countdown
+    if(wait){const s=document.createElement('span');s.textContent=a.label;const t=document.createElement('i');t.id='wait-clock';t.textContent=clock(a.readyAt-(Date.now()+offset));line.append(s,document.createTextNode(' ready in '),t);const sub=$('sub');sub.textContent='';if(a.by)sub.append(a.by+' called it early. ');if(a.command){sub.append('Type ');const c=document.createElement('code');c.textContent=a.command;sub.append(c,' when the timer reaches zero');}}
+    else 
     if(ready){const s=document.createElement('span');s.textContent=a.games.map(g=>g.label).join(' · ');line.append(s,document.createTextNode(a.games.length>1?' are ready':' is ready'));const sub=$('sub');sub.textContent='';const cmds=a.games.filter(g=>g.command);
       if(cmds.length){sub.append('Type ');cmds.forEach((g,i)=>{const c=document.createElement('code');c.textContent=g.command;if(i)sub.append(a.games.length>2&&i<cmds.length-1?', ':' or ');sub.append(c);});sub.append(' in chat'+(a.website?', or press Call a game on the Voyager website':''));}else sub.textContent=a.website?'Press Call a game on the Voyager website':'';}
-    else{line.append(document.createTextNode(a.name+' asks for '));const s=document.createElement('span');s.textContent=a.label;line.append(s);}
+    else if(!wait){line.append(document.createTextNode(a.name+' asks for '));const s=document.createElement('span');s.textContent=a.label;line.append(s);}
     $('n').textContent=String(a.count||1);stage.classList.remove('go','out');void stage.offsetWidth;stage.classList.add('go');if(sound)chime();}}
 function hide(){if(stage.classList.contains('go')){stage.classList.remove('go');stage.classList.add('out');}alert=null;}
-function frame(){if(alert){const now=Date.now()+offset,p=Math.max(0,Math.min(1,(alert.until-now)/(alert.until-alert.at)));$('bar').style.setProperty('--p',p);if(now>=alert.until)hide();}requestAnimationFrame(frame);}
+function frame(){if(alert){const now=Date.now()+offset;if(alert.kind==='wait'){const w=$('wait-clock'),txt=clock(alert.readyAt-now);if(w&&w.textContent!==txt)w.textContent=txt;}const p=Math.max(0,Math.min(1,(alert.until-now)/(alert.until-alert.at)));$('bar').style.setProperty('--p',p);if(now>=alert.until)hide();}requestAnimationFrame(frame);}
 async function poll(){try{const d=await(await fetch('/api/requests/overlay',{cache:'no-store'})).json();offset=d.serverAt-Date.now();
-    if(d.enabled&&d.alert){show(d.alert,d.sound);if(d.alert.kind!=='ready')$('sub').textContent=(d.tally||[]).map(t=>t.label+' ×'+t.count).join('  ·  ')+(d.waiting?'  ·  +'+d.waiting+' more waiting':'')||(d.alert.test?'Test alert':'');}
+    if(d.enabled&&d.alert){show(d.alert,d.sound&&d.alert.kind!=='wait');if(d.alert.kind!=='ready'&&d.alert.kind!=='wait')$('sub').textContent=(d.tally||[]).map(t=>t.label+' ×'+t.count).join('  ·  ')+(d.waiting?'  ·  +'+d.waiting+' more waiting':'')||(d.alert.test?'Test alert':'');}
     else if(!d.alert&&alert)hide();}catch{}setTimeout(poll,1500);}
 if(preview){let n=0;const demo=()=>{const now=Date.now();offset=0;if(n%2){show({id:++n,kind:'ready',games:[{label:'Battleship',command:'!battleship'}],website:true,at:now,until:now+9000},true);return;}show({id:++n,name:'Sample Viewer',label:['Bridge Quiz','Dreadnought','Marbles'][n%3],count:n,at:now,until:now+9000},true);$('sub').textContent='Bridge Quiz ×2  ·  Dreadnought ×1';};demo();setInterval(demo,11000);}else poll();
 requestAnimationFrame(frame);})();

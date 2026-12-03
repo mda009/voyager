@@ -427,7 +427,7 @@ export class Engage{
     this.say('🧠 BRIDGE QUIZ ROUND'+(q.round.by?' called by '+q.round.by:'')+': '+total+' question'+(total===1?'':'s')+', first correct answer in chat wins each one'+(s.tickets>0?' and '+s.tickets+' giveaway ticket'+(s.tickets===1?'':'s'):'')+'.');
     try{this.ask();}catch(e){q.round=null;throw e;}return q.round;
   }
-  endRound(say=true){const q=this.state.quiz,rd=q.round;if(!rd)return false;q.round=null;
+  endRound(say=true){const q=this.state.quiz,rd=q.round;if(!rd)return false;q.round=null;try{this.onRoundEnd?.();}catch{}
     if(say){const top=Object.values(rd.wins).sort((a,b)=>b.n-a.n)[0];this.say('🧠 Quiz round over: '+rd.done+' question'+(rd.done===1?'':'s')+'.'+(top?' Top of the round: '+top.name+' with '+top.n+' correct.':' Nobody scored this time.'));}
     this.persist(true);return true;}
   // Bridge Quiz leaderboard (2.25.0): correct answers and points awarded per viewer, all-time and for the current stream.
