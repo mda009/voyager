@@ -2,7 +2,8 @@ import * as T from './vendor/three.module.min.js';
 import {rawShip,shipMeshesReady} from './voyager-ships.mjs?v=2.20.45';
 export {shipMeshesReady};
 export const quality=new URLSearchParams(globalThis.location?.search||'').get('quality')||'ultra';
-export const textureResolution=quality==='low'?1024:quality==='balanced'?2048:4096;
+// 2.44.0: a page can ask for a smaller set before loading this module (the 3D game overlays use 2K maps).
+export const textureResolution=[1024,2048,4096].includes(globalThis.VOYAGER_TEXTURE_SIZE)?globalThis.VOYAGER_TEXTURE_SIZE:quality==='low'?1024:quality==='balanced'?2048:4096;
 const texture=(canvas,color=false)=>{const t=new T.CanvasTexture(canvas);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;if(color)t.colorSpace=T.SRGBColorSpace;return t;};
 let maps,ready;
 export function surfaceMaps(){

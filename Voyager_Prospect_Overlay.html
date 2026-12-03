@@ -62,8 +62,10 @@ import * as T from './Voyager_Versus/dist/vendor/three.module.min.js';
 import {mergeVertices} from './Voyager_Versus/dist/vendor/BufferGeometryUtils.mjs';
 import {RoomEnvironment} from './Voyager_Versus/dist/vendor/RoomEnvironment.mjs';
 import {createVessel,bevelBox,strut,geometryBatch} from './fleet-vessels.mjs';
+import {Pacer,LEVELS,noiseNormalCanvas} from './game-pacer.js?v=2.44.0';
+const QUALITY=new URLSearchParams(location.search).get('quality')||'';
 const $=id=>document.getElementById(id),cv=$('cv'),preview=new URLSearchParams(location.search).has('preview'),stageIn=new URLSearchParams(location.search).get('stage')==='1';let aside=false;
-const BUILD='2.43.0'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
+const BUILD='2.44.0'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
 const PHASES=['contract','mine','haul','sell','result'];
 const TITLE={contract:['Contract accepted','Type any command to fly with the crew'],mine:['Mine','Keep the laser charge in the optimal window'],haul:['Haul','Jump the cargo home and survive the interdiction'],sell:['Sell','Agree on the peak, then sell'],result:['Payout','']};
 const HINT={contract:[['!mine','!fire','!sell'],'three commands, one per phase · anyone can join in'],mine:[['!mine'],'keeps your laser on for 10 s · not everyone at once, or it overcharges'],haul:[['!fire'],'drive off the pirates before they shoot cargo loose'],sell:[['!sell'],'enough votes sells the cargo'],result:[[],'Tickets are added to the active ticketed giveaway']};
@@ -73,9 +75,15 @@ const lerp=(a,b,x)=>a+(b-a)*x,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),ease=x=>
 const setText=(el,v)=>{if(el.textContent!==v)el.textContent=v;};
 let R=null;
 async function build(){
-  const renderer=new T.WebGLRenderer({canvas:cv,antialias:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));renderer.setSize(1280,720,false);
+  // 2.44.0: drawn at 1080p (it was 720p stretched), stepping down by itself if frames run late; ?quality=high|medium|low pins it.
+  let level=LEVELS.findIndex(l=>l.name===QUALITY);const pacer=new Pacer({level:Math.max(0,level),pinned:level>=0});level=Math.max(0,level);
+  const renderer=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(1);renderer.setSize(LEVELS[level].w,LEVELS[level].h,false);
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;renderer.outputColorSpace=T.SRGBColorSpace;
   const scene=new T.Scene();scene.background=new T.Color(0x04070d);
+  // 2.44.0: Voyager's star field and gas giant behind the run
+  {const tl=new T.TextureLoader();try{const bg=await tl.loadAsync('/materials/space-2048.webp');bg.colorSpace=T.SRGBColorSpace;scene.background=bg;scene.backgroundIntensity=.8;}catch{}
+   try{const pmap=await tl.loadAsync('/materials/planet-2048.webp');pmap.colorSpace=T.SRGBColorSpace;pmap.anisotropy=4;const planet=new T.Mesh(new T.SphereGeometry(300,64,32),new T.MeshStandardMaterial({map:pmap,color:0x8f9ab0,roughness:1,metalness:0,envMapIntensity:0}));planet.position.set(560,330,-1500);planet.rotation.set(.3,2.1,-.2);scene.add(planet);
+    const rim=new T.Mesh(new T.SphereGeometry(307,48,24),new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.BackSide,vertexShader:'varying vec3 n;varying vec3 v;void main(){n=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);v=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:'varying vec3 n;varying vec3 v;void main(){float f=pow(1.-abs(dot(normalize(n),normalize(v))),2.2);gl_FragColor=vec4(vec3(.45,.68,1.)*f*.45,1.);}'}));rim.position.copy(planet.position);scene.add(rim);}catch{}}
   const pm=new T.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.035).texture;scene.environmentIntensity=.6;pm.dispose();
   scene.add(new T.HemisphereLight(0x8fa6c4,0x0a1018,.35));
   const sun=new T.DirectionalLight(0xfff0dc,3.4);sun.position.set(50,70,90);scene.add(sun);const fill=new T.DirectionalLight(0x7fb4ff,1.1);fill.position.set(-70,10,-30);scene.add(fill);
@@ -103,9 +111,11 @@ async function build(){
   const cc=document.createElement('canvas');cc.width=cc.height=512;const cx=cc.getContext('2d');cx.fillStyle='#000';cx.fillRect(0,0,512,512);cx.strokeStyle='#ffb060';cx.shadowColor='#ff7a20';cx.shadowBlur=10;cx.lineWidth=3;
   for(let i=0;i<46;i++){let x=Math.random()*512,y=Math.random()*512;cx.beginPath();cx.moveTo(x,y);for(let j=0;j<7;j++){x+=(Math.random()-.5)*90;y+=(Math.random()-.5)*60;cx.lineTo(x,y);}cx.stroke();}
   const crackMap=new T.CanvasTexture(cc);crackMap.wrapS=crackMap.wrapT=T.RepeatWrapping;crackMap.colorSpace=T.SRGBColorSpace;
-  const rockMat=new T.MeshStandardMaterial({color:0x9a8d7c,vertexColors:true,roughness:.96,metalness:.06,emissive:0xffffff,emissiveMap:crackMap,emissiveIntensity:0});
+  // 2.44.0: a fine bump map gives the rock its grain and pitting up close
+  const grain=new T.CanvasTexture(noiseNormalCanvas(256));grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.repeat.set(5,3);grain.anisotropy=4;
+  const rockMat=new T.MeshStandardMaterial({color:0x9a8d7c,vertexColors:true,roughness:.96,metalness:.06,normalMap:grain,normalScale:new T.Vector2(1.5,1.5),emissive:0xffffff,emissiveMap:crackMap,emissiveIntensity:0});
   const rock=new T.Mesh(rockGeometry(2,20),rockMat);rock.scale.setScalar(15);scene.add(rock);
-  const fragMat=new T.MeshStandardMaterial({color:0x9a8d7c,vertexColors:true,roughness:.96,metalness:.06,emissive:0xff8a3c,emissiveIntensity:.25});
+  const fragMat=new T.MeshStandardMaterial({color:0x9a8d7c,vertexColors:true,roughness:.96,metalness:.06,normalMap:grain,normalScale:new T.Vector2(1.2,1.2),emissive:0xff8a3c,emissiveIntensity:.25});
   const frags=[0,1,2,3,4].map(i=>{const m=new T.Mesh(rockGeometry(5+i,8),fragMat);m.scale.setScalar(5+i%3*1.6);scene.add(m);m.userData.dir=V(Math.cos(i*1.3)*1.2,Math.sin(i*1.3)*.8,Math.sin(i*2.1)*.7);return m;});
   const hot=glow(0xffc27a,1);
   // beams
@@ -127,7 +137,10 @@ async function build(){
     b.add(new T.CylinderGeometry(3.4,3.4,58,16),steel);b.add(new T.CylinderGeometry(6,6,8,16),navy);for(let i=0;i<4;i++){const a=i*Math.PI/2;b.add(strut(V(0,0,0),V(Math.cos(a)*26,0,Math.sin(a)*26),.7),orange);b.add(bevelBox(5,3,5),navy,V(Math.cos(a)*26,-1.5,Math.sin(a)*26));}
     for(let i=0;i<10;i++)b.add(bevelBox(1.2,.5,1.2),i%2?cyan:amber,V(0,-26+i*5.6,3.5));b.add(bevelBox(22,1,9),navy,V(-34,-8,6));for(let i=0;i<7;i++)b.add(bevelBox(.5,.2,7),cyan,V(-43+i*3,-6.9,6));b.finish();}
   const deck=new T.Group();scene.add(deck);{const b=geometryBatch(deck);b.add(bevelBox(150,2,60),navy);b.add(bevelBox(146,.3,56),steel,V(0,2,0));for(let i=0;i<14;i++)b.add(bevelBox(4,.2,1),amber,V(-62+i*9.5,2.35,20));for(let i=0;i<14;i++)b.add(bevelBox(4,.2,1),cyan,V(-62+i*9.5,2.35,-22));b.finish();}
-  return {renderer,scene,camera,freighter,miners,salv,esc,pirate,wreck,rock,rockMat,frags,hot,beams,setBeam,emit,burst,flash,shield,station,deck,sp,sg,lp,lg,streakMat,P,pp,pg,NS,NP};
+  // warm-up: compile every shader now so none is compiled during a run
+  try{renderer.compile(scene,camera);}catch{}
+  const pace=(frameMs,work)=>{const lv=pacer.push(frameMs,work);if(lv!==level){level=lv;renderer.setSize(LEVELS[level].w,LEVELS[level].h,false);}};
+  return {pace,renderer,scene,camera,freighter,miners,salv,esc,pirate,wreck,rock,rockMat,frags,hot,beams,setBeam,emit,burst,flash,shield,station,deck,sp,sg,lp,lg,streakMat,P,pp,pg,NS,NP};
 }
 
 function world(pi,p,dt,now){
@@ -243,10 +256,11 @@ function hud(pi,p){
   $('preview-tag').hidden=s.id!=='preview';
 }
 function frame(nowPerf){
-  const dt=Math.max(0,Math.min(.05,(nowPerf-last)/1000));last=nowPerf;t+=dt;
+  const frameMs=nowPerf-last,dt=Math.max(0,Math.min(.05,frameMs/1000));last=nowPerf;t+=dt;
   const stage=$('stage');stage.classList.toggle('on',(!!S||preview)&&!aside); // 2.38.0: the standalone source steps aside while the stage shows the run
 
-  if(S&&R){const now=Date.now()+offset,pi=PHASES.indexOf(S.phase),p=cl((now-S.phaseAt)/Math.max(1,S.phaseEndsAt-S.phaseAt));charge=lerp(charge,S.charge,.12);hud(pi,p);world(pi,p,dt,now);}
+  // Nothing is drawn while no run is on screen (or while the game stage shows it instead of this source).
+  if(S&&R&&!aside){const w0=performance.now(),now=Date.now()+offset,pi=PHASES.indexOf(S.phase),p=cl((now-S.phaseAt)/Math.max(1,S.phaseEndsAt-S.phaseAt));charge=lerp(charge,S.charge,.12);hud(pi,p);world(pi,p,dt,now);R.pace(frameMs,performance.now()-w0);}
   else if(preview&&R){if(!S){S={id:'preview',phase:'contract',phaseAt:Date.now(),phaseEndsAt:Date.now()+3600000,crew:0,feed:[],leaders:[],tickets:{gold:8,silver:5,bronze:3},window:[.55,.78]};}}
   requestAnimationFrame(frame);
 }

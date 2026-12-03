@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {Pacer,LEVELS} from '../../battleship-3d.js';
+import {Pacer,LEVELS} from '../../game-pacer.js';
 
 const run=(p,frames,dt,work=2)=>{let l=p.level;for(let i=0;i<frames;i++)l=p.push(typeof dt==='function'?dt(i):dt,work);return l;};
 test('Battleship 3D keeps full resolution while frames arrive steadily, at 60 or at 30 a second (OBS browser sources often run at 30)',()=>{
@@ -20,4 +20,5 @@ test('the overlay loads the 3D sea with the release number, keeps the flat board
   const root=new URL('../../',import.meta.url),version=JSON.parse(await readFile(new URL('package.json',root),'utf8')).version,html=await readFile(new URL('Voyager_Battleship_Overlay.html',root),'utf8');
   assert.ok(html.includes("from './battleship-3d.js?v="+version+"'"),'battleship-3d.js?v= must be '+version);assert.match(html,/sea=null;\}\}/);assert.match(html,/if\(S&&!aside\)\{hud\(S,now\);if\(sea\)draw3d/);
   const js=await readFile(new URL('battleship-3d.js',root),'utf8');assert.match(js,/renderer\.compile\(scene,camera\)/);assert.ok(!/https?:\/\//.test(js),'no outside files');
+  for(const f of ['Voyager_Bounty_Overlay.html','Voyager_Prospect_Overlay.html']){const h=await readFile(new URL(f,root),'utf8');assert.match(h,/game-pacer\.js|bounty-3d\.js/,f+' uses the shared pacing');}assert.ok((await readFile(new URL('Voyager_Bounty_Overlay.html',root),'utf8')).includes("from './bounty-3d.js?v="+version+"'"));
 });

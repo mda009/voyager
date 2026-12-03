@@ -5,13 +5,16 @@
    started from Voyager Control › Bounty Hunt. Reads /api/bounty/overlay from the local host and draws the sector map (the
    search ring closing on the hidden target, hunter ships, scanner pulses, wingmen) under the same HUD as the Dreadnought:
    lobby splash, nameplate and bar, clock, fleet panel with the MVP, feed, legend, banners and the result card.
-   ?preview=1 plays a simulated hunt for placing the source; ?backdrop=0 leaves the background transparent. */
+   ?preview=1 plays a simulated hunt for placing the source; ?backdrop=0 leaves the background transparent.
+   2.44.0: the sector, ships and effects are 3D (bounty-3d.js). ?quality=high|medium|low pins the picture resolution
+   (it otherwise lowers itself if frames run late); ?flat=1 uses the earlier flat drawing. */
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
 #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;opacity:0;transition:opacity .8s;overflow:hidden}
 #stage.on{opacity:1}
-#cv{position:absolute;inset:0;width:1920px;height:1080px}
+#cv,#gl{position:absolute;inset:0;width:1920px;height:1080px}
 </style></head>
 <body><div id="stage">
+ <canvas id="gl" width="1920" height="1080"></canvas>
  <canvas id="cv" width="1920" height="1080"></canvas>
  <div class="gh" id="hud">
   <div class="gh-plate" id="plate" hidden><div class="eyebrow">⚠ WANTED · BOUNTY POSTED</div><div class="name" id="name"></div><div class="gh-bar" id="fix"><i></i><u style="left:50%"></u><u style="left:80%"></u><span id="fixtext"></span></div><div class="gh-tags" id="tags"></div></div>
@@ -25,13 +28,18 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
   <div class="gh-preview" id="preview-tag" hidden>PREVIEW · SIMULATED CHAT</div>
  </div>
 </div>
-<script>
+<script>globalThis.VOYAGER_TEXTURE_SIZE=new URLSearchParams(location.search).get('quality')==='low'?1024:2048;</script>
+<script type="module">
+import {createSector} from './bounty-3d.js?v=2.44.0';
 (()=>{'use strict';
-const BUILD='2.43.0'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
+const BUILD='2.44.0'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
 const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d'),q=new URLSearchParams(location.search),preview=q.has('preview'),stageIn=q.get('stage')==='1',backdrop=q.get('backdrop')!=='0',W=1920,H=1080;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let aside=false,S=null,offset=0,phase='',huntId='',seen=0,resultAt=0,feedKey='',leadKey='';
 const pulses=[],pings=new Map(),sparks=[],labels=new Map(),born=new Map();
+// The 3D sector. Until it has loaded, or if this PC cannot make a WebGL picture, the flat drawing below is used.
+let sea=null;const P={x:0,y:0},C={x:0,y:0};if(q.get('flat')!=='1')createSector($('gl'),{solo:!backdrop,quality:q.get('quality')||''}).then(s=>{sea=s;$('gl').hidden=false;}).catch(e=>{console.warn('Bounty Hunt 3D is not available; using the flat map.',e);});
+$('gl').hidden=true;
 const stars=Array.from({length:220},(_,i)=>({x:(i*397)%W,y:(i*653)%H,r:.7+(i%5)*.4,p:i*.7}));
 const setText=(id,v)=>{const e=$(id);if(e.textContent!==v)e.textContent=v;};
 const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),fmt=n=>Number(n).toLocaleString('en');
@@ -47,11 +55,11 @@ function events(h,now){
   for(const e of h.events||[]){if(e.seq<=seen)continue;seen=e.seq;
     if(e.kind==='track'){pings.set(e.name,now);labels.set(e.name,now);}
     else if(e.kind==='join'){labels.set(e.name,now);feed(e.name+' joined the hunt','join');}
-    else if(e.kind==='scan'){pulses.push({name:e.name,at:now});labels.set(e.name,now);feed('⚡ '+e.name+' cheered '+fmt(e.amount)+' · scanner pulse','bits');banner('SCANNER PULSE · '+e.name.toUpperCase());}
+    else if(e.kind==='scan'){pulses.push({name:e.name,at:now});if(sea)sea.pulse(e.name);labels.set(e.name,now);feed('⚡ '+e.name+' cheered '+fmt(e.amount)+' · scanner pulse','bits');banner('SCANNER PULSE · '+e.name.toUpperCase());}
     else if(e.kind==='wing'){feed('★ '+e.name+' gifted '+e.amount+' sub'+(e.amount===1?'':'s')+' · wingm'+(e.amount===1?'an':'en')+' launched','gift');banner('WINGMEN LAUNCHED · '+e.name.toUpperCase());}}
 }
 function hud(h,now){
-  if(h.id!==huntId){huntId=h.id;phase='';$('feed').textContent='';pulses.length=0;pings.clear();labels.clear();born.clear();sparks.length=0;const qs=(h.events||[]).map(e=>e.seq);seen=!qs.length?seen:h.phase==='lobby'?Math.min(...qs)-1:Math.max(...qs);} // joining mid-hunt: do not replay what already happened
+  if(h.id!==huntId){huntId=h.id;phase='';if(sea)sea.reset();$('feed').textContent='';pulses.length=0;pings.clear();labels.clear();born.clear();sparks.length=0;const qs=(h.events||[]).map(e=>e.seq);seen=!qs.length?seen:h.phase==='lobby'?Math.min(...qs)-1:Math.max(...qs);} // joining mid-hunt: do not replay what already happened
   if(h.phase!==phase){const was=phase;phase=h.phase;
     $('lobby').hidden=phase!=='lobby';for(const id of ['plate','clock','fleet','legend'])$(id).hidden=phase==='lobby';$('result').hidden=true;
     if(phase==='hunt'&&was)banner('THE HUNT IS ON');
@@ -74,6 +82,17 @@ function hud(h,now){
     setText('resultline',win?(r.practice?'Practice hunt: no tickets. Great work, hunters.':r.tickets?'Every hunter who tracked earns '+r.tickets+' giveaway ticket'+(r.tickets===1?'':'s'):'Great work, hunters'):r.outcome==='empty'?'Nobody took the bounty this time.':'The fix reached '+r.fix+'%. No tickets are awarded.');
     const st=$('resultstats');st.textContent='';for(const [label,value] of [['HUNTERS',r.hunters],['!TRACK FIXES',fmt(r.tracks)],['GIFTED SUBS',r.gifts],[win?'TIME TO SPARE':'POSITION FIX',win?mmss(r.secondsLeft*1000):r.fix+'%']]){const x=document.createElement('div'),b=document.createElement('b');b.textContent=String(value);x.append(b,label);st.append(x);}
     card.hidden=false;for(const id of ['plate','clock','fleet','legend'])$(id).hidden=true;$('feed').textContent='';}
+}
+// 3D: the sector is drawn by bounty-3d.js; this canvas only carries names, pings and the capture brackets on top.
+function draw3d(h,now,dt,frameMs){
+  const since=now-resultAt;sea.frame(h,dt,frameMs,since);g.clearRect(0,0,W,H);pulses.length=0;sparks.length=0;
+  if(h.phase==='lobby'||(h.phase==='result'&&!$('result').hidden))return;
+  sea.centreScreen(C);g.textAlign='center';g.font='700 22px Rajdhani,sans-serif';
+  for(let i=0;i<sea.count();i++){const name=sea.nameAt(i);if(!sea.indexScreen(i,P))continue;
+    const pg=pings.get(name);if(pg&&now-pg<700){const kk=cl((now-pg)/700);g.strokeStyle='rgba(114,216,255,'+(1-kk)+')';g.lineWidth=2;g.beginPath();g.ellipse(P.x,P.y+8,10+kk*44,(10+kk*44)*.5,0,0,6.28);g.stroke();g.beginPath();g.moveTo(P.x,P.y+8);g.lineTo(P.x+(C.x-P.x)*.4,P.y+8+(C.y-P.y-8)*.4);g.stroke();}
+    const lb=labels.get(name);if(lb&&now-lb<2400){g.globalAlpha=cl((2400-(now-lb))/500);g.lineWidth=4;g.strokeStyle='rgba(4,8,14,.8)';g.strokeText(name,P.x,P.y-16);g.fillStyle='#edf6ff';g.fillText(name,P.x,P.y-16);g.globalAlpha=1;}}
+  if(h.phase==='result'&&h.result?.outcome==='captured'){sea.targetScreen(P);const k=cl(since/900),d=150-80*k;g.strokeStyle='#f2cd73';g.lineWidth=5;
+    for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){g.beginPath();g.moveTo(P.x+sx*d,P.y+sy*(d*.62-36));g.lineTo(P.x+sx*d,P.y+sy*d*.62);g.lineTo(P.x+sx*(d-36),P.y+sy*d*.62);g.stroke();}}
 }
 function draw(h,now,dt){
   g.clearRect(0,0,W,H);
@@ -121,11 +140,12 @@ function sim(now){
   return {...base,phase:'result',phaseAt:d.t0+44000,phaseEndsAt:d.end,fix:1,result:{outcome:'captured',target:target.name,hunters:d.joined,tracks:d.tracks.reduce((a,b)=>a+b,0),bits:500,gifts:3,fix:100,secondsLeft:47,tickets:5,mvpTickets:2,practice:false,mvp:lead[0]?{name:lead[0].name,platform:lead[0].platform,tracks:lead[0].tracks}:null,finalFix:lead[0]?.name||''}};
 }
 let lastT=0;
-function frame(t){const dt=Math.min(.05,Math.max(0,(t-lastT)/1000));lastT=t;const now=Date.now()+offset;
+function frame(t){const frameMs=lastT?t-lastT:16.7,dt=Math.min(.05,Math.max(0,(t-lastT)/1000));lastT=t;const now=Date.now()+offset;
   if(preview&&(!S||String(S.id).startsWith('preview')))S=sim(now);
   $('stage').classList.toggle('on',!!S&&!aside); // 2.38.0: the standalone source steps aside while the stage shows the hunt
 $('preview-tag').hidden=!(preview&&S&&String(S.id).startsWith('preview'));
-  if(S){hud(S,now);draw(S,now,dt);}
+  // Nothing is drawn (and the graphics card does no work) while no hunt is on screen.
+  if(S&&!aside){hud(S,now);if(sea)draw3d(S,now,dt,frameMs);else draw(S,now,dt);}else if(S)hud(S,now);
   requestAnimationFrame(frame);}
 async function poll(){try{const d=await(await fetch('/api/bounty/overlay',{cache:'no-store'})).json();if(d.version&&d.version!==BUILD&&new URLSearchParams(location.search).get('v')!==d.version){const u=new URL(location.href);u.searchParams.set('v',d.version);location.replace(u.href);return;}offset=d.serverAt-Date.now();aside=!!d.stage&&!stageIn;if(d.hunt)S=d.hunt;else if(S&&!String(S.id).startsWith('preview')){S=null;phase='';huntId='';}}catch{}setTimeout(poll,400);}
 const fit=()=>{$('stage').style.transform='scale('+Math.min(innerWidth/1920,innerHeight/1080)+')';};addEventListener('resize',fit);fit();
