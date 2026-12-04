@@ -184,7 +184,8 @@ function renderDread(){
   const cm=el('div','cmds');cm.append(copyChip('!join','board the fleet'));card.append(cm);
  }else if(phase==='battle'){
   const pct=d.maxHp?Math.max(0,Math.min(100,d.hp/d.maxHp*100)):0;
-  card.append(el('div','phase battle','Battle in progress'));
+  card.append(el('div','phase battle',d.stages&&d.step?'Stage '+d.step+' of 4 · '+(d.stepName||''):'Battle in progress'));
+  if(d.stages&&d.step>1)card.append(el('p','who',d.step===2?'Its fighters are strafing the fleet: pilots they hit are out for 3 seconds.':d.step===3?'Shields up and bombers inbound: pilots caught are out for 4 seconds.':'Enraged, and throwing everything it has. Finish it!'));
   const hull=el('div','hull');hull.setAttribute('role','progressbar');hull.setAttribute('aria-label','Dreadnought hull');hull.setAttribute('aria-valuenow',String(Math.round(pct)));const f=el('i');f.style.width=pct.toFixed(1)+'%';hull.append(f);
   const meta=el('div','hull-meta');meta.append(el('span','',fmt(d.hp)+' / '+fmt(d.maxHp)+' hull · '+Math.round(pct)+'%'),el('span','',fmt(d.pilots)+' pilots'));
   card.append(hull,meta);

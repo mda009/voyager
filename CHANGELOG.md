@@ -2,6 +2,19 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.56.1 (4 December 2026)
+
+**Website brought up to date with this week's changes.**
+
+- **New this week** card on the website's How Voyager works page: call a raffle, hourly game calls and the queue, the
+  Dreadnought's four stages, tickets for quiz rounds and game wins, 2-minute Versus battles, the new cameras, and the
+  crew surge and community-goal rules.
+- **Commands and descriptions corrected:** the Dreadnought (four stages; a viewer can call it), Battleship, Bounty Hunt,
+  Prospect Run and the raffle (a viewer can call them), Call a game (the queue; a raffle runs alongside), Voyager
+  Versus (up to 2 minutes), and the quiz (a ticket per answer, not 5 points).
+- **Good to know:** who earns a community goal's reward, and how a crew surge starts and what it boosts.
+- **Live tab:** while the Dreadnought is being fought, its card shows the stage and what it is doing.
+
 ## 2.56.0 (4 December 2026)
 
 **Viewers can call a raffle, once every 60 minutes.**

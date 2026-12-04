@@ -749,10 +749,23 @@ header.top{position:sticky;top:0;z-index:25;margin:0 -16px;padding:10px 16px;bac
   <h2 id="h-program">How Voyager works</h2><p class="lede" id="program-intro"></p>
   <div class="tiers" id="tier-list"></div>
   <div class="card" id="command-card" style="margin-top:14px"><table><tbody id="command-list"></tbody></table></div>
+  <div class="card" style="margin-top:14px"><span class="kind">New this week · 4 December</span>
+   <ul class="rows plain">
+    <li><b>Call a raffle.</b> A Raffle button has joined the Call a game buttons on the Live tab, or type !raffle in chat when none is open. Once every 60 minutes.</li>
+    <li><b>Games can be called once an hour.</b> Battleship, Bounty Hunt, Prospect Run, the Dreadnought and the Bridge Quiz each have their own 60-minute timer. Calls made at the same time queue up and play one after another.</li>
+    <li><b>The Dreadnought fights in four stages.</b> Fighters from 75% hull, shields and bombers from 50%, and an enraged last stand from 25%.</li>
+    <li><b>Quiz rounds and game wins pay giveaway tickets.</b> A Bridge Quiz round is ten questions with a ticket for each first correct answer; winning crews in Battleship, Bounty Hunt and Prospect Run earn tickets, and the MVP earns 50 Voyager points on top.</li>
+    <li><b>Voyager Versus battles last up to 2 minutes.</b></li>
+    <li><b>New camera work.</b> Battleship, Bounty Hunt, Prospect Run and the Dreadnought now have moving, cinematic cameras on stream.</li>
+    <li><b>Crew surge and community goals.</b> A crew surge now comes from a hype train reaching level 5 (or from MDA) and boosts gifted subs and bits only. Reaching the subscriber goal pays the same reward to everyone who contributed.</li>
+   </ul>
+  </div>
   <div class="card" style="margin-top:14px"><span class="kind">Good to know</span>
    <ul class="rows plain">
     <li><b>Stream streaks are your Twitch watch streak.</b> The streak on your card is exactly the number Twitch shows you, and nothing else: share it in chat when Twitch offers (a few minutes into each stream) and Voyager records it, with the date you shared. Voyager keeps no streak count of its own, so if you never share it, the card shows none.</li>
     <li><b>Community goals count from a date.</b> A community goal can count subs, renewals and gifted subs from the day it is announced (for example 1 November), not just from when it appears here. Your contribution shows on stream and in the goal's helper count above.</li>
+    <li><b>Goal rewards go to everyone who contributed.</b> When a subscriber goal is reached, everyone who subscribed, renewed or gifted a sub while it ran earns the reward shown on the goal, the same for each person. Once a goal is reached it stays reached.</li>
+    <li><b>Crew surge.</b> A crew surge starts when a Twitch hype train reaches level 5, or when MDA starts one. It lasts 3 minutes, plus a minute for each further hype train level. While it runs, gifted subs and bits earn half as many Voyager points again; nothing else is boosted.</li>
     <li><b>Medals, ranks and tiers on stream.</b> The on-stream leaderboards show each member's naval rank and tier, and the community panel lists who has helped each goal and by how much.</li>
    </ul>
   </div>
@@ -765,7 +778,7 @@ header.top{position:sticky;top:0;z-index:25;margin:0 -16px;padding:10px 16px;bac
  <footer><p id="updated">Updates every few minutes while the stream tools are running.</p><p><a href="manual.pdf" target="_blank" rel="noopener">Voyager member manual (PDF)</a></p><p>Voyager community site. Giveaway entry happens in stream chat only; this site never asks for passwords or payment.</p></footer>
 </div>
 <script src="fair-draw.js"></script>
-<script src="companion.js?v=2.48.0" defer></script>
+<script src="companion.js?v=2.56.1" defer></script>
 <script>
 (()=>{'use strict';
 // ?embed=1: shown inside another site. Report our height so the host page can size its frame.
@@ -802,29 +815,29 @@ const COMMANDS=[
   [['!report'],'Reports for duty: points for showing up; counts a stream attended.','Once each stream, as early as you like.',['Once a stream']],
   [['!squadron red','!squadron gold','!squadron blue'],'Joins a squadron for the weekly war. Your chat, missions, Dreadnought damage and Versus wins score for it.','Pick once; the war resets every Monday.',['Switch every 30 days']],
   [['!log <moment>'],'Logs a stream moment for the Captain\'s Log shown on stream and on this site.','When something worth remembering happens.',['3 per stream','1 minute between entries','No links']],
-  [['!quiz'],'Repeats the current Bridge Quiz question (Star Citizen trivia and general knowledge). Answer by typing it in chat; the first correct answer wins a giveaway ticket.','While a quiz is up and you missed the question.',['While a quiz runs','5 points']]]],
+  [['!quiz'],'Repeats the current Bridge Quiz question (Star Citizen trivia and general knowledge). Answer by typing it in chat; the first correct answer wins a giveaway ticket.','While a quiz is up and you missed the question.',['While a quiz runs','1 ticket per answer']]]],
  ['Giveaways','Entries happen in stream chat only. While a ticketed giveaway is running, the Live tab lists who has entered, their tickets and a time bar to their next ticket.',[
   [['!enter','!ticket'],'Joins an open chat giveaway.','When MDA opens one on stream.',['Once per giveaway']],
   [['!entergiveaway','!entry'],'Registers you for a ticketed giveaway; you earn 1 ticket per 10 minutes watched live.','As soon as a ticketed giveaway is announced.',['Once per giveaway']],
   [['!tickets'],'Tells you how many tickets you hold in the current ticketed giveaway.','Before the draw.',['Ticketed giveaways only']]]],
- ['The Dreadnought','A co-op boss fight for the whole crew. A moderator calls it and the battle takes over the screen; every pilot who fights a winning battle earns 10 tickets for the running ticketed giveaway, and the MVP (most damage) earns 50 Voyager points and 10 more tickets.',[
+ ['The Dreadnought','A co-op boss fight for the whole crew. A moderator or a viewer calls it and the battle takes over the screen. It is fought in four stages: at 75% hull it launches fighters that strafe the fleet, at 50% its shields go up and bombers join, and at 25% it is enraged for a last stand. Every pilot who fights a winning battle earns 10 tickets for the running ticketed giveaway, and the MVP (most damage) earns 50 Voyager points and 10 more tickets.',[
   [['!join'],'Boards the fleet while the Dreadnought approaches.','In the 60 seconds after it is called (late joiners add less hull).',['60-second window']],
   [['!fire'],'Lasers: attacks the Dreadnought for 25–50 damage, 6% chance of a triple-damage critical.','During the fight, as often as your reload bar allows. Cheers, gifted subs and chat charge the Comms Relay for extra damage.',['Short cooldown','During the fight']],
   [['!shoot'],'Cannons: a second free attack for half of !fire\'s damage, on its own cooldown — use both.','During the fight, alongside !fire.',['Short cooldown','Half damage','During the fight']]]],
- ['Raffle','A quick raffle MDA opens during the stream. One ticket each with a random number; up to 5 winning tickets are drawn on stream and each winner gets giveaway tickets.',[
+ ['Raffle','A quick raffle that MDA opens, or that a viewer calls (once an hour, see Call a game). One ticket each with a random number; up to 5 winning tickets are drawn on stream and each winner gets giveaway tickets.',[
   [['!join','!raffle'],'While a raffle is open, gives you a raffle ticket with a random four-digit number. Chat confirms your number and it shows on the raffle panel.','While a raffle is open (10 minutes).',['One ticket each','All platforms','Free']]]],
- ['Battleship','The classic guessing game, started by MDA: an enemy fleet is hidden on a grid and chat calls squares to find and sink it before time runs out. Every player who fired earns giveaway tickets when the whole fleet is sunk, and the MVP a few more.',[
+ ['Battleship','The classic guessing game, started by MDA or called by a viewer: an enemy fleet is hidden on a grid and chat calls squares to find and sink it before time runs out. Every player who fired earns giveaway tickets when the whole fleet is sunk, and the MVP a few more.',[
   [['!fire B5','!shot B5'],'Shoots that square (a letter for the column, a number for the row). You can also just type the square, like B5. A square that is already shot costs nothing. Cheers ping the sonar and gifted subs call an air strike for the whole crew, but only shots earn tickets.','From the moment the fleet is sighted until it is sunk or time runs out.',['6 seconds','Free','All platforms']]]],
- ['Bounty Hunt','A crew hunt MDA starts: a wanted ship is hiding and chat closes a search ring on it before it jumps. Every hunter who tracked earns giveaway tickets on a capture, and the MVP a few more.',[
+ ['Bounty Hunt','A crew hunt MDA starts or a viewer calls: a wanted ship is hiding and chat closes a search ring on it before it jumps. Every hunter who tracked earns giveaway tickets on a capture, and the MVP a few more.',[
   [['!track','!hunt'],'Joins the hunt, then tightens the search ring each time it counts. Cheers fire a scanner pulse and gifted subs launch wingmen that help the whole crew, but only !track earns tickets.','From the moment the bounty is posted until the target is caught or jumps.',['8 seconds','Free','All platforms']]]],
- ['Call a game','Start a game for the whole stream yourself, in chat or with the Call a game buttons on the Live tab. Each game has its own 60-minute timer (shown on its button), anyone can call it when the timer reaches zero, and not while another game is running.',[
+ ['Call a game','Start a game for the whole stream yourself, in chat or with the Call a game buttons on the Live tab. Each game has its own 60-minute timer (shown on its button), and anyone can call it when the timer reaches zero. A game called while another is running waits in a queue and starts by itself; a raffle runs alongside the games.',[
   [['!battleship'],'Starts a Battleship battle.','When you fancy sinking a fleet.',['Own 60-minute timer','While live']],
   [['!bountyhunt','!bounty'],'Starts a Bounty Hunt.','When chat is busy enough to track a target.',['Own 60-minute timer','While live']],
   [['!prospect'],'Starts a Prospect Run.','When the crew wants a mining contract.',['Own 60-minute timer','While live']],
   [['!boss'],'Calls the Dreadnought.','When the fleet is ready for a fight.',['Own 60-minute timer','While live']],
   [['!quiz'],'Starts a Bridge Quiz round: ten questions, and the first correct answer to each wins a giveaway ticket.','When chat fancies a quiz.',['Own 60-minute timer','While live']],
   [['!raffle','!callraffle'],'Starts a raffle: everyone has ten minutes to type !join for a free ticket, then the winners are drawn. It runs alongside the games.','When no raffle is open (while one is open, !raffle takes a ticket).',['Own 60-minute timer','While live']]]],
- ['Prospect Run','A crew contract MDA starts: mine the rock, jump the cargo home through a pirate interdiction, sell it at the peak. Type any of the three during a run and you are on the crew. Everyone who flew earns giveaway tickets: 8 for a Gold haul, 5 for Silver, 3 for Bronze.',[
+ ['Prospect Run','A crew contract MDA starts or a viewer calls: mine the rock, jump the cargo home through a pirate interdiction, sell it at the peak. Type any of the three during a run and you are on the crew. Everyone who flew earns giveaway tickets: 8 for a Gold haul, 5 for Silver, 3 for Bronze.',[
   [['!mine'],'Phase 1: keeps your laser on the rock for 10 seconds. About half the miners at a time holds the charge in the green window; everyone at once overcharges it and loses ore.','While the rock is being mined. Take turns rather than spamming.',['6 seconds','Mining phase']],
   [['!fire'],'Phase 2: hits the pirate that pulls the freighter out of the jump. The longer it lives, the more cargo is shot loose.','As soon as the interdiction alarm shows.',['6 seconds','Hauling phase']],
   [['!sell'],'Phase 3: votes to sell the cargo at the current price. It sells once half the crew (20 at most) has voted.','When the price line is near its peak.',['One vote','Selling phase']]]],
@@ -832,7 +845,7 @@ const COMMANDS=[
   [['!news'],'The latest Comm-Links from RSI.','When you want to know what just dropped.',['30 seconds for everyone']],
   [['!patch','!version'],'The current LIVE and PTU versions with a link to the newest patch notes.','After a patch, or when a PTU wave opens.',['30 seconds for everyone']],
   [['!sales','!deals','!events'],'Ships buyable in the pledge store, CCU and warbond deals MDA has listed, and events that are on (IAE, Free Fly and more).','Before you spend, or to see what is on.',['30 seconds for everyone']]]],
- ['Voyager Versus','One-on-one fighter battles in the arena, Twitch chat only.',[
+ ['Voyager Versus','One-on-one fighter battles in the arena, Twitch chat only. A battle lasts up to 2 minutes, or until one ship is destroyed.',[
   [['!versus'],'Calls a battle, or answers an open call as the challenger.','When the arena is open: it recharges for 45 minutes after each battle.',['45 min arena recharge','One call + one answer per viewer each stream','Twitch']],
   [['!ship interceptor','!ship sentinel','!ship phantom'],'Picks your fighter: VX-01 Dart (balanced), VX-02 Bulwark (heavy), VX-03 Wraith (shields).','Any time before your next battle.',['No cooldown','Twitch']],
   [['!fire'],'Laser shot for 14 damage (your guns also fire on their own). Costs 10 energy.','During a battle, as often as energy allows.',['2 seconds','10 energy','Twitch']],
