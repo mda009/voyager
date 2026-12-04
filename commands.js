@@ -8,7 +8,7 @@ const FEATURES=[
  ['Giveaways','Enter the chat giveaway',['!ticket','!enter']],
  ['Ticketed giveaway','Join the ticketed giveaway or check tickets',['!entry','!entergiveaway','!tickets']],
  ['Voyager Versus','Call or join a battle',['!versus']],
- ['Call a game','Viewers start a game (each game has its own 60-minute timer)',['!battleship','!bountyhunt','!prospect','!boss','!quiz']],
+ ['Call a game','Viewers start a game (each game has its own 60-minute timer)',['!battleship','!bountyhunt','!prospect','!boss','!quiz','!raffle']],
  ['Voyager Dreadnought','Board the fleet, fire, or call the boss (mods)',['!join','!fire','!dreadnought']],
  ['Voyager Medals','See your medals, Honour and the next grade',['!medals']],
  ['Membership card','Show your card, its stats or medal wall',['!voyager']],

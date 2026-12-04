@@ -166,3 +166,23 @@ test('2.53.1 a ready game that nobody calls is announced again every 45 minutes;
   const mk=()=>new GameCalls({dataDir:dir,starters:{},busy:()=>'',onAir:()=>true,say(){},now:()=>1.8e12}).load();
   const old=await mk();assert.equal(old.settings.remindMinutes,45);await tick();old.configure({remindMinutes:15});await old.persist();assert.equal((await mk()).settings.remindMinutes,15,'only once');
 });
+
+test('2.56.0 a raffle can be called once an hour from chat or the website; it runs beside the games and is never queued',async()=>{
+  let now=1.8e12,running='',open=false;const started=[],said=[],cards=[];
+  const starters={battleship:{on:()=>true,start:by=>{started.push(['battleship',by]);running='Battleship';}},raffle:{on:()=>true,running:()=>open,start:()=>{if(open)throw new Error('A raffle is already running.');open=true;started.push(['raffle']);}}};
+  const c=await new GameCalls({dataDir:await mkdtemp(join(tmpdir(),'voyager-calls-raffle-')),starters,busy:()=>running,onAir:()=>true,known:n=>/^orbitotter$/i.test(n)?'OrbitOtter':null,say:t=>said.push(t),now:()=>now}).load();c.onReady=card=>cards.push(card);
+  assert.equal(CALL_DEFAULTS.games.raffle,true);assert.deepEqual(c.share().options.map(o=>[o.key,o.label,o.command]).at(-1),['callraffle','Raffle','!raffle']);
+  c.tick();assert.ok(cards[0].games.some(g=>g.key==='raffle'&&g.command==='!raffle'),'announced as ready with the other games');
+  // a game is running: a raffle still starts at once, and does not hold the next game up
+  assert.equal(c.chat({text:'!battleship',name:'NebulaKnight'}).ok,true);
+  let r=c.chat({text:'!raffle',name:'AuroraFox'});assert.equal(r.ok,true);assert.equal(r.queued,undefined,'not queued behind Battleship');assert.deepEqual(started,[['battleship','NebulaKnight'],['raffle']]);
+  await tick();assert.match(said.at(-1),/AuroraFox called Raffle! Everyone: type !join for a free ticket\. Raffle can be called again in 60 minutes/);
+  // while it is open, !raffle is a ticket (the raffle's own handler), not a call; and it is not offered on a ready card
+  assert.equal(c.chat({text:'!raffle',name:'CometCass'}),null);assert.equal(c.chat({text:'!callraffle',name:'CometCass'}),null);
+  open=false;running='';now+=30*60000;r=c.chat({text:'!raffle',name:'CometCass'});assert.equal(r.reason,'cooldown');await tick();assert.match(said.at(-1),/Raffle can be called again in 30 minutes/);
+  // the website button, once the hour is up
+  now+=30*60000+1;r=c.web({id:'w1',key:'callraffle',name:'orbitotter',at:now});assert.equal(r.ok,true);assert.equal(started.length,3);await tick();assert.match(said.at(-1),/OrbitOtter called Raffle from the website/);
+  cards.length=0;c.told={};now+=61*60000;c.tick();assert.equal(cards.at(-1).games.some(g=>g.key==='raffle'),false,'a raffle that is still open is not announced as ready');
+  open=false;c.tick();now+=1000;c.tick();assert.ok(cards.some(k=>k.games.some(g=>g.key==='raffle')));
+  c.configure({games:{raffle:false}});assert.equal(c.chat({text:'!callraffle',name:'CometCass'}).reason,'off');assert.equal(c.share().options.some(o=>o.key==='callraffle'),false);
+});

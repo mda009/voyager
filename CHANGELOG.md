@@ -2,6 +2,20 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.56.0 (4 December 2026)
+
+**Viewers can call a raffle, once every 60 minutes.**
+
+- **Website:** a **Raffle** button joins the Call a game buttons on the Live tab, with its own 60-minute countdown.
+- **Chat:** `!raffle` (or `!callraffle`) starts one when none is open. While a raffle is open, `!raffle` still means
+  "give me a ticket", as before, alongside `!join`.
+- **It runs beside the games.** A raffle is never queued behind a game and never holds one up, so a ten-minute raffle
+  does not block Battleship, the Dreadnought and the rest.
+- It is the same raffle as the one you start: ten minutes to enter, free tickets, up to 5 winners at 10 giveaway
+  tickets each (Games & events › Raffle for the settings). It joins the on-screen "ready" cards, the 45-minute
+  reminders and the Versus timer strip like the other callable games.
+- Switch it off for viewers under Viewer requests › Viewer game calls (untick Raffle); you can still start one yourself.
+
 ## 2.55.1 (4 December 2026)
 
 - **Voyager Versus: a match now lasts 2 minutes by default** (it was 30 seconds). The battle clock starts at 2:00 after

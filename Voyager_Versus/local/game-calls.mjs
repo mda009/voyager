@@ -15,10 +15,13 @@ export const CALL_GAMES=[
   {key:'prospect',label:'Prospect Run',words:['!prospect'],join:'type !mine to join the crew'},
   {key:'dreadnought',label:'Dreadnought',words:['!boss'],join:'type !join to board'},
   // 2.46.0: a Bridge Quiz round (ten questions). !quiz keeps its old meaning (repeat the question) while a round is running.
-  {key:'quiz',label:'Bridge Quiz',words:['!quiz','!bridgequiz'],join:'be first to answer each question in chat'}];
+  {key:'quiz',label:'Bridge Quiz',words:['!quiz','!bridgequiz'],join:'be first to answer each question in chat'},
+  // 2.56.0: a raffle. It runs beside the games (its own panel, ten minutes), so it is never queued and never holds a game up:
+  // `free`. While one is open !raffle keeps its old meaning (take a ticket); !callraffle always means "start one".
+  {key:'raffle',label:'Raffle',words:['!raffle','!callraffle'],join:'type !join for a free ticket',free:true}];
 // 2.45.0: perGame = every game has its own timer (off = one timer shared by all games, as in 2.42.0);
 // announce = an on-screen card (the viewer request overlay) when a game becomes ready to call.
-export const CALL_DEFAULTS={enabled:true,cooldownMinutes:60,onlyLive:true,chat:true,website:true,perGame:true,announce:true,announceSeconds:10,remindMinutes:45,games:{battleship:true,bounty:true,prospect:true,dreadnought:true,quiz:true}};
+export const CALL_DEFAULTS={enabled:true,cooldownMinutes:60,onlyLive:true,chat:true,website:true,perGame:true,announce:true,announceSeconds:10,remindMinutes:45,games:{battleship:true,bounty:true,prospect:true,dreadnought:true,quiz:true,raffle:true}};
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const GAP_MS=20000; // after a game ends, before the next may start or a card may show
 const mins=ms=>{const m=Math.ceil(ms/60000);return m+' minute'+(m===1?'':'s');};
@@ -68,7 +71,7 @@ export class GameCalls{
     // 2.48.0: games never start on top of each other. A call made while something is running, or while other calls are
     // waiting, joins a queue (one place per game) and starts by itself when its turn comes.
     const running=this.busy(),settling=now-(this.busyAt||0)<GAP_MS;
-    if(left0<=0&&(running||this.queue.length||settling)){this.queue.push({key:g.key,label:g.label,name:who,source,at:now,tries:0});const pos=this.queue.length;this.log('game queued: '+who+' → '+g.label+' (#'+pos+')');
+    if(!g.free&&left0<=0&&(running||this.queue.length||settling)){this.queue.push({key:g.key,label:g.label,name:who,source,at:now,tries:0});const pos=this.queue.length;this.log('game queued: '+who+' → '+g.label+' (#'+pos+')');
       const line='⏳ '+who+' queued '+g.label+(source==='website'?' from the website':'')+'. It starts '+(pos===1?'as soon as '+(running||'the last game')+' has finished.':'after '+this.queue.slice(0,pos-1).map(q=>q.label).join(', ')+' (number '+pos+' in the queue).');
       Promise.resolve().then(()=>this.say(line)).catch(()=>{});return {ok:true,queued:true,position:pos,game:g};}
     const left=left0;if(left>0)return {ok:false,reason:'cooldown',left,message:this.settings.perGame?g.label+' can be called again in '+mins(left)+'.':'The next game can be called in '+mins(left)+' ('+this.last.label+' was called by '+this.last.name+').'};
@@ -77,7 +80,7 @@ export class GameCalls{
   // Actually start a game and start its timer.
   begin(g,who,source,now=this.now()){
     try{this.starters[g.key].start(who);}catch(e){return {ok:false,reason:'start',message:g.label+' cannot start right now: '+clean(e?.message,160)};}
-    this.busyAt=now;this.last={at:now,key:g.key,label:g.label,name:who,source};this.times[g.key]=now;if(this.settings.perGame)this.told[g.key]=false;else this.told={};this.history.unshift({...this.last});this.history=this.history.slice(0,100);void this.persist();
+    if(!g.free)this.busyAt=now;this.last={at:now,key:g.key,label:g.label,name:who,source};this.times[g.key]=now;if(this.settings.perGame)this.told[g.key]=false;else this.told={};this.history.unshift({...this.last});this.history=this.history.slice(0,100);void this.persist();
     this.log('game call: '+who+' → '+g.label+' ('+source+')');
     const line='🎮 '+who+' called '+g.label+(source==='website'?' from the website':'')+'! Everyone: '+g.join+'. '+(this.settings.perGame?g.label+' can be called again':'Next viewer call')+' in '+this.settings.cooldownMinutes+' minutes.';
     Promise.resolve().then(()=>this.say(line)).catch(()=>{});
@@ -119,7 +122,7 @@ export class GameCalls{
       return null;}
     if(!this.settings.announce)return null;
     // First time: as soon as it is ready. After that (2.47.0): a reminder every remindMinutes for as long as nobody calls it.
-    const every=this.settings.remindMinutes*60000,fresh=this.games().filter(g=>!this.told[g.key]&&this.cooldownLeft(now,g.key)<=0),again=every>0?this.games().filter(g=>this.told[g.key]&&this.cooldownLeft(now,g.key)<=0&&now-this.told[g.key]>=every):[];
+    const every=this.settings.remindMinutes*60000,idle=g=>!this.starters[g.key]?.running?.(),fresh=this.games().filter(g=>idle(g)&&!this.told[g.key]&&this.cooldownLeft(now,g.key)<=0),again=every>0?this.games().filter(g=>idle(g)&&this.told[g.key]&&this.cooldownLeft(now,g.key)<=0&&now-this.told[g.key]>=every):[];
     const ready=fresh.length?fresh:again;if(!ready.length)return null;for(const g of ready)this.told[g.key]=now;
     const card={games:ready.map(g=>({key:g.key,label:g.label,command:this.settings.chat?g.words[0]:''})),website:this.settings.website,seconds:this.settings.announceSeconds,reminder:!fresh.length};
     try{this.onReady(card);}catch{}return card;
