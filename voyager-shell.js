@@ -24,6 +24,8 @@ const DESTINATIONS=[
   tabs:[['Voyager_Versus.html','Versus']]},
  {id:'give',label:'Giveaways',ico:'✦',group:'Games & events',help:'START_HERE.html',keys:'giveaway draw winner pool chat members ticket tickets watchtime weighted entrants board',
   tabs:[['Giveaway_Control.html','Chat & members'],['Voyager_Ticket_Giveaway.html','Ticketed'],['Voyager_Entrant_Board.html','Entrant board ↗',{blank:true}]]},
+ {id:'awards',label:'Stream awards',ico:'🏆',group:'Games & events',live:true,help:'Voyager_Guide.html',keys:'awards end of stream mvp most valuable leaderboard points tickets champion winner winners game show animation finale outro credits',
+  tabs:[['Voyager_Awards.html','Stream awards']]},
  {id:'raffle',label:'Raffle',ico:'🎟',group:'Games & events',live:true,help:'Voyager_Guide.html',keys:'raffle ticket tickets random draw winners 10 minutes join !raffle panel entries giveaway prize',
   tabs:[['Voyager_Raffle.html','Raffle']]},
  {id:'battleship',label:'Battleship',ico:'🚢',group:'Games & events',live:true,help:'Voyager_Guide.html',keys:'battleship battleships grid guess ship sink fleet fire square coordinates sonar air strike mvp tickets giveaway cheers bits gift subs !fire',

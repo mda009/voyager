@@ -29,6 +29,7 @@ import {Rotation} from './rotation.mjs';
 import {Payer} from './payer.mjs';
 import {MvpCorrection} from './mvp-correction.mjs';
 import {PointsAudit} from './points-audit.mjs';
+import {StreamAwards} from './awards.mjs';
 import {YoutubeSubs} from './youtube-subs.mjs';
 import {Intel} from './intel.mjs';
 import {Requests} from './requests.mjs';
@@ -302,6 +303,11 @@ const raffle=await new Raffle({dataDir,key:chat=>engage.key(chat),onTickets:g=>{
 const crewName=name=>{const k=String(name||'').toLowerCase();try{return cards.crewRows(5000).find(r=>String(r.name||'').toLowerCase()===k)?.name||null;}catch{return null;}};
 const otherGameBusy=()=>{try{return engage.quizRound()?'Bridge Quiz':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':battleship.active()?'Battleship':'';}catch{return '';}};
 const gameBusy=()=>engage.quizRound()?'Bridge Quiz':boss.active()?boss.settings.name||'The Dreadnought':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':battleship.active()?'Battleship':['calling','countdown','battle','result'].includes(game.phase)?'A Versus battle':'';
+// 2.57.0: the end-of-stream awards show (Stream MVP by points, ticket champion, each game's winner). Reads only.
+const awards=await new StreamAwards({dataDir,say:text=>{void runActionResult('Voyager - Medals',{medalSay:text,medalSayPlatform:''});},log:m=>console.log('[awards] '+m),
+  grantStatus:id=>ticketGranter.history.find(j=>j.id===id)?.status||'',
+  sources:()=>({dreadnought:boss.history,battleship:battleship.history,bounty:bounty.history,prospect:prospect.history,quiz:engage.state.quiz.history,versus:economy.data.rewards,raffle:raffle.history})}).load();
+{const grant=ticketGranter.grant.bind(ticketGranter);ticketGranter.grant=g=>{const job=grant(g);try{awards.noteTickets(g);}catch{}return job;};} // every game grant is noted, per member, for the ticket leaderboard
 const gameCalls=await new GameCalls({dataDir,busy:gameBusy,onAir:()=>Date.now()-lastChatAt<10*60000,known:crewName,
   starters:{battleship:{on:()=>battleship.settings.enabled,start:()=>battleship.start({})},bounty:{on:()=>bounty.settings.enabled,start:()=>bounty.start({})},prospect:{on:()=>prospect.settings.enabled,start:()=>prospect.start({})},dreadnought:{on:()=>true,start:by=>boss.call({by})},quiz:{on:()=>engage.state.settings.quiz.enabled,running:()=>!!engage.quizRound(),start:by=>engage.startRound({by})},
     raffle:{on:()=>raffle.settings.enabled,running:()=>!!raffle.raffle,start:()=>raffle.start()}},
@@ -381,6 +387,19 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/api/sources'&&req.method==='GET'){if(!validToken(req)){response(res,403,{message:'Open the local control panel.'});return;}response(res,200,{origin:'http://127.0.0.1:'+port,sources:sources.list(),...sources.summary()});return;}
     if(url.pathname==='/api/shutdown'&&req.method==='POST'){if(!validToken(req)||!req.headers['content-type']?.startsWith('application/json')){response(res,403,{message:'Open the local control panel.'});return;}response(res,200,{ok:true,message:'Saving and stopping Voyager.'});setImmediate(()=>void stop());return;}
     if(url.pathname==='/api/system'&&req.method==='GET'){if(!validToken(req)){response(res,403,{message:'Open the local control panel.'});return;}let writable=true;try{const probe=join(dataDir,'.write-test');await writeFile(probe,'ok');await unlink(probe);}catch{writable=false;}response(res,200,{version:VERSION,node:process.versions.node,platform:process.platform,dataDir,dataWritable:writable,importedFrom,legacyDataPresent:await hasJson(legacyDataDir)&&legacyDataDir!==dataDir,controlBundled:hasControl});return;}
+    if(url.pathname==='/api/awards/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');response(res,200,awards.overlay());return;} // OBS source: display names and totals
+    if(url.pathname.startsWith('/api/awards')){
+      if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Stream awards.'});return;}
+      if(url.pathname==='/api/awards'&&req.method==='GET'){let standings=null;try{standings=await awards.standings();}catch(e){standings={error:e.message};}response(res,200,{...awards.view(),standings});return;}
+      if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json')){response(res,405,{message:'Method not allowed.'});return;}
+      try{const input=await body(req,8192);
+        if(url.pathname==='/api/awards/settings'){response(res,200,{ok:true,...awards.configure(input||{})});return;}
+        if(url.pathname==='/api/awards/play'){if(input?.kind==='all')await awards.playAll({preview:input?.preview===true});else await awards.play(String(input?.kind||''),{game:String(input?.game||''),preview:input?.preview===true});response(res,200,{ok:true,...awards.view()});return;}
+        if(url.pathname==='/api/awards/stop'){response(res,200,{ok:true,...awards.stop()});return;}
+        response(res,404,{message:'Not found.'});
+      }catch(e){response(res,400,{message:e.message||'That did not work.'});}
+      return;
+    }
     if(url.pathname==='/api/raffle/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');response(res,200,raffle.overlay());return;} // OBS panel and overlay: display names and ticket numbers
     if(url.pathname.startsWith('/api/raffle')){
       if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Raffle.'});return;} // only the streamer can start a raffle
@@ -731,6 +750,7 @@ let ticks=0,lastStatsAsk=0,lastPointsAsk=0;const timer=setInterval(()=>{
   try{bounty.tick();}catch{}
   try{battleship.tick();}catch{}
   try{raffle.tick();}catch{}
+  if(ticks%5===2)try{awards.tick();}catch{}
   if(ticks%100===33)void requests.poll().catch(()=>{}); // every 10 s
   if(ticks%10===5)void rotation.tick({stageUp:!!stage.mode(...stageState()),connected:bot.status.connected}).catch(()=>{});
   if(ticks%20===0)try{moments.tick();}catch{}

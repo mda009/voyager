@@ -62,10 +62,10 @@ import * as T from './Voyager_Versus/dist/vendor/three.module.min.js';
 import {mergeVertices} from './Voyager_Versus/dist/vendor/BufferGeometryUtils.mjs';
 import {RoomEnvironment} from './Voyager_Versus/dist/vendor/RoomEnvironment.mjs';
 import {createVessel,bevelBox,strut,geometryBatch} from './fleet-vessels.mjs';
-import {Pacer,LEVELS,noiseNormalCanvas,CineCam,orbitFrom} from './game-pacer.js?v=2.56.1';
+import {Pacer,LEVELS,noiseNormalCanvas,CineCam,orbitFrom} from './game-pacer.js?v=2.57.0';
 const QUALITY=new URLSearchParams(location.search).get('quality')||'';
 const $=id=>document.getElementById(id),cv=$('cv'),preview=new URLSearchParams(location.search).has('preview'),stageIn=new URLSearchParams(location.search).get('stage')==='1';let aside=false;
-const BUILD='2.56.1'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
+const BUILD='2.57.0'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
 const PHASES=['contract','mine','haul','sell','result'];
 const TITLE={contract:['Contract accepted','Type any command to fly with the crew'],mine:['Mine','Keep the laser charge in the optimal window'],haul:['Haul','Jump the cargo home and survive the interdiction'],sell:['Sell','Agree on the peak, then sell'],result:['Payout','']};
 const HINT={contract:[['!mine','!fire','!sell'],'three commands, one per phase · anyone can join in'],mine:[['!mine'],'keeps your laser on for 10 s · not everyone at once, or it overcharges'],haul:[['!fire'],'drive off the pirates before they shoot cargo loose'],sell:[['!sell'],'enough votes sells the cargo'],result:[[],'Tickets are added to the active ticketed giveaway']};
@@ -75,12 +75,12 @@ const lerp=(a,b,x)=>a+(b-a)*x,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),ease=x=>
 const setText=(el,v)=>{if(el.textContent!==v)el.textContent=v;};
 let R=null;
 async function build(){
-  // 2.56.1: drawn at 1080p (it was 720p stretched), stepping down by itself if frames run late; ?quality=high|medium|low pins it.
+  // 2.57.0: drawn at 1080p (it was 720p stretched), stepping down by itself if frames run late; ?quality=high|medium|low pins it.
   let level=LEVELS.findIndex(l=>l.name===QUALITY);const pacer=new Pacer({level:Math.max(0,level),pinned:level>=0});level=Math.max(0,level);
   const renderer=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(1);renderer.setSize(LEVELS[level].w,LEVELS[level].h,false);
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;renderer.outputColorSpace=T.SRGBColorSpace;
   const scene=new T.Scene();scene.background=new T.Color(0x04070d);
-  // 2.56.1: Voyager's star field and gas giant behind the run
+  // 2.57.0: Voyager's star field and gas giant behind the run
   {const tl=new T.TextureLoader();try{const bg=await tl.loadAsync('/materials/space-2048.webp');bg.colorSpace=T.SRGBColorSpace;scene.background=bg;scene.backgroundIntensity=.8;}catch{}
    try{const pmap=await tl.loadAsync('/materials/planet-2048.webp');pmap.colorSpace=T.SRGBColorSpace;pmap.anisotropy=4;const planet=new T.Mesh(new T.SphereGeometry(300,64,32),new T.MeshStandardMaterial({map:pmap,color:0x8f9ab0,roughness:1,metalness:0,envMapIntensity:0}));planet.position.set(560,330,-1500);planet.rotation.set(.3,2.1,-.2);scene.add(planet);
     const rim=new T.Mesh(new T.SphereGeometry(307,48,24),new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.BackSide,vertexShader:'varying vec3 n;varying vec3 v;void main(){n=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);v=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:'varying vec3 n;varying vec3 v;void main(){float f=pow(1.-abs(dot(normalize(n),normalize(v))),2.2);gl_FragColor=vec4(vec3(.45,.68,1.)*f*.45,1.);}'}));rim.position.copy(planet.position);scene.add(rim);}catch{}}
@@ -111,7 +111,7 @@ async function build(){
   const cc=document.createElement('canvas');cc.width=cc.height=512;const cx=cc.getContext('2d');cx.fillStyle='#000';cx.fillRect(0,0,512,512);cx.strokeStyle='#ffb060';cx.shadowColor='#ff7a20';cx.shadowBlur=10;cx.lineWidth=3;
   for(let i=0;i<46;i++){let x=Math.random()*512,y=Math.random()*512;cx.beginPath();cx.moveTo(x,y);for(let j=0;j<7;j++){x+=(Math.random()-.5)*90;y+=(Math.random()-.5)*60;cx.lineTo(x,y);}cx.stroke();}
   const crackMap=new T.CanvasTexture(cc);crackMap.wrapS=crackMap.wrapT=T.RepeatWrapping;crackMap.colorSpace=T.SRGBColorSpace;
-  // 2.56.1: a fine bump map gives the rock its grain and pitting up close
+  // 2.57.0: a fine bump map gives the rock its grain and pitting up close
   const grain=new T.CanvasTexture(noiseNormalCanvas(256));grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.repeat.set(5,3);grain.anisotropy=4;
   const rockMat=new T.MeshStandardMaterial({color:0x9a8d7c,vertexColors:true,roughness:.96,metalness:.06,normalMap:grain,normalScale:new T.Vector2(1.5,1.5),emissive:0xffffff,emissiveMap:crackMap,emissiveIntensity:0});
   const rock=new T.Mesh(rockGeometry(2,20),rockMat);rock.scale.setScalar(15);scene.add(rock);
@@ -140,7 +140,7 @@ async function build(){
   // warm-up: compile every shader now so none is compiled during a run
   try{renderer.compile(scene,camera);}catch{}
   const pace=(frameMs,work)=>{const lv=pacer.push(frameMs,work);if(lv!==level){level=lv;renderer.setSize(LEVELS[level].w,LEVELS[level].h,false);}};
-  // 2.56.1 cinematic camera: always drifting; in on the rock while it is mined and a jolt when it cracks, wide and trailing for the
+  // 2.57.0 cinematic camera: always drifting; in on the rock while it is mined and a jolt when it cracks, wide and trailing for the
   // jump, tight when pirates attack, a slow arrival at the station, and a step back for the result. The scene is staged side-on,
   // so the swings stay small.
   const cam=new CineCam(orbitFrom([-22,36,196],[0,-2,0]),{az:.05,el:.016,dist:.03,look:1,minEl:-1,shake:1.4});

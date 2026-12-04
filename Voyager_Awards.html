@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voyager • Stream awards</title>
+<link rel="icon" href="brand-assets/voyager.png">
+<link rel="stylesheet" href="stream-command.css">
+<link rel="stylesheet" href="voyager-brand.css">
+<link rel="stylesheet" href="settings.css?v=2.18">
+<link rel="stylesheet" href="community.css?v=2.20.48">
+<link rel="stylesheet" href="voyager-glass.css?v=2.21.0">
+<style>
+/* Stream awards (2.57.0): the end-of-stream show. Stream MVP by points, Ticket Champion, and each game's winner. */
+.aw-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+.aw-card{padding:18px 22px;display:flex;flex-direction:column;gap:12px}
+.aw-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.aw-frame{position:relative;width:100%;aspect-ratio:16/9;border:1px solid rgba(151,223,255,.18);border-radius:12px;background:radial-gradient(circle at 30% 20%,#1b2d4a,#070c15 70%);overflow:hidden}
+.aw-frame iframe{color-scheme:light;position:absolute;left:0;top:0;width:1920px;height:1080px;max-width:none;border:0;transform-origin:0 0;display:block}
+.aw-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.aw-btns button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;height:auto;text-align:left;line-height:1.2}
+.aw-btns button b{font:700 16px/1.1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:.6px}
+.aw-btns button small{font:13px 'Segoe UI',sans-serif;color:#9ab0c5;white-space:normal}
+.aw-btns button.none{opacity:.55}.aw-btns button.none small{color:#8ea6bd}
+.aw-btns button.big{grid-column:1/-1;padding:16px 18px}.aw-btns button.big b{font-size:20px}
+.aw-url{font:13px ui-monospace,Consolas,monospace;color:#9fd4ff;background:rgba(151,223,255,.08);padding:6px 8px;border-radius:6px;word-break:break-all}
+.aw-table{width:100%;border-collapse:collapse;font-size:13px;color:#c9d7e4}
+.aw-table td,.aw-table th{padding:6px 8px;border-bottom:1px solid rgba(151,223,255,.1);text-align:left}.aw-table td.n,.aw-table th.n{text-align:right;font-variant-numeric:tabular-nums}
+.aw-table th{font:700 11px/1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:1.6px;color:#8ea6bd;text-transform:uppercase}
+.aw-table tr.first td{color:#ffe6a3;font-weight:700}
+.aw-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.aw-form label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#9ab0c5}
+.aw-form .check{flex-direction:row;align-items:center;gap:8px;font-size:13px;color:#c9d7e4;grid-column:1/-1}
+.aw-form input[type=number]{height:36px;padding:0 10px;border:1px solid rgba(151,223,255,.18);background:rgba(8,15,24,.55);color:#e6eef7;font:14px 'Segoe UI',sans-serif;min-width:0}
+@media(max-width:1100px){.aw-grid{grid-template-columns:1fr}.aw-form{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body class="voyager-console voyager-settings voyager-community">
+<div class="shell">
+<aside class="rail"><a class="brand" href="Voyager_Stream_Deck.html"><img class="logo-voyager" src="brand-assets/voyager.png" alt="Voyager membership program" width="68" height="68"><span>VOYAGER<small>MDA009 · MISSION CONTROL</small></span></a></aside>
+<main>
+<header class="top"><div><span class="eyebrow">GAMES &amp; EVENTS</span><h1>Stream awards</h1></div><div class="toolbar"><span class="st-note" id="window-note">The end-of-stream show</span><button type="button" class="primary" id="all">▶ Play the whole show</button><button type="button" id="stop" hidden>Stop</button></div></header>
+<p class="st-notice" id="notice" hidden></p>
+<p class="st-notice" id="not-hosted" hidden>Open this page from the Voyager app (or START-VOYAGER-CONTROL.bat).</p>
+
+<div class="aw-grid">
+<div style="display:flex;flex-direction:column;gap:16px">
+<section class="card aw-card">
+<div class="card-heading"><div><span class="eyebrow">ON STREAM</span><h2>The show</h2></div><span class="st-pill" id="state-pill" data-state="wait">—</span></div>
+<div class="aw-frame" id="frame"><iframe id="preview" title="Stream awards preview" src="Voyager_Awards_Overlay.html"></iframe></div>
+<div class="aw-btns" id="buttons"></div>
+<label class="aw-row" style="font-size:13px;color:#c9d7e4"><input type="checkbox" id="sample"> Practice with sample names (nothing is said in chat, and it does not need a stream)</label>
+<p class="st-hint">One OBS Browser source, added once, 1920 × 1080, above your game and camera. It is invisible until you press a button here.</p>
+<div class="aw-row"><code class="aw-url" id="overlay-url"></code><button type="button" data-copy="overlay-url">Copy</button></div>
+<p class="st-hint"><b>Play the whole show</b> runs Stream MVP, Ticket Champion and then each game that has a winner this stream, one after another. Each button plays just that one. A stream is the run of watch-time points in the Points Ledger, so these work from a few minutes into the stream until about half an hour after you go offline.</p>
+</section>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:16px">
+<section class="card aw-card">
+<div class="card-heading"><div><span class="eyebrow">THIS STREAM</span><h2>Voyager points earned</h2></div><span class="st-pill" id="points-pill" data-state="wait">—</span></div>
+<table class="aw-table" id="points-table"></table>
+<p class="st-hint" id="points-note"></p>
+</section>
+<section class="card aw-card">
+<div class="card-heading"><div><span class="eyebrow">THIS STREAM</span><h2>Giveaway tickets won in the games</h2></div><span class="st-pill" id="tickets-pill" data-state="wait">—</span></div>
+<table class="aw-table" id="tickets-table"></table>
+<p class="st-hint">Counted from Voyager 2.57.0 on, as each game hands its tickets out: the Dreadnought, Battleship, Bounty Hunt, Prospect Run, the Bridge Quiz and raffles. A grant the giveaway refused (none running, or already drawn) is left out.</p>
+</section>
+<section class="card aw-card">
+<div class="card-heading"><div><span class="eyebrow">SETTINGS</span><h2>How the show runs</h2></div></div>
+<form class="aw-form" id="settings-form" autocomplete="off">
+<label>Places on a leaderboard<input type="number" name="top" min="3" max="7"></label>
+<label>Leaderboard length (seconds)<input type="number" name="boardSeconds" min="15" max="90"></label>
+<label>Game winner length (seconds)<input type="number" name="gameSeconds" min="6" max="40"></label>
+<label class="check"><input type="checkbox" name="support"> Count points that came from subs, bits and gifted subs towards Stream MVP (off: only points from taking part)</label>
+<label class="check"><input type="checkbox" name="announce"> Say each winner in chat as their segment starts</label>
+</form>
+<div class="aw-row"><button type="button" class="primary" id="save">Save settings</button></div>
+</section>
+</div>
+</div>
+</main>
+</div>
+<script src="awards-control.js?v=2.57.0"></script>
+<script src="voyager-shell.js?v=2.57.0"></script>
+<script src="voyager-navigation.js"></script>
+</body>
+</html>

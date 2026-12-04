@@ -2,6 +2,31 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.57.0 (4 December 2026)
+
+**Stream awards: an end-of-stream show.**
+
+A new page, Games & events › **Stream awards**, with a button for each segment and one OBS source that plays them.
+
+- **Stream MVP (points).** A leaderboard of the Voyager points each member earned this stream. The places are revealed
+  from the bottom up with the numbers counting, then a drum roll with the names spinning, then the MVP bursts out under
+  a crown with confetti. Points from taking part count (watch time, missions, muster, quiz, game bonuses, first words);
+  points that came from subs, bits and gifted subs are left out unless you tick the setting; purchases never count.
+- **Ticket Champion (game tickets).** Its own leaderboard and its own look: gold ticket stubs that flip in, and it rains
+  tickets. It counts the giveaway tickets each member won through the games this stream (the Dreadnought, Battleship,
+  Bounty Hunt, Prospect Run, the Bridge Quiz and raffles). Voyager starts keeping this tally from this version.
+- **A winner for each game.** A card in the game's own colour with the award, the winner's name slammed in, their best
+  stat and the runners-up: Fleet MVP (Dreadnought), Top Gunner (Battleship), Top Hunter (Bounty Hunt), Top Prospector
+  (Prospect Run), Quiz Master (most correct answers), Arena Champion (most Versus wins) and Lucky Winners (the raffle's
+  winning tickets, one by one).
+- **Play the whole show** runs Stream MVP, Ticket Champion and every game that has a winner, one after another.
+  **Stop** ends it. Each winner is also said in chat (can be switched off).
+- **Practice with sample names** plays any of it with invented names and says nothing in chat.
+- The page shows who is leading each one right now, so you know what a button will say before you press it.
+- OBS: add one Browser source, 1920 × 1080, above your game and camera (the address is on the page and under Screen &
+  overlays). It is invisible until you press a button.
+- It only reads and shows: nothing is paid from here.
+
 ## 2.56.1 (4 December 2026)
 
 **Website brought up to date with this week's changes.**
