@@ -1,0 +1,62 @@
+/* Voyager Control > Live (2.59.0): the Live panel and the Live dashboard as one page.
+   Stream stats first, then the controls in the order a stream runs: connect, start of stream, run the show,
+   on screen, celebrations and tests, end of stream. Scoped to the Live page only. */
+body[data-dashboard=live] .st-note{font-size:13px;color:#9ab0c5}
+body[data-dashboard=live] .st-notice{padding:12px 16px;border-radius:14px;border:1px solid #6b5a2a;background:#2a2412cc;color:#ffe2a0;margin:0 0 16px}
+body[data-dashboard=live] .st-notice[data-state=ok]{border-color:#1f5a40;background:#0f2a1fcc;color:#9af0c4}
+body[data-dashboard=live] .st-notice[data-state=error]{border-color:#6b2a33;background:#2a1216cc;color:#ffb3bc}
+body[data-dashboard=live] .st-hint{margin:0;font-size:13px;color:#9ab0c5}
+body[data-dashboard=live] .st-hint:empty{display:none}
+body[data-dashboard=live] .st-pill{font-size:13px;border-radius:999px;padding:5px 12px;background:#1d2c40;color:#a9bbd0;white-space:nowrap}
+body[data-dashboard=live] .st-pill[data-state=ok]{background:#103a28;color:#7ff0b5}
+body[data-dashboard=live] .st-pill[data-state=error]{background:#3d1219;color:#ff9aa6}
+body[data-dashboard=live] .st-pill[data-state=wait]{background:#3d2f12;color:#ffd27a}
+
+.lc-stats-head{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin:0 0 12px}
+.lc-stats-head h2{margin:2px 0 0}
+.sd-status{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:16px 0}
+.sd-st{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid rgba(151,223,255,.14);background:rgba(8,15,24,.45);border-radius:12px;min-width:0}
+.sd-st small{font:700 11px/1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:1.6px;color:#8ea6bd;text-transform:uppercase}
+.sd-st b{font:700 18px/1.15 Rajdhani,'Segoe UI',sans-serif;color:#e6eef7;display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.sd-st b i{width:9px;height:9px;border-radius:50%;background:#6b7d90;flex:none}
+.sd-st[data-state=ok] b i{background:#7ff0b5;box-shadow:0 0 0 3px rgba(127,240,181,.18)}
+.sd-st[data-state=warn] b i{background:#ffd27a;box-shadow:0 0 0 3px rgba(255,210,122,.18)}
+.sd-st[data-state=off] b i{background:#ff9aa6}
+.sd-st span{font-size:12px;color:#9ab0c5}
+
+.lc-jump{display:flex;gap:6px;flex-wrap:wrap;padding:10px 0;margin:8px 0 4px}
+.lc-jump button{min-height:34px;padding:0 12px;font:700 13px/1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:.8px;display:flex;align-items:center;gap:8px}
+.lc-jump button b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgba(151,223,255,.16);color:#97dfff;font-size:12px}
+
+.lc-step{display:flex;align-items:center;gap:14px;margin:34px 0 14px;scroll-margin-top:170px}
+.lc-step .lc-num{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;border:1px solid rgba(151,223,255,.4);color:#97dfff;font:700 18px/1 Rajdhani,'Segoe UI',sans-serif}
+.lc-step h2{margin:2px 0 0}
+.lc-step p{margin:0 0 0 auto;max-width:46ch;text-align:right;font-size:13px;color:#9ab0c5}
+.lc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px;align-items:start;margin-bottom:16px}
+.lc-grid>*{min-width:0}
+.lc-stack{display:flex;flex-direction:column;gap:16px;margin-bottom:16px}
+body[data-dashboard=live] .lc-stack>section,body[data-dashboard=live] .lc-stack>.content-grid{margin:0}
+
+.sd-card{padding:18px 22px;display:flex;flex-direction:column;gap:12px}
+.sd-card .card-heading{display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap}
+.sd-card .card-heading h2{margin:2px 0 0}
+.sd-card a.link,.sd-set a{color:#97dfff;text-decoration:none}
+.sd-btns{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.sd-btns button{min-height:56px;padding:8px 12px;font:700 14px/1.15 Rajdhani,'Segoe UI',sans-serif;letter-spacing:.6px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:3px}
+.sd-btns button small{font:600 11px/1.25 'Segoe UI',sans-serif;letter-spacing:0;color:#9ab0c5;text-transform:none}
+.sd-btns button.primary small{color:#d9e9ff}
+.sd-btns button.danger,.sd-sub button.danger{border-color:rgba(255,154,166,.5)}
+.sd-btns button[aria-pressed=true]{box-shadow:inset 0 0 0 1px rgba(127,240,181,.5)}
+.sd-fire .sd-btns button{min-height:62px;font-size:15px}
+.sd-sub{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sd-sub button{min-height:34px;padding:0 10px;font:700 12px/1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:.6px}
+.sd-set{font:600 12px 'Segoe UI',sans-serif;color:#8ea6bd;margin:0}
+.sd-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sd-row>span:first-child,.sd-row>label{font:700 14px/1.2 Rajdhani,'Segoe UI',sans-serif;letter-spacing:.4px;color:#e6eef7;min-width:150px}
+.sd-row select{height:36px;padding:0 10px;border:1px solid rgba(151,223,255,.18);background:rgba(8,15,24,.55);color:#e6eef7;font:14px 'Segoe UI',sans-serif;min-width:0;max-width:100%}
+.sd-row .st-pill{margin-left:auto}
+.sd-log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto;font-size:13px}
+.sd-log li{display:flex;gap:10px;padding:5px 10px;border:1px solid rgba(151,223,255,.08);background:rgba(8,15,24,.3);color:#c9d7e4}
+.sd-log li time{color:#8ea6bd;font-size:12px;white-space:nowrap}.sd-log li.bad{border-color:rgba(255,154,166,.35)}
+.sd-log:empty::after{content:'Nothing pressed yet this session.';color:#8ea6bd;font-size:13px}
+@media(max-width:900px){.lc-step p{display:none}}

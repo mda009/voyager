@@ -394,6 +394,7 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/api/awards/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');response(res,200,awards.overlay());return;} // OBS source: display names and totals
     if(url.pathname.startsWith('/api/awards')){
       if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Stream awards.'});return;}
+      if(url.pathname==='/api/awards/stream'&&req.method==='GET'){const b=liveFeed.ready&&liveFeed.start?liveFeed.build():null;response(res,200,{...liveFeed.view(),summary:b?{stream:b.stream,total:b.total}:null});return;} // 2.59.0: this stream's totals for the Live page
       if(url.pathname==='/api/awards'&&req.method==='GET'){let standings=null;try{standings=await awards.standings();}catch(e){standings={error:e.message};}response(res,200,{...awards.view(),standings});return;}
       if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json')){response(res,405,{message:'Method not allowed.'});return;}
       try{const input=await body(req,8192);

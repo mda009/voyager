@@ -16,8 +16,8 @@ const BRAND_KEY='VoyagerBrandingV1';
 // page title, so nothing moved on disk and every old link still works. group: Operate, Games & events, On screen, Community, Setup.
 const GIVEAWAY_FILES=['Giveaway_Control.html','Voyager_Ticket_Giveaway.html','Voyager_Entrant_Board.html'];
 const DESTINATIONS=[
- {id:'live',label:'Live',ico:'▶',group:'Operate',live:true,help:'Voyager_Guide.html',keys:'live stream deck operate connect chat dreadnought versus panels goal fx tests new stream publish cockpit',
-  tabs:[['Voyager_Stream_Deck.html','Live'],['Voyager_Command_Center.html?page=live','Dashboard']]},
+ {id:'live',label:'Live',ico:'▶',group:'Operate',live:true,help:'Voyager_Guide.html',keys:'live stream deck dashboard stats viewers audience operate connect chat dreadnought versus games battleship bounty prospect raffle panels overlays goal fx tests new stream reset publish awards end of stream cockpit',
+  tabs:[['Voyager_Command_Center.html?page=live','Live']]},  // 2.59.0: the Live panel and the Dashboard are one page
  {id:'dread',label:'Dreadnought',ico:'☄',group:'Games & events',help:'DREADNOUGHT_SETUP.html',keys:'dreadnought boss fight raid co-op chat game fire join stage mvp',
   tabs:[['Voyager_Dreadnought.html','Dreadnought']]},
  {id:'versus',label:'Versus',ico:'⚔',group:'Games & events',help:'VERSUS_SETUP.html',keys:'versus battle pilots fleet game arena hangar',
@@ -103,7 +103,7 @@ if(side&&console_){
  const jump=el('button',{type:'button',class:'vg-jump','aria-label':'Jump anywhere (Ctrl K)'},el('span',{text:'Jump to…'}),el('kbd',{text:'Ctrl K'}));
  jump.addEventListener('click',()=>openPalette());
  const brand=side.querySelector(':scope > .brand');
- if(brand){const small=brand.querySelector('small');if(small)small.textContent='MDA009 · MISSION CONTROL';brand.setAttribute('href','Voyager_Stream_Deck.html'+(demo?'?demo=1':''));brand.after(jump,nav);}else side.prepend(jump,nav);
+ if(brand){const small=brand.querySelector('small');if(small)small.textContent='MDA009 · MISSION CONTROL';brand.setAttribute('href','Voyager_Command_Center.html?page=live'+(demo?'&demo=1':''));brand.after(jump,nav);}else side.prepend(jump,nav);
  const rest=nav.nextElementSibling;if(rest&&!rest.matches('.rail-bottom'))rest.classList.add('vg-page-tools');
  // Footer: version and the partner row. Live status moved to the bar under every page title (2.21.0).
  statusCard=el('div',{class:'vg-foot'},el('div',{class:'vg-foot-links'},el('span',{class:'vg-version',text:demo?'Demo mode · sample data':'Voyager'}),el('a',{href:'Voyager_Guide.html'},'Help')));

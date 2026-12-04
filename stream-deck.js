@@ -1,10 +1,12 @@
-/* Voyager Control > Live (2.21.0, was Stream deck). The cockpit: big moments (Dreadnought, Versus, quiz, surge), chat connection,
-   start-of-stream resets, on-screen panels and moments, celebrations and tests, what is in play and the feed of what you pressed. */
+/* Voyager Control > Live. 2.59.0: the stream controls of the combined Live page (Voyager_Command_Center.html?page=live),
+   loaded after the dashboard scripts that draw the audience stats. In stream order: connect, start-of-stream resets,
+   big moments and chat games, on-screen panels and moments, celebrations and tests, the end-of-stream awards, and the
+   feed of what you pressed. The live stats strip, ticket panel and leaderboard panel keep their own dashboard scripts. */
 (()=>{'use strict';
 const $=id=>document.getElementById(id),hosted=location.protocol==='http:'&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname);
 const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!==undefined)n.textContent=x;return n;};
 let token='',log=[];
-const notice=(text,bad)=>{const n=$('notice');n.hidden=!text;n.textContent=text||'';n.dataset.state=bad?'error':'ok';};
+const notice=(text,bad)=>{const n=$('sd-notice');if(!n)return;n.hidden=!text;n.textContent=text||'';n.dataset.state=bad?'error':'ok';};
 async function api(path,body,method){
   if(!token)token=(await(await fetch('/api/admin',{cache:'no-store'})).json()).token;
   const r=await fetch(path,{method:method||(body?'POST':'GET'),cache:'no-store',headers:{'X-Voyager-Token':token,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
@@ -18,10 +20,23 @@ async function act(button,label,fn,done){
   finally{button.disabled=false;setTimeout(refresh,700);}
 }
 let s={};
+// Chat games (2.59.0): one button each. Pressed = running; a second press stops it (the Raffle closes entries and draws).
+const GAMES=[{key:'battleship',name:'🚢 Battleship',sub:'Chat sinks the fleet · !fire',stop:'/api/battleship/stop',stopped:'Battle called off. Nothing was paid.'},
+ {key:'bounty',name:'🎯 Bounty Hunt',sub:'Chat tracks the target · !track',stop:'/api/bounty/stop',stopped:'Hunt called off. Nothing was paid.'},
+ {key:'prospect',name:'⛏ Prospect Run',sub:'Mine, haul and sell · !mine !fire !sell',stop:'/api/prospect/stop',stopped:'Run called off. Nothing was paid.'},
+ {key:'raffle',name:'🎟 Raffle',sub:'Ticket raffle · !raffle to enter',stop:'/api/raffle/close',stopped:'Entries closed. Drawing now.',stopWord:'close entries and draw'},
+ {key:'doorframe',name:'▯ Doorframe',sub:'The clumsy-platform vote game',stop:'/api/doorframe/stop',stopped:'Round stopped.'}];
+function renderGames(){const box=$('games');if(!box)return;box.replaceChildren();const running=[];
+  for(const g of GAMES){const v=s.games?.[g.key],on=!!v?.running,b=el('button',on?'primary':'');b.type='button';b.setAttribute('aria-pressed',String(on));b.disabled=!v;if(on)running.push(g.name.replace(/^\S+ /,''));
+    b.append(el('span','',g.name),el('small','',!v?'Not available':on?'Running · press to '+(g.stopWord||'stop'):g.sub));
+    b.onclick=()=>{if(on){if(!confirm((g.stopWord?'Close the Raffle entries and draw now?':'Stop '+g.name.replace(/^\S+ /,'')+' now? Nobody is paid.')))return;act(b,g.name,()=>api(g.stop,{}),g.stopped);}else act(b,g.name,()=>api('/api/'+g.key+'/start',{}),'Started. Watch the overlay.');};box.append(b);}
+  const p=$('games-pill');p.dataset.state=running.length?'ok':'wait';p.textContent=running.length?running.join(', ')+' running':'None running';}
 function stat(key,label,state,value,sub){let d=$('status').querySelector(`[data-key="${key}"]`);if(!d){d=el('div','sd-st');d.dataset.key=key;d.append(el('small','',label),el('b'),el('span'));$('status').append(d);}d.dataset.state=state;const b=d.querySelector('b');b.textContent='';b.append(el('i'),document.createTextNode(value));d.querySelector('span').textContent=sub||'';}
 const PHASE={lobby:'Lobby',calling:'Challenger call',countdown:'Countdown',battle:'Battle',result:'Result'};
 function render(){
-  const c=s.state?.connection||{},g=s.state?.game||{},b=s.boss?.live||{},cg=s.community?.season||{},fx=s.sb?.goalFx||{},site=s.site?.upload||{},lo=s.lo?.config||{};
+  const c=s.state?.connection||{},g=s.state?.game||{},b=s.boss?.live||{},cg=s.community?.season||{},fx=s.sb?.goalFx||{},site=s.site?.upload||{},lf=s.lf?.summary;
+  {const t=lf?.total,st=lf?.stream,live=!!st?.live,mins=st?.start?Math.max(0,Math.round((Date.now()-st.start)/60000)):0;
+   stat('stream','This stream',live?'ok':'off',live?'On air · '+(mins>=60?Math.floor(mins/60)+' h '+(mins%60)+' min':mins+' min'):lf?'Not live':'—',t?t.points.toLocaleString()+' points and '+t.tickets.toLocaleString()+' tickets to '+t.members.toLocaleString()+' crew'+(live?'':' last stream'):'No stream read yet');}
   stat('sb','Streamer.bot',c.connected?'ok':/Connecting|retrying/.test(c.message||'')?'warn':'off',c.connected?'Connected':'Disconnected',c.message||'');
   stat('boss','Dreadnought',b.phase==='battle'?'warn':b.phase==='lobby'?'ok':'off',b.phase==='idle'||!b.phase?'Idle':b.phase==='lobby'?'Boarding':b.phase==='battle'?'Fighting':b.phase==='result'?'Result':b.phase,b.phase==='battle'||b.phase==='lobby'?(b.pilots||0)+' pilots · '+Math.max(0,Math.ceil(((b.phase==='lobby'?b.lobbyEndsAt:b.endsAt)-Date.now())/1000))+' s left':'');
   stat('vs','Voyager Versus',g.paused?'off':g.phase&&g.phase!=='lobby'?'warn':'ok',g.paused?'Paused':PHASE[g.phase]||g.phase||'—',(g.open===false?'Entries closed':'Entries open')+(g.queue?.length?' · '+g.queue.length+' waiting':''));
@@ -35,15 +50,15 @@ function render(){
   const vp=$('vs-pill');vp.dataset.state=g.paused?'error':g.phase&&g.phase!=='lobby'?'ok':'wait';vp.textContent=g.paused?'Paused':PHASE[g.phase]||'—';
   $('vs-text').textContent=(g.open===false?'Entries are closed. ':'Entries are open. ')+(g.queue?.length?g.queue.length+' waiting. ':'')+'Per stream: one initiator and one challenger each.';
   const p=s.community?.panel;if(p){$('panel-pill').dataset.state=p.visible?'ok':'wait';$('panel-pill').textContent=p.visible?'On stream · '+(p.config?.kind||''):'Hidden';if(document.activeElement!==$('panel-kind')&&p.config?.kind)$('panel-kind').value=p.config.kind;}
-  $('lo-pill').dataset.state=lo.visible===false?'wait':'ok';$('lo-pill').textContent=lo.visible===false?'Hidden':'Shown';
   const su=s.mo?.surge,surgeOn=su?.until>Date.now();$('surge-start').classList.toggle('danger',!!surgeOn);$('surge-start').querySelector('small').textContent=surgeOn?'Surge on'+(su.source==='hype'?' (hype train level '+su.level+')':'')+' · '+Math.max(0,Math.ceil((su.until-Date.now())/1000))+' s left · press to end':(su?.minutes||3)+' minutes of ×'+(su?.bonus||1.5)+' on gifted subs and bits';
   $('fx-pill').dataset.state=fx.polling?'ok':'wait';$('fx-pill').textContent=fx.polling?'Overlay open':'Overlay not polling';
+  const aw=s.aw,awOn=!!aw?.show||!!aw?.queued?.length;$('aw-pill').dataset.state=awOn?'ok':'wait';$('aw-pill').textContent=awOn?'On stream'+(aw.queued?.length?' · '+aw.queued.length+' to come':''):'Idle';$('aw-stop').disabled=!awOn;
 }
 async function refresh(){
   if(!hosted)return;
   const get=async(path,withToken=true)=>{try{return withToken?await api(path):await(await fetch(path,{cache:'no-store'})).json();}catch{return null;}};
-  const [state,boss,community,sb,site,lo,mo,eng]=await Promise.all([get('/api/state',false),get('/api/boss'),get('/api/community'),get('/api/streamerbot'),get('/api/public-site'),get('/api/live-overlay',false),get('/api/moments'),get('/api/engage')]);
-  s={state,boss,community,sb,site,lo,mo,eng};render();renderMoments();renderSources();
+  const [state,boss,community,sb,site,mo,eng,lf,aw,...gv]=await Promise.all([get('/api/state',false),get('/api/boss'),get('/api/community'),get('/api/streamerbot'),get('/api/public-site'),get('/api/moments'),get('/api/engage'),get('/api/awards/stream'),get('/api/awards'),...GAMES.map(g=>get('/api/'+g.key))]);
+  s={state,boss,community,sb,site,mo,eng,lf,aw,games:Object.fromEntries(GAMES.map((g,i)=>[g.key,gv[i]]))};render();renderGames();renderMoments();renderSources();
 }
 // ---- buttons ----
 $('connect').onclick=()=>act($('connect'),'Connect chat',()=>api('/api/control',{type:'connect_saved'}));
@@ -71,14 +86,19 @@ function renderSources(){const sq=s.eng?.squadrons;if(sq&&$('sq-pill')){$('sq-pi
 function renderMoments(){const box=$('moments');if(!box)return;const m=s.mo;box.replaceChildren();if(!m){box.append(Object.assign(document.createElement('span'),{className:'st-hint',textContent:'Update Voyager to 2.20.64 for on-screen moments.'}));return;}
   for(const [k,name] of Object.entries(m.elements)){const b=document.createElement('button');b.type='button';const on=!!m.settings.elements[k];b.className=on?'primary':'';b.setAttribute('aria-pressed',String(on));b.innerHTML='<span></span><small></small>';b.firstChild.textContent=name;b.lastChild.textContent=on?'On stream · press to hide':'Hidden · press to show';
     b.onclick=()=>act(b,name,async()=>{s.mo={...s.mo,...await api('/api/moments/element',{key:k,on:!on})};renderMoments();},on?'Hidden.':'On stream.');box.append(b);}}
-$('lo-show').onclick=()=>act($('lo-show'),'Live stats strip',()=>api('/api/live-overlay/settings',{visible:true}),'Shown.');
-$('lo-hide').onclick=()=>act($('lo-hide'),'Live stats strip',()=>api('/api/live-overlay/settings',{visible:false}),'Hidden.');
 for(const t of ['silver','gold','platinum'])$('fx-'+t).onclick=()=>act($('fx-'+t),'Goal FX · '+t,()=>api('/api/goalfx/control',{kind:'play',tier:t}),'Queued for the overlay.');
 $('fx-rearm').onclick=()=>act($('fx-rearm'),'Goal FX re-arm',()=>api('/api/goalfx/control',{kind:'rearm'}),'Re-armed.');
 $('card-preview').onclick=()=>act($('card-preview'),'Card preview',()=>api('/api/cards/preview',{tier:'gold',side:'front',tierUp:true}),'Showing on the card overlay.');
 $('quiz-ask').onclick=()=>act($('quiz-ask'),'Quiz question',()=>api('/api/engage/quiz/ask',{}),r=>r?.quiz?.active?'Asked: '+(r.quiz.active.question||r.quiz.active.q||'a question'):'Asked.');
 $('surge-start').onclick=()=>{const on=s.mo?.surge?.until>Date.now();if(on){act($('surge-start'),'Crew surge',()=>api('/api/moments/surge',{action:'clear'}),'Surge ended.');return;}act($('surge-start'),'Crew surge',()=>api('/api/moments/surge',{action:'start'}),'Surge started.');};
 $('fleet-test').onclick=()=>act($('fleet-test'),'Test support alert',()=>api('/api/streamerbot/run',{key:'fleet.test',stage:'1',name:'Nova Pilot',platform:'twitch'}));
-$('refresh').onclick=refresh;
-if(!hosted){$('not-hosted').hidden=false;}else{refresh();setInterval(()=>{if(!document.hidden)refresh();},5000);}
+// End of stream: the awards show.
+$('aw-all').onclick=()=>act($('aw-all'),'Stream awards',()=>api('/api/awards/play',{kind:'all'}),'The show is on stream.');
+$('aw-points').onclick=()=>act($('aw-points'),'Stream MVP',()=>api('/api/awards/play',{kind:'points'}),'On stream.');
+$('aw-tickets').onclick=()=>act($('aw-tickets'),'Ticket Champion',()=>api('/api/awards/play',{kind:'tickets'}),'On stream.');
+$('aw-stop').onclick=()=>act($('aw-stop'),'Stop the awards',()=>api('/api/awards/stop',{}),'Stopped.');
+// Jump bar: scroll to a step without changing the page address.
+for(const b of document.querySelectorAll('#lc-jump [data-step]'))b.onclick=()=>$('step-'+b.dataset.step)?.scrollIntoView({behavior:'smooth',block:'start'});
+$('refresh')?.addEventListener('click',()=>refresh());
+if(!hosted){$('sd-not-hosted').hidden=false;}else{refresh();setInterval(()=>{if(!document.hidden)refresh();},5000);}
 })();

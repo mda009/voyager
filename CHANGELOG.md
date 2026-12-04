@@ -2,6 +2,30 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.59.0 (4 December 2026)
+
+**Live: the Live panel and the Dashboard are now one page.**
+
+The two tabs under **Live** are combined. Stream stats are at the top, then every control in the order a stream runs.
+
+- **Stream stats.** Combined audience and the audience-over-time chart, Twitch / YouTube / Kick cards, a row of status
+  tiles (this stream's time on air with points and tickets awarded so far, Streamer.bot, Dreadnought, Versus, community
+  goal, Goal FX, website) and the Twitch chat figures.
+- **1 · Connect.** Connect or disconnect chat, with links to connection settings and the system check.
+- **2 · Start of stream.** Numbered in order: reset per-stream counters, read goals from OBS, scan tier groups, re-arm
+  Goal FX, publish the website.
+- **3 · Run the show.** Big moments (Dreadnought, Versus, quiz, crew surge), a new **Start a game** card with one button
+  each for Battleship, Bounty Hunt, Prospect Run, Raffle and Doorframe (pressed = running, press again to stop; the
+  Raffle's second press closes entries and draws), and Active giveaways.
+- **4 · On screen.** Everything you can show or hide in OBS in one place: the on-screen moments (chips, ticker, HUD),
+  Community panel, Squadron panel, live stats strip, ticket giveaway panel, and the leaderboard panel with recent
+  activity.
+- **5 · Celebrations & tests.** Goal FX celebrations, card preview, support alert and Versus ready alert tests.
+- **6 · End of stream.** New buttons for the Stream awards (whole show, Stream MVP, Ticket Champion, stop), links to the
+  points check and reporting, and the feed of what you pressed.
+- A row of numbered buttons under the stats jumps to each step. The old Live address still opens the new page, so
+  shortcuts and the app's start page keep working. Nothing about the overlays or OBS sources changed.
+
 ## 2.58.2 (4 December 2026)
 
 **Website: recent promotions show the right rank.**
