@@ -14,14 +14,16 @@
 <meta name="theme-color" content="#070d16">
 <link rel="icon" href="assets/icon.png" type="image/png">
 <style>
+@font-face{font-family:'Space Grotesk';src:url(assets/SpaceGrotesk-var.woff2) format('woff2');font-weight:500 700;font-display:swap}
+@font-face{font-family:Inter;src:url(assets/Inter-var.woff2) format('woff2');font-weight:400 700;font-display:swap}
 @font-face{font-family:Rajdhani;src:url(assets/Rajdhani-600.ttf) format('truetype');font-weight:600;font-display:swap}
 @font-face{font-family:Rajdhani;src:url(assets/Rajdhani-700.ttf) format('truetype');font-weight:700;font-display:swap}
 :root{
- --bg:#070d16;--panel:#0e1a2a;--panel-2:#122238;--line:#24384f;--line-strong:#35557a;
- --text:#e8f1fb;--muted:#9db1c8;--faint:#6f849b;
- --cyan:#00d8ff;--blue:#4169e1;--green:#3fd08a;--amber:#f2b84b;--rose:#ff709b;--violet:#b9a8ff;
+ --bg:#0B0F17;--panel:#111724;--panel-2:#161F31;--line:#1C2434;--line-strong:#2C3A54;
+ --text:#E8EDF5;--muted:#A3B1C6;--faint:#74839A;--accent:#6CB6FF;--on-accent:#06101F;
+ --cyan:#6CB6FF;--blue:#4169e1;--green:#3DDC97;--amber:#FFB454;--rose:#FF8FA3;--violet:#b9a8ff;
  --twitch:#a970ff;--youtube:#ff4e45;--kick:#53fc18;
- --display:Rajdhani,'Segoe UI',system-ui,sans-serif;--body:'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;
+ --display:'Space Grotesk',Rajdhani,'Segoe UI',system-ui,sans-serif;--body:Inter,'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;
  color-scheme:dark}
 *{box-sizing:border-box}
 html{background:var(--bg);-webkit-text-size-adjust:100%}
@@ -528,6 +530,41 @@ header.top{position:sticky;top:0;z-index:25;margin:0 -16px;padding:10px 16px;bac
 .call-btn{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px 14px;min-width:0}
 .call-btn b{font-size:15px}.call-btn .call-timer{font:700 20px/1 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;letter-spacing:.04em;opacity:.85}
 .call-btn.ready .call-timer{color:#7dffb0;opacity:1}.call-btn small{font-size:11px;opacity:.7}
+
+/* ── 3.0 look: the same calmer, flatter style as the Voyager app. Solid panels, one blue accent, amber for points,
+   red only for live. Space Grotesk headings, Inter text, sentence case instead of wide capitals. ── */
+body{background:var(--bg)}
+.card,.now-card{background:var(--panel);border-color:var(--line);border-radius:16px}
+header.top img{filter:none}
+.brandname{letter-spacing:3px}.brandsub{color:var(--muted);letter-spacing:1.4px}
+h1,h2,h3{letter-spacing:-.2px}
+.now-card h1,.home-card h1{letter-spacing:-.5px}
+nav.tabbar button{font:600 14px/1 var(--body);letter-spacing:0;text-transform:none;border-radius:10px;min-height:44px}
+nav.tabbar button[aria-selected=true]{background:var(--panel-2);border-color:var(--accent);color:#fff}
+nav.tabbar button .pip{box-shadow:none}
+.tabs button,nav.jump a{font:600 14px/1 var(--body);letter-spacing:0;text-transform:none;min-height:40px}
+.tabs button[aria-selected=true]{background:var(--panel-2);border-color:var(--accent)}
+.me-cta{border:1px solid var(--line);background:var(--bg);color:var(--muted);flex-wrap:wrap}
+.me-cta button,.btn{background:var(--accent);color:var(--on-accent);font:600 15px/1 var(--body);letter-spacing:0;text-transform:none;min-height:44px;border-radius:10px}
+.me-cta button:hover,.btn:hover{background:#8AC6FF}
+.onair{font:600 13px/1 var(--body);letter-spacing:.2px;text-transform:none;background:var(--panel-2)}
+.onair[data-on=true]{background:#3A1420;color:#FF8FA3}
+.status{background:var(--panel);border-color:var(--line)}
+.links a{background:var(--bg);border-color:var(--line-strong);min-height:44px}
+.mine-nums div{background:var(--bg);border-radius:12px}
+.mine-nums small,.home-h{font-family:var(--body);letter-spacing:1px;color:var(--muted)}
+.mine-by .src b,ul.awards li .amt,ol.live-top li .val{color:var(--amber)}
+.mine-by .src i::after{background:var(--accent)}
+a{color:var(--accent)}
+:is(button,a,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:760px){nav.tabbar{background:#0B0F17F5;border-top-color:var(--line)}nav.tabbar button{font-size:11px;letter-spacing:0}}
+/* First visit: three plain steps instead of an empty page */
+.starter{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.starter button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:16px;min-height:112px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);font:400 14px/1.45 var(--body);cursor:pointer}
+.starter button:hover{border-color:var(--accent)}
+.starter button .n{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1px solid var(--line-strong);color:var(--accent);font:700 14px/1 var(--display)}
+.starter button b{font:600 17px/1.2 var(--display)}
+.starter button span.t{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -547,6 +584,11 @@ header.top{position:sticky;top:0;z-index:25;margin:0 -16px;padding:10px 16px;bac
    <h1 id="h-home">Welcome aboard</h1>
    <div class="me" id="home-me"><div class="sk sk-line" style="width:70%"></div><div class="sk sk-block"></div></div>
    <div class="links" id="links"></div>
+  </div>
+  <div class="starter" id="starter" hidden aria-label="How it works">
+   <button type="button" data-starter="crew"><span class="n">1</span><b>Find your card</b><span class="t">Search your chat name once. Your tier, rank, points and medals are saved on this device.</span></button>
+   <button type="button" data-starter="commands"><span class="n">2</span><b>Join in from chat</b><span class="t">See the commands for games, giveaways and missions. Everything is entered in stream chat.</span></button>
+   <button type="button" data-starter="live"><span class="n">3</span><b>Watch your points land</b><span class="t">During a stream, the Live tab shows who is earning what, and where you stand.</span></button>
   </div>
   <div class="since" id="home-since" hidden></div>
   <!-- This stream, for you (2.58.0): your place, points and tickets as they are awarded, and where each came from -->
@@ -810,7 +852,7 @@ header.top{position:sticky;top:0;z-index:25;margin:0 -16px;padding:10px 16px;bac
  <footer><p id="updated">Updates every few minutes while the stream tools are running.</p><p><a href="manual.pdf" target="_blank" rel="noopener">Voyager member manual (PDF)</a></p><p>Voyager community site. Giveaway entry happens in stream chat only; this site never asks for passwords or payment.</p></footer>
 </div>
 <script src="fair-draw.js"></script>
-<script src="companion.js?v=2.58.0" defer></script>
+<script src="companion.js?v=3.0.0" defer></script>
 <script>
 (()=>{'use strict';
 // ?embed=1: shown inside another site. Report our height so the host page can size its frame.

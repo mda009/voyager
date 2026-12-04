@@ -1,0 +1,138 @@
+/* Voyager 3.0 look. Loaded last on every Voyager Control page, after the page's own styles and the 2.10 glass theme.
+   Flat, darker and calmer: near-black navy ground, solid panels with a hairline edge, one blue accent, amber for
+   points, red only for what is live or destructive. Space Grotesk for headings and buttons, Inter for text.
+   Scoped to body.voyager-console, so OBS overlays and on-stream pages are never affected.
+   The two font aliases below make every existing rule that names Rajdhani or Segoe UI pick up the new faces. */
+@font-face{font-family:Rajdhani;src:url(brand-assets/SpaceGrotesk-var.woff2) format('woff2');font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:Rajdhani;src:url(brand-assets/SpaceGrotesk-var.woff2) format('woff2');font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:Rajdhani;src:url(brand-assets/SpaceGrotesk-var.woff2) format('woff2');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:'Voyager Text';src:url(brand-assets/Inter-var.woff2) format('woff2');font-weight:400 700;font-style:normal;font-display:swap}
+@font-face{font-family:'Segoe UI';src:url(brand-assets/Inter-var.woff2) format('woff2');font-weight:400 700;font-style:normal;font-display:swap}
+
+html body.voyager-console{
+ --vn-bg:#0B0F17;--vn-panel:#111724;--vn-panel-2:#161F31;--vn-line:#1C2434;--vn-line-2:#263147;
+ --vn-text:#E8EDF5;--vn-soft:#C9D3E3;--vn-muted:#8FA0B8;--vn-accent:#6CB6FF;--vn-on-accent:#06101F;
+ --vn-amber:#FFB454;--vn-green:#3DDC97;--vn-red:#FF8FA3;--vn-red-line:#5A2231;
+ --vg-glass:var(--vn-panel);--vg-glass-strong:var(--vn-panel);--vg-edge:var(--vn-line);--vg-edge-hi:var(--vn-line-2);
+ --vg-sheen:none;--vg-blur:none;--vg-shadow:none;--vg-radius:16px;
+ --brand-display:Rajdhani,'Segoe UI',system-ui,sans-serif;
+ background:var(--vn-bg);background-attachment:scroll;color:var(--vn-text);
+ font-family:'Voyager Text','Segoe UI',system-ui,sans-serif;letter-spacing:0;
+}
+
+/* Sidebar: part of the window, not a floating card */
+html body.voyager-console :is(.rail,.sidebar){background:var(--vn-bg);-webkit-backdrop-filter:none;backdrop-filter:none;border:0;border-right:1px solid var(--vn-line);border-radius:0;box-shadow:none;padding:24px 16px}
+html body.voyager-console .rail{top:0;height:100vh;margin:0}
+html body.voyager-console .sidebar{inset:0 auto 0 0;width:260px}
+html body.voyager-console .vg-nav .vg-group{font:600 11px/1 'Voyager Text','Segoe UI',sans-serif;letter-spacing:1.2px;color:var(--vn-muted);padding:16px 12px 6px}
+html body.voyager-console .vg-nav a{min-height:40px;border-radius:10px;border:0;color:#B4C0D3;font:500 14px/1.2 'Voyager Text','Segoe UI',sans-serif;letter-spacing:0}
+html body.voyager-console .vg-nav a:hover{background:var(--vn-panel);color:#fff}
+html body.voyager-console .vg-nav a.active{background:var(--vn-panel-2);color:#fff;border:0;box-shadow:none}
+html body.voyager-console .vg-nav a .vg-ico{color:var(--vn-muted)}
+html body.voyager-console .vg-nav a.active .vg-ico{color:var(--vn-accent)}
+html body.voyager-console .vg-jump{min-height:44px;border-radius:10px;border:1px solid var(--vn-line-2);background:var(--vn-panel);color:var(--vn-muted);box-shadow:none}
+html body.voyager-console kbd{border-color:var(--vn-line-2);background:transparent;color:var(--vn-muted)}
+html body.voyager-console .vg-foot{background:transparent;border:1px solid var(--vn-line);border-radius:12px;box-shadow:none}
+html body.voyager-console .vg-foot-links a,html body.voyager-console .vg-fold>summary a{color:var(--vn-accent)}
+html body.voyager-console :is(.rail,.sidebar)>.brand span{font-family:Rajdhani,sans-serif;letter-spacing:3px}
+
+/* Page */
+html body.voyager-console .shell>main,html body.voyager-console>main{padding:24px 32px 40px}
+html body.voyager-console :is(.top,.page-head){top:0;margin:-24px -32px 24px;padding:20px 32px 16px;border:0;border-bottom:1px solid var(--vn-line);border-radius:0;background:var(--vn-bg);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+html body.voyager-console :is(.top,.page-head) h1{font:700 30px/1.1 Rajdhani,sans-serif;letter-spacing:-.5px;text-transform:none;color:var(--vn-text)}
+html body.voyager-console :is(.top,.page-head).vg-has-help{padding-right:88px}
+html body.voyager-console .vg-has-help>.vg-help-btn{right:32px}
+html body.voyager-console :is(h2,h3){font-family:Rajdhani,sans-serif;letter-spacing:0;text-transform:none;color:var(--vn-text)}
+html body.voyager-console h2{font-weight:600}
+html body.voyager-console .eyebrow{font:600 11px/1.2 'Voyager Text','Segoe UI',sans-serif;letter-spacing:1.2px;color:var(--vn-muted)}
+html body.voyager-console :is(p,li,td,label,span,small){letter-spacing:0}
+html body.voyager-console :is(.muted,.st-hint,.st-note,.table-note){color:var(--vn-muted)}
+html body.voyager-console a{color:var(--vn-accent)}
+html body.voyager-console .vg-nav a{color:#B4C0D3}
+html body.voyager-console .vg-bar{border-top:0;padding-top:4px}
+html body.voyager-console .vg-pill{min-height:30px;border:1px solid var(--vn-line);background:var(--vn-panel);color:var(--vn-muted);font:600 11px/1 'Voyager Text','Segoe UI',sans-serif;letter-spacing:.8px}
+html body.voyager-console .vg-pill i,html body.voyager-console .vg-dot{box-shadow:none!important}
+html body.voyager-console .vg-pill[data-state=ok]{border-color:var(--vn-line)}
+html body.voyager-console .vg-pill[data-state=ok] i{background:var(--vn-green)}
+html body.voyager-console .vg-pill[data-state=ok] .vg-state{color:var(--vn-text)}
+
+/* Panels */
+html body.voyager-console :is(.card,.security-intro,.pool-selector,.home-intro,.points-intro,.ag-panel,.lo-panel,.hero,.ta-section,.platform-grid>*,dialog,.vg-steps,.vg-subtabs){
+ background:var(--vn-panel);-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid var(--vn-line);border-radius:16px;box-shadow:none}
+html body.voyager-console .card .card,html body.voyager-console .card :is(.stat,.home-kpi,.bucket,.detail-stat),html body.voyager-console :is(.sd-st,.bucket,.stat,.home-kpi,.detail-stat){background:var(--vn-bg);border:1px solid var(--vn-line);border-radius:12px;box-shadow:none}
+html body.voyager-console .home-kpi.featured{background:var(--vn-panel-2);border-color:var(--vn-line-2)}
+html body.voyager-console dialog{border-color:var(--vn-line-2)}
+html body.voyager-console :is(.vg-steps,.vg-subtabs){border-radius:12px;padding:4px}
+html body.voyager-console .vg-steps li,html body.voyager-console .vg-subtabs a{border-radius:9px;font:600 14px/1 'Voyager Text','Segoe UI',sans-serif;letter-spacing:0;color:var(--vn-muted)}
+html body.voyager-console .vg-steps li[data-state=current],html body.voyager-console .vg-subtabs a.active{background:var(--vn-panel-2);border-color:var(--vn-accent);color:#fff;box-shadow:none}
+html body.voyager-console .vg-steps li[data-state=done] b{background:#123326;color:var(--vn-green)}
+html body.voyager-console .vg-steps li[data-state=current] b{background:var(--vn-accent);color:var(--vn-on-accent)}
+
+/* Controls */
+html body.voyager-console :is(button,a.button){min-height:40px;border-radius:10px;border:1px solid var(--vn-line-2);background:var(--vn-bg);color:var(--vn-text);font-family:'Voyager Text','Segoe UI',sans-serif;font-weight:600;letter-spacing:0;text-transform:none;box-shadow:none;text-shadow:none}
+html body.voyager-console :is(button,a.button):hover:enabled{border-color:#3A4A66;background:var(--vn-panel-2)}
+html body.voyager-console button:disabled{opacity:.5}
+html body.voyager-console :is(button.primary,a.primary,a.button.primary){background:var(--vn-accent);border-color:var(--vn-accent);color:var(--vn-on-accent);box-shadow:none}
+html body.voyager-console :is(button.primary,a.primary):hover:enabled{background:#8AC6FF;border-color:#8AC6FF}
+html body.voyager-console button.primary small{color:#12314F}
+html body.voyager-console button.danger{border-color:var(--vn-red-line);color:var(--vn-red);background:var(--vn-bg)}
+html body.voyager-console button.text-button,html body.voyager-console button.link{border:0;background:none;color:var(--vn-accent);min-height:0}
+html body.voyager-console :is(button,a,input,select,textarea,summary):focus-visible{outline:2px solid var(--vn-accent);outline-offset:2px}
+html body.voyager-console :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea){min-height:40px;border-radius:10px;border:1px solid var(--vn-line-2);background:var(--vn-bg);color:var(--vn-text);font-family:'Voyager Text','Segoe UI',sans-serif;box-shadow:none}
+html body.voyager-console :is(input,select,textarea)::placeholder{color:var(--vn-muted)}
+html body.voyager-console :is(input[type=checkbox],input[type=radio],input[type=range]){accent-color:var(--vn-accent)}
+html body.voyager-console .vg-help-btn{border:1px solid var(--vn-line-2);background:var(--vn-panel);border-radius:10px}
+html body.voyager-console .vg-fold>summary{border:1px solid var(--vn-line);border-radius:10px;font-family:'Voyager Text','Segoe UI',sans-serif;letter-spacing:0}
+
+/* Status colours */
+html body.voyager-console .st-pill{background:var(--vn-panel-2);color:var(--vn-soft);font-weight:600}
+html body.voyager-console .st-pill[data-state=ok]{background:#123326;color:var(--vn-green)}
+html body.voyager-console .st-pill[data-state=error]{background:#3A1420;color:var(--vn-red)}
+html body.voyager-console .st-pill[data-state=wait]{background:#33270F;color:var(--vn-amber)}
+html body.voyager-console .st-notice{border-radius:12px;border:1px solid #5C4718;background:#231B0C;color:#FFD591}
+html body.voyager-console .st-notice[data-state=ok]{border-color:#1F5A40;background:#10221B;color:#9AF0C4}
+html body.voyager-console .st-notice[data-state=error]{border-color:var(--vn-red-line);background:#231017;color:#FFB3BC}
+
+/* Tables and lists */
+html body.voyager-console table{border-collapse:collapse}
+html body.voyager-console th{font:500 12px/1.2 'Voyager Text','Segoe UI',sans-serif;letter-spacing:1px;text-transform:uppercase;color:var(--vn-muted)}
+html body.voyager-console :is(td,th){border-color:var(--vn-line)}
+
+/* Jump anywhere and help */
+.vg-palette{background:rgba(5,8,13,.72);-webkit-backdrop-filter:none;backdrop-filter:none}
+.vg-palette .vg-box{background:#111724;border:1px solid #263147;border-radius:16px;box-shadow:0 24px 80px rgba(0,0,0,.6)}
+.vg-palette .vg-search{border-radius:10px;background:#0B0F17;border:1px solid #263147}
+.vg-palette .vg-item{border-radius:10px}
+.vg-palette .vg-item[aria-selected=true]{background:#161F31;border-color:#6CB6FF}
+.vg-palette .vg-item .vg-ico{background:#0B0F17;border-color:#263147;color:#6CB6FF}
+.vg-help{background:#111724;border:1px solid #263147;border-radius:16px}
+.vg-help iframe{background:#0B0F17}
+
+/* Live page (Voyager_Command_Center.html?page=live): stat cards and the run sheet from the 3.0 mock-up */
+html body.voyager-console .sd-status{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+html body.voyager-console .sd-st{padding:16px 18px;border-radius:14px;background:var(--vn-panel);gap:6px}
+html body.voyager-console .sd-st small{font:500 11px/1 'Voyager Text','Segoe UI',sans-serif;letter-spacing:1px;color:var(--vn-muted)}
+html body.voyager-console .sd-st b{font:700 20px/1.15 Rajdhani,sans-serif}
+html body.voyager-console .sd-st b i{box-shadow:none!important}
+html body.voyager-console .sd-st[data-state=ok] b i{background:var(--vn-green)}
+html body.voyager-console .sd-st[data-state=warn] b i{background:var(--vn-amber)}
+html body.voyager-console .sd-st[data-state=off] b i{background:var(--vn-red)}
+html body.voyager-console .lc-jump{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px;padding:8px;margin:20px 0 4px;border:1px solid var(--vn-line);border-radius:16px;background:var(--vn-panel)}
+html body.voyager-console .lc-jump button{min-height:52px;justify-content:flex-start;gap:12px;padding:0 14px;border:1px solid transparent;background:transparent;font:600 14px/1.2 'Voyager Text','Segoe UI',sans-serif;letter-spacing:0}
+html body.voyager-console .lc-jump button:hover{background:var(--vn-panel-2);border-color:var(--vn-accent)}
+html body.voyager-console .lc-jump button b{width:24px;height:24px;background:transparent;border:1px solid var(--vn-line-2);color:var(--vn-accent);font:700 13px/1 Rajdhani,sans-serif}
+html body.voyager-console .lc-step .lc-num{border-color:var(--vn-line-2);color:var(--vn-accent)}
+html body.voyager-console .lc-step h2{font-size:22px}
+html body.voyager-console .sd-btns button{min-height:60px;border-radius:12px;background:var(--vn-bg);font:600 14px/1.2 'Voyager Text','Segoe UI',sans-serif;letter-spacing:0}
+html body.voyager-console .sd-btns button small{color:var(--vn-muted);font-weight:400}
+html body.voyager-console .sd-btns button.primary{background:var(--vn-accent);color:var(--vn-on-accent)}
+html body.voyager-console .sd-btns button.primary small{color:#12314F}
+html body.voyager-console .sd-btns button[aria-pressed=true]{box-shadow:none}
+html body.voyager-console .sd-log li{border-color:var(--vn-line);background:var(--vn-bg);border-radius:8px}
+html body.voyager-console .sd-row select{border-color:var(--vn-line-2);background:var(--vn-bg)}
+
+@media(max-width:900px){
+ html body.voyager-console :is(.rail,.sidebar){border-right:0;border-bottom:1px solid var(--vn-line);height:auto;margin:0;padding:16px}
+ html body.voyager-console .shell>main,html body.voyager-console>main{padding:16px}
+ html body.voyager-console :is(.top,.page-head){margin:-16px -16px 16px;padding:16px}
+}

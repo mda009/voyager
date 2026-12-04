@@ -37,7 +37,7 @@ test('The download page is built for the given repository with its assets',async
     const viewer=await rf(join(out,'index.html'),'utf8'),dl=await rf(join(out,'download','index.html'),'utf8');
     assert.equal(r.feed,'https://raw.githubusercontent.com/mda009/voyager/public-data/feed.json');assert.ok(viewer.includes('content="'+r.feed+'"'));
     assert.ok(!dl.includes('__REPO__'));assert.match(dl,/github\.com\/mda009\/voyager\/releases\/latest/);
-    for(const f of ['assets/voyager.png','assets/icon.png','assets/Rajdhani-700.ttf','download/assets/voyager.png','.nojekyll','manual.pdf','assets/manual-cover.jpg'])await access(join(out,f));
+    for(const f of ['assets/voyager.png','assets/icon.png','assets/Rajdhani-700.ttf','assets/Inter-var.woff2','assets/SpaceGrotesk-var.woff2','download/assets/voyager.png','.nojekyll','manual.pdf','assets/manual-cover.jpg'])await access(join(out,f));
     assert.ok(viewer.includes('href="manual.pdf"'),'the Guide tab links the member manual');
     await assert.rejects(buildSite('not a repo',out),/owner\/name/);
   }finally{await rm(out,{recursive:true,force:true});}

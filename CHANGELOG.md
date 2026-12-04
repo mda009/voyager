@@ -2,6 +2,28 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.0.0 (4 December 2026)
+
+**A new look for the Voyager app and the Voyager website.**
+
+The redesign reviewed as a mock-up on 4 December is now the look of every Voyager Control page and of voyagercommand.com.
+
+- **App.** Flat, darker and calmer: a near-black navy ground, solid panels with a thin edge instead of frosted glass
+  and glows, one blue accent for the main action on a page, amber for points, red only for what is live or
+  destructive. Headings and buttons use Space Grotesk and text uses Inter (both bundled, open licence), in sentence
+  case rather than wide capitals. The sidebar is part of the window, the page title bar is a plain strip, and buttons,
+  fields, pills, tabs, the Jump-to box and the help panel all follow the same style.
+- **Live page.** The stats tiles are larger cards and the six numbered steps are a run-sheet bar across the page.
+- **Website.** The same colours, type and flat panels. Tabs and buttons are sentence case with larger tap areas, the
+  main button on each card is the blue accent, and points are amber throughout. A first-time visitor now sees three
+  plain steps on Home (find your card, join in from chat, watch your points land) that go to the right place; they
+  disappear once a card is chosen.
+- **What did not change.** Every page, button and setting is where it was, and nothing about OBS overlays or on-stream
+  graphics changed: the new look applies to control pages only. The mock-up's combined Games, On screen and Crew
+  screens are not built yet; those pages have the new look but their existing layout.
+- The look lives in one file, `voyager-next.css`, loaded last on each control page, so it can be adjusted or removed
+  without touching the pages.
+
 ## 2.59.0 (4 December 2026)
 
 **Live: the Live panel and the Dashboard are now one page.**

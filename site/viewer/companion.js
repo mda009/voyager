@@ -467,6 +467,7 @@ function renderHome(){
  $('home-onair').dataset.on=String(on&&fr);$('home-onair-text').textContent=on&&fr?'Live now':fr?'Stream tools on':'Off air';$('home-updated').textContent='Updated '+ago(feed.generatedAt);
  const box=$('home-me'),saved=store.get('voyager-me'),me=saved&&crew?crew.find(m=>m.key===saved):null,since=$('home-since');
  $('h-home').textContent=me?'Welcome back, '+me.name:'Welcome aboard';box.textContent='';since.hidden=true;
+ {const st=$('starter');if(st){st.hidden=!!me||!!saved;for(const b of st.querySelectorAll('[data-starter]'))b.onclick=()=>{go(b.dataset.starter);if(b.dataset.starter==='crew')setTimeout(()=>$('crew-search')?.focus(),250);};}}
  if(me){const [title,c1,c2]=TIER[me.tier]||TIER.blue,rank=feed.ranks?.ladder?.[me.rank]?.name||'';
   const b=el('button','me-card');b.type='button';b.style.setProperty('--t',c1);b.style.setProperty('--t2',c2);const t=el('div');t.append(el('b','',me.name),el('small','',title+(rank?' · '+rank:'')+(PLATFORM[me.platform]?' · '+PLATFORM[me.platform]:'')));
   b.append(el('span','badge',(title[0]||'V')),t,el('span','go','›'));b.onclick=()=>go('crew');
