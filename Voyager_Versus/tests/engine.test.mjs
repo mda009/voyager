@@ -12,12 +12,12 @@ test('Legacy entry commands cannot open or queue a match',()=>{const g=new Arena
 test('Ship loadouts total 150, cannot switch after entry, and reject prototype names',()=>{const g=new Arena();assert.equal(g.command(user('alpha','!ship sentinel')).ok,true);advance(g,1);g.command(user('alpha','!versus'));advance(g,1);assert.equal(g.command(user('alpha','!ship phantom')).ok,false);g.command(user('bravo','!versus'));assert.equal(g.players[0].hull,120);assert.equal(g.players[0].shield,30);assert.equal(g.command(user('charlie','!ship __proto__')).ok,false);});
 test('Timeouts draw when armour is equal; hull destruction records exactly once',()=>{let saves=0;const g=battle();g.onSave=()=>saves++;g.remaining=.01;g.tick(.1);assert.equal(g.result.winner,null);assert.equal(g.snapshot().leaderboard[0].draws,1);assert.equal(saves,1);const h=battle();h.players[1].hull=1;h.players[1].shield=0;h.command(user('alpha','!fire'));advance(h,.5);assert.equal(h.result.winner,0);assert.equal(h.stats.get('alpha').wins,1);advance(h,2);assert.equal(h.stats.get('alpha').wins,1);});
 test('Demo and cancelled battles never enter the leaderboard',()=>{const g=new Arena({training:true});assert.equal(g.control('demo').ok,true);advance(g,14.2);g.finish(0);assert.equal(g.stats.size,0);const h=battle();h.control('cancel');assert.equal(h.stats.size,0);assert.equal(h.result.cancelled,true);});
-test('Host settings reject invalid duration and closed entries reject joins',()=>{const g=new Arena();g.control('settings',{roundLength:'1',autoFire:false});assert.equal(g.roundLength,30);assert.equal(g.autoFire,false);g.control('open');assert.equal(g.command(user('alpha','!versus')).ok,false);});
+test('Host settings reject invalid duration and closed entries reject joins',()=>{const g=new Arena();g.control('settings',{roundLength:'1',autoFire:false});assert.equal(g.roundLength,120);assert.equal(g.autoFire,false);g.control('open');assert.equal(g.command(user('alpha','!versus')).ok,false);});
 test('Cooldown expiry after a battle waits for a new explicit call',()=>{const g=battle();assert.equal(g.command(user('charlie','!join')).ok,false);assert.equal(g.command(user('delta','!duel @charlie')).ok,false);g.command(user('alpha','!leave'));advance(g,8.1);g.now=()=>3700000;g.tick(.1);assert.equal(g.phase,'lobby');assert.equal(g.players.length,0);assert.equal(g.command(user('charlie','!versus')).ok,true);assert.equal(g.phase,'calling');assert.equal(g.command(user('delta','!versus')).ok,true);assert.deepEqual(g.players.map(p=>p.login),['charlie','delta']);});
 test('Spectator spam and simulation cannot control a live active pilot',()=>{const g=battle();assert.equal(g.command(user('alpha','!fire',true)).ok,false);assert.equal(g.players[0].energy,100);for(let i=0;i<100;i++)g.command(user('noise','hello world'));assert.equal(g.profiles.has('noise'),false);});
 test('A full simulated battle completes without corrupting armour or ranks',()=>{const g=new Arena({training:true});g.control('demo');advance(g,100);assert.equal(g.phase,'lobby');assert.equal(g.stats.size,0);assert.ok(g.events.some(e=>e.type==='finish'));});
 
-test('Default battle ends at 30 seconds after its launch countdown',()=>{const g=battle();assert.equal(g.roundLength,30);assert.ok(g.remaining<=30&&g.remaining>29.8);advance(g,29.7);assert.equal(g.phase,'battle');advance(g,.4);assert.equal(g.phase,'result');assert.equal(g.result.reason,'Time limit · remaining armour');});
+test('Default battle ends at 2 minutes after its launch countdown (2.55.1; a 30-second round can still be chosen)',()=>{const g=battle();g.autoFire=false;assert.equal(g.roundLength,120);assert.ok(g.remaining<=120&&g.remaining>119.8);advance(g,119.7);assert.equal(g.phase,'battle');advance(g,.4);assert.equal(g.phase,'result');assert.equal(g.result.reason,'Time limit · remaining armour');});
 
 test('First !versus starts a persistent calling screen; next distinct chatter locks both pilots',()=>{
   const g=new Arena();assert.equal(g.command(user('Alpha','!VeRsUs')).ok,true);
@@ -32,10 +32,10 @@ test('Calling splash survives a snapshot refresh and other queue entries cannot 
   assert.equal(g.phase,'calling');const reconnect=JSON.parse(JSON.stringify(g.snapshot()));assert.equal(reconnect.caller.name,'alpha');assert.equal(reconnect.countdownLength,10);
   assert.equal(g.command(user('delta','!versus')).ok,true);assert.deepEqual(g.players.map(p=>p.login),['alpha','delta']);assert.equal(g.queue.length,0);
 });
-test('No weapons fire during the 10-second countdown; battle receives its own 30-second timer',()=>{
+test('No weapons fire during the 10-second countdown; battle receives its own 2-minute timer',()=>{
   const g=new Arena();g.command(user('alpha','!versus'));g.command(user('bravo','!versus'));
   advance(g,9.9);assert.equal(g.phase,'countdown');assert.equal(g.shots.length,0);assert.ok(g.remaining>.09);
-  assert.equal(g.command(user('alpha','!fire')).ok,false);g.tick(.1);assert.equal(g.phase,'battle');assert.equal(g.remaining,30);assert.equal(g.shots.length,0);
+  assert.equal(g.command(user('alpha','!fire')).ok,false);g.tick(.1);assert.equal(g.phase,'battle');assert.equal(g.remaining,120);assert.equal(g.shots.length,0);
   assert.deepEqual(g.events.filter(e=>e.type==='countdown').map(e=>e.remaining),[10,9,8,7,6,5,4,3,2,1]);
   advance(g,3.8);assert.equal(g.shots.length,0);advance(g,.3);assert.ok(g.shots.length>0);
 });
@@ -105,3 +105,5 @@ test('Legacy pending queues, accepted matches and demo timers cannot launch live
  g.control('clear');assert.equal(g.command(user('real','!versus')).ok,true);
  g.demoChallenger={at:0,pilot:{login:'fake',ship:'sentinel',demo:true}};g.tick(100);assert.equal(g.phase,'calling');assert.equal(g.players.length,0);
 });
+
+test('2.55.1 a 30-second round is still available from the rules',()=>{const g=new Arena();g.control('settings',{roundLength:'30',autoFire:true});assert.equal(g.roundLength,30);g.control('settings',{roundLength:'120'});assert.equal(g.roundLength,120);});

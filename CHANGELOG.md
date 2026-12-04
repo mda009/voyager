@@ -2,6 +2,12 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.55.1 (4 December 2026)
+
+- **Voyager Versus: a match now lasts 2 minutes by default** (it was 30 seconds). The battle clock starts at 2:00 after
+  the 10-second countdown; a match still ends early when a ship is destroyed. The shorter lengths (30, 45, 60, 75 and
+  90 seconds) are still there under Versus › Rules › Round duration.
+
 ## 2.55.0 (4 December 2026)
 
 **Cinematic cameras in every 3D game.**

@@ -21,7 +21,7 @@ export class Arena {
     this.queue=[]; this.matches=[]; this.invites=[]; this.players=[]; this.profiles=new Map();
     this.caller=null; this.callStarted=0; this.demoChallenger=null; this.countdownLength=10; this.countdownMark=10;
     this.events=[]; this.sequence=0; this.shots=[]; this.round=0; this.totalBattles=0;
-    this.roundLength=30; this.autoFire=true; this.remaining=0; this.result=null;
+    this.roundLength=120; this.autoFire=true; this.remaining=0; this.result=null;
     this.stats=new Map(stats.filter(p=>p && valid(p.login)).map(p=>[p.login,p]));
     this.onSave=onSave; this.rates=new Map(); this.demoNext=0;
   }
