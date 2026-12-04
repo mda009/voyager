@@ -64,3 +64,9 @@ test('a Dreadnought MVP win is counted once however many times it was paid',asyn
   f.movement({key:'twitch:1',name:'NebulaKnight',delta:50,actionLabel:'Voyager control / Voyager Dreadnought: The Dreadnought MVP · 9,000 damage (x)',happenedAt:t+9000});
   const m=f.build().members.nebulaknight;assert.equal(m[1],101);
 });
+
+test('2.58.2 website promotions carry the rank the member was promoted to',()=>{
+  const ladder=Array.from({length:6},(_,i)=>({id:'r'+i,name:'Rank '+i,abbr:'R'+i,points:i*100}));
+  const feed=buildFeed({collected:{},settings:{...DEFAULT_SETTINGS,showNames:true},companion:{ranks:{ladder,top:[],promotions:[{at:T0,key:'twitch:1',name:'NebulaKnight',platform:'twitch',from:2,to:3}]}},now:T0});
+  assert.equal(feed.ranks.promotions.length,1);assert.equal(feed.ranks.promotions[0].rank,3);
+});

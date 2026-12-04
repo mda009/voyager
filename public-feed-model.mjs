@@ -334,7 +334,7 @@ export function projectCompanion(raw,settings=DEFAULT_SETTINGS,online=true,crewC
   if(show.ranks&&raw.ranks){const r=raw.ranks;
     out.ranks={ladder:list(r.ladder).slice(0,RANK_COUNT).map(x=>({id:clean(x?.id,8),name:clean(x?.name,30),abbr:clean(x?.abbr,6),points:int(x?.points,0,1e12)??0,top:int(x?.top,0,100)??0,holders:int(x?.holders,0,1e7)??0})).filter(x=>x.name),
       top:list(r.top).slice(0,25).map((x,i)=>({place:i+1,...person(x),rank:int(x?.rank,0,RANK_COUNT-1)??0,lifetime:int(x?.lifetime,0,1e12)??0,balance:show.points&&i<LIMITS.leaders&&Number.isFinite(Number(x?.balance))&&x?.balance!==null?int(x.balance,0,1e12):null})).filter(x=>x.name),
-      promotions:list(r.promotions).slice(0,12).map(x=>({...person(x),rank:int(x?.rank,0,RANK_COUNT-1)??0,at:time(x?.at)})).filter(x=>x.name&&x.at)};}
+      promotions:list(r.promotions).slice(0,12).map(x=>({...person(x),rank:int(x?.to??x?.rank,0,RANK_COUNT-1)??0,at:time(x?.at)}))  /* 2.58.2: the log holds the new rank as `to`; reading `rank` showed every promotion as the lowest rank */.filter(x=>x.name&&x.at)};}
   if(show.medals&&raw.medals){const m=raw.medals;
     out.medals={catalogue:list(m.catalogue).filter(x=>medalId(x?.id)).slice(0,40).map(x=>({id:x.id,name:clean(x.name,30),cat:oneOf(x.cat,MEDAL_CATS,'community'),kind:oneOf(x.kind,['count','rank','special','secret'],'count'),unit:clean(x.unit,30),icon:typeof x.icon==='string'&&/^[MLHVCSQTAZmlhvcsqtaz0-9 .,-]{1,600}$/.test(x.icon)?x.icon:'',
         // Secret medals keep their secret: the name shows (it appears on cards) but not how to earn it.

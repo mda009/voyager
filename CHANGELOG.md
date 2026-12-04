@@ -2,6 +2,15 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.58.2 (4 December 2026)
+
+**Website: recent promotions show the right rank.**
+
+- The "Recent promotions" list on the website showed every promotion as "Promoted to Midshipman". The promotions
+  themselves were recorded correctly (for example Sub-Lieutenant to Lieutenant); the website feed read the wrong
+  field for the new rank and fell back to the lowest one. It now shows the rank each member was actually promoted to.
+- Nothing about anyone's rank, points or card changed; only this list on the website was wrong.
+
 ## 2.58.1 (4 December 2026)
 
 **Last stream's boards follow the 4 December correction.**
