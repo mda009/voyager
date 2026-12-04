@@ -125,7 +125,7 @@ export function normalizeGoals(raw){
     const minimum=g.minimum===undefined||g.minimum===null||g.minimum===''?1:int(g.minimum,1,1e9);if(minimum===null)throw new Error(title+': the minimum contribution must be at least 1.');
     let dueAt=0;if(g.dueAt!==undefined&&g.dueAt!==null&&g.dueAt!==''){dueAt=Number(g.dueAt);if(!Number.isFinite(dueAt)||dueAt<0)throw new Error(title+': the due date is not valid.');dueAt=Math.round(dueAt);}
     // 2.20.74: contributors earn their Voyager points times this during the run (1 = no bonus, 1.5 = half as much again), paid when it ends.
-    let multiplier=1;if(g.multiplier!==undefined&&g.multiplier!==null&&g.multiplier!==''){multiplier=Math.round(Number(g.multiplier)*100)/100;if(!Number.isFinite(multiplier)||multiplier<1||multiplier>5)throw new Error(title+': the points multiplier must be between 1 and 5.');}
+    const multiplier=1; // 2.52.0 (asked for): no enhanced allocation. The helper multiplier (x1.5 on everything earned during the run) is removed; a goal pays its flat reward only.
     // 2.41.0: giveaway tickets for every rewarded account (YouTube subscriber goals).
     const tickets=g.tickets===undefined||g.tickets===null||g.tickets===''?0:int(g.tickets,0,1000);if(tickets===null)throw new Error(title+': the tickets must be 0 to 1,000.');
     out.push({id,title,metric,platform:metric==='youtubeSubs'?'youtube':platform,target,reward,minimum,dueAt,description:clean(g.description,120),multiplier,tickets});
@@ -139,7 +139,7 @@ export class Community{
   fresh(){
     const now=this.now();
     return {schema:1,missions:normalizeMissions([...DEFAULT_MISSIONS,...SUB_MISSIONS]),subSeeded:true,rewards2161:true,members:{},support:{},supportAt:0,
-      goals:[],goalsOff2048:true,ytGoal2410:true,supportBonus:DEFAULT_SUPPORT_BONUS,previousSeason:null,
+      goals:[],goalsOff2048:true,ytGoal2410:true,xmas2520:true,goalReached:{},supportBonus:DEFAULT_SUPPORT_BONUS,previousSeason:null,
       week:{id:weekStart(now),baseline:{},days:{},versus:{},gifts:{},medal:{}},previous:null,payouts:{},
       season:this.idleSeason(0),hall:[],panel:{config:{...PANEL_DEFAULTS},visible:false,expiresAt:0,revision:0}};
   }
@@ -157,6 +157,8 @@ export class Community{
         if(!raw.subGoalLive2217){for(const g of s.goals||[])if(/\bsub\s*goal\b/i.test(g.title||'')&&['support','subs'].includes(g.metric))g.metric='activeSubs';s.subGoalLive2217=true;}
         // 2.41.0: the YouTube 1K goal, added once (it can be edited or removed under Community goals).
         if(!raw.ytGoal2410){if(s.goals.length<GOAL_LIMIT&&!s.goals.some(g=>g.metric==='youtubeSubs'))s.goals.push(...normalizeGoals([YOUTUBE_GOAL]));s.ytGoal2410=true;}
+        // 2.52.0 (asked for, 4 Dec 2026), once: the long-term subscriber goal of the running Christmas goal pays 1,000 points to everyone who contributed.
+        if(!raw.xmas2520){if(s.season?.active)for(const g of s.goals||[])if(g.metric==='activeSubs')g.reward=1000;s.xmas2520=true;}
         try{s.goals=normalizeGoals(s.goals);}catch{s.goals=[];}
         // 2.20.48 (asked for): every goal off and no campaign running until one is started by hand. The previous season's
         // reached goals stay payable; its standings are archived to the Hall of Fame if anyone scored.
@@ -332,7 +334,9 @@ export class Community{
     return rows;
   }
   // 2.21.7: Twitch's live subscriber count, heard from the "Voyager - Stream Stats" broadcast (its Get Subscriber Count sub-action).
-  twitchSubs(input){const v=Number(input?.value);if(!Number.isFinite(v)||v<0)return false;const at=Number(input?.at)||this.now();const prev=this.state.twitchSubs;if(prev&&prev.at>at)return false;if(prev&&prev.value===Math.round(v)){prev.at=at;return true;}this.state.twitchSubs={value:Math.round(v),at};this.persist();return true;}
+  twitchSubs(input){const v=Number(input?.value);if(!Number.isFinite(v)||v<0)return false;const at=Number(input?.at)||this.now();const prev=this.state.twitchSubs;if(prev&&prev.at>at)return false;if(prev&&prev.value===Math.round(v)){prev.at=at;return true;}this.state.twitchSubs={value:Math.round(v),at};this.latchSubs();this.persist();return true;}
+  // 2.52.0: the moment Twitch's count reaches a subscriber goal it is locked as reached for this run (subs lapsing later cannot un-reach it).
+  latchSubs(){const s=this.state,v=Number(s.twitchSubs?.value)||0;if(!s.season?.active)return;s.goalReached=s.goalReached||{};for(const g of s.goals||[])if(g.metric==='activeSubs'&&v>=g.target){const h=s.goalReached[g.id];if(!h||h.target!==g.target||h.run!==s.season.startedAt)s.goalReached[g.id]={at:this.now(),value:v,target:g.target,run:s.season.startedAt};}}
   // 2.41.0: YouTube's subscriber number (read by youtube-subs.mjs or typed in). A YouTube goal does not need a goal run to be open.
   youtubeSubs(input){const v=Number(input?.value);if(!Number.isFinite(v)||v<0)return false;const at=Number(input?.at)||this.now();const prev=this.state.youtubeSubs;if(prev&&prev.at>at)return false;
     if(prev&&prev.value===Math.round(v))prev.at=at;else{this.state.youtubeSubs={value:Math.round(v),at};this.persist();}this.latchYoutube();return true;}
@@ -380,7 +384,13 @@ export class Community{
       }else if(active&&g.metric==='activeSubs'){
         // 2.21.7: the goal IS Twitch's current subscriber count (Get Subscriber Count via Voyager - Stream Stats), not a tally of
         // events. Helpers are the Twitch accounts that subscribed or renewed this season; their counts do not add up to the total.
-        for(const [key,v] of Object.entries(s.support||{})){if(v.platform!=='twitch')continue;const u=this.seasonSupport(key);if(u.subs>0&&u.subs>=minimum)helpers.push({key,name:s.members[key]?.name||v.name,platform:'twitch',count:u.subs,account:!!s.members[key],bonus:bonusOf(key)});}
+        // 2.52.0: everyone who contributed is a helper: subscribed, renewed OR gifted subs during the run, and viewers credited by an
+        // import (before: only those who subscribed or renewed themselves, so gifters and imported credits were left out).
+        const seen=new Set();
+        for(const [key,v] of Object.entries(s.support||{})){if(v.platform!=='twitch')continue;const u=this.seasonSupport(key),n=u.subs+u.gifts;const man=this.manualFor(key);if(man)seen.add(man);if(n>0&&n>=minimum)helpers.push({key,name:s.members[key]?.name||v.name,platform:'twitch',count:n,account:!!s.members[key],bonus:0});}
+        for(const man of Object.values(s.season.manual||{})){if(seen.has(man))continue;const n=(man.subs||0)+(man.gifts||0);if(n<=0||n<minimum)continue;
+          const mk=Object.keys(s.members).find(k=>s.members[k].login===man.name.toLowerCase()||s.members[k].name.toLowerCase()===man.name.toLowerCase());const platform=man.platform||(mk?mk.split(':')[0]:'twitch');if(platform!=='twitch')continue;
+          helpers.push({key:mk||'manual:'+man.name.toLowerCase(),name:mk?s.members[mk].name:man.name,platform,count:n,account:!!mk,bonus:0});}
         contributors=helpers.length;total=Math.max(0,Math.round(Number(s.twitchSubs?.value)||0));
       }else if(active&&(g.metric==='points'||g.metric==='versus')){
         for(const r of rows){if(!onPlatform(g.platform,r.platform))continue;add(r.key,r.name,r.platform,g.metric==='points'?r.points:r.wins,!!s.members[r.key]);}
@@ -397,7 +407,8 @@ export class Community{
           if(!onPlatform(g.platform,platform))continue;add(mk||'manual:'+man.name.toLowerCase(),mk?s.members[mk].name:man.name,platform,n,!!mk);}
       }
       helpers.sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));
-      const yt=g.metric==='youtubeSubs',dueAt=yt?g.dueAt||0:g.dueAt||s.season.endsAt||0,reached=yt?!!latch||(!!s.youtubeSubs&&total>=g.target):total>=g.target,missed=!reached&&!!dueAt&&now>dueAt;
+      const yt=g.metric==='youtubeSubs',dueAt=yt?g.dueAt||0:g.dueAt||s.season.endsAt||0,held=g.metric==='activeSubs'?s.goalReached?.[g.id]:null,stays=!!held&&held.target===g.target&&held.run===s.season.startedAt, // 2.52.0: once reached it stays reached, even if the live count dips
+        reached=yt?!!latch||(!!s.youtubeSubs&&total>=g.target):stays||total>=g.target,missed=!reached&&!!dueAt&&now>dueAt;
       return {...g,label:GOAL_METRICS[g.metric],total,reached,missed,dueAt,status:reached?'reached':missed?'missed':active||yt?'open':'waiting',helpers,contributors,...(latch?{reachedAt:latch.at,ticketRound:latch.round||0}:{})};
     });
   }
@@ -441,7 +452,9 @@ export class Community{
   }
   clearImport(){const sea=this.state.season;delete sea.manual;delete sea.manualUntil;this.persist();return this.view();}
   manualFor(key){const m=this.state.season.manual;if(!m)return null;const v=this.state.members[key],sup=this.state.support?.[key];for(const c of [v?.login,v?.name,sup?.login,sup?.name])if(c&&m[String(c).toLowerCase()])return m[String(c).toLowerCase()];return null;}
-  seasonPointsOf(key){const s=this.state,v=s.members[key];return v?Math.max(0,v.value-(s.season.baseline[key]??v.value)):0;}
+  // 2.52.0: points taken back by a correction (the repeated MVP bonus) do not count as earned during the run.
+  adjustOf(key){try{return Math.max(0,Number(this.pointsAdjust?.()?.[key])||0);}catch{return 0;}}
+  seasonPointsOf(key){const s=this.state,v=s.members[key];return v?Math.max(0,v.value-(s.season.baseline[key]??v.value)-this.adjustOf(key)):0;}
   // 2.20.74: points bonus for every contributor of a goal with a multiplier (x1.5 = half their run points again), paid when the run ends.
   goalBonuses(){const out=[];for(const g of this.goalProgress().filter(x=>x.multiplier>1))for(const h of g.helpers)if(h.bonus>0)out.push({missionId:'bonus-'+g.id,title:'Points x'+g.multiplier+' · '+g.title,reward:h.bonus,key:h.key,name:h.name,platform:h.platform,bonus:true,...(h.account?{}:{account:false})});return out;}
   goalCompletions(){
@@ -465,7 +478,7 @@ export class Community{
     const bonus=s.supportBonus??DEFAULT_SUPPORT_BONUS,keys=new Set([...Object.keys(s.members),...Object.keys(s.support||{})]);
     // Season score = points earned this season + a bonus for every sub, renewal or gifted sub this season.
     const rows=[...keys].map(key=>{const v=s.members[key],sup=s.support?.[key],u=this.seasonSupport(key),support=u.subs+u.gifts,
-        points=v?Math.max(0,v.value-(s.season.baseline[key]??v.value)):0,platform=(v||sup).platform;
+        points=v?Math.max(0,v.value-(s.season.baseline[key]??v.value)-this.adjustOf(key)):0,platform=(v||sup).platform;
       return {key,name:v?.name||sup?.name||key,platform,points,support,score:points+support*bonus,wins:platform==='twitch'?wins.get(v?.login||sup?.login)||0:0};})
       .filter(r=>r.score>0||r.wins>0).sort((a,b)=>b.score-a.score||b.wins-a.wins||a.name.localeCompare(b.name));
     return rows.slice(0,limit).map((r,i)=>({rank:i+1,...r}));

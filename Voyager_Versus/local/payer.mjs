@@ -38,8 +38,9 @@ export class Payer{
   // How often auto-pay has already paid this member this reward, and how many such rewards Voyager has on file.
   repeatOf(p,reason,all){const rec=this.paid[this.paidKey(p,reason)],onFile=all.filter(x=>x.key===p.key&&x.reward===p.reward&&Payer.reason(x)===reason).length;return {count:rec?.count||0,allowed:Math.max(1,onFile)};}
   dayOf(t){return Math.floor(t/DAY);}
-  paidToday(key){const d=this.dayOf(this.now());let n=0;for(const [k,r] of Object.entries(this.paid)){if(key&&!k.startsWith(key+'|'))continue;for(const [day,pts] of Object.entries(r.days||{}))if(Number(day)===d)n+=pts;}return n;}
-  notePaid(p,reason){const k=this.paidKey(p,reason),now=this.now(),r=this.paid[k]||(this.paid[k]={count:0,at:0,days:{}});r.count++;r.at=now;const d=this.dayOf(now);r.days[d]=(r.days[d]||0)+p.reward;
+  paidToday(key){const d=this.dayOf(this.now());let n=0;for(const [k,r] of Object.entries(this.paid)){if(key&&!k.startsWith(key+'|'))continue;if(!key&&r.goal)continue; // a community-goal reward goes to many members at once: it is not counted against the everyone-per-day limit
+      for(const [day,pts] of Object.entries(r.days||{}))if(Number(day)===d)n+=pts;}return n;}
+  notePaid(p,reason){const k=this.paidKey(p,reason),now=this.now(),r=this.paid[k]||(this.paid[k]={count:0,at:0,days:{}});r.count++;r.at=now;if(p.scope==='season')r.goal=true;const d=this.dayOf(now);r.days[d]=(r.days[d]||0)+p.reward;
     for(const [x,v] of Object.entries(this.paid))if(now-v.at>KEEP)delete this.paid[x];}
   // A points reply from Streamer.bot (any operation): hand it to whoever asked.
   resolve(data){const w=data?.requestId&&this.waiters.get(data.requestId);if(!w)return false;this.waiters.delete(data.requestId);clearTimeout(w.timer);w.resolve(data);return true;}
@@ -69,7 +70,7 @@ export class Payer{
           this.stopped=[{at:this.now(),name:p.name,reward:p.reward,title:p.title},...this.stopped].slice(0,30);this.log('STOPPED a repeat: '+p.reward+' to '+p.name+' · '+p.title+' (already paid '+rep.count+'×)');void this.persist().catch(()=>{});continue;}
         // guard 2: daily limits; over the limit it stays owed for you to look at
         const g=this.guard,mine=this.paidToday(p.key),every=this.paidToday('');
-        if((g.memberDayLimit&&mine+p.reward>g.memberDayLimit)||(g.dayLimit&&every+p.reward>g.dayLimit)){this.held.push({name:p.name,reward:p.reward,title:p.title,why:g.memberDayLimit&&mine+p.reward>g.memberDayLimit?'member':'day'});continue;}
+        if((g.memberDayLimit&&mine+p.reward>g.memberDayLimit)||(g.dayLimit&&p.scope!=='season'&&every+p.reward>g.dayLimit)){this.held.push({name:p.name,reward:p.reward,title:p.title,why:g.memberDayLimit&&mine+p.reward>g.memberDayLimit?'member':'day'});continue;}
         try{
           const plan=await this.call('admin_preview',{adminTask:'points',adminUserKey:p.key,adminTwitchLogin:'',adminDelta:String(p.reward),adminReason:reason});
           if(!plan?.planId)throw new Error(plan?.error||'No preview returned.');

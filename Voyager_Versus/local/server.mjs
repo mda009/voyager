@@ -341,6 +341,7 @@ const pointsAudit=await new PointsAudit({dataDir,games:auditGames,skip:m=>AUDIT_
 const mvpFix=await new MvpCorrection({dataDir,balances:()=>community?.state.members||{},call:(op,a)=>{if(!payer)throw new Error('The Points Ledger is not available.');return payer.call(op,a);},
   lifetime:(key,amount)=>{const cur=cards.memberLife(key);if(!cur)throw new Error('not in the points list');cards.correctLifetime(key,Math.max(0,Math.round(cur.lifetime-amount)));},
   ranks:{preview:adjust=>cards.rankPreview(adjust),settle:(keys,o)=>cards.settleRanks(keys,o)},log:m=>console.log('[mvp-correction] '+m)}).load();
+if(community)community.pointsAdjust=()=>{const out={};for(const [k,r] of Object.entries(mvpFix.done||{}))if(r.lifetime>0)out[k]=r.lifetime;return out;}; // 2.52.0: corrected points are not run points
 if(community)community.onPoints=list=>{try{moments.points(list);}catch{}};medals.onStreak=list=>{try{moments.streaks(list);}catch{}};
 function packet(){const snapshot=game.snapshot();let calls=null;try{calls=gameCalls.strip();}catch{}for(const r of snapshot.result?.rewards||[])r.status=economy.data.rewards.find(x=>x.id===r.id)?.status||r.status;return {serverTime:Date.now(),version:VERSION,calls,stage:stage.mode(...stageState())==='versus',game:snapshot,connection:bot.status,rewards:rewards.snapshot(),announcements:announcements.snapshot(),matchChat:matchChat.snapshot(),entries:entries.snapshot(),pilotLeaderboard:pilots.snapshot()};}
 const failures=new Map();

@@ -228,7 +228,7 @@ test('contributions (2.20.71): a new gifter is credited with the whole last gift
   assert.equal(c.explain('nobody').matches.length,0);assert.equal(c.view().feed.supporters,3);assert.ok(c.view().feed.supportAt>0);
 });
 
-test('a run that counts from an earlier date credits subs and gifts since then from the tracker\'s per-day counts, and contributors accrue a points multiplier bonus (2.20.74)',async()=>{
+test('a run that counts from an earlier date credits subs and gifts since then from the tracker\'s per-day counts, and the old helper multiplier is gone (2.52.0)',async()=>{
   const nov1=Date.UTC(2026,10,1),nov7=Date.UTC(2026,10,7),{c,set}=await make(nov7);set(nov7);
   c.receive([{key:'twitch:1',name:'Nova',login:'nova',capturedIn:1000,points:1000},{key:'twitch:2',name:'Orion',login:'orion',capturedIn:500,points:500}]);
   c.receiveSupport([{key:'twitch:1',name:'Nova',months:12,monthsAt:nov1+2*DAY,gifts:40,giftsAt:nov1+3*DAY,giftsLast:5,giftsByDay:{'2026-10-20':10,'2026-11-02':20,'2026-11-04':5},subsByDay:{'2026-11-03':1}},
@@ -239,10 +239,10 @@ test('a run that counts from an earlier date credits subs and gifts since then f
   assert.equal(by.Nova,25+1,'per-day counts since 1 Nov: 20 + 5 gifts and 1 sub');assert.equal(by.Lyra,1+2,'no per-day log: the latest sub and the whole last gift fell in the window');assert.equal(by.Orion,undefined,'last renewal before 1 Nov');
   assert.equal(g.total,29);assert.equal(by.Nova>0&&g.helpers.find(h=>h.name==='Nova').bonus,0,'no points earned yet');
   set(nov7+DAY);c.receive([{key:'twitch:1',name:'Nova',login:'nova',capturedIn:1400,points:1400},{key:'twitch:2',name:'Orion',login:'orion',capturedIn:900,points:900}]);
-  g=c.goalProgress()[0];assert.equal(g.helpers.find(h=>h.name==='Nova').bonus,200,'400 points earned x 0.5');
-  const acc=c.payables().filter(r=>r.status==='accruing');assert.equal(acc.length,1);assert.equal(acc[0].reward,200);assert.equal(acc[0].payable,false);
-  c.endSeason();const owed=c.payables().filter(r=>r.missionId==='bonus-subs');assert.equal(owed.length,1);assert.equal(owed[0].status,'owed');assert.equal(owed[0].reward,200);
-  assert.throws(()=>c.startSeason({name:'x',startsAt:nov7+2*DAY,endsAt:Date.UTC(2026,11,25)}),/future/);assert.throws(()=>c.startSeason({name:'x',endsAt:Date.UTC(2026,11,25),goals:[{title:'g',metric:'gifts',target:5,reward:0,multiplier:9}]}),/multiplier/);
+  g=c.goalProgress()[0];assert.equal(g.multiplier,1,'a multiplier that is asked for is ignored');assert.equal(g.helpers.find(h=>h.name==='Nova').bonus,0,'400 points earned during the run: no bonus on them');
+  assert.equal(c.payables().filter(r=>r.status==='accruing').length,0);assert.deepEqual(c.goalBonuses(),[]);
+  c.endSeason();assert.equal(c.payables().filter(r=>r.missionId==='bonus-subs').length,0,'and nothing extra is owed when the run ends');
+  assert.throws(()=>c.startSeason({name:'x',startsAt:nov7+2*DAY,endsAt:Date.UTC(2026,11,25)}),/future/);assert.equal(normalizeGoals([{title:'g',metric:'gifts',target:5,reward:0,multiplier:9}])[0].multiplier,1);
 });
 
 test('imported past subs and gifts credit the run and hand over to automatic counting from the import time (2.20.76)',async()=>{
@@ -309,4 +309,41 @@ test('the YouTube 1K goal is added once to an existing programme (2.41.0)',async
   await writeFile(join(dir,'community.json'),JSON.stringify({schema:1,goalsOff2048:true,subGoalLive2217:true,goals:[{id:'s',title:'Sub Goal',metric:'activeSubs',platform:'all',target:1000,reward:150}]}));
   const c=await new Community({dataDir:dir}).load();assert.deepEqual(c.state.goals.map(g=>[g.id,g.metric,g.target,g.reward,g.tickets]),[['s','activeSubs',1000,150,0],['youtube-1k','youtubeSubs',1000,1000,15]]);
   c.configureSeason({goals:[c.state.goals[0]]});await c.saving;const again=await new Community({dataDir:dir}).load();assert.equal(again.state.goals.length,1,'removing it sticks');
+});
+
+test('2.52.0 Christmas long-term goal: 1,000 points to everyone who contributed, once reached, with no multiplier',async()=>{
+  const nov1=Date.UTC(2026,10,1),nov7=Date.UTC(2026,10,7),{c,set}=await make(nov7);set(nov7);
+  c.receive([{key:'twitch:1',name:'NebulaKnight',login:'nebulaknight',capturedIn:1000},{key:'twitch:2',name:'OrbitOtter',login:'orbitotter',capturedIn:500},{key:'twitch:3',name:'AuroraFox',login:'aurorafox',capturedIn:50},{key:'twitch:4',name:'CometCass',login:'cometcass',capturedIn:10},{key:'twitch:5',name:'QuasarJo',login:'quasarjo',capturedIn:10}]);
+  c.receiveSupport([{key:'twitch:1',name:'NebulaKnight',months:4,monthsAt:nov1+DAY,gifts:0,giftsAt:0},          // renewed
+    {key:'twitch:2',name:'OrbitOtter',months:0,monthsAt:0,gifts:12,giftsAt:nov1+2*DAY,giftsLast:12},                 // only gifted
+    {key:'twitch:3',name:'AuroraFox',months:9,monthsAt:nov1-5*DAY,gifts:0,giftsAt:0},                                // renewed before the run: not a contributor
+    {key:'kick:9',name:'StarlingVex',months:2,monthsAt:nov1+DAY,gifts:3,giftsAt:nov1+DAY,giftsLast:3}]);             // Kick: not a Twitch subscriber goal
+  c.startSeason({name:'Christmas 2026',startsAt:nov1,endsAt:Date.UTC(2026,11,25),goals:[{id:'sub',title:'Sub Goal Twitch',metric:'activeSubs',platform:'all',target:1000,reward:1000,minimum:1,multiplier:1.5}]});
+  c.importSupport?.call;                                                                                               // (imports are covered below through the state)
+  c.state.season.manual={quasarjo:{name:'QuasarJo',platform:'',subs:0,gifts:45},stranger:{name:'Stranger',platform:'',subs:1,gifts:0}};c.state.season.manualUntil=nov1;
+  c.twitchSubs({value:338,at:nov7});let g=c.goalProgress()[0];
+  assert.equal(g.multiplier,1);assert.equal(g.reward,1000);assert.equal(g.reached,false);assert.equal(g.total,338);
+  assert.deepEqual(g.helpers.map(h=>[h.name,h.count,h.account]).sort(),[['NebulaKnight',1,true],['OrbitOtter',12,true],['QuasarJo',45,true],['Stranger',1,false]],'subscribers, gifters and imported credits; not Kick, not a renewal from before the run');
+  assert.equal(c.payables().filter(r=>r.missionId==='goal-sub').length,0,'nothing is owed before the goal is reached');
+  set(nov7+DAY);c.twitchSubs({value:1000,at:nov7+DAY});g=c.goalProgress()[0];assert.equal(g.reached,true);
+  let owed=c.payables().filter(r=>r.missionId==='goal-sub');assert.deepEqual(owed.map(r=>[r.name,r.reward,r.payable]).sort(),[['NebulaKnight',1000,true],['OrbitOtter',1000,true],['QuasarJo',1000,true],['Stranger',1000,false]],'1,000 each; a name Voyager cannot match to an account is listed but cannot be paid yet');
+  assert.equal(c.payables().some(r=>r.bonus||/^bonus-/.test(r.missionId)),false,'no multiplier bonus anywhere');
+  // the live count dips after it was reached: it stays reached and stays owed
+  set(nov7+2*DAY);c.twitchSubs({value:990,at:nov7+2*DAY});g=c.goalProgress()[0];assert.equal(g.total,990);assert.equal(g.reached,true,'locked');assert.equal(c.payables().filter(r=>r.missionId==='goal-sub').length,4);
+  // paid once, and still owed to the rest after the run ends
+  c.recordPayout({week:c.state.season.startedAt,missionId:'goal-sub',key:'twitch:1',status:'paid'});c.endSeason();owed=c.payables().filter(r=>r.missionId==='goal-sub');
+  assert.deepEqual(owed.map(r=>[r.name,r.status]).sort(),[['NebulaKnight','paid'],['OrbitOtter','owed'],['QuasarJo','owed'],['Stranger','owed']]);
+});
+
+test('2.52.0 an install with the old Christmas settings is moved once: reward 1,000, multiplier removed; corrected points are not run points',async()=>{
+  const {writeFile}=await import('node:fs/promises');const dir=await mkdtemp(join(tmpdir(),'voyager-xmas-')),now=Date.UTC(2026,11,4);
+  await writeFile(join(dir,'community.json'),JSON.stringify({schema:1,subSeeded:true,goalsOff2048:true,ytGoal2410:true,subGoalLive2217:true,supportBonus:200,
+    goals:[{id:'g1',title:'Sub Goal Twitch',metric:'activeSubs',platform:'all',target:1000,reward:150,minimum:1,dueAt:0,description:'',multiplier:1.5,tickets:0},{id:'youtube-1k',title:'YouTube 1K',metric:'youtubeSubs',platform:'youtube',target:1000,reward:1000,minimum:1,dueAt:0,description:'',multiplier:1,tickets:15}],
+    members:{'twitch:1':{name:'NebulaKnight',login:'nebulaknight',platform:'twitch',value:9000}},support:{},
+    season:{number:3,name:'Christmas 2026',startedAt:Date.UTC(2026,10,1),openedAt:Date.UTC(2026,10,7),endsAt:Date.UTC(2026,11,24),weeks:8,active:true,baseline:{'twitch:1':1000},versus:{},support:{}}}));
+  const c=await new Community({dataDir:dir,now:()=>now}).load();
+  assert.deepEqual(c.state.goals.map(g=>[g.title,g.reward,g.multiplier,g.tickets]),[['Sub Goal Twitch',1000,1,0],['YouTube 1K',1000,1,15]]);
+  c.configureSeason({goals:c.state.goals.map(g=>g.metric==='activeSubs'?{...g,reward:750}:g)});await c.saving;
+  assert.equal((await new Community({dataDir:dir,now:()=>now}).load()).state.goals[0].reward,750,'only once: a later change of yours is kept');
+  assert.equal(c.standings()[0].points,8000);c.pointsAdjust=()=>({'twitch:1':6000});assert.equal(c.standings()[0].points,2000,'points taken back by the correction do not count towards the run standings');assert.equal(c.seasonPointsOf('twitch:1'),2000);
 });

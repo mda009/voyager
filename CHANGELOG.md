@@ -2,6 +2,28 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.52.0 (4 December 2026)
+
+**Christmas goal overhaul: a flat 1,000 points to everyone who contributed, and no enhanced points.**
+
+- **The long-term subscriber goal now pays 1,000 points** to each contributor when it is reached (it was 150). Set once
+  on update for the running Christmas goal; you can still change it under Community goals.
+- **The helper multiplier is removed.** A goal could multiply everything a helper earned during the run (the Christmas
+  goal had ×1.5, paid when the run ends). It is gone from goals, the goal editor, the owed list and the website. On the
+  4 December data it had built up 157,757 points for 66 members, partly on the repeated-MVP points; none of that will
+  be paid.
+- **Everyone who contributed is counted.** For a Twitch subscriber goal a contributor is now anyone who subscribed,
+  renewed **or gifted subs** during the run, plus viewers credited by an import. Before, only people who subscribed or
+  renewed themselves counted, so six gifters (188, 93, 66, 32, 5 and 5 gifted subs) would have been left out.
+- **Once reached, it stays reached.** If Twitch's subscriber number dips below the target afterwards, the goal stays
+  reached and the points stay owed.
+- **Corrected points do not count as run points.** Points taken back by the MVP correction no longer count in the
+  Christmas standings.
+- **Auto-pay guard:** a community-goal reward goes to many members at once, so it is not counted against the
+  everyone-per-day limit (the per-member limit still applies).
+- Not changed: the supporter bonus in the standings (ranking only, it pays no points), the YouTube 1K goal, and the
+  crew surge (×1.5 on gifted subs and bits for 3 minutes).
+
 ## 2.51.1 (4 December 2026)
 
 - **Crew surge: each further hype train level adds one minute.** The surge starts at level 5 for 3 minutes; level 6
