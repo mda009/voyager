@@ -1,9 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp} from 'node:fs/promises';
+import {mkdtemp,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {GameCalls,webKey} from '../local/game-calls.mjs';
+import {GameCalls,CALL_DEFAULTS,webKey} from '../local/game-calls.mjs';
 import {Requests} from '../local/requests.mjs';
 import {requestApi} from '../../site/worker.mjs';
 
@@ -12,6 +12,7 @@ async function make(over={}){
   let now=1.8e12,running='',live=true;const started=[],said=[],on={battleship:true,bounty:true,prospect:true};
   const starters={};for(const k of ['battleship','bounty','prospect','dreadnought'])starters[k]={on:()=>on[k]!==false,start:by=>{if(over.fail===k)throw new Error('Cooling down: 30 seconds.');started.push([k,by]);running=k;}};
   const c=await new GameCalls({dataDir:await mkdtemp(join(tmpdir(),'voyager-calls-')),starters,busy:()=>running,onAir:()=>live,known:n=>/^aurorafox$/i.test(n)?'AuroraFox':null,say:t=>said.push(t),now:()=>now}).load();
+  if(!over.stock)c.settings.cooldownMinutes=45; // the tests below were written around 45-minute timers; the 60-minute default has its own test
   return {c,started,said,on,set:v=>{now=v;},add:ms=>{now+=ms;},end:()=>{running='';},live:v=>{live=v;},now:()=>now};
 }
 test('a viewer calls a game from chat; one call for everyone every 45 minutes; never while a game runs',async()=>{
@@ -142,4 +143,15 @@ test('2.48.0 a queued game that cannot start yet is tried again, then dropped wi
   t.end();t.add(21000);c.tick();assert.equal(t.started.length,1);assert.equal(c.queue[0].tries,1);c.tick();assert.equal(c.queue[0].tries,1,'not every second');
   for(let i=0;i<36;i++){t.add(5001);c.tick();}await tick();assert.ok(t.said.some(x=>/Prospect Run could not start and has left the queue/.test(x)));
   assert.deepEqual(t.started.at(-1),['bounty','C'],'the next in line goes ahead');
+});
+
+test('2.53.0 each game can be called once every 60 minutes; an install on 45 is moved once',async()=>{
+  assert.equal(CALL_DEFAULTS.cooldownMinutes,60);const t=await make({stock:true}),{c}=t;c.configure({announce:false});
+  assert.equal(c.chat({text:'!battleship',name:'NebulaKnight'}).ok,true);await tick();assert.match(t.said[0],/Battleship can be called again in 60 minutes/);t.end();
+  t.add(59*60000);assert.equal(c.chat({text:'!battleship',name:'OrbitOtter'}).reason,'cooldown');assert.equal(c.chat({text:'!bounty',name:'OrbitOtter'}).ok,true,'another game has its own hour');t.end();
+  t.add(60001);assert.equal(c.chat({text:'!battleship',name:'OrbitOtter'}).ok,true,'after the hour');
+  const dir=await mkdtemp(join(tmpdir(),'voyager-calls-hour-'));await writeFile(join(dir,'game-calls.json'),JSON.stringify({schema:1,settings:{cooldownMinutes:45,perGame:true},times:{battleship:1.8e12-40*60000},flags:{rewards2460:true}}));
+  let now=1.8e12;const old=await new GameCalls({dataDir:dir,starters:{battleship:{on:()=>true,start(){}}},busy:()=>'',onAir:()=>true,say(){},now:()=>now}).load();
+  assert.equal(old.settings.cooldownMinutes,60);assert.equal(old.cooldownLeft(now,'battleship'),20*60000,'a timer already running ends 15 minutes later');
+  await tick();old.configure({cooldownMinutes:45});await old.persist();assert.equal((await new GameCalls({dataDir:dir,starters:{},busy:()=>'',onAir:()=>true,say(){},now:()=>now}).load()).settings.cooldownMinutes,45,'only once: your own later choice is kept');
 });

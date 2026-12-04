@@ -1,5 +1,5 @@
 /* Voyager viewer game calls (2.42.0). Viewers can start a game themselves, the way !versus calls a battle: a chat
-   command per game, and a button per game on the website. One shared cooldown (45 minutes by default) covers every
+   command per game, and a button per game on the website. One shared cooldown (60 minutes by default since 2.53.0; 45 before) covers every
    game, so only one viewer-called game can start in that time. A call is refused while any game is already running.
 
    Chat:     !battleship · !bountyhunt (or !bounty) · !prospect · !boss
@@ -18,7 +18,7 @@ export const CALL_GAMES=[
   {key:'quiz',label:'Bridge Quiz',words:['!quiz','!bridgequiz'],join:'be first to answer each question in chat'}];
 // 2.45.0: perGame = every game has its own timer (off = one timer shared by all games, as in 2.42.0);
 // announce = an on-screen card (the viewer request overlay) when a game becomes ready to call.
-export const CALL_DEFAULTS={enabled:true,cooldownMinutes:45,onlyLive:true,chat:true,website:true,perGame:true,announce:true,announceSeconds:10,remindMinutes:15,games:{battleship:true,bounty:true,prospect:true,dreadnought:true,quiz:true}};
+export const CALL_DEFAULTS={enabled:true,cooldownMinutes:60,onlyLive:true,chat:true,website:true,perGame:true,announce:true,announceSeconds:10,remindMinutes:15,games:{battleship:true,bounty:true,prospect:true,dreadnought:true,quiz:true}};
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const GAP_MS=20000; // after a game ends, before the next may start or a card may show
 const mins=ms=>{const m=Math.ceil(ms/60000);return m+' minute'+(m===1?'':'s');};
@@ -42,13 +42,15 @@ export class GameCalls{
   }
   async load(){try{const raw=JSON.parse(await readFile(this.file,'utf8'));this.settings=normalizeCallSettings(raw.settings||{});if(raw.last&&Number(raw.last.at)>0)this.last={at:Number(raw.last.at),key:clean(raw.last.key,20),label:clean(raw.last.label,30),name:clean(raw.last.name,60),source:raw.last.source==='website'?'website':'chat'};
     this.history=(Array.isArray(raw.history)?raw.history:[]).slice(0,100);if(raw.flags&&typeof raw.flags==='object')this.flags={...raw.flags};
+    // 2.53.0 (asked for), once: each game can be called once every 60 minutes (it was 45). A timer already running simply ends 15 minutes later.
+    if(!this.flags.hour2530){if(this.settings.cooldownMinutes===45)this.settings.cooldownMinutes=60;this.flags.hour2530=true;void this.persist();}
     for(const g of CALL_GAMES){const at=Number(raw.times?.[g.key])||(this.history.find(h=>h.key===g.key)?.at)||0;if(at>0)this.times[g.key]=at;}}catch{}return this;}
   async persist(){try{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,JSON.stringify({schema:1,settings:this.settings,last:this.last,flags:this.flags,times:this.times,history:this.history.slice(0,100)},null,1));await rename(tmp,this.file);}catch{}}
   configure(raw={}){this.settings=normalizeCallSettings({...this.settings,...raw,games:{...this.settings.games,...(raw.games||{})}});void this.persist();return this.view();}
   // Clear the timers: every game (or just one) can be called straight away.
   clearQueue(){this.queue=[];return this.view();}
   reset(key){if(key&&this.settings.perGame)delete this.times[key];else{this.last=null;this.times={};}void this.persist();return this.view();}
-  // When a game can next be called. With its own timer that is 45 minutes after IT was last called; with the shared timer, after ANY game was.
+  // When a game can next be called. With its own timer that is the set time (60 minutes) after IT was last called; with the shared timer, after ANY game was.
   readyAt(key){const cd=this.settings.cooldownMinutes*60000;if(this.settings.perGame&&key)return this.times[key]?this.times[key]+cd:0;return this.last?this.last.at+cd:0;}
   cooldownLeft(now=this.now(),key){return Math.max(0,this.readyAt(key)-now);}
   open(){return this.settings.enabled&&(!this.settings.onlyLive||!!this.onAir());}
@@ -108,7 +110,7 @@ export class GameCalls{
     // 2.48.0: the queue. The next waiting game starts now. A game that cannot start yet (its own short cooldown) is tried
     // again every 5 seconds for 3 minutes, then given up; a call that has waited 45 minutes is dropped.
     while(this.queue.length){const q=this.queue[0],g=CALL_GAMES.find(x=>x.key===q.key);
-      if(!g||!this.games().includes(g)||now-q.at>45*60000||this.cooldownLeft(now,q.key)>0){this.queue.shift();continue;}
+      if(!g||!this.games().includes(g)||now-q.at>Math.max(45,this.settings.cooldownMinutes)*60000||this.cooldownLeft(now,q.key)>0){this.queue.shift();continue;}
       if(now<(q.retryAt||0))return null;const r=this.begin(g,q.name,q.source,now);
       if(r.ok){this.queue.shift();return null;}
       q.tries++;q.retryAt=now+5000;if(q.tries>=36){this.queue.shift();const line='⏳ '+g.label+' could not start and has left the queue. '+clean(r.message,160);Promise.resolve().then(()=>this.say(line)).catch(()=>{});continue;}

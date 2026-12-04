@@ -2,6 +2,15 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.53.0 (4 December 2026)
+
+- **Each callable game can be called once every 60 minutes** (it was 45): Battleship, Bounty Hunt, Prospect Run, the
+  Dreadnought and the Bridge Quiz, each on its own timer, from chat or the website. Existing installs are moved from 45
+  to 60 once; a timer already running simply ends 15 minutes later. The website buttons, the on-screen countdown and
+  ready cards, the Versus timer strip and the chat line all follow the new time. Still editable under Viewer requests ›
+  Viewer game calls.
+- Voyager Versus keeps its own 45-minute arena recharge.
+
 ## 2.52.0 (4 December 2026)
 
 **Christmas goal overhaul: a flat 1,000 points to everyone who contributed, and no enhanced points.**
