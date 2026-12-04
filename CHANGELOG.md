@@ -2,6 +2,27 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.55.0 (4 December 2026)
+
+**Cinematic cameras in every 3D game.**
+
+One shared camera now drives Battleship, Bounty Hunt and Prospect Run, and the Dreadnought's own camera gains the same
+moves. In all four the camera is never still: three slow, unrelated swings (round, up-and-down, in-and-out) keep it
+drifting, and it always eases into a new framing rather than cutting.
+
+- **Battleship:** sweeps in over the open sea while the battle is called; leans in towards every hit with a jolt; goes
+  in close and low over the water when a ship sinks; rises for a sonar ping; circles the wreckage on a win and pulls
+  up and away on a loss. The grid letters and shot call-outs follow the camera.
+- **Bounty Hunt:** a slow wide orbit during the call; then it follows the search ring and closes in as the fix
+  tightens; a nudge on every scanner pulse; right in on the capture, circling the target; a whip after one that escapes.
+- **Prospect Run:** in on the rock while it is mined, a jolt and a step back when it cracks; wide and trailing for the
+  jump; tight when pirates attack; a slow arrival at the station; a step back for the result. The scene is staged
+  side-on, so its swings are kept small.
+- **Dreadnought:** more drift (two swings layered), a few degrees of roll that grows with the tension, a lens that
+  tightens for a stage card, a torpedo and the kill, and a slow sideways track while the result is on screen.
+- No extra load: the camera is a few lines of arithmetic a frame and allocates nothing.
+- Voyager Versus is unchanged (its arena is drawn flat-on by design).
+
 ## 2.54.1 (4 December 2026)
 
 **Balances shown above lifetime points after the correction: fixed.**

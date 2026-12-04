@@ -304,11 +304,17 @@ const SHOTS={wide:[CAM,LOOK],arrive:[v(860,-140,2150),v(640,10,-200)],stage:[v(1
   last:[v(-280,330,2550),v(-20,-30,-20)],win:[v(240,170,1720),v(470,-40,-160)],far:[v(-280,540,3350),v(-20,-30,0)]};
 let shot={name:'wide',until:0,rank:0};const camP=CAM.clone(),camL=LOOK.clone(),camTP=new T.Vector3(),camTL=new T.Vector3();
 function cut(name,ms,rank=1){const now=performance.now();if(now<shot.until&&rank<shot.rank)return;shot={name,until:now+ms,rank};}
+// 2.55.0: more drift (two swings layered, so it never repeats visibly), a few degrees of roll that grows with the tension, a
+// lens that tightens for a stage card, a torpedo and the kill, and a slow sideways track while the result is on screen.
+let fovNow=32;
 function direct(now,t,dt,d){
-  const name=now<shot.until?shot.name:d.phase==='result'?(d.outcome==='victory'?'far':'wide'):d.phase==='battle'&&d.stages&&d.step>=4?'last':'wide',[p,l]=SHOTS[name],tense=name==='last'?1.8:1;
-  camTP.set(p.x+Math.sin(t*.11*tense)*90,p.y+Math.sin(t*.17*tense)*36,p.z+Math.cos(t*.09*tense)*70);camTL.set(l.x+Math.sin(t*.07)*24,l.y+Math.sin(t*.13)*10,l.z);
+  const held=now<shot.until,name=held?shot.name:d.phase==='result'?(d.outcome==='victory'?'far':'wide'):d.phase==='battle'&&d.stages&&d.step>=4?'last':'wide',[p,l]=SHOTS[name],tense=name==='last'?1.8:name==='far'?.7:1;
+  const track=name==='far'?Math.sin(t*.05)*260:0;
+  camTP.set(p.x+track+Math.sin(t*.11*tense)*130+Math.sin(t*.043+1.7)*60,p.y+Math.sin(t*.17*tense)*48+Math.sin(t*.071+.6)*20,p.z+Math.cos(t*.09*tense)*110);camTL.set(l.x+track*.25+Math.sin(t*.07)*30,l.y+Math.sin(t*.13)*12,l.z);
   camP.lerp(camTP,1-Math.exp(-dt*(name==='heavy'||name==='stage'?2.6:1.5)));camL.lerp(camTL,1-Math.exp(-dt*2.2));
+  const roll=Math.sin(t*.21)*.008*tense+(name==='last'?Math.sin(t*.9)*.012:0)+Math.sin(t*37)*shake*.012;camera.up.set(Math.sin(roll),Math.cos(roll),0);
   camera.position.set(camP.x+(Math.random()-.5)*shake*26,camP.y+(Math.random()-.5)*shake*26,camP.z);camera.lookAt(camL);
+  const fovWant=name==='stage'||name==='heavy'?29.5:name==='win'?28.5:name==='last'?31:32;fovNow+=(fovWant-fovNow)*(1-Math.exp(-dt*2.4));if(Math.abs(camera.fov-fovNow)>.02){camera.fov=fovNow;camera.updateProjectionMatrix();}
   if(backPlane){backPlane.position.copy(camera.position).add(backDir);}
 }
 

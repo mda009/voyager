@@ -1,4 +1,4 @@
-/* Voyager Bounty Hunt: the 3D sector (2.54.1). Used by Voyager_Bounty_Overlay.html.
+/* Voyager Bounty Hunt: the 3D sector (2.55.0). Used by Voyager_Bounty_Overlay.html.
    Voyager's own fighters (the Versus ship models and their hull surface maps) fly the search ring through an asteroid
    belt in front of a gas giant; the ring, its radar sweep and the scanner pulses are one shader on a disc; the target
    is revealed, bracketed and captured or streaks away at the end.
@@ -9,8 +9,9 @@
    run late (?quality=high|medium|low pins it). No third-party art: the textures are Voyager's own or generated here. */
 import * as T from '/vendor/three.module.min.js';
 import {RoomEnvironment} from '/vendor/RoomEnvironment.mjs';
-import {createShip,shipMeshesReady,materialsReady} from '/ship-models.mjs?v=2.54.1';
-import {Pacer,LEVELS,particlePool,noiseNormal} from './battleship-3d.js?v=2.54.1';
+import {createShip,shipMeshesReady,materialsReady} from '/ship-models.mjs?v=2.55.0';
+import {Pacer,LEVELS,particlePool,noiseNormal} from './battleship-3d.js?v=2.55.0';
+import {CineCam,orbitFrom} from './game-pacer.js?v=2.55.0';
 
 const MAXH=40,MAXW=20,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 // Where things are, from the hunt's own numbers (angle picks the target's hiding place; fix closes the ring onto it).
@@ -77,7 +78,17 @@ export async function createSector(canvas,{solo=false,quality=''}={}){
   let t=0,level=LEVELS.findIndex(l=>l.name===quality);const pinned=level>=0;if(level<0)level=0;const pacer=new Pacer({level,pinned});
   let lastOutcome='',escT=0;
   function size(){const L=LEVELS[level];renderer.setSize(L.w,L.h,false);camera.aspect=16/9;camera.updateProjectionMatrix();const sc=L.h/(2*Math.tan(camera.fov*Math.PI/360));trail.m.uniforms.scale.value=sparks.m.uniforms.scale.value=sc;}
-  function placeCamera(){const d=Math.sin(t*.05)*.045;camera.position.set(Math.sin(.06+d)*150+6,86,Math.cos(.06+d)*150);camera.lookAt(6,-4,2);camera.updateMatrixWorld();}
+  // 2.55.0 cinematic camera: a slow wide orbit while the hunt is called, then it follows the search ring and closes in as the
+  // fix tightens, pushes right in on the capture and circles it, or whips after a target that gets away.
+  const cam=new CineCam(orbitFrom([Math.sin(.06)*150+6,86,Math.cos(.06)*150],[6,-4,2]),{az:.085,el:.022,dist:.04,look:1.2,minEl:.14,shake:1.2});let camMode='';
+  const AIM=[0,0,0],SH={lobby:{spin:.04,el:-.18,dist:1.25,ease:.5},hunt:{look:AIM,pull:.55,dist:1,el:0,ease:1.1},captured:{look:AIM,pull:.85,dist:.5,el:-.22,spin:.07,ease:1.5},escaped:{look:AIM,pull:.5,az:.28,dist:1.1,el:-.12,ease:1.3}};
+  function placeCamera(dt=0,mode='',h=null){
+    if(mode!==camMode){if(mode==='lobby')cam.jump({az:.7,el:-.3,dist:1.5});if(mode==='captured')cam.kick(1);if(mode==='escaped')cam.kick(.5);camMode=mode;}
+    if(mode==='lobby')cam.shot('lobby',SH.lobby,.5,0);
+    else if(mode==='hunt'){const f=Math.max(0,Math.min(1,Number(h?.fix)||0));AIM[0]=G.x;AIM[1]=0;AIM[2]=G.z;SH.hunt.dist=1.04-.2*f;SH.hunt.el=-.05*f;cam.shot('hunt',SH.hunt,.5,0);}
+    else if(mode==='captured'){AIM[0]=G.tx;AIM[1]=0;AIM[2]=G.tz;cam.shot('captured',SH.captured,.5,3);}
+    else if(mode==='escaped'){AIM[0]=G.tx+60;AIM[1]=6;AIM[2]=G.tz-26;cam.shot('escaped',SH.escaped,.5,3);}
+    cam.update(dt);camera.position.set(cam.x,cam.y,cam.z);camera.lookAt(cam.tx,cam.ty,cam.tz);camera.updateMatrixWorld();}
   const toScreen=(x,y,z,out)=>{prj.set(x,y,z).project(camera);out.x=(prj.x*.5+.5)*1920;out.y=(-prj.y*.5+.5)*1080;return out;};
   size();placeCamera();
   // warm-up: draw one of everything once so no shader is compiled during a hunt
@@ -87,17 +98,17 @@ export async function createSector(canvas,{solo=false,quality=''}={}){
     get level(){return LEVELS[level].name;},
     reset(){born.fill(-1);names.fill('');shown=0;trail.clear();sparks.clear();for(const p of pulseU)p.z=-1;target.visible=false;glow.intensity=0;DU.fade.value=0;lastOutcome='';escT=0;},
     // A scanner pulse sweeps out from a hunter's ship (or from the ring's centre if that hunter is not on screen).
-    pulse(name){const i=names.indexOf(name),slot=pulseU.find(p=>p.z<0)||pulseU[0];if(i>=0&&i<shown)slot.set(pos[i*3]-G.x,pos[i*3+2]-G.z,0);else slot.set(0,0,0);},
+    pulse(name){cam.kick(.18);const i=names.indexOf(name),slot=pulseU.find(p=>p.z<0)||pulseU[0];if(i>=0&&i<shown)slot.set(pos[i*3]-G.x,pos[i*3+2]-G.z,0);else slot.set(0,0,0);},
     hunterScreen(name,out){const i=names.indexOf(name);if(i<0||i>=shown)return null;return toScreen(pos[i*3],pos[i*3+1]+2.5,pos[i*3+2],out);},
     indexScreen(i,out){return i<shown?toScreen(pos[i*3],pos[i*3+1]+2.5,pos[i*3+2],out):null;},
     centreScreen(out){return toScreen(G.x,0,G.z,out);},targetScreen(out){return toScreen(target.position.x,target.position.y,target.position.z,out);},
     count(){return shown;},nameAt(i){return names[i];},
     // One frame. h is the hunt as the host sends it; since = milliseconds into the result phase.
     frame(h,dt,frameMs,since){
-      const t0=performance.now();t+=dt;placeCamera();
+      const t0=performance.now();t+=dt;
       const lobby=!h||h.phase==='lobby',res=!!h&&h.phase==='result',out=res?(h.result?.outcome||''):'';
       if(far.userData.planet)far.userData.planet.rotation.y+=dt*.004;rocks.rotation.y+=dt*.0025;
-      sectorGeo(h?h.angle:0,lobby?0:h.fix,G);disc.position.set(G.x,0,G.z);DU.time.value=t;DU.r.value=G.r;DU.lock.value=out==='captured'?1:0;
+      sectorGeo(h?h.angle:0,lobby?0:h.fix,G);placeCamera(dt,lobby?'lobby':out==='captured'?'captured':out==='escaped'?'escaped':'hunt',h);disc.position.set(G.x,0,G.z);DU.time.value=t;DU.r.value=G.r;DU.lock.value=out==='captured'?1:0;
       const want=lobby?0:res?Math.max(0,1-since/(out==='captured'?2600:700)):1;DU.fade.value+=(want-DU.fade.value)*Math.min(1,dt*5);
       for(const p of pulseU)if(p.z>=0){p.z+=dt/1.6;if(p.z>=1)p.z=-1;}
       // hunters ride the ring, nose along their track, banked into the turn
