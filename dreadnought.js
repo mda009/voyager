@@ -14,7 +14,7 @@ const FIELDS=['name','lobbySeconds','battleSeconds','baseHp','hpPerPilot','fireM
 const time=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
 function render(){
   if(!view)return;const s=view.settings,l=view.live,f=$('settings').elements,phase=l.phase;
-  if(!editing){for(const k of FIELDS)f[k].value=s[k];f.chatCall.checked=s.chatCall;f.announce.checked=s.announce;if(typeof markPreset==='function')markPreset();}
+  if(!editing){for(const k of FIELDS)f[k].value=s[k];f.chatCall.checked=s.chatCall;f.announce.checked=s.announce;f.stages.checked=s.stages!==false;if(typeof markPreset==='function')markPreset();}
   $('c-fire').textContent=s.fireMin+'–'+s.fireMax;$('c-cd').textContent=s.fireCooldown;$('c-bits').textContent=s.bitDamage;$('c-gift').textContent=s.giftDamage.toLocaleString();
   const active=phase==='lobby'||phase==='battle';
   $('call').hidden=active;$('demo').hidden=active;$('start').hidden=phase!=='lobby';$('cancel').hidden=!active&&phase!=='result';
@@ -51,7 +51,7 @@ $('start').onclick=()=>control('start',null,'Battle started.');
 $('test').onclick=async()=>{try{const r=await api('/api/boss/control',{action:'test'});notice(r.message);}catch(e){notice(e.message,true);}};
 $('cancel').onclick=()=>{if(confirm('End this fight now? No rewards are paid for a fight that is ended early.'))control('cancel',null,'Fight ended.');};
 const form=$('settings');form.addEventListener('focusin',()=>{editing=true;});
-form.onsubmit=e=>{e.preventDefault();const f=form.elements,value={chatCall:f.chatCall.checked,announce:f.announce.checked};for(const k of FIELDS)value[k]=k==='name'?f[k].value:Number(f[k].value);
+form.onsubmit=e=>{e.preventDefault();const f=form.elements,value={chatCall:f.chatCall.checked,announce:f.announce.checked,stages:f.stages.checked};for(const k of FIELDS)value[k]=k==='name'?f[k].value:Number(f[k].value);
   control('settings',value,'Settings saved.').then(()=>{editing=false;render();});};
 $('obs-url').textContent=location.origin+'/dreadnought.html';
 $('obs-copy').onclick=async()=>{try{await navigator.clipboard.writeText($('obs-url').textContent);$('obs-copy').textContent='Copied';setTimeout(()=>$('obs-copy').textContent='Copy',1500);}catch{}};

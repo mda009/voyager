@@ -123,12 +123,14 @@ function spaceEnvironment(space,planet){
   const warm=new T.Mesh(new T.PlaneGeometry(900,500),new T.MeshBasicMaterial({color:new T.Color(1,.25,.3).multiplyScalar(.35),side:T.DoubleSide}));warm.position.set(900,-250,-300);warm.lookAt(0,0,0);env.add(warm);
   const pm=new T.PMREMGenerator(renderer);const old=scene.environment;scene.environment=pm.fromScene(env,0).texture;scene.environmentIntensity=1;pm.dispose();old?.dispose?.();
 }
+let backPlane=null;const backDir=new T.Vector3();
 async function backdrop(){
   const [space,planet]=await Promise.all([tex('space-'+(TEX>=4096?4096:2048),true),tex('planet-'+(TEX>=4096?4096:2048),true)]);
   try{spaceEnvironment(space,planet);}catch(e){console.warn('Environment:',e);}
   if(!BACKDROP)return;
   if(space){const m=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:space,depthWrite:false,fog:false}));m.material.color.setScalar(.9);
-    const d=30000,hh=2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*d*1.15;m.scale.set(hh*16/9,hh,1);m.position.copy(camera.position).add(new T.Vector3().subVectors(LOOK,CAM).normalize().multiplyScalar(d));m.lookAt(camera.position);m.renderOrder=-10;scene.add(m);}
+    const d=30000,hh=2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*d*1.15;m.scale.set(hh*16/9*1.6,hh*1.6,1);m.position.copy(camera.position).add(new T.Vector3().subVectors(LOOK,CAM).normalize().multiplyScalar(d));m.lookAt(camera.position);m.renderOrder=-10;scene.add(m);
+    backPlane=m;backDir.subVectors(LOOK,CAM).normalize().multiplyScalar(d);} // 2.54.0: 1.6x oversize and it rides with the camera, so the moving camera never sees its edge
   if(planet){const g=new T.Group();const pm=new T.Mesh(new T.SphereGeometry(5200,128,64),new T.MeshStandardMaterial({map:planet,roughness:1,metalness:0,color:0x6a7078}));pm.rotation.set(.35,2.2,.25);g.add(pm);
     const atm=new T.Mesh(new T.SphereGeometry(5200*1.035,96,48),new T.ShaderMaterial({transparent:true,side:T.BackSide,blending:T.AdditiveBlending,depthWrite:false,uniforms:{sun:{value:sun.position.clone().normalize()}},
       vertexShader:'varying vec3 vN;varying vec3 vW;void main(){vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
@@ -232,7 +234,7 @@ function play(e){
     setTimeout(()=>number(bossPoint(),'-'+e.damage.toLocaleString('en'),'missile'),1050);banner('MISSILE BARRAGE · '+e.name.toUpperCase());
   }else if(e.kind==='torpedo'){
     const to=(boss.children[0]||boss).localToWorld(v(180,-120,0));banner('GIFTED SUB TORPEDO · '+e.name.toUpperCase());
-    projectile(e.slot>=0?gunPoint(e.slot):v(-1700,800,400),to,0xf2cd73,170,1.3,140,p=>{burst(p,0xfff0c0,1700,1.1,4);ring(p,0xf2cd73,1800,1.3);ring(p,0xffffff,900,.8);sparks(p,0xffe0a0,40,1400);shake=1.1;flash(.9);lightFlash(p,0xffd890,6e6,700);number(p,'-'+e.damage.toLocaleString('en'),'torpedo');shieldHit(p);
+    projectile(e.slot>=0?gunPoint(e.slot):v(-1700,800,400),to,0xf2cd73,170,1.3,140,p=>{burst(p,0xfff0c0,1700,1.1,4);ring(p,0xf2cd73,1800,1.3);ring(p,0xffffff,900,.8);sparks(p,0xffe0a0,40,1400);shake=1.1;flash(.9);cut('heavy',1500,1);lightFlash(p,0xffd890,6e6,700);number(p,'-'+e.damage.toLocaleString('en'),'torpedo');shieldHit(p);
       for(let i=0;i<7;i++)setTimeout(()=>{const q=bossPoint();burst(q,0xffa050,600,.8,3);lightFlash(q,0xff8040,1.5e6,250);},i*85);});
   }else if(e.kind==='relay'){
     // 2.20.22 Comms Relay: chat charged a fleet-wide barrage.
@@ -240,11 +242,74 @@ function play(e){
     for(let i=0;i<14;i++)setTimeout(()=>{const to=bossPoint(),slots=[...fleet.keys()],slot=slots.length?slots[Math.floor(Math.random()*slots.length)]:-1;
       projectile(slot>=0?gunPoint(slot):v(-1700,600+Math.random()*400,200),to,0x72d8ff,40,.85,320,p=>{burst(p,0x9fe6ff,380,.6,3);ring(p,0x72d8ff,220,.5);sparks(p,0xbfefff,10,600);lightFlash(p,0x60c8ff,1e6,260);shieldHit(p);});},i*70);
     setTimeout(()=>number(bossPoint(),'-'+e.damage.toLocaleString('en'),'missile'),1250);shake=Math.max(shake,.6);
+  }else if(e.kind==='stage'){
+    // 2.54.0: a quarter of the hull is gone: the next stage begins. Card, flash, and the camera pushes in on the Dreadnought.
+    banner('STAGE '+e.stage+' · '+String(e.name||'').toUpperCase());flash(.45);shake=Math.max(shake,.55);cut('stage',2800,2);
+    const c=(boss.children[0]||boss).localToWorld(v(-120,40,0));ring(c,e.stage===4?0xff3050:0xffb070,900,1.1);lightFlash(c,e.stage===4?0xff3050:0xffa060,5e6,600);
+    if(e.stage>=2)launchWing('fighters');if(e.stage>=3)launchWing('bombers');
+  }else if(e.kind==='fighters'||e.kind==='bombers'){
+    wingRun(e.kind,e.slots||[]);cut('fleet',e.kind==='bombers'?2600:2000,1);
   }else if(e.kind==='boss'){
+    cut('fleet',1800,1);
     for(const slot of e.slots||[]){const f=fleet.get(slot);if(!f)continue;const t=bossParts.turrets[Math.floor(Math.random()*bossParts.turrets.length)];const from=t?t.localToWorld(v(-196,34,0)):boss.localToWorld(v(-700,60,0));
       const to=f.ship.position.clone();beam(from,to,0xff2e4d,9,.55,6);burst(from,0xff5060,160,.3,4);setTimeout(()=>{burst(to,0xff4050,480,.6,3);sparks(to,0xff8080,16,700);lightFlash(to,0xff3040,2e6,300);},80);}
     if(bossParts.core)burst(bossParts.core.getWorldPosition(v(0,0,0)),0xff3050,900,.5,3);shake=Math.max(shake,.45);
   }
+}
+
+// ---------- 2.54.0 the Dreadnought's own wings: fighters (stage 2) and bombers (stage 3) ----------
+// Two instanced meshes (two draw calls). Each craft loiters on its own looping path between the Dreadnought and the fleet;
+// on a run a few of them dive on the fleet, fire, and climb back. Nothing is allocated per frame.
+const craftGeo=(()=>{const g=new T.OctahedronGeometry(1,0);g.scale(26,5,13);return g;})();
+const mkWing=(n,color,emissive,scale,speed,centre,rad)=>{const m=new T.InstancedMesh(craftGeo,new T.MeshStandardMaterial({color,metalness:.75,roughness:.35,emissive,emissiveIntensity:2.2}),n);m.frustumCulled=false;m.visible=false;scene.add(m);
+  return {m,n,scale,speed,centre,rad,up:false,born:0,list:Array.from({length:n},(_,i)=>({i,pos:new T.Vector3(),prev:new T.Vector3(),ph:Math.random()*6.283,k1:.7+Math.random()*.6,k2:.6+Math.random()*.7,k3:.5+Math.random()*.8,dive:null,dead:false}))};};
+const wings={fighters:mkWing(18,0x3a1418,0xff2030,1,.9,v(-330,150,160),v(560,230,360)),bombers:mkWing(4,0x2a2630,0xff7a20,2.6,.38,v(-420,360,60),v(640,90,260))};
+const hangar=()=>(boss.children[0]||boss).localToWorld(v(-260,-10,60));
+function resetWings(){for(const w of Object.values(wings)){w.up=false;w.m.visible=false;for(const c of w.list){c.dive=null;c.dead=false;}}}
+function launchWing(kind){const w=wings[kind];if(w.up)return;w.up=true;w.born=performance.now();w.m.visible=true;const h=hangar();for(const c of w.list){c.pos.copy(h);c.prev.copy(h);c.dive=null;c.dead=false;}burst(h,kind==='bombers'?0xff9a40:0xff4050,520,.6,3);}
+// The fight is over: on a victory every craft is destroyed where it flies; on an escape they leave with the ship.
+function scatterWings(destroyed){for(const w of Object.values(wings)){if(!w.up)continue;if(destroyed)w.list.forEach((c,i)=>{if(!c.dead)setTimeout(()=>{burst(c.pos,0xff9a4a,220*w.scale,.5,3);sparks(c.pos,0xffc080,5,500);c.dead=true;},200+i*90);});else setTimeout(()=>{w.up=false;w.m.visible=false;},600);}}
+// A strafing or bombing run on these fleet slots (none = a near miss on a ship picked at random).
+function wingRun(kind,slots){
+  const w=wings[kind];launchWing(kind);const now=performance.now(),per=kind==='bombers'?1:3,free=w.list.filter(c=>!c.dive&&!c.dead);
+  const targets=slots.length?slots.map(s=>({slot:s,hit:true})):[{slot:[...fleet.keys()][Math.floor(Math.random()*Math.max(1,fleet.size))]??0,hit:false}];let j=0;
+  for(const tg of targets)for(let k=0;k<per&&free.length;k++){const c=free.shift();c.dive={start:now+(j++)*130,ms:kind==='bombers'?2600:1700,slot:tg.slot,hit:tg.hit,fired:false,off:tg.hit?0:160};}
+}
+const X_AXIS=new T.Vector3(1,0,0),wDir=new T.Vector3(),wAim=new T.Vector3(),wScale=new T.Vector3(),wHome=new T.Vector3();
+function updateWings(now,t){
+  for(const [kind,w] of Object.entries(wings)){
+    if(!w.up)continue;const age=(now-w.born)/1000,h=age<3?hangar():null;
+    for(const c of w.list){
+      const a=Math.max(0,Math.min(1,(age-c.i*.11)/1.7)),e=1-Math.pow(1-a,3),s=t*w.speed;
+      wHome.set(w.centre.x+Math.sin(s*c.k1+c.ph)*w.rad.x,w.centre.y+Math.sin(s*c.k2+c.ph*1.7)*w.rad.y,w.centre.z+Math.cos(s*c.k3+c.ph*.6)*w.rad.z);
+      c.prev.copy(c.pos);if(h)c.pos.copy(h).lerp(wHome,e);else c.pos.copy(wHome);
+      if(c.dive){const u=(now-c.dive.start)/c.dive.ms,f=fleet.get(c.dive.slot);
+        if(u>=1||!f)c.dive=null;else if(u>0){wAim.copy(f.ship.position);wAim.y+=(kind==='bombers'?260:110)+c.dive.off;wAim.z+=60;c.pos.lerp(wAim,Math.sin(Math.PI*u));
+          if(!c.dive.fired&&u>=.46){c.dive.fired=true;const to=f.ship.position.clone();if(!c.dive.hit)to.add(v(-140,120,90));
+            const hit=c.dive.hit;
+            if(kind==='bombers')projectile(c.pos.clone(),to,0xff9a30,64,.55,0,p=>{burst(p,0xff8a3a,hit?620:260,.7,3);if(hit){ring(p,0xffb070,420,.7);sparks(p,0xffc080,16,700);lightFlash(p,0xff8040,2e6,320);shake=Math.max(shake,.5);}});
+            else{beam(c.pos.clone(),to,0xff3040,3,.18,5);burst(c.pos.clone(),0xff5060,60,.14,3);if(c.dive.hit)setTimeout(()=>{burst(to,0xff4050,260,.45,3);sparks(to,0xff8080,6,500);lightFlash(to,0xff3040,8e5,220);},70);}}}}
+      wDir.subVectors(c.pos,c.prev);if(wDir.lengthSq()>1e-6)qq.setFromUnitVectors(X_AXIS,wDir.normalize());
+      wScale.setScalar(c.dead?0:w.scale*(.25+.75*e)*(a>0?1:0));mm.compose(c.pos,qq,wScale);w.m.setMatrixAt(c.i,mm);
+    }
+    w.m.instanceMatrix.needsUpdate=true;
+  }
+}
+
+// ---------- 2.54.0 camera direction ----------
+// The camera is no longer fixed. It eases between a few framings (never a hard cut) and drifts slowly the whole time:
+// low under the bow as the Dreadnought arrives, a push-in when a stage begins, a swing to the fleet when it is strafed
+// or bombed, in close for a torpedo, tighter and restless for the last stand, on the hull for the kill, then far back.
+const SHOTS={wide:[CAM,LOOK],arrive:[v(860,-140,2150),v(640,10,-200)],stage:[v(110,210,1750),v(420,-10,-120)],fleet:[v(-430,330,2480),v(-430,10,0)],heavy:[v(190,260,2120),v(430,-30,-140)],
+  last:[v(-280,330,2550),v(-20,-30,-20)],win:[v(240,170,1720),v(470,-40,-160)],far:[v(-280,540,3350),v(-20,-30,0)]};
+let shot={name:'wide',until:0,rank:0};const camP=CAM.clone(),camL=LOOK.clone(),camTP=new T.Vector3(),camTL=new T.Vector3();
+function cut(name,ms,rank=1){const now=performance.now();if(now<shot.until&&rank<shot.rank)return;shot={name,until:now+ms,rank};}
+function direct(now,t,dt,d){
+  const name=now<shot.until?shot.name:d.phase==='result'?(d.outcome==='victory'?'far':'wide'):d.phase==='battle'&&d.stages&&d.step>=4?'last':'wide',[p,l]=SHOTS[name],tense=name==='last'?1.8:1;
+  camTP.set(p.x+Math.sin(t*.11*tense)*90,p.y+Math.sin(t*.17*tense)*36,p.z+Math.cos(t*.09*tense)*70);camTL.set(l.x+Math.sin(t*.07)*24,l.y+Math.sin(t*.13)*10,l.z);
+  camP.lerp(camTP,1-Math.exp(-dt*(name==='heavy'||name==='stage'?2.6:1.5)));camL.lerp(camTL,1-Math.exp(-dt*2.2));
+  camera.position.set(camP.x+(Math.random()-.5)*shake*26,camP.y+(Math.random()-.5)*shake*26,camP.z);camera.lookAt(camL);
+  if(backPlane){backPlane.position.copy(camera.position).add(backDir);}
 }
 
 // ---------- HUD ----------
@@ -258,7 +323,8 @@ function hud(now){
   $('bossname').textContent=d.name;const frac=Math.max(0,d.hp/d.maxHp);
   {const tf=`scaleX(${frac.toFixed(4)})`,hi=$('hp').querySelector('i');if(hi.style.transform!==tf)hi.style.transform=tf;}if(frac<hpShown||frac>hpShown+.01){$('hp').querySelector('b').style.transform=`scaleX(${frac})`;hpShown=frac;}
   setText('hptext',d.hp.toLocaleString('en')+' / '+d.maxHp.toLocaleString('en')+' HULL · '+Math.ceil(frac*100)+'%');
-  const tags=[];if(d.shield&&d.phase==='battle')tags.push('<span class="tag shield">◈ SHIELDS UP · !FIRE HALVED</span>');if(d.enraged&&d.phase==='battle')tags.push('<span class="tag rage">▲ ENRAGED</span>');const tg=tags.join('');if($('tags').dataset.k!==tg){$('tags').dataset.k=tg;$('tags').innerHTML=tg;}
+  {const ticks=d.stages?['75%','50%','25%']:['50%','20%'],k=ticks.join();if($('hp').dataset.k!==k){$('hp').dataset.k=k;for(const u of [...$('hp').querySelectorAll('u')])u.remove();for(const x of ticks){const u=document.createElement('u');u.style.left=x;$('hp').insertBefore(u,$('hptext'));}}}
+  const tags=[];if(d.stages&&d.phase==='battle')tags.push('<span class="tag stg s'+d.step+'">STAGE '+d.step+' / 4 · '+String(d.stepName||'').toUpperCase()+'</span>');if(d.shield&&d.phase==='battle')tags.push('<span class="tag shield">◈ SHIELDS UP · !FIRE HALVED</span>');if(d.enraged&&d.phase==='battle')tags.push('<span class="tag rage">▲ ENRAGED</span>');const tg=tags.join('');if($('tags').dataset.k!==tg){$('tags').dataset.k=tg;$('tags').innerHTML=tg;}
   {const r=d.relay,show=!!r&&r.enabled&&d.phase==='battle';$('relay').hidden=!show;if(show){const f=`scaleX(${Math.min(1,r.count/r.threshold).toFixed(3)})`,ri=$('relay').querySelector('i');if(ri.style.transform!==f)ri.style.transform=f;setText('relaynum',r.count+' / '+r.threshold);}}
   const left=d.endsAt-t;setText('clocktime',fmtTime(left));$('clock').classList.toggle('low',left<30000);
   // 2.20.44 speed goals: time left to a Legendary (then Hero) kill and its points bonus.
@@ -290,15 +356,15 @@ function hud(now){
 let anim={mode:'idle',start:0};
 const debris=(()=>{const n=140,m=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({color:0x26292e,metalness:.6,roughness:.55}),n);m.visible=false;m.frustumCulled=false;m.castShadow=true;m.layers.enable(1);scene.add(m);return {m,n,parts:[]};})();
 function victory(){
-  anim={mode:'explode',start:performance.now()};flash(.6);shake=1.2;
+  anim={mode:'explode',start:performance.now()};flash(.6);shake=1.2;cut('win',3300,3);scatterWings(true);
   for(let i=0;i<34;i++)setTimeout(()=>{const p=bossPoint();burst(p,i%3?0xff9a4a:0xfff0c0,500+Math.random()*800,.95,3);sparks(p,0xffc080,18,900);lightFlash(p,0xff8040,3e6,350);if(i%6===0)ring(p,0xffc080,700,1);shake=Math.max(shake,.5);},i*95);
   setTimeout(()=>{const c=(boss.children[0]||boss).localToWorld(v(100,40,0));burst(c,0xffffff,4200,1.6,6);ring(c,0xf2cd73,2600,1.8);ring(c,0x72d8ff,1600,1.2);flash(2.2);shake=1.6;lightFlash(c,0xfff0d0,2e7,900);
     debris.m.visible=true;debris.parts=[];const q=new T.Quaternion(),mm=new T.Matrix4();
     for(let i=0;i<debris.n;i++){const pos=bossPoint(),vel=pos.clone().sub(c).normalize().multiplyScalar(300+Math.random()*900).add(v(0,80,0));debris.parts.push({pos,vel,rot:new T.Euler(Math.random()*6,Math.random()*6,Math.random()*6),spin:v(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(4),size:v(10+Math.random()*60,6+Math.random()*30,10+Math.random()*50)});}
     for(const d of damageFx)if(d.fire)d.fire.visible=false;},3200);
 }
-function escape(){anim={mode:'escape',start:performance.now()};}
-function resetBoss(duration=3000){boss.visible=true;boss.rotation.set(.06,.34,-.03);boss.position.copy(BOSS_HOME).add(v(2600,0,-500));anim={mode:'arrive',start:performance.now(),duration};debris.m.visible=false;debris.parts=[];
+function escape(){anim={mode:'escape',start:performance.now()};scatterWings(false);}
+function resetBoss(duration=3000){boss.visible=true;boss.rotation.set(.06,.34,-.03);boss.position.copy(BOSS_HOME).add(v(2600,0,-500));anim={mode:'arrive',start:performance.now(),duration};debris.m.visible=false;debris.parts=[];resetWings();cut('arrive',Math.min(7000,duration*.55),1);
   while(damageFx.length){const d=damageFx.pop();if(d.fire)freeSprite(d.fire);for(const x of d.smoke)freeSprite(x.s);}}
 
 // ---------- 60 fps governor ----------
@@ -371,8 +437,10 @@ function frame(now){
   if(seen.size>500)seen=new Set([...seen].slice(-200));
   for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.age=(f.age||0)+dt;if(!f.update(dt,f.age))fx.splice(i,1);}
   dust.position.x=-((t*22)%600);
-  shake=Math.max(0,shake-dt*1.5);flashLevel=Math.max(0,flashLevel-dt*2.4);
-  camera.position.set(CAM.x+(Math.random()-.5)*shake*26+Math.sin(t*.13)*30,CAM.y+(Math.random()-.5)*shake*26+Math.sin(t*.17)*14,CAM.z);camera.lookAt(LOOK);
+  if(d.phase==='battle'&&d.stages){if(d.step>=2&&!wings.fighters.up)launchWing('fighters');if(d.step>=3&&!wings.bombers.up)launchWing('bombers');} // also when the source loads mid-fight
+  updateWings(now,t);
+  shake=Math.max(d.phase==='battle'&&d.step>=4?.12:0,shake-dt*1.5);flashLevel=Math.max(0,flashLevel-dt*2.4);
+  direct(now,t,dt,d);
   renderFrame(t);
 }
 async function poll(){

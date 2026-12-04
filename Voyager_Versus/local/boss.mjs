@@ -11,13 +11,23 @@ const FILE='dreadnought.json';
 // every 3 s (was 4), four minutes on the clock (was three), and the Dreadnought's return fire knocks pilots out for 6 s
 // (was 10) every 20 s (was 15). Cheers and gifted subs are unchanged.
 export const BOSS_DEFAULTS={name:'The Dreadnought',lobbySeconds:60,battleSeconds:240,baseHp:1000,hpPerPilot:150,lateJoinHp:75,
-  fireMin:15,fireMax:30,fireCooldown:3,bitDamage:2.5,giftDamage:600,victoryPoints:0,mvpBonus:50,victoryTickets:10,mvpTickets:10,chatCall:true,announce:true,
+  fireMin:15,fireMax:30,fireCooldown:3,bitDamage:2.5,giftDamage:600,victoryPoints:0,mvpBonus:50,victoryTickets:10,mvpTickets:10,chatCall:true,announce:true,stages:true,
   // 2.20.44 speed goals: destroyed within legendarySeconds of the battle starting → Legendary medal; within heroSeconds → Hero medal.
   // Either one adds speedBonusPct % to every fighting pilot's victory points.
   legendarySeconds:60,heroSeconds:120,speedBonusPct:10};
 // Saved settings still on the old 2.20 balance move to the new one; anything you changed yourself is kept.
 const OLD_BALANCE={battleSeconds:180,baseHp:4000,hpPerPilot:350,lateJoinHp:150,fireMin:12,fireMax:22,fireCooldown:4};
 const BALANCE=2,STUN_MS=6000,ATTACK_MS=20000,ENRAGED_ATTACK_MS=10000;
+/* 2.54.0 stages: the fight changes every quarter of the hull (setting `stages`, on by default).
+   1  100–75%  Approach      as before: the main guns knock a few pilots out every 20 s.
+   2   75–50%  Fighter screen the Dreadnought launches fighters; they strafe the fleet every 12 s (pilots hit are out for 3 s).
+   3   50–25%  Bombing runs   shields go up (as before) and bombers join: a bombing run every 15 s (4 s out). Fighters keep coming.
+   4   25–0%   Last stand     enraged (was at 20%): the main guns fire twice as often, starting with a double barrage. Everything keeps coming.
+   A stage is never left once reached, and one big hit can pass through several at once. */
+export const STAGES=[null,{name:'Approach',line:''},{name:'Fighter screen',line:'The Dreadnought launches its fighters! They strafe the fleet: pilots they hit are out for 3 seconds.'},
+  {name:'Bombing runs',line:'Shields up, and bombers are inbound! Pilots caught in a bombing run are out for 4 seconds.'},{name:'Last stand',line:'It is ENRAGED and throwing everything it has. Finish it!'}];
+export const stageOf=frac=>frac>.75?1:frac>.5?2:frac>.25?3:4;
+const FIGHTER_MS=12000,FIGHTER_STUN=3000,BOMBER_MS=15000,BOMBER_STUN=4000;
 const LIMITS={lobbySeconds:[10,300],battleSeconds:[60,900],baseHp:[500,1e6],hpPerPilot:[0,1e5],lateJoinHp:[0,1e5],fireMin:[1,1000],fireMax:[1,2000],
   fireCooldown:[1,60],bitDamage:[0,100],giftDamage:[0,1e5],victoryPoints:[0,1e6],mvpBonus:[0,1e5],victoryTickets:[0,1000],mvpTickets:[0,1000],legendarySeconds:[0,900],heroSeconds:[0,900],speedBonusPct:[0,500]};
 const RESULT_MS=25000,FEED=12,EFFECTS=40;
@@ -30,7 +40,7 @@ export function normalizeBossSettings(raw={}){
   if(s.fireMax<s.fireMin)throw new Error('The most !fire damage must be at least the least damage.');
   if(s.heroSeconds<s.legendarySeconds)throw new Error('The Hero time must be at least the Legendary time.');
   if(r.name!==undefined){const n=clean(r.name,40);if(!n)throw new Error('Give the boss a name.');s.name=n;}
-  for(const k of ['chatCall','announce'])if(r[k]!==undefined)s[k]=r[k]===true;
+  for(const k of ['chatCall','announce','stages'])if(r[k]!==undefined)s[k]=r[k]===true;
   return s;
 }
 
@@ -55,7 +65,7 @@ export class BossFight{
     if(this.active())throw new Error(this.settings.name+' is already here.');
     const now=this.now(),s=this.settings;
     this.battle={id:now,demo,phase:'lobby',calledBy:clean(by,60),calledAt:now,lobbyEndsAt:now+s.lobbySeconds*1000,startedAt:0,endsAt:0,
-      hp:s.baseHp,maxHp:s.baseHp,pilots:new Map(),feed:[],effects:[],shieldUntil:0,shieldsUsed:0,enraged:false,nextAttackAt:0,outcome:null,endedAt:0,anonymous:{damage:0,bits:0,gifts:0},demoAt:0};
+      hp:s.baseHp,maxHp:s.baseHp,pilots:new Map(),feed:[],effects:[],shieldUntil:0,shieldsUsed:0,enraged:false,stage:1,nextFighterAt:0,nextBomberAt:0,barrage:false,nextAttackAt:0,outcome:null,endedAt:0,anonymous:{damage:0,bits:0,gifts:0},demoAt:0};
     this.note(s.name+' is approaching! Type !join to board the fleet.','alert');
     this.announce('⚠ '+s.name+' is approaching! Type !join in the next '+s.lobbySeconds+' seconds to board the Voyager fleet, then !fire and !shoot to attack. Cheers and gifted subs hit harder.');
     return this.view();
@@ -145,15 +155,31 @@ export class BossFight{
     b.effects.push({id:++this.seq,at:now,kind,damage:dmg,crit,slot:p?p.slot:-1,name:p?.name||anonName||'Anonymous'});if(b.effects.length>EFFECTS)b.effects.splice(0,b.effects.length-EFFECTS);
     const frac=b.hp/b.maxHp;
     if(b.shieldsUsed===0&&frac<=.5&&b.hp>0){b.shieldsUsed=1;b.shieldUntil=now+8000;this.note('SHIELDS UP! !fire and !shoot damage is halved for 8 seconds. Missiles and torpedoes punch through.','alert');}
-    if(!b.enraged&&frac<=.2&&b.hp>0){b.enraged=true;b.nextAttackAt=Math.min(b.nextAttackAt,now+4000);this.note(this.settings.name+' is ENRAGED! It attacks faster.','alert');this.announce('🔥 '+this.settings.name+' is down to 20% and ENRAGED! Keep firing!');}
+    // 2.54.0: with stages on, each quarter of the hull lost starts the next stage (and the enrage moves from 20% to the last quarter).
+    if(this.settings.stages&&b.hp>0){const want=stageOf(frac);while(b.stage<want){b.stage++;const st=STAGES[b.stage];
+      if(b.stage===2)b.nextFighterAt=now+2500;if(b.stage===3)b.nextBomberAt=now+3000;if(b.stage===4)b.barrage=true;
+      b.effects.push({id:++this.seq,at:now,kind:'stage',stage:b.stage,name:st.name});this.note('STAGE '+b.stage+' · '+st.name.toUpperCase()+': '+st.line,'alert');
+      if(b.stage<4)this.announce((b.stage===2?'🛩':'💣')+' Stage '+b.stage+' of 4, '+st.name+': '+this.settings.name+' is at '+Math.ceil(frac*100)+'%. '+st.line+' Keep firing!');}}
+    if(!b.enraged&&frac<=(this.settings.stages?.25:.2)&&b.hp>0){b.enraged=true;b.nextAttackAt=Math.min(b.nextAttackAt,now+4000);this.note(this.settings.name+' is ENRAGED! It attacks faster.','alert');this.announce('🔥 '+(this.settings.stages?'Stage 4 of 4, Last stand: ':'')+this.settings.name+' is down to '+(this.settings.stages?25:20)+'% and ENRAGED! Keep firing!');}
     if(b.hp<=0)this.finish('victory');
   }
   bossAttack(now){
     const b=this.battle,ready=[...b.pilots.values()].filter(p=>p.stunnedUntil<=now);if(!ready.length)return;
-    const n=Math.max(1,Math.min(5,Math.floor(ready.length/5)+(b.enraged?1:0))),hits=[];
+    let n=Math.max(1,Math.min(5,Math.floor(ready.length/5)+(b.enraged?1:0)));const hits=[];if(b.barrage){b.barrage=false;n=Math.min(8,n*2);} // the last stand opens with a double barrage
     for(let i=0;i<n&&ready.length;i++){const p=ready.splice(Math.floor(this.random()*ready.length),1)[0];p.stunnedUntil=now+STUN_MS;hits.push(p);}
     b.effects.push({id:++this.seq,at:now,kind:'boss',slots:hits.map(p=>p.slot),names:hits.map(p=>p.name)});
     this.note(this.settings.name+' hit '+hits.map(p=>p.name).join(', ')+'! Systems down for '+STUN_MS/1000+' seconds.','boss');
+  }
+  // 2.54.0: a fighter strafing run or a bombing run. A small fleet is often missed (the run is still shown), so one or two
+  // pilots are not kept out of the fight.
+  run(now,kind){
+    const b=this.battle,bomb=kind==='bombers',ready=[...b.pilots.values()].filter(p=>p.stunnedUntil<=now),hits=[];
+    let n=bomb?Math.max(1,Math.min(4,Math.floor(ready.length/6))):Math.max(1,Math.min(3,Math.floor(ready.length/8)));
+    if(ready.length<4&&this.random()<.5)n=0;
+    for(let i=0;i<n&&ready.length;i++){const p=ready.splice(Math.floor(this.random()*ready.length),1)[0];p.stunnedUntil=now+(bomb?BOMBER_STUN:FIGHTER_STUN);hits.push(p);}
+    b.effects.push({id:++this.seq,at:now,kind,slots:hits.map(p=>p.slot),names:hits.map(p=>p.name)});
+    if(hits.length)this.note((bomb?'Bombing run on ':'Fighters strafed ')+hits.map(p=>p.name).join(', ')+'! Out for '+(bomb?BOMBER_STUN:FIGHTER_STUN)/1000+' seconds.','boss');
+    return hits.length;
   }
   finish(outcome){
     const b=this.battle,now=this.now(),s=this.settings;if(!b||b.phase!=='battle')return;
@@ -171,7 +197,7 @@ export class BossFight{
       if(mvp&&outcome==='victory'&&s.mvpTickets>0&&!tix.some(g=>g.key===mvp.key))tix.push({key:mvp.key,name:mvp.name,login:mvp.login||'',tickets:s.mvpTickets});
       this.history.unshift({id:b.id,name:s.name,outcome,startedAt:b.startedAt,endedAt:now,maxHp:b.maxHp,damage:total,pilots:pilots.length,
         mvp:mvp?{key:mvp.key,name:mvp.name,platform:mvp.platform,damage:mvp.damage}:null,mvpBonus:mvp&&outcome==='victory'?s.mvpBonus:0,top:pilots.slice(0,5).map(p=>({name:p.name,platform:p.platform,damage:p.damage})),
-        reward,base:s.victoryPoints,bonus,speed,elapsed,rewarded:rewarded.map(p=>({key:p.key,name:p.name,platform:p.platform})),tickets:outcome==='victory'?s.victoryTickets:0,mvpTickets:mvp&&outcome==='victory'?s.mvpTickets:0,ticketPilots:tix.length});
+        stage:b.stage||1,reward,base:s.victoryPoints,bonus,speed,elapsed,rewarded:rewarded.map(p=>({key:p.key,name:p.name,platform:p.platform})),tickets:outcome==='victory'?s.victoryTickets:0,mvpTickets:mvp&&outcome==='victory'?s.mvpTickets:0,ticketPilots:tix.length});
       this.history=this.history.slice(0,30);this.persist();
       // Voyager Medals (2.18): who fought, torpedoes fired, the MVP, the killing blow and (2.20.44) the speed goal.
       try{this.onResult({id:b.id,outcome,endsAt:b.endsAt,endedAt:now,mvpKey:mvp?.key||'',lastHit:b.lastHit||null,speed,elapsed,
@@ -195,6 +221,8 @@ export class BossFight{
     }
     if(b.phase==='battle'){
       if(now>=b.nextAttackAt){this.bossAttack(now);b.nextAttackAt=now+(b.enraged?ENRAGED_ATTACK_MS:ATTACK_MS);}
+      if(b.stage>=2&&now>=b.nextFighterAt){this.run(now,'fighters');b.nextFighterAt=now+FIGHTER_MS;}
+      if(b.stage>=3&&now>=b.nextBomberAt){this.run(now,'bombers');b.nextBomberAt=now+BOMBER_MS;}
       if(now>=b.endsAt)this.finish('escaped');
     }
     if(b.phase==='result'&&now-b.endedAt>RESULT_MS)b.phase='done';
@@ -216,7 +244,8 @@ export class BossFight{
     if(!b||b.phase==='done')return {serverAt:now,phase:'idle',name:s.name};
     const pilots=[...b.pilots.values()];
     return {serverAt:now,phase:b.phase,id:b.id,demo:b.demo,name:s.name,hp:b.hp,maxHp:b.maxHp,lobbyEndsAt:b.lobbyEndsAt,endsAt:b.endsAt,startedAt:b.startedAt,endedAt:b.endedAt,
-      outcome:b.outcome,shield:b.shieldUntil>now,shieldUntil:b.shieldUntil,enraged:b.enraged,victoryPoints:b.phase==='result'&&b.reward!==undefined?b.reward:s.victoryPoints,
+      outcome:b.outcome,shield:b.shieldUntil>now,shieldUntil:b.shieldUntil,enraged:b.enraged,stages:!!s.stages,step:b.stage||1,stepName:STAGES[b.stage||1].name, // 'step', because the overlay route already uses 'stage' for the Dreadnought stage page
+      victoryPoints:b.phase==='result'&&b.reward!==undefined?b.reward:s.victoryPoints,
       victoryTickets:s.victoryTickets,mvpTickets:s.mvpTickets,speed:b.speed||'',bonus:b.bonus||0,elapsed:b.phase==='result'?b.elapsed||0:0,mvpBonus:s.mvpBonus,goals:{legendary:s.legendarySeconds,hero:s.heroSeconds,bonusPct:s.speedBonusPct},
       pilots:pilots.length,cooldown:s.fireCooldown,fleet:pilots.slice(0,12).map(p=>({slot:p.slot,name:p.name,platform:p.platform,stunned:p.stunnedUntil>now,fireAt:(p.lastFire||0)+s.fireCooldown*1000,shootAt:(p.lastShoot||0)+s.fireCooldown*1000})), // 2.21.14: reload timers for the stage
       leaders:pilots.filter(p=>p.damage>0).sort((a,c)=>c.damage-a.damage).slice(0,5).map(p=>({name:p.name,platform:p.platform,damage:p.damage})),

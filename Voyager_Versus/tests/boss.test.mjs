@@ -166,3 +166,42 @@ test('2.28.0: a victory gives every pilot who fought 10 tickets for the ticketed
   // the move happens once: later changes to the reward settings stay
   b.configure({victoryPoints:25,mvpTickets:0});await b.saving;const again=await new BossFight({dataDir:dir}).load();assert.equal(again.settings.victoryPoints,25);assert.equal(again.settings.mvpTickets,0);
 });
+
+test('2.54.0 stages: every quarter of the hull starts the next stage: fighters at 75%, bombers and shields at 50%, the last stand at 25%',async()=>{
+  const {b,said,at,now}=await make({lobbySeconds:10,baseHp:10000,hpPerPilot:0,lateJoinHp:0,bitDamage:1,battleSeconds:900});
+  b.call();const names=['nebulaknight','aurorafox','orbitotter','cometcass','quasarjo','starlingvex','ionwake','lunarscout','voidrunner','novacaptain','halcyonray','driftwell','emberlane','skyharbor','tidalnorth','glassfern'];
+  for(const n of names)b.receive(ev('join',n));at(10000);
+  let o=b.overlay();assert.equal(o.step,1);assert.equal(o.stepName,'Approach');assert.equal(o.stages,true);
+  const kinds=()=>b.battle.effects.map(e=>e.kind);
+  b.receive(ev('bits','nebulaknight',{amount:2400}));assert.equal(b.overlay().step,1,'76%: still stage 1');at(13000);assert.equal(kinds().includes('fighters'),false,'no fighters in stage 1');
+  b.receive(ev('bits','nebulaknight',{amount:200}));o=b.overlay();assert.equal(o.step,2);assert.equal(o.stepName,'Fighter screen');assert.equal(o.shield,false);
+  assert.deepEqual(b.battle.effects.at(-1),{id:b.battle.effects.at(-1).id,at:now(),kind:'stage',stage:2,name:'Fighter screen'});assert.match(said.at(-1),/Stage 2 of 4, Fighter screen.*74%/);
+  at(2000);assert.equal(kinds().includes('fighters'),false);at(600);let run=b.battle.effects.at(-1);assert.equal(run.kind,'fighters','the first strafing run comes 2.5 s into the stage');assert.equal(run.slots.length,2,'16 pilots: two are hit');
+  assert.equal([...b.battle.pilots.values()].filter(p=>p.stunnedUntil===now()+3000).length,2,'out for 3 seconds');
+  at(12000);assert.equal(b.battle.effects.filter(e=>e.kind==='fighters').length,2,'and again every 12 seconds');assert.equal(kinds().includes('bombers'),false);
+  b.receive(ev('bits','nebulaknight',{amount:2500}));o=b.overlay();assert.equal(o.step,3);assert.equal(o.shield,true,'shields go up at 50% as before');assert.match(said.at(-1),/Stage 3 of 4, Bombing runs/);
+  at(3100);run=b.battle.effects.filter(e=>e.kind==='bombers').at(-1);assert.ok(run,'bombers join in stage 3');assert.ok(run.slots.length>=1&&run.slots.length<=4);
+  const fightersBefore=b.battle.effects.filter(e=>e.kind==='fighters').length;at(12000);assert.ok(b.battle.effects.filter(e=>e.kind==='fighters').length>fightersBefore,'fighters keep coming');
+  assert.equal(b.overlay().enraged,false,'49%: not enraged yet');
+  b.receive(ev('bits','nebulaknight',{amount:2500}));o=b.overlay();assert.equal(o.step,4);assert.equal(o.stepName,'Last stand');assert.equal(o.enraged,true,'enraged from 25% with stages on');assert.match(said.at(-1),/Stage 4 of 4, Last stand.*25% and ENRAGED/);
+  at(4100);const boss=b.battle.effects.filter(e=>e.kind==='boss').at(-1);assert.ok(boss.slots.length>=4,'the last stand opens with a double barrage');
+  // a stage is never left, even if late joiners add hull
+  b.settings.lateJoinHp=5000;b.receive(ev('join','latecomer'));assert.ok(b.battle.hp/b.battle.maxHp>.25);assert.equal(b.overlay().step,4);
+  b.receive(ev('gift','nebulaknight',{amount:1000}));assert.equal(b.overlay().outcome,'victory');assert.equal(b.history[0].stage,4);
+});
+
+test('2.54.0 stages: one big hit can pass several stages; a small fleet is often missed; stages can be switched off',async()=>{
+  let r=0.9;const dir=await mkdtemp(join(tmpdir(),'voyager-boss-st-'));let now=1_800_000_000_000;
+  const b=await new BossFight({dataDir:dir,now:()=>now,random:()=>r,say(){}}).load();b.configure({lobbySeconds:10,baseHp:10000,hpPerPilot:0,bitDamage:1,battleSeconds:900});
+  const at=ms=>{now+=ms;b.tick();};b.call();b.receive(ev('join','nebulaknight'));b.receive(ev('join','aurorafox'));at(10000);
+  b.receive(ev('bits','nebulaknight',{amount:6000}));assert.equal(b.overlay().step,3,'100% to 40% in one hit: stages 2 and 3 both begin');
+  assert.deepEqual(b.battle.effects.filter(e=>e.kind==='stage').map(e=>e.stage),[2,3]);
+  r=0.1;at(2600);let run=b.battle.effects.filter(e=>e.kind==='fighters').at(-1);assert.deepEqual(run.slots,[],'two pilots, unlucky roll for the fighters: a near miss, shown but nobody is out');
+  r=0.9;at(500);run=b.battle.effects.filter(e=>e.kind==='bombers').at(-1);assert.equal(run.slots.length,1,'this time one is caught');
+  b.cancel();
+  const off=await new BossFight({dataDir:await mkdtemp(join(tmpdir(),'voyager-boss-off-')),now:()=>now,random:()=>0.5,say(){}}).load();off.configure({stages:false,lobbySeconds:10,baseHp:10000,hpPerPilot:0,bitDamage:1,battleSeconds:900});
+  off.call();off.receive(ev('join','nebulaknight'));now+=10000;off.tick();off.receive(ev('bits','nebulaknight',{amount:7600}));now+=20000;off.tick();
+  let o=off.overlay();assert.equal(o.step,1);assert.equal(o.stages,false);assert.equal(o.enraged,false,'24%: with stages off the enrage stays at 20%');assert.equal(off.battle.effects.some(e=>['stage','fighters','bombers'].includes(e.kind)),false);
+  off.receive(ev('bits','nebulaknight',{amount:500}));assert.equal(off.overlay().enraged,true);
+  assert.equal(normalizeBossSettings({}).stages,true);assert.equal(normalizeBossSettings({stages:false}).stages,false);
+});

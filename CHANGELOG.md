@@ -2,6 +2,29 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.54.0 (4 December 2026)
+
+**Dreadnought: four stages and a moving camera.**
+
+- **Stages.** The fight now changes with every quarter of the hull. A card announces each stage on screen, the hull bar
+  is marked at 75%, 50% and 25%, and the stage is shown under it and called out in chat.
+  - **Stage 1, 100–75%, Approach:** as before. The main guns knock a few pilots out every 20 seconds.
+  - **Stage 2, 75–50%, Fighter screen:** the Dreadnought launches its fighters. They strafe the fleet every 12 seconds;
+    pilots they hit are out for 3 seconds.
+  - **Stage 3, 50–25%, Bombing runs:** shields go up (as before) and bombers join, with a bombing run every 15 seconds;
+    pilots caught are out for 4 seconds. The fighters keep coming.
+  - **Stage 4, 25–0%, Last stand:** it is enraged (this was at 20%) and opens with a double barrage; the main guns fire
+    twice as often and everything else keeps coming.
+  - A stage is never left once reached, one big hit can pass through several, and a fleet of fewer than four is often
+    missed, so one or two pilots are not kept out of the fight. Rewards, tickets and medals are unchanged.
+  - Switch: Voyager Dreadnought › settings › **Four stages** (on by default). Off gives the old fight exactly.
+- **On screen.** Red fighter wings and heavier orange bombers launch from the Dreadnought, loiter between it and the
+  fleet, dive on the pilots they hit and fire; bombers drop ordnance.
+- **Camera and framing.** The camera is no longer fixed. It starts low under the bow as the Dreadnought arrives, pushes
+  in when a stage begins, swings to the fleet when it is strafed, bombed or shelled, closes in for a torpedo, sits
+  tighter and restless for the last stand, stays on the hull for the kill and then pulls far back. It always eases
+  between framings and drifts slowly the whole time.
+
 ## 2.53.1 (4 December 2026)
 
 - **Ready reminders every 45 minutes** (it was 15). A game that is ready and has not been called is announced on
