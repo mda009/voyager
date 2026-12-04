@@ -2,6 +2,13 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.53.1 (4 December 2026)
+
+- **Ready reminders every 45 minutes** (it was 15). A game that is ready and has not been called is announced on
+  stream when it becomes ready, then again every 45 minutes until someone calls it. Existing installs are moved from 15
+  to 45 once; still editable under Viewer requests › Viewer game calls (0 = no reminders).
+- Voyager Versus is unchanged: it keeps its 45-minute arena recharge.
+
 ## 2.53.0 (4 December 2026)
 
 - **Each callable game can be called once every 60 minutes** (it was 45): Battleship, Bounty Hunt, Prospect Run, the

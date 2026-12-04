@@ -18,7 +18,7 @@ export const CALL_GAMES=[
   {key:'quiz',label:'Bridge Quiz',words:['!quiz','!bridgequiz'],join:'be first to answer each question in chat'}];
 // 2.45.0: perGame = every game has its own timer (off = one timer shared by all games, as in 2.42.0);
 // announce = an on-screen card (the viewer request overlay) when a game becomes ready to call.
-export const CALL_DEFAULTS={enabled:true,cooldownMinutes:60,onlyLive:true,chat:true,website:true,perGame:true,announce:true,announceSeconds:10,remindMinutes:15,games:{battleship:true,bounty:true,prospect:true,dreadnought:true,quiz:true}};
+export const CALL_DEFAULTS={enabled:true,cooldownMinutes:60,onlyLive:true,chat:true,website:true,perGame:true,announce:true,announceSeconds:10,remindMinutes:45,games:{battleship:true,bounty:true,prospect:true,dreadnought:true,quiz:true}};
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const GAP_MS=20000; // after a game ends, before the next may start or a card may show
 const mins=ms=>{const m=Math.ceil(ms/60000);return m+' minute'+(m===1?'':'s');};
@@ -44,6 +44,8 @@ export class GameCalls{
     this.history=(Array.isArray(raw.history)?raw.history:[]).slice(0,100);if(raw.flags&&typeof raw.flags==='object')this.flags={...raw.flags};
     // 2.53.0 (asked for), once: each game can be called once every 60 minutes (it was 45). A timer already running simply ends 15 minutes later.
     if(!this.flags.hour2530){if(this.settings.cooldownMinutes===45)this.settings.cooldownMinutes=60;this.flags.hour2530=true;void this.persist();}
+    // 2.53.1 (asked for), once: a game that is ready and has not been called is announced again every 45 minutes (it was 15).
+    if(!this.flags.remind2531){if(this.settings.remindMinutes===15)this.settings.remindMinutes=45;this.flags.remind2531=true;void this.persist();}
     for(const g of CALL_GAMES){const at=Number(raw.times?.[g.key])||(this.history.find(h=>h.key===g.key)?.at)||0;if(at>0)this.times[g.key]=at;}}catch{}return this;}
   async persist(){try{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,JSON.stringify({schema:1,settings:this.settings,last:this.last,flags:this.flags,times:this.times,history:this.history.slice(0,100)},null,1));await rename(tmp,this.file);}catch{}}
   configure(raw={}){this.settings=normalizeCallSettings({...this.settings,...raw,games:{...this.settings.games,...(raw.games||{})}});void this.persist();return this.view();}

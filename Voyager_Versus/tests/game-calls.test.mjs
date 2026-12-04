@@ -12,7 +12,7 @@ async function make(over={}){
   let now=1.8e12,running='',live=true;const started=[],said=[],on={battleship:true,bounty:true,prospect:true};
   const starters={};for(const k of ['battleship','bounty','prospect','dreadnought'])starters[k]={on:()=>on[k]!==false,start:by=>{if(over.fail===k)throw new Error('Cooling down: 30 seconds.');started.push([k,by]);running=k;}};
   const c=await new GameCalls({dataDir:await mkdtemp(join(tmpdir(),'voyager-calls-')),starters,busy:()=>running,onAir:()=>live,known:n=>/^aurorafox$/i.test(n)?'AuroraFox':null,say:t=>said.push(t),now:()=>now}).load();
-  if(!over.stock)c.settings.cooldownMinutes=45; // the tests below were written around 45-minute timers; the 60-minute default has its own test
+  if(!over.stock){c.settings.cooldownMinutes=45;c.settings.remindMinutes=15;} // the tests below were written around 45-minute timers; the 60-minute default has its own test
   return {c,started,said,on,set:v=>{now=v;},add:ms=>{now+=ms;},end:()=>{running='';},live:v=>{live=v;},now:()=>now};
 }
 test('a viewer calls a game from chat; one call for everyone every 45 minutes; never while a game runs',async()=>{
@@ -154,4 +154,15 @@ test('2.53.0 each game can be called once every 60 minutes; an install on 45 is 
   let now=1.8e12;const old=await new GameCalls({dataDir:dir,starters:{battleship:{on:()=>true,start(){}}},busy:()=>'',onAir:()=>true,say(){},now:()=>now}).load();
   assert.equal(old.settings.cooldownMinutes,60);assert.equal(old.cooldownLeft(now,'battleship'),20*60000,'a timer already running ends 15 minutes later');
   await tick();old.configure({cooldownMinutes:45});await old.persist();assert.equal((await new GameCalls({dataDir:dir,starters:{},busy:()=>'',onAir:()=>true,say(){},now:()=>now}).load()).settings.cooldownMinutes,45,'only once: your own later choice is kept');
+});
+
+test('2.53.1 a ready game that nobody calls is announced again every 45 minutes; an install on 15 is moved once',async()=>{
+  assert.equal(CALL_DEFAULTS.remindMinutes,45);const t=await make({stock:true}),{c}=t,cards=[];c.onReady=card=>cards.push(card);
+  c.tick();assert.equal(cards.length,1,'ready at the start of the stream: announced once');
+  t.add(44*60000);c.tick();assert.equal(cards.length,1,'not again inside 45 minutes');
+  t.add(60001);c.tick();assert.equal(cards.length,2);assert.equal(cards[1].reminder,true);
+  t.add(45*60000+1);c.tick();assert.equal(cards.length,3,'and every 45 minutes after that');
+  const dir=await mkdtemp(join(tmpdir(),'voyager-calls-remind-'));await writeFile(join(dir,'game-calls.json'),JSON.stringify({schema:1,settings:{cooldownMinutes:60,remindMinutes:15},flags:{hour2530:true}}));
+  const mk=()=>new GameCalls({dataDir:dir,starters:{},busy:()=>'',onAir:()=>true,say(){},now:()=>1.8e12}).load();
+  const old=await mk();assert.equal(old.settings.remindMinutes,45);await tick();old.configure({remindMinutes:15});await old.persist();assert.equal((await mk()).settings.remindMinutes,15,'only once');
 });

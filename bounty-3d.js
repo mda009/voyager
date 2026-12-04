@@ -1,4 +1,4 @@
-/* Voyager Bounty Hunt: the 3D sector (2.53.0). Used by Voyager_Bounty_Overlay.html.
+/* Voyager Bounty Hunt: the 3D sector (2.53.1). Used by Voyager_Bounty_Overlay.html.
    Voyager's own fighters (the Versus ship models and their hull surface maps) fly the search ring through an asteroid
    belt in front of a gas giant; the ring, its radar sweep and the scanner pulses are one shader on a disc; the target
    is revealed, bracketed and captured or streaks away at the end.
@@ -9,8 +9,8 @@
    run late (?quality=high|medium|low pins it). No third-party art: the textures are Voyager's own or generated here. */
 import * as T from '/vendor/three.module.min.js';
 import {RoomEnvironment} from '/vendor/RoomEnvironment.mjs';
-import {createShip,shipMeshesReady,materialsReady} from '/ship-models.mjs?v=2.53.0';
-import {Pacer,LEVELS,particlePool,noiseNormal} from './battleship-3d.js?v=2.53.0';
+import {createShip,shipMeshesReady,materialsReady} from '/ship-models.mjs?v=2.53.1';
+import {Pacer,LEVELS,particlePool,noiseNormal} from './battleship-3d.js?v=2.53.1';
 
 const MAXH=40,MAXW=20,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 // Where things are, from the hunt's own numbers (angle picks the target's hiding place; fix closes the ring onto it).
