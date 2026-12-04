@@ -166,7 +166,9 @@ export class Cards{
   // 2.32.0 lifetime corrections. Lifetime points are everything that ever reached an account (the Points Ledger's captured-in),
   // so points given by mistake or for testing and then taken back still count. A correction says "this account's lifetime
   // is N as of now": points earned afterwards add on top. 0 leaves the account out of the ranks and the all-time board.
-  lifeOf(key,m){const f=this.state.fixes?.[key];if(!f)return lifetimeOf(m);return Math.max(0,f.set+Math.max(0,num(m?.value)-f.from));}
+  // A corrected lifetime counts on from the correction. 2.54.1: it is never below the balance, once the balance has been read
+  // again after the correction (an older reading may still hold the points that were taken back).
+  lifeOf(key,m){const f=this.state.fixes?.[key];if(!f)return lifetimeOf(m);const life=Math.max(0,f.set+Math.max(0,num(m?.value)-f.from)),read=num(this.community()?.state?.membersAt);return read>f.at?Math.max(life,num(m?.balance)):life;}
   correctLifetime(key,value){
     const m=this.community()?.state?.members?.[key];if(!m)throw new Error('That member is not in the points list.');
     if(!this.state.fixes)this.state.fixes={};

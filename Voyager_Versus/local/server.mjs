@@ -341,6 +341,19 @@ const pointsAudit=await new PointsAudit({dataDir,games:auditGames,skip:m=>AUDIT_
 const mvpFix=await new MvpCorrection({dataDir,balances:()=>community?.state.members||{},call:(op,a)=>{if(!payer)throw new Error('The Points Ledger is not available.');return payer.call(op,a);},
   lifetime:(key,amount)=>{const cur=cards.memberLife(key);if(!cur)throw new Error('not in the points list');cards.correctLifetime(key,Math.max(0,Math.round(cur.lifetime-amount)));},
   ranks:{preview:adjust=>cards.rankPreview(adjust),settle:(keys,o)=>cards.settleRanks(keys,o)},log:m=>console.log('[mvp-correction] '+m)}).load();
+// 2.54.1: Voyager's own copy of the balances is only as new as its last reading from the Points Ledger. If that reading is
+// older than the correction, the points taken back are taken off the copy as well (once per reading), so the pages do not
+// show a balance above the corrected lifetime until Streamer.bot is connected again.
+async function correctionOnBalances(){try{if(!community)return 0;const s=community.state,read=Number(s.membersAt)||0;let n=0;
+  // What was taken back comes from the ledger's own files where they can be read (a removal whose reply never reached Voyager
+  // is still counted), otherwise from Voyager's record.
+  const taken={};for(const [key,rec] of Object.entries(mvpFix.done||{}))taken[key]=Number(rec.taken)||0;
+  try{for(const r of (await mvpFix.plan()).rows)taken[r.key]=Math.max(taken[r.key]||0,r.taken||0);}catch{}
+  for(const [key,amount] of Object.entries(taken)){const m=s.members[key],rec=mvpFix.done[key]||(mvpFix.done[key]={taken:0,lifetime:0,spent:0}),at=Number(rec.at)||Number(cards.state.fixes?.[key]?.at)||0;
+    if(!m||!(amount>0)||!at||read>=at||rec.shownFor===read||!Number.isFinite(m.balance))continue;
+    m.balance=Math.max(0,m.balance-amount);rec.shownFor=read;n++;}
+  if(n){community.persist();void mvpFix.persist();console.log('[mvp-correction] balances shown brought into line for '+n+' member(s); the last ledger reading predates the correction');}return n;}catch{return 0;}}
+void correctionOnBalances();
 if(community)community.pointsAdjust=()=>{const out={};for(const [k,r] of Object.entries(mvpFix.done||{}))if(r.lifetime>0)out[k]=r.lifetime;return out;}; // 2.52.0: corrected points are not run points
 if(community)community.onPoints=list=>{try{moments.points(list);}catch{}};medals.onStreak=list=>{try{moments.streaks(list);}catch{}};
 function packet(){const snapshot=game.snapshot();let calls=null;try{calls=gameCalls.strip();}catch{}for(const r of snapshot.result?.rewards||[])r.status=economy.data.rewards.find(x=>x.id===r.id)?.status||r.status;return {serverTime:Date.now(),version:VERSION,calls,stage:stage.mode(...stageState())==='versus',game:snapshot,connection:bot.status,rewards:rewards.snapshot(),announcements:announcements.snapshot(),matchChat:matchChat.snapshot(),entries:entries.snapshot(),pilotLeaderboard:pilots.snapshot()};}
@@ -500,6 +513,7 @@ const server=http.createServer(async(req,res)=>{
         if(url.pathname==='/api/community/payout'){response(res,200,community.recordPayout(input||{}));return;}
         if(url.pathname==='/api/community/points-check/run'){const r=await pointsAudit.run();response(res,200,{ok:true,report:r,...pointsAudit.view()});return;}
         if(url.pathname==='/api/community/points-check/settings'){response(res,200,{ok:true,...pointsAudit.configure(input||{})});return;}
+        if(url.pathname==='/api/community/mvp-correction-balances'){response(res,200,{ok:true,adjusted:await correctionOnBalances()});return;}
         if(url.pathname==='/api/community/mvp-correction'){if(!bot.status.connected&&(await mvpFix.plan()).toTake>0)throw new Error('Voyager is not connected to Streamer.bot, so the Points Ledger cannot be reached.');if(input?.confirm!=='REMOVE')throw new Error('Not confirmed.');response(res,200,await mvpFix.apply({lifetime:input?.lifetime!==false}));return;}
         if(url.pathname==='/api/community/autopay'){response(res,200,{ok:true,autoPay:payer?payer.configure(input||{}):null});return;}
         response(res,404,{message:'Not found.'});

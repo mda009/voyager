@@ -2,6 +2,20 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.54.1 (4 December 2026)
+
+**Balances shown above lifetime points after the correction: fixed.**
+
+- **What was wrong.** The lifetime points were right, and so were the real balances in the Points Ledger. Voyager was
+  showing an old copy of the balances, read at 00:52 on 4 December, an hour before the correction. Voyager only saved
+  its copy when somebody *earned* points; a balance that only went down (points spent or taken back) was held in memory
+  and lost when the app restarted. Streamer.bot has been disconnected since, so nothing refreshed it.
+- **Fixed.** A balance or tier that changes on its own is now saved. On start, if Voyager's last reading is older than
+  the correction, the points taken back are taken off its copy too (once), so the pages agree until Streamer.bot is
+  connected and a fresh reading replaces them.
+- **Safeguard.** A corrected member's lifetime points can never show below their balance once the balance has been read
+  again after the correction.
+
 ## 2.54.0 (4 December 2026)
 
 **Dreadnought: four stages and a moving camera.**

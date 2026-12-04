@@ -198,8 +198,11 @@ export class Community{
       // 2.20.71: the ledger lists every member with points, so a member first seen while a goal runs is new: all their points count.
       if(s.season.baseline[key]===undefined){s.season.baseline[key]=!prev&&s.season.active&&s.season.startedAt<now?0:value;changed=true;}
       if(prev&&value>prev.value){const d=s.week.days[key]||(s.week.days[key]=[]);if(!d.includes(today)){d.push(today);changed=true;}gained.push({key,name:s.members[key].name,platform:s.members[key].platform,amount:value-prev.value,total:value,balance:s.members[key].balance});}
-      if(!prev||prev.value!==value||prev.open!==s.members[key].open)changed=true;
+      // 2.54.1: a balance or tier that changed on its own (points spent or taken back) is saved too. Before, only earned points
+      // triggered a save, so after a restart Voyager could show a balance from before a correction.
+      if(!prev||prev.value!==value||prev.open!==s.members[key].open||prev.balance!==s.members[key].balance||prev.tier!==s.members[key].tier)changed=true;
     }
+    if(s.membersAt&&now-s.membersAt>10*60000)changed=true; // keep the time of the reading on disk as well
     s.membersAt=now;
     this.notePilots();this.noteMedals();
     if(gained.length)try{this.onPoints(gained);}catch{}

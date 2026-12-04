@@ -347,3 +347,11 @@ test('2.52.0 an install with the old Christmas settings is moved once: reward 1,
   assert.equal((await new Community({dataDir:dir,now:()=>now}).load()).state.goals[0].reward,750,'only once: a later change of yours is kept');
   assert.equal(c.standings()[0].points,8000);c.pointsAdjust=()=>({'twitch:1':6000});assert.equal(c.standings()[0].points,2000,'points taken back by the correction do not count towards the run standings');assert.equal(c.seasonPointsOf('twitch:1'),2000);
 });
+
+test('2.54.1 a balance that changes with nothing earned (points spent or taken back) is saved, so a restart does not bring the old balance back',async()=>{
+  const {c,set}=await make(monday);const row=(points,tier)=>[{key:'twitch:1',name:'NebulaKnight',login:'nebulaknight',capturedIn:5000,opening:100,points,tier}];
+  c.receive(row(4000,'gold'));await c.saving;set(monday+60000);
+  c.receive(row(1500,'gold'));await c.saving;                                   // 2,500 taken back: nothing was earned
+  let again=await new Community({dataDir:c.dataDir,now:()=>monday+120000}).load();assert.equal(again.state.members['twitch:1'].balance,1500);assert.equal(again.state.membersAt,monday+60000);
+  set(monday+120000);c.receive(row(1500,'platinum'));await c.saving;again=await new Community({dataDir:c.dataDir,now:()=>monday}).load();assert.equal(again.state.members['twitch:1'].tier,'platinum','a tier change on its own is saved as well');
+});

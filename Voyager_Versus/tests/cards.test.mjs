@@ -258,3 +258,13 @@ test('2.48.3: after a lifetime correction ranks are settled quietly and promotio
   members['twitch:1'].value+=1600;now+=1000;assert.deepEqual(cards.tickRanks().map(p=>[p.from,p.to]),[[2,3]],'and the next genuine promotion is announced from the corrected rank');
   assert.deepEqual(cards.settleRanks(['twitch:1','twitch:2'],{since}),{changes:[],removedPromotions:0},'safe to run again');
 });
+
+test('2.54.1 a corrected lifetime is never below the balance once the balance has been read again; an older reading is not trusted',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'voyager-cards-floor-'));let now=Date.parse('2026-12-04T00:00:00Z');
+  const state={membersAt:now-3600000,members:{'twitch:1':{name:'NebulaKnight',login:'nebulaknight',value:9000,open:1000,balance:9500}}},cards=await new Cards({dataDir:dir,now:()=>now,community:()=>({state,standings:()=>[]})}).load();
+  assert.equal(cards.memberLife('twitch:1').lifetime,10000);cards.correctLifetime('twitch:1',4000);
+  assert.equal(cards.memberLife('twitch:1').lifetime,4000,'the balance on file is from before the correction: it does not lift the corrected lifetime');
+  state.members['twitch:1'].balance=3500;state.membersAt=now+60000;assert.equal(cards.memberLife('twitch:1').lifetime,4000,'read again after the correction: balance below lifetime, as it should be');
+  state.members['twitch:1'].balance=4600;state.membersAt=now+120000;assert.equal(cards.memberLife('twitch:1').lifetime,4600,'points that arrive without being counted as earned still cannot leave the balance above lifetime');
+  state.members['twitch:1'].value=9300;assert.equal(cards.memberLife('twitch:1').lifetime,4600);state.members['twitch:1'].value=10000;assert.equal(cards.memberLife('twitch:1').lifetime,5000,'and earning counts on from the correction');
+});
