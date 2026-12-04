@@ -42,6 +42,21 @@ header.top img{width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 0 
 .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .links a{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--text);border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;font-weight:600;font-size:14px}
 .links a:hover{border-color:var(--line-strong)}
+/* 2.58.0 live board */
+.mine{margin-top:14px}.mine-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.mine-nums div{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(8,15,24,.4)}
+.mine-nums small{font:700 11px/1.1 var(--display);letter-spacing:1.2px;text-transform:uppercase;color:#8abbd8}.mine-nums b{font:700 26px/1 var(--display);color:#e9f1fb;font-variant-numeric:tabular-nums}
+.mine-nums b.bump{animation:bump .9s ease-out}@keyframes bump{0%{color:#ffd56a;transform:scale(1.25)}100%{transform:none}}
+.mine-by{display:flex;flex-direction:column;gap:6px}.mine-by .src{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:13px;color:#c9d7e4}
+.mine-by .src b{font:700 14px/1 var(--display);color:#ffd56a;font-variant-numeric:tabular-nums}.mine-by .src.t b{color:#7ff0b5}
+.mine-by .src i{grid-column:1/-1;height:4px;border-radius:2px;background:#16263a;overflow:hidden}.mine-by .src i::after{content:'';display:block;height:100%;width:var(--w,0%);background:linear-gradient(90deg,#3d7bd9,#8fdcff);transition:width .8s ease}.mine-by .src.t i::after{background:linear-gradient(90deg,#2e9c6c,#7ff0b5)}
+ul.awards{margin-top:10px}ul.awards li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+ul.awards li .amt{font:700 15px/1 var(--display);color:#ffd56a;min-width:64px;font-variant-numeric:tabular-nums}ul.awards li .amt.t{color:#7ff0b5}
+ul.awards li .what{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}ul.awards li .what .dot{margin-right:7px;vertical-align:1px}ul.awards li time{font-size:12px;color:var(--muted);white-space:nowrap}
+ul.awards li.new{animation:slidein .7s ease-out}@keyframes slidein{0%{opacity:0;transform:translateY(-8px);background:rgba(255,213,106,.14)}100%{opacity:1;transform:none}}
+ol.live-top li{grid-template-columns:34px minmax(0,1fr) auto}ol.live-top li.me{background:rgba(143,220,255,.08);border-radius:8px}ol.live-top li .who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}ol.live-top li .who .dot{margin-right:7px}
+ol.live-top li .val{font:700 15px/1 var(--display);color:#ffd56a;text-align:right}ol.live-top li .val small{display:block;margin-top:3px;font:600 11px/1 var(--display);color:#7ff0b5}
+@media (max-width:520px){.mine-nums b{font-size:21px}.mine-nums small{font-size:10px}}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
 .dot.twitch{background:var(--twitch)}.dot.youtube{background:var(--youtube)}.dot.kick{background:var(--kick)}.dot.discord{background:#7289ff}.dot.website{background:var(--cyan)}
 nav.jump{position:sticky;top:0;z-index:5;margin:22px -16px 0;padding:10px 16px;background:#070d16e6;backdrop-filter:blur(8px);border-bottom:1px solid #1a2a3d;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
@@ -534,6 +549,14 @@ header.top{position:sticky;top:0;z-index:25;margin:0 -16px;padding:10px 16px;bac
    <div class="links" id="links"></div>
   </div>
   <div class="since" id="home-since" hidden></div>
+  <!-- This stream, for you (2.58.0): your place, points and tickets as they are awarded, and where each came from -->
+  <div class="card mine" id="mine" hidden>
+   <div class="gw-top"><span class="kind">This stream · you</span><span class="badge" id="mine-badge"></span></div>
+   <div class="mine-nums"><div><small>Place this stream</small><b id="mine-place">—</b></div><div><small>Points earned</small><b id="mine-points">0</b></div><div><small>Game tickets won</small><b id="mine-tickets">0</b></div></div>
+   <div class="mine-by" id="mine-by"></div>
+   <ul class="rows plain awards" id="mine-events"></ul>
+   <p class="lede small" id="mine-note"></p>
+  </div>
   <h2 class="home-h" id="h-rightnow">Happening now</h2>
   <div class="rightnow" id="rightnow" aria-labelledby="h-rightnow"><div class="sk sk-tile"></div><div class="sk sk-tile"></div><div class="sk sk-tile"></div></div>
   <div class="install ntf-prompt" id="ntf-prompt" hidden><span>Get an alert when the stream goes live or the Dreadnought appears.</span><button type="button" id="ntf-prompt-on">Turn on</button><button type="button" class="x" id="ntf-prompt-x" aria-label="Not now">×</button></div>
@@ -546,6 +569,15 @@ header.top{position:sticky;top:0;z-index:25;margin:0 -16px;padding:10px 16px;bac
    <h1 id="h-now">Live from the stream</h1>
    <p id="tagline">Keep this open while you watch: giveaways, the Dreadnought, your card, ranks and medals, live from the stream.</p>
    <div class="chips" id="chips" aria-label="Chat commands to copy"></div>
+  </div>
+ </section>
+
+ <!-- Live board (2.58.0): points and tickets being awarded right now, and this stream's top earners -->
+ <section id="liveboard" data-tab="live" aria-labelledby="h-liveboard" hidden>
+  <h2 id="h-liveboard">This stream, live</h2><p class="lede" id="liveboard-lede"></p>
+  <div class="two">
+   <div class="card"><span class="kind">Being awarded now</span><ul class="rows plain awards" id="live-recent"></ul></div>
+   <div class="card"><span class="kind">Top earners this stream</span><ol class="rows live-top" id="live-top"></ol></div>
   </div>
  </section>
 
@@ -778,7 +810,7 @@ header.top{position:sticky;top:0;z-index:25;margin:0 -16px;padding:10px 16px;bac
  <footer><p id="updated">Updates every few minutes while the stream tools are running.</p><p><a href="manual.pdf" target="_blank" rel="noopener">Voyager member manual (PDF)</a></p><p>Voyager community site. Giveaway entry happens in stream chat only; this site never asks for passwords or payment.</p></footer>
 </div>
 <script src="fair-draw.js"></script>
-<script src="companion.js?v=2.56.1" defer></script>
+<script src="companion.js?v=2.58.0" defer></script>
 <script>
 (()=>{'use strict';
 // ?embed=1: shown inside another site. Report our height so the host page can size its frame.

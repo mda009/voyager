@@ -2,6 +2,27 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.58.0 (4 December 2026)
+
+**The website shows each viewer this stream as it happens.**
+
+- **This stream · you** (Home, once a viewer has found their card). Their place this stream, the Voyager points they
+  have earned and the game tickets they have won, then a breakdown of where each came from: watch time, first words,
+  each mission by name, daily muster, the Dreadnought victory and MVP, each game's MVP bonus, the Bridge Quiz, a crew
+  surge, subs, gifted subs, bits and raids, and tickets from each game. Below it, their latest awards with the time,
+  and a short notice when a new one lands while the page is open.
+- **This stream, live** (Live tab). A running list of awards to everyone as they are made, and the top ten earners of
+  the stream, with the viewer's own row marked.
+- **How fresh it is.** Voyager follows the Points Ledger's file on this PC and publishes a small extra file
+  (`live.json`) with the usual feed. While the stream is on air the site is refreshed about every 20 seconds, so an
+  award normally shows within about a minute. It is not instant, and it only updates while Voyager is running.
+- **What it shows and does not.** Earnings only: spending, membership purchases and the tier accounts are never
+  published, and bits and subs show as the Voyager points they earned, never as money. Points with no label in the
+  ledger show as "Stream activity". Game tickets count once the giveaway has accepted them.
+- **Switches.** It follows the existing Public website settings: it appears only when Show viewer names, Points and
+  Activity are all on. After the stream it stays up for six hours, marked "Last stream".
+- Publishing now re-uses unchanged files, so the more frequent updates send only what changed.
+
 ## 2.57.0 (4 December 2026)
 
 **Stream awards: an end-of-stream show.**

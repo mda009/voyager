@@ -235,7 +235,7 @@ export function sanitizeCollected(raw){
   return {giveaways,points:{available:r.points?.available===true,leaders,goals},sources:{giveaway:r.sources?.giveaway===true,tickets:r.sources?.tickets===true,points:r.sources?.points===true}};
 }
 
-export function buildFeed({collected,settings,pilots=[],versus=null,winners=[],online=true,now=Date.now(),proofIds=new Set(),community=null,companion=null,crewCount=0,crewAt=0}){
+export function buildFeed({collected,settings,pilots=[],versus=null,winners=[],online=true,now=Date.now(),proofIds=new Set(),community=null,companion=null,crewCount=0,crewAt=0,liveAt=0}){
   const s=normalizeSettings(settings),c=sanitizeCollected(collected),show=s.sections;
   const name=n=>s.showNames?n:initials(n);
   const feed={schema:SCHEMA,generatedAt:now,online:online===true,
@@ -266,7 +266,7 @@ export function buildFeed({collected,settings,pilots=[],versus=null,winners=[],o
       goals:list(community.season.goals).slice(0,8).map(g=>({title:clean(g.title,40),description:clean(g.description,120),metric:oneOf(g.metric,['support','subs','gifts','points','versus'],'support'),platform:oneOf(g.platform,['all','twitch','youtube','kick'],'all'),target:int(g.target,1,1e9)??1,total:int(g.total,0,1e12)??0,reward:int(g.reward,0,1e6)??0,reached:g.reached===true,missed:g.missed===true,dueAt:time(g.dueAt),helpers:int(g.helpers,0,1e7)??0})).filter(g=>g.title),
       hall:list(community.hall).slice(0,6).map(h=>({name:clean(h.name,40),endedAt:time(h.endedAt),champion:h.champion?{...person(h.champion),points:int(h.champion.points,0,1e12)??0}:null,topPilot:h.topPilot?{name:name(clean(h.topPilot.name,LIMITS.name)),wins:int(h.topPilot.wins,0,1e9)??0}:null}))};
   }
-  if(companion&&typeof companion==='object')Object.assign(feed,projectCompanion(companion,s,online===true,crewCount,crewAt));
+  if(companion&&typeof companion==='object')Object.assign(feed,projectCompanion(companion,s,online===true,crewCount,crewAt,liveAt));
   if(show.program)feed.program={intro:s.program.intro,tiers:s.program.tiers.map(t=>({key:t.key,name:t.name,description:t.description})),commands:s.program.commands.map(c=>({...c}))};
   return feed;
 }
@@ -305,7 +305,7 @@ window.addEventListener('message',function(e){
 // naval ranks, medals and a lookup of each member's card (tier, rank and medals; never watch time, tickets or IDs).
 const RANK_COUNT=12,MEDAL_CATS=['loyalty','support','honour','games','community','special'],TIERS_ALL=['blue','silver','gold','platinum'];
 const medalId=v=>typeof v==='string'&&/^[a-z]{2,20}$/.test(v)?v:null;
-export function projectCompanion(raw,settings=DEFAULT_SETTINGS,online=true,crewCount=0,crewAt=0){
+export function projectCompanion(raw,settings=DEFAULT_SETTINGS,online=true,crewCount=0,crewAt=0,liveAt=0){
   const s=normalizeSettings(settings),show=s.sections,name=n=>s.showNames?n:initials(n),out={};
   const person=p=>{const n=clean(p?.name,LIMITS.name);return n?{name:name(n),platform:oneOf(p?.platform,Object.keys(PLATFORMS),'')}:null;};
   if(show.live)out.live={onAir:online&&raw.live?.onAir===true};
@@ -376,6 +376,8 @@ export function projectCompanion(raw,settings=DEFAULT_SETTINGS,online=true,crewC
     if(opts.length)out.requests={open:x.open===true,round:int(x.round,0,1e15)??0,options:opts,
       recent:s.showNames?list(x.recent).slice(0,30).map(r=>({name:clean(r?.name,LIMITS.name),label:clean(r?.label,30),at:time(r?.at),done:r?.done===true})).filter(r=>r.name&&r.label):[],
       tally:list(x.tally).slice(0,10).map(t=>({label:clean(t?.label,30),count:int(t?.count,0,1e5)??0})).filter(t=>t.label&&t.count)};}
+  // 2.58.0 live board: this stream's points and tickets per viewer, as they are awarded (live.json). Needs names and Activity.
+  if(show.points&&show.activity&&s.showNames&&liveAt>0)out.liveBoard={file:'live.json',at:time(liveAt)};
   if(show.crew&&s.showNames&&crewCount>0)out.crew={file:'crew.json',count:int(crewCount,0,1e5)??0,at:time(crewAt)}; // at: when a card last changed, so the site reloads them straight away
   return out;
 }
@@ -403,6 +405,17 @@ function back(b,activity){if(!b||typeof b!=='object')return null;const t=(v,max=
   if(!activity)for(const x of community)if(x[0]==='STREAM STREAK'||x[0]==='SUBSCRIBED'){x[1]='Hidden';x[2]='';}
   return {statsEyebrow:t(b.statsEyebrow,120),dread:pairs(b.dread),versus:pairs(b.versus),missions:pairs(b.missions),community,
     badgesEyebrow:t(b.badgesEyebrow,120),badges:list(b.badges).slice(0,24).map(x=>[t(x?.[0],40),t(x?.[1],40),x?.[2]===1?1:0]),alsoEarned:t(b.alsoEarned,160)};}
+// live.json (2.58.0): this stream's earnings. Everything is re-checked here: names, platforms, whole numbers, short source
+// labels. Only with "Show viewer names", Points and Activity all on.
+export function buildLive(raw,settings=DEFAULT_SETTINGS,now=Date.now()){
+  const s=normalizeSettings(settings);if(!s.showNames||!s.sections.points||!s.sections.activity||!raw||typeof raw!=='object')return null;
+  const pf=v=>oneOf(v,Object.keys(PLATFORMS),''),kind=v=>v==='t'?'t':'p',src=v=>clean(v,40),num=v=>int(v,0,1e9)??0;
+  const members={};let n=0;for(const [k,m] of Object.entries(raw.members&&typeof raw.members==='object'?raw.members:{})){if(n++>=1500)break;const key=clean(k,LIMITS.name).toLowerCase();if(!key||!Array.isArray(m))continue;
+    members[key]=[int(m[0],1,1e6)??0,num(m[1]),num(m[2]),list(m[3]).slice(0,10).map(x=>[src(x?.[0]),num(x?.[1]),kind(x?.[2])]).filter(x=>x[0]&&x[1]>0),list(m[4]).slice(0,12).map(x=>[time(x?.[0]),kind(x?.[1]),num(x?.[2]),src(x?.[3])]).filter(x=>x[0]&&x[2]>0&&x[3]),pf(m[5])];}
+  return {schema:1,generatedAt:now,stream:{start:time(raw.stream?.start),live:raw.stream?.live===true},total:{points:num(raw.total?.points),tickets:num(raw.total?.tickets),members:int(raw.total?.members,0,1e6)??0},
+    top:list(raw.top).slice(0,25).map(x=>[clean(x?.[0],LIMITS.name),pf(x?.[1]),num(x?.[2]),num(x?.[3])]).filter(x=>x[0]),
+    recent:list(raw.recent).slice(0,40).map(x=>[time(x?.[0]),clean(x?.[1],LIMITS.name),pf(x?.[2]),kind(x?.[3]),num(x?.[4]),src(x?.[5])]).filter(x=>x[0]&&x[1]&&x[4]>0&&x[5]),members};
+}
 // crew.json: one compact row per member for "find your card". Names only with "Show viewer names" on.
 export function buildCrew(rows,settings=DEFAULT_SETTINGS,now=Date.now(),limit=2000){
   const s=normalizeSettings(settings);if(!s.sections.crew||!s.showNames)return null;

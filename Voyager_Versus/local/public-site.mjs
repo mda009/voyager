@@ -66,7 +66,7 @@ export class PublicSite{
     if(changed){const data=JSON.stringify(this.proofs),tmp=join(this.dataDir,PROOFS+'.tmp');this.saving=this.saving.then(async()=>{await writeFile(tmp,data);await rename(tmp,join(this.dataDir,PROOFS));}).catch(()=>{});}
     return changed;
   }
-  proofFiles(){const files=Object.entries(this.proofs).map(([id,p])=>({path:'proofs/'+id+'.json',content:JSON.stringify(this.model.publicProof(p,this.settings))}));const crew=this.crewFile();if(crew)files.push({path:'crew.json',content:crew});return files;}
+  proofFiles(){const files=Object.entries(this.proofs).map(([id,p])=>({path:'proofs/'+id+'.json',content:JSON.stringify(this.model.publicProof(p,this.settings))}));const crew=this.crewFile();if(crew)files.push({path:'crew.json',content:crew});const live=this.liveFile();if(live)files.push({path:'live.json',content:live});return files;}
   proof(id){const p=this.proofs[id];return p?this.model.publicProof(p,this.settings):null;}
   receive(raw){
     this.collected=this.model.sanitizeCollected(raw);this.collectedAt=this.now();
@@ -81,6 +81,10 @@ export class PublicSite{
   // 2.20.17 stream companion: live status, Dreadnought, ranks and medals in the feed; the crew lookup as crew.json (rebuilt every 10 minutes).
   setCompanion(fn){this.companionSource=fn;}
   setCrew(fn){this.crewSource=fn;}
+  // 2.58.0 live board: this stream's points and tickets per viewer (live.json). The version moves only when something changed.
+  setLive(fn){this.liveSource=fn;}
+  liveFile(){if(!this.liveSource||!this.model.buildLive)return null;let l=null;try{l=this.model.buildLive(this.liveSource(),this.settings,this.now());}catch{}
+    const key=l?JSON.stringify({...l,generatedAt:0}):'';if(key!==this.liveKey){this.liveKey=key;this.liveVer=l?this.now():0;this.liveJson=l?JSON.stringify(l):'';}return this.liveJson||null;}
   refreshCrew(){this.crewAt=0;} // rebuild the cards on the next feed (a correction on the Ranks page, say)
   crewFile(){
     if(!this.crewSource||!this.model.buildCrew)return null;
@@ -92,7 +96,7 @@ export class PublicSite{
   rebuild(online=true){
     const v=this.versusSource?.()||{};
     const live=online&&this.now()-this.collectedAt<COLLECT_STALE_MS;
-    this.feed=this.model.buildFeed({collected:this.collected||{},settings:this.settings,pilots:v.pilots||[],versus:v.versus||null,winners:this.winners,online:live,now:this.now(),proofIds:new Set(Object.keys(this.proofs)),community:this.communitySource?.()||null,companion:(()=>{try{return this.companionSource?.()||null;}catch{return null;}})(),crewCount:(this.crewFile(),this.crewCount||0),crewAt:this.crewVer||0});
+    this.feed=this.model.buildFeed({collected:this.collected||{},settings:this.settings,pilots:v.pilots||[],versus:v.versus||null,winners:this.winners,online:live,now:this.now(),proofIds:new Set(Object.keys(this.proofs)),community:this.communitySource?.()||null,companion:(()=>{try{return this.companionSource?.()||null;}catch{return null;}})(),crewCount:(this.crewFile(),this.crewCount||0),crewAt:this.crewVer||0,liveAt:(this.liveFile(),this.liveVer||0)});
     const comparable=JSON.stringify({...this.feed,generatedAt:0,proofs:this.proofsChangedAt||0});
     this.feedJson=JSON.stringify(this.feed);this.rebuiltAt=this.now();
     if(comparable!==this.comparable||this.now()-(this.writtenAt||0)>=60000){
@@ -109,14 +113,15 @@ export class PublicSite{
     if(!s.publish.enabled||!s.publish.repo||!this.token||u.busy||now<u.nextAt)return;
     const changed=this.changedAt>u.lastAt;
     // 2.22.0: while a Dreadnought fight is boarding or on, publish changes every 20 s so the companion app keeps up.
-    const minGap=['lobby','battle'].includes(this.feed?.dreadnought?.phase)?20000:MIN_UPLOAD_MS;
+    // 2.58.0: the same pace whenever the stream is live, so the live board (points and tickets as they are awarded) keeps up.
+    const minGap=['lobby','battle'].includes(this.feed?.dreadnought?.phase)||this.feed?.live?.onAir?20000:MIN_UPLOAD_MS;
     if(!(changed&&now-u.lastAt>=minGap)&&now-u.lastAt<KEEPALIVE_MS)return;
     await this.push();
   }
   async push(timeoutMs=20000){
     const u=this.upload;u.busy=true;
     try{
-      await uploadFeed({fetchImpl:this.fetchImpl,apiBase:this.apiBase,repo:this.settings.publish.repo,token:this.token,content:JSON.stringify(this.feed,null,1),files:this.proofFiles(),timeoutMs});
+      await uploadFeed({fetchImpl:this.fetchImpl,apiBase:this.apiBase,repo:this.settings.publish.repo,token:this.token,content:JSON.stringify(this.feed,null,1),files:this.proofFiles(),timeoutMs,cache:this.blobCache||(this.blobCache=new Map())});
       u.lastAt=u.lastOkAt=this.now();u.lastError='';u.failures=0;u.nextAt=0;
     }catch(e){
       u.lastAt=this.now();u.failures++;u.lastError=e.message;
@@ -136,13 +141,18 @@ export function pagesUrl(repo){
 }
 
 // Replaces the public-data branch with a single commit holding feed.json (and fair-draw proofs), so the branch never grows.
-export async function uploadFeed({fetchImpl,apiBase,repo,token,content,files=[],timeoutMs=20000}){
+// 2.58.0: a file that has not changed since the last upload (the members' cards, mostly) is not sent again: the new commit
+// points at the copy GitHub already has. If GitHub no longer has it, everything is sent once more.
+export async function uploadFeed({fetchImpl,apiBase,repo,token,content,files=[],timeoutMs=20000,cache=null}){
   const call=async(method,path,body)=>{
     const r=await fetchImpl(apiBase+'/repos/'+repo+path,{method,headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'Voyager-Public-Site','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(timeoutMs)});
     if(!r.ok){const e=new Error(explain(r.status));e.status=r.status;throw e;}
     return r.json();
   };
-  const tree=await call('POST','/git/trees',{tree:[{path:'feed.json',mode:'100644',type:'blob',content},...files.filter(f=>/^proofs\/[a-z0-9]{1,16}\.json$/i.test(f.path)||f.path==='crew.json').map(f=>({path:f.path,mode:'100644',type:'blob',content:f.content}))]});
+  const ok=files.filter(f=>/^proofs\/[a-z0-9]{1,16}\.json$/i.test(f.path)||f.path==='crew.json'||f.path==='live.json'),entry=(f,reuse)=>{const c=reuse&&cache?.get(f.path);return c&&c.content===f.content?{path:f.path,mode:'100644',type:'blob',sha:c.sha}:{path:f.path,mode:'100644',type:'blob',content:f.content};};
+  let tree;try{tree=await call('POST','/git/trees',{tree:[{path:'feed.json',mode:'100644',type:'blob',content},...ok.map(f=>entry(f,true))]});}
+  catch(e){if(!cache||!cache.size||![404,422].includes(e.status))throw e;cache.clear();tree=await call('POST','/git/trees',{tree:[{path:'feed.json',mode:'100644',type:'blob',content},...ok.map(f=>entry(f,false))]});}
+  if(cache){const shas=new Map((tree.tree||[]).map(t=>[t.path,t.sha]));for(const f of ok){const sha=shas.get(f.path);if(sha)cache.set(f.path,{content:f.content,sha});else cache.delete(f.path);}for(const k of [...cache.keys()])if(!ok.some(f=>f.path===k))cache.delete(k);}
   const commit=await call('POST','/git/commits',{message:'Update Voyager public feed',tree:tree.sha,parents:[]});
   try{await call('PATCH','/git/refs/heads/'+BRANCH,{sha:commit.sha,force:true});}
   catch(e){if(e.status!==404&&e.status!==422)throw e;await call('POST','/git/refs',{ref:'refs/heads/'+BRANCH,sha:commit.sha});}

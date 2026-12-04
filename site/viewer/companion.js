@@ -416,7 +416,7 @@ async function drawSide(host,f,side='front',b=null){
 const drawFront=(host,f)=>drawSide(host,f,'front');
 function show(m,remember=true,side='front'){
  selected=m;$('crew-results').textContent='';$('crew-search').value='';
- if(remember){try{localStorage.setItem('voyager-me',m.key);}catch{}store.del('voyager-snap');renderHome();push.syncName();}
+ if(remember){try{localStorage.setItem('voyager-me',m.key);}catch{}store.del('voyager-snap');renderHome();try{renderLive();}catch{}push.syncName();}
  const [title,c1,c2]=TIER[m.tier]||TIER.blue,box=$('member');box.hidden=false;box.textContent='';box.className='member-wrap';
  box.style.setProperty('--t',c1);box.style.setProperty('--t2',c2);
  const total=catalogue.size||0,r=m.record||[];
@@ -621,8 +621,44 @@ function renderWatch(){
 })();
 
 // ---------- feed ----------
+// ---------- 2.58.0 live board: this stream's points and tickets, as they are awarded ----------
+// live.json is published with the feed (about every 20 seconds while the stream is live). The feed carries its version, so
+// it is only fetched when something changed. Shows: your place, points and tickets this stream with where each came from,
+// your latest awards, a feed of awards for everyone and the top earners.
+let live=null,liveVer=0,liveLoading=false,liveSeen=null,liveTimer=0;
+const liveUrl=()=>new URL('live.json',new URL(FEED,location.href)).href;
+const short=t=>{const s=Math.max(0,Math.round((Date.now()-t)/1000));return s<45?'now':s<3600?Math.round(s/60)+' min':Math.round(s/3600)+' h';};
+const amount=(kind,n)=>'+'+fmt(n)+(kind==='t'?(n===1?' ticket':' tickets'):(n===1?' pt':' pts'));
+function awardRow(at,name,platform,kind,n,source,fresh){const li=el('li',fresh?'new':''),what=el('span','what');if(platform){what.append(el('i','dot '+platform));}what.append(document.createTextNode((name?name+' · ':'')+source));
+  const tm=el('time','',short(at));tm.dataset.at=at;li.append(el('span','amt'+(kind==='t'?' t':''),amount(kind,n)),what,tm);return li;}
+async function loadLive(){
+ const ver=feed?.liveBoard?.at||0;if(!ver){live=null;renderLive();return;}if(liveLoading||ver===liveVer)return;liveLoading=true;
+ try{const r=await fetch(liveUrl()+'?t='+ver,{cache:'no-store'});if(r.ok){const d=await r.json();if(d?.schema===1&&d.members){live=d;liveVer=ver;}}}catch{}
+ liveLoading=false;renderLive();}
+function renderLive(){
+ const sec=$('liveboard'),mine=$('mine'),saved=store.get('voyager-me'),fresh=live&&Date.now()-live.generatedAt<6*3600000;
+ if(sec){sec.hidden=!fresh||!live.top.length;if(!sec.hidden){
+  $('liveboard-lede').textContent=(live.stream.live?'Live now':'Last stream')+' · '+fmt(live.total.points)+' Voyager points and '+fmt(live.total.tickets)+' game tickets to '+fmt(live.total.members)+' crew so far. Updates about every 20 seconds while the stream is live.';
+  const rc=$('live-recent');rc.textContent='';if(!live.recent.length)rc.append(el('li','','Missions, game wins and bonuses show here as they are awarded.'));
+  for(const e of live.recent.slice(0,14))rc.append(awardRow(e[0],e[1],e[2],e[3],e[4],e[5],liveSeen!==null&&e[0]>liveSeen));
+  const tp=$('live-top');tp.textContent='';live.top.slice(0,10).forEach((r,i)=>{const li=el('li',saved&&r[0].toLowerCase()===saved?'me':''),who=el('span','who');if(r[1])who.append(el('i','dot '+r[1]));who.append(document.createTextNode(r[0]));
+   const val=el('span','val',fmt(r[2])+' pts');if(r[3])val.append(el('small','',fmt(r[3])+' tickets'));li.append(el('span','rank',String(i+1)),who,val);tp.append(li);});}}
+ if(mine){const m=fresh&&saved?live.members[saved]:null;mine.hidden=!fresh||!saved;if(!mine.hidden){
+  $('mine-badge').textContent=live.stream.live?'Live':'Last stream';$('mine-badge').className='badge'+(live.stream.live?' s-open':'');
+  const set=(id,text)=>{const n=$(id);if(n.textContent!==text){const first=n.dataset.set!=='1';n.textContent=text;n.dataset.set='1';if(!first){n.classList.remove('bump');void n.offsetWidth;n.classList.add('bump');}}};
+  set('mine-place',m?'#'+fmt(m[0])+' of '+fmt(live.total.members):'—');set('mine-points',m?fmt(m[1]):'0');set('mine-tickets',m?fmt(m[2]):'0');
+  const by=$('mine-by');by.textContent='';const max=m?Math.max(1,...m[3].filter(x=>x[2]==='p').map(x=>x[1])):1,maxT=m?Math.max(1,...m[3].filter(x=>x[2]==='t').map(x=>x[1])):1;
+  for(const x of m?m[3]:[]){const d=el('div','src'+(x[2]==='t'?' t':''));const bar=el('i');bar.style.setProperty('--w',Math.max(4,Math.round(x[1]/(x[2]==='t'?maxT:max)*100))+'%');d.append(el('span','',x[0]),el('b','',amount(x[2],x[1])),bar);by.append(d);}
+  const ev=$('mine-events');ev.textContent='';for(const e of m?m[4].slice(0,8):[])ev.append(awardRow(e[0],'',m[5],e[1],e[2],e[3],liveSeen!==null&&e[0]>liveSeen));
+  $('mine-note').textContent=m?'Your points and tickets this stream and where each came from'+(PLATFORM[m[5]]?', on '+PLATFORM[m[5]]:'')+'. New awards appear within about a minute.':'Nothing yet this stream. Your points and tickets appear here within about a minute of being awarded, with where each came from.';
+  // a new award for you since the last look: say so once
+  if(m&&liveSeen!==null){const news=m[4].filter(e=>e[0]>liveSeen);if(news.length)toast(news.length===1?amount(news[0][1],news[0][2])+' · '+news[0][3]:news.length+' new awards · '+amount(news[0][1],news[0][2])+' · '+news[0][3]);}}}
+ if(live)liveSeen=Math.max(liveSeen||0,live.generatedAt);
+ if(!liveTimer)liveTimer=setInterval(()=>{for(const t of document.querySelectorAll('ul.awards time[data-at]'))t.textContent=short(Number(t.dataset.at));},20000);
+}
 addEventListener('voyager:feed',e=>{
  feed=e.detail;
+ try{loadLive();}catch{}
  try{renderNow();}catch{}try{renderHome();}catch{}try{renderWatch();}catch{}try{renderRequests();}catch{}try{renderCalls();}catch{}try{push.render();}catch{}try{renderDread();}catch{}try{renderProspect();}catch{}try{renderBounty();}catch{}try{renderBattleship();}catch{}try{renderRaffle();}catch{}try{renderRanks();}catch{}try{renderMedals();}catch{}try{renderSquad();}catch{}try{renderLog();}catch{}try{renderIntel();}catch{}
  $('arena').hidden=$('versus').hidden;
  $('find').hidden=!feed.crew;

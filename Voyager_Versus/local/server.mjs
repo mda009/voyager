@@ -30,6 +30,7 @@ import {Payer} from './payer.mjs';
 import {MvpCorrection} from './mvp-correction.mjs';
 import {PointsAudit} from './points-audit.mjs';
 import {StreamAwards} from './awards.mjs';
+import {LiveFeed} from './live-feed.mjs';
 import {YoutubeSubs} from './youtube-subs.mjs';
 import {Intel} from './intel.mjs';
 import {Requests} from './requests.mjs';
@@ -308,6 +309,9 @@ const awards=await new StreamAwards({dataDir,say:text=>{void runActionResult('Vo
   grantStatus:id=>ticketGranter.history.find(j=>j.id===id)?.status||'',
   sources:()=>({dreadnought:boss.history,battleship:battleship.history,bounty:bounty.history,prospect:prospect.history,quiz:engage.state.quiz.history,versus:economy.data.rewards,raffle:raffle.history})}).load();
 {const grant=ticketGranter.grant.bind(ticketGranter);ticketGranter.grant=g=>{const job=grant(g);try{awards.noteTickets(g);}catch{}return job;};} // every game grant is noted, per member, for the ticket leaderboard
+// 2.58.0: the website's live board follows the Points Ledger and the game ticket grants as they happen.
+const liveFeed=new LiveFeed({log:m=>console.log('[live] '+m),tickets:()=>awards.grants.map(g=>{const st=ticketGranter.history.find(j=>j.id===g.id)?.status||'';return {...g,pending:!st,refused:st==='skipped'||st==='failed'};})});
+publicSite?.setLive(()=>liveFeed.ready&&liveFeed.start?liveFeed.build():null);
 const gameCalls=await new GameCalls({dataDir,busy:gameBusy,onAir:()=>Date.now()-lastChatAt<10*60000,known:crewName,
   starters:{battleship:{on:()=>battleship.settings.enabled,start:()=>battleship.start({})},bounty:{on:()=>bounty.settings.enabled,start:()=>bounty.start({})},prospect:{on:()=>prospect.settings.enabled,start:()=>prospect.start({})},dreadnought:{on:()=>true,start:by=>boss.call({by})},quiz:{on:()=>engage.state.settings.quiz.enabled,running:()=>!!engage.quizRound(),start:by=>engage.startRound({by})},
     raffle:{on:()=>raffle.settings.enabled,running:()=>!!raffle.raffle,start:()=>raffle.start()}},
@@ -557,6 +561,7 @@ const server=http.createServer(async(req,res)=>{
       if(url.pathname==='/public'){res.writeHead(302,{Location:'/public/'});res.end();return;}
       const proofMatch=/^\/public\/proofs\/([a-z0-9]{1,16})\.json$/i.exec(url.pathname);
       if(proofMatch&&req.method==='GET'){const p=publicSite.proof(proofMatch[1]);if(!p){response(res,404,{message:'No proof for that giveaway.'});return;}res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(p));return;}
+      if(url.pathname==='/public/live.json'&&req.method==='GET'){const c=publicSite.liveFile();if(!c){response(res,404,{message:'The live board is off or there is no stream yet.'});return;}res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(c);return;}
       if(url.pathname==='/public/crew.json'&&req.method==='GET'){const c=publicSite.crewFile();if(!c){response(res,404,{message:'The crew lookup is off.'});return;}res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(c);return;}
       if(url.pathname==='/public/feed.json'&&req.method==='GET'){if(!publicSite.feed)publicSite.rebuild();res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'});res.end(publicSite.feedJson);return;}
       if(url.pathname.startsWith('/public/')&&req.method==='GET'){
@@ -751,6 +756,7 @@ let ticks=0,lastStatsAsk=0,lastPointsAsk=0;const timer=setInterval(()=>{
   try{battleship.tick();}catch{}
   try{raffle.tick();}catch{}
   if(ticks%5===2)try{awards.tick();}catch{}
+  if(ticks%50===7)void liveFeed.tick().catch(()=>{}); // every 5 s: new ledger lines and ticket grants
   if(ticks%100===33)void requests.poll().catch(()=>{}); // every 10 s
   if(ticks%10===5)void rotation.tick({stageUp:!!stage.mode(...stageState()),connected:bot.status.connected}).catch(()=>{});
   if(ticks%20===0)try{moments.tick();}catch{}
