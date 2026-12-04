@@ -56,3 +56,11 @@ test('what is published is allow-listed, gated by names + points + activity, and
   calls.length=0;await up([{path:'crew.json',content:'CARDS'},{path:'live.json',content:'LIVE2'}]);tree=calls.find(c=>c[1]==='trees')[2].tree;assert.deepEqual(tree.map(t=>[t.path,t.sha||'content']),[['feed.json','content'],['crew.json','sha-crew.json-5'],['live.json','content']],'the unchanged cards are not sent again');
   calls.length=0;fail=true;await up([{path:'crew.json',content:'CARDS'},{path:'live.json',content:'LIVE2'}]);assert.equal(calls.filter(c=>c[1]==='trees').length,2,'GitHub no longer has the old copy: sent in full once more');assert.ok(calls.filter(c=>c[1]==='trees')[1][2].tree.every(t=>t.content!==undefined));
 });
+
+test('a Dreadnought MVP win is counted once however many times it was paid',async()=>{
+  const {LiveFeed}=await import('../local/live-feed.mjs');const f=new LiveFeed({folder:'',now:()=>2e12});const t=1.9e12;
+  f.movement({key:'twitch:1',name:'NebulaKnight',delta:1,actionLabel:'Watchtime / 1 point per 5 minutes',happenedAt:t});
+  for(let i=0;i<5;i++)f.movement({key:'twitch:1',name:'NebulaKnight',delta:50,actionLabel:'Voyager control / Voyager Dreadnought: The Dreadnought MVP · 12,345 damage (x)',happenedAt:t+1000+i});
+  f.movement({key:'twitch:1',name:'NebulaKnight',delta:50,actionLabel:'Voyager control / Voyager Dreadnought: The Dreadnought MVP · 9,000 damage (x)',happenedAt:t+9000});
+  const m=f.build().members.nebulaknight;assert.equal(m[1],101);
+});

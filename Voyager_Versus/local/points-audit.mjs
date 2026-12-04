@@ -38,6 +38,10 @@ export function classify(label){
   if(!l||/unclassified/i.test(l))return {group:'unclassified'};
   return {group:'other'};
 }
+// A reward that can only be earned once: a Dreadnought MVP title carries that fight's damage, so the same title paid
+// to the same member again is a repeat of one win (the fault corrected on 4 December 2026), not a new award.
+// Returns a key to remember, or '' when the reward may repeat.
+export function onceKey(key,label){const c=classify(label);return c.group==='voyager'&&/ MVP · /.test(c.title||'')?key+'|'+c.title:'';}
 export const GROUP_NAMES={watch:'Watch time',voyager:'Voyager rewards',first:'First words',events:'Subs, bits, raids and other stream events',membership:'Membership',unclassified:'Unexplained',other:'Other'};
 
 // Reads the movement entries of the ledger files that can hold anything from `from` on (a day early, for time zones).

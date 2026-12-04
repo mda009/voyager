@@ -2,6 +2,17 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 2.58.1 (4 December 2026)
+
+**Last stream's boards follow the 4 December correction.**
+
+- The website's live board and the Stream awards points board now count a Dreadnought MVP win **once** per member,
+  however many times the ledger shows it paid. The repeated payments from before the fix (already taken back from
+  balances on 4 December) no longer inflate "points earned this stream" or the places.
+- For the 3 December stream this changes the total shown from 21,859 points to 8,009: 283 Dreadnought MVP payments
+  (14,150 points) become the 10 real wins (500 points). Streams from now on are unaffected, because the repeat can no
+  longer happen.
+
 ## 2.58.0 (4 December 2026)
 
 **The website shows each viewer this stream as it happens.**

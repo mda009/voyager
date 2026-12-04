@@ -8,7 +8,7 @@
    or Bits: a cheer shows as the Voyager points it earned. Reads only. */
 import {open,readdir,stat} from 'node:fs/promises';
 import {join} from 'node:path';
-import {readMovements,findStreams,classify,ledgerFolder} from './points-audit.mjs';
+import {readMovements,findStreams,classify,ledgerFolder,onceKey} from './points-audit.mjs';
 
 const MIN=60000,HOUR=60*MIN,GAP=30*MIN,BUCKET=/^mdavoyager(silver|gold|platinum)$/i;
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
@@ -35,10 +35,12 @@ export function sourceOf(label){
 export class LiveFeed{
   constructor({folder=ledgerFolder,tickets=()=>[],now=Date.now,log=()=>{}}={}){
     this.folder=folder;this.tickets=tickets;this.now=now;this.log=log;
-    this.start=0;this.lastWatch=0;this.members=new Map();this.recent=[];this.file='';this.offset=0;this.tail='';this.ready=false;this.busy=false;this.error='';this.rev=0;this.seenTickets=new Set();
+    this.start=0;this.lastWatch=0;this.members=new Map();this.recent=[];this.file='';this.offset=0;this.tail='';this.ready=false;this.busy=false;this.error='';this.rev=0;this.seenTickets=new Set();this.once=new Set();
   }
   dir(){return typeof this.folder==='function'?this.folder():this.folder;}
-  reset(start){this.start=start;this.members=new Map();this.recent=[];this.seenTickets=new Set();this.rev++;}
+  reset(start){this.start=start;this.members=new Map();this.recent=[];this.seenTickets=new Set();this.once=new Set();this.rev++;}
+  // True the first time a once-only reward is seen this stream; a repeat of the same win is not counted again.
+  first(key,label){const k=onceKey(key,label);if(!k)return true;if(this.once.has(k))return false;this.once.add(k);return true;}
   member(key,name){let m=this.members.get(key);if(!m){m={key,name:clean(name,40)||key,platform:String(key).split(':')[0],points:0,tickets:0,by:new Map(),ev:[]};this.members.set(key,m);}if(name)m.name=clean(name,40)||m.name;return m;}
   // One earning. kind: 'p' points or 't' tickets.
   add(key,name,kind,amount,source,at){
@@ -51,14 +53,14 @@ export class LiveFeed{
   movement(o){
     const at=Number(o.happenedAt)||Number(o.at)||0,label=String(o.actionLabel||''),name=String(o.name||o.user?.name||'');if(!o.key||!Number.isFinite(o.delta)||!at)return;
     if(classify(label).group==='watch'){if(this.lastWatch&&at-this.lastWatch>GAP)this.reset(at-5*MIN);if(!this.start)this.reset(at-5*MIN);this.lastWatch=Math.max(this.lastWatch,at);}
-    if(!this.start||at<this.start||!(o.delta>0))return;const src=sourceOf(label);if(src)this.add(o.key,name,'p',o.delta,src,at);
+    if(!this.start||at<this.start||!(o.delta>0))return;const src=sourceOf(label);if(src&&this.first(o.key,label))this.add(o.key,name,'p',o.delta,src,at);
   }
   // First reading: the current stream from the ledger. After that: only what has been appended to the newest file.
   async prime(){
     const dir=this.dir();if(!dir)throw new Error('The Points Ledger folder was not found on this PC.');const now=this.now();
     const names=(await readdir(dir)).filter(n=>/^ledger-\d{4}-\d{2}-\d{2}\.jsonl$/.test(n)).sort(),file=names[names.length-1]||'';const size=file?(await stat(join(dir,file))).size:0;
-    const moves=await readMovements(dir,now-36*HOUR),st=findStreams(moves).pop();this.members=new Map();this.recent=[];this.start=0;this.lastWatch=0;
-    if(st){this.start=st.start-5*MIN;for(const m of moves){if(m.at<this.start)continue;if(classify(m.label).group==='watch')this.lastWatch=Math.max(this.lastWatch,m.at);if(m.delta>0){const s=sourceOf(m.label);if(s)this.add(m.key,m.name,'p',m.delta,s,m.at);}}}
+    const moves=await readMovements(dir,now-36*HOUR),st=findStreams(moves).pop();this.members=new Map();this.recent=[];this.once=new Set();this.start=0;this.lastWatch=0;
+    if(st){this.start=st.start-5*MIN;for(const m of moves){if(m.at<this.start)continue;if(classify(m.label).group==='watch')this.lastWatch=Math.max(this.lastWatch,m.at);if(m.delta>0){const s=sourceOf(m.label);if(s&&this.first(m.key,m.label))this.add(m.key,m.name,'p',m.delta,s,m.at);}}}
     this.file=file;this.offset=size;this.tail='';this.ready=true;this.rev++;
   }
   async follow(){

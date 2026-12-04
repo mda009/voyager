@@ -14,7 +14,7 @@
 import {readFile,writeFile,rename,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {readMovements,findStreams,classify,ledgerFolder} from './points-audit.mjs';
+import {readMovements,findStreams,classify,ledgerFolder,onceKey} from './points-audit.mjs';
 
 export const AWARD_GAMES=[
   {key:'dreadnought',label:'The Dreadnought',title:'Fleet MVP',unit:'MVP',prefix:'boss-'},
@@ -56,8 +56,8 @@ export function gameWinners(sources={},start=0,end=Infinity){
 }
 // Points each member earned in the stream, from the ledger's movements.
 export function pointsBoard(movements,start,{support=false,n=5}={}){
-  const t=new Map();let total=0;
-  for(const m of movements){if(m.at<start||!(m.delta>0)||BUCKET.test(m.name||''))continue;const g=classify(m.label).group;if(g==='membership'||(g==='events'&&!support)||(g==='unclassified'&&!support))continue;add(t,m.key,clean(m.name,40),String(m.key).split(':')[0],m.delta);total+=m.delta;}
+  const t=new Map();let total=0;const once=new Set();
+  for(const m of movements){if(m.at<start||!(m.delta>0)||BUCKET.test(m.name||''))continue;const g=classify(m.label).group;if(g==='membership'||(g==='events'&&!support)||(g==='unclassified'&&!support))continue;const ok=onceKey(m.key,m.label);if(ok){if(once.has(ok))continue;once.add(ok);}add(t,m.key,clean(m.name,40),String(m.key).split(':')[0],m.delta);total+=m.delta;}
   return {rows:top(t,n),players:t.size,total:Math.round(total)};
 }
 
