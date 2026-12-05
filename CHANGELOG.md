@@ -2,6 +2,17 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.0.3 (5 December 2026)
+
+**Fix: Battleship, Bounty Hunt and Prospect Run showed a black screen in 3.0.1 and 3.0.2.**
+
+- The step that stamps the version number into the game files for 3.0.1 also changed seven unrelated numbers in the
+  game scripts and overlay pages (for example a timing of 30000 became "3.0.10"), which stopped the scripts loading.
+  Battleship, Bounty Hunt, Prospect Run, their overlays, the Stage page and the Versus cooldown page were affected.
+- Those files are restored exactly as they were in 3.0.0, with only the version number updated. All three games were
+  run again on the Stage page with no script errors.
+- The version stamp now matches the version number literally, so it cannot touch other numbers again.
+
 ## 3.0.2 (5 December 2026)
 
 **Tier 2 and Tier 3 sub points that stayed in a balance are taken back.**
