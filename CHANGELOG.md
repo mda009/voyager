@@ -2,6 +2,26 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.0.2 (5 December 2026)
+
+**Tier 2 and Tier 3 sub points that stayed in a balance are taken back.**
+
+A Tier 3 sub is worth 3,000 points and a Tier 2 sub 1,200, but only to buy the Gold or Silver tier; they are not meant
+to stay in the member's balance. Two Streamer.bot rules run on such a sub: the fast track (credit, buy the tier, move
+the points on) and StreamUP's own sub reward, which paid the tier price again plus 5 points per month. Whenever both
+ran, or the fast track was skipped because the member was already in a higher tier, the tier price was left behind.
+
+- **Correction.** Voyager reads every daily file of the Points Ledger (back to 18 October 2026) and works out, sub by
+  sub, what stayed that should not have. A sub where StreamUP's credit was the one that paid for the tier owes
+  nothing, and the monthly part of the reward is always left with the member. It takes the rest back through the
+  Points Ledger, never below zero (anything already spent is written off), records it so nothing is taken twice, and
+  brings lifetime points, ranks and the promotions list into line. `GET` / `POST /api/community/tier-correction`.
+- **From then on it is automatic.** Once the correction has been run once, any new case is corrected by itself
+  20 minutes after the sub, so the outcome is right even if the StreamUP amounts in Streamer.bot are left as they are.
+- **Unsure cases are never taken.** A credit of the same size with no label and no fast-track movement beside it is
+  listed for the owner and left alone.
+- The website's live board takes these corrections off the member's Subscription points for the stream.
+
 ## 3.0.1 (5 December 2026)
 
 **Live board: points that pass straight through a balance are not "earned".**

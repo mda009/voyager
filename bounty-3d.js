@@ -1,4 +1,4 @@
-/* Voyager Bounty Hunt: the 3D sector (3.0.1). Used by Voyager_Bounty_Overlay.html.
+/* Voyager Bounty Hunt: the 3D sector (3.0.2). Used by Voyager_Bounty_Overlay.html.
    Voyager's own fighters (the Versus ship models and their hull surface maps) fly the search ring through an asteroid
    belt in front of a gas giant; the ring, its radar sweep and the scanner pulses are one shader on a disc; the target
    is revealed, bracketed and captured or streaks away at the end.
@@ -9,9 +9,9 @@
    run late (?quality=high|medium|low pins it). No third-party art: the textures are Voyager's own or generated here. */
 import * as T from '/vendor/three.module.min.js';
 import {RoomEnvironment} from '/vendor/RoomEnvironment.mjs';
-import {createShip,shipMeshesReady,materialsReady} from '/ship-models.mjs?v=3.0.1';
-import {Pacer,LEVELS,particlePool,noiseNormal} from './battleship-3d.js?v=3.0.1';
-import {CineCam,orbitFrom} from './game-pacer.js?v=3.0.1';
+import {createShip,shipMeshesReady,materialsReady} from '/ship-models.mjs?v=3.0.2';
+import {Pacer,LEVELS,particlePool,noiseNormal} from './battleship-3d.js?v=3.0.2';
+import {CineCam,orbitFrom} from './game-pacer.js?v=3.0.2';
 
 const MAXH=40,MAXW=20,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 // Where things are, from the hunt's own numbers (angle picks the target's hiding place; fix closes the ring onto it).
@@ -52,7 +52,7 @@ export async function createSector(canvas,{solo=false,quality=''}={}){
    im.instanceMatrix.needsUpdate=true;im.frustumCulled=false;rocks.add(im);}
 
   // the search ring: fill, dashed edge, range rings, radar sweep and up to four scanner pulses in one shader
-  const pulseU=[0,1,2,3].map(()=>new T.Vector3.0.1,-1)),DU={time:{value:0},r:{value:56},fade:{value:0},pulses:{value:pulseU},lock:{value:0}};
+  const pulseU=[0,1,2,3].map(()=>new T.Vector3.0.2,-1)),DU={time:{value:0},r:{value:56},fade:{value:0},pulses:{value:pulseU},lock:{value:0}};
   const disc=new T.Mesh(new T.PlaneGeometry(420,420).rotateX(-Math.PI/2),new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:DU,
     vertexShader:'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`uniform float time;uniform float r;uniform float fade;uniform float lock;uniform vec3 pulses[4];varying vec2 p;
@@ -78,7 +78,7 @@ export async function createSector(canvas,{solo=false,quality=''}={}){
   let t=0,level=LEVELS.findIndex(l=>l.name===quality);const pinned=level>=0;if(level<0)level=0;const pacer=new Pacer({level,pinned});
   let lastOutcome='',escT=0;
   function size(){const L=LEVELS[level];renderer.setSize(L.w,L.h,false);camera.aspect=16/9;camera.updateProjectionMatrix();const sc=L.h/(2*Math.tan(camera.fov*Math.PI/360));trail.m.uniforms.scale.value=sparks.m.uniforms.scale.value=sc;}
-  // 3.0.1 cinematic camera: a slow wide orbit while the hunt is called, then it follows the search ring and closes in as the
+  // 3.0.2 cinematic camera: a slow wide orbit while the hunt is called, then it follows the search ring and closes in as the
   // fix tightens, pushes right in on the capture and circles it, or whips after a target that gets away.
   const cam=new CineCam(orbitFrom([Math.sin(.06)*150+6,86,Math.cos(.06)*150],[6,-4,2]),{az:.085,el:.022,dist:.04,look:1.2,minEl:.14,shake:1.2});let camMode='';
   const AIM=[0,0,0],SH={lobby:{spin:.04,el:-.18,dist:1.25,ease:.5},hunt:{look:AIM,pull:.55,dist:1,el:0,ease:1.1},captured:{look:AIM,pull:.85,dist:.5,el:-.22,spin:.07,ease:1.5},escaped:{look:AIM,pull:.5,az:.28,dist:1.1,el:-.12,ease:1.3}};

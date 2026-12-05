@@ -50,6 +50,8 @@ export class LiveFeed{
     const e=m.ev.findLastIndex(x=>x[1]==='p'&&x[3]===src&&x[2]>=amount&&Math.abs(x[0]-c.at)<=90000);if(e>=0){m.ev[e][2]-=amount;if(!(m.ev[e][2]>0))m.ev.splice(e,1);}
     const r=this.recent.findLastIndex(x=>x[1]===m.name&&x[3]==='p'&&x[5]===src&&x[4]===amount&&x[0]===c.at);if(r>=0)this.recent.splice(r,1);
     this.rev++;return true;}
+  // 3.0.2: points taken back by a correction come off that source for the stream.
+  less(key,source,amount){const m=this.members.get(key),k='p|'+source,have=m?.by.get(k)||0;if(!have)return;const d=Math.min(have,amount);m.points-=d;if(have-d>0)m.by.set(k,have-d);else m.by.delete(k);this.rev++;}
   // One earning. kind: 'p' points or 't' tickets.
   add(key,name,kind,amount,source,at){
     if(!key||!(amount>0)||!source||BUCKET.test(name||''))return;const m=this.member(key,name),k=kind+'|'+source;
@@ -62,14 +64,14 @@ export class LiveFeed{
   movement(o){
     const at=Number(o.happenedAt)||Number(o.at)||0,label=String(o.actionLabel||''),name=String(o.name||o.user?.name||'');if(!o.key||!Number.isFinite(o.delta)||!at)return;
     if(classify(label).group==='watch'){if(this.lastWatch&&at-this.lastWatch>GAP)this.reset(at-5*MIN);if(!this.start)this.reset(at-5*MIN);this.lastWatch=Math.max(this.lastWatch,at);}
-    if(!this.start||at<this.start)return;if(o.delta<0){if(!label)this.undo(o.key,-o.delta,at);return;}if(!(o.delta>0))return;const src=sourceOf(label);if(src&&this.first(o.key,label))this.add(o.key,name,'p',o.delta,src,at);
+    if(!this.start||at<this.start)return;if(o.delta<0){if(!label)this.undo(o.key,-o.delta,at);else if(label.includes('Correction: tier sub points'))this.less(o.key,'Subscription',-o.delta);return;}if(!(o.delta>0))return;const src=sourceOf(label);if(src&&this.first(o.key,label))this.add(o.key,name,'p',o.delta,src,at);
   }
   // First reading: the current stream from the ledger. After that: only what has been appended to the newest file.
   async prime(){
     const dir=this.dir();if(!dir)throw new Error('The Points Ledger folder was not found on this PC.');const now=this.now();
     const names=(await readdir(dir)).filter(n=>/^ledger-\d{4}-\d{2}-\d{2}\.jsonl$/.test(n)).sort(),file=names[names.length-1]||'';const size=file?(await stat(join(dir,file))).size:0;
     const moves=await readMovements(dir,now-36*HOUR),st=findStreams(moves).pop();this.members=new Map();this.recent=[];this.once=new Set();this.start=0;this.lastWatch=0;
-    if(st){this.start=st.start-5*MIN;const back=reversedCredits(moves);for(const m of moves){if(m.at<this.start||back.has(m))continue;if(classify(m.label).group==='watch')this.lastWatch=Math.max(this.lastWatch,m.at);if(m.delta>0){const s=sourceOf(m.label);if(s&&this.first(m.key,m.label))this.add(m.key,m.name,'p',m.delta,s,m.at);}}}
+    if(st){this.start=st.start-5*MIN;const back=reversedCredits(moves);for(const m of moves){if(m.at<this.start||back.has(m))continue;if(classify(m.label).group==='watch')this.lastWatch=Math.max(this.lastWatch,m.at);if(m.delta<0&&String(m.label).includes('Correction: tier sub points'))this.less(m.key,'Subscription',-m.delta);if(m.delta>0){const s=sourceOf(m.label);if(s&&this.first(m.key,m.label))this.add(m.key,m.name,'p',m.delta,s,m.at);}}}
     this.file=file;this.offset=size;this.tail='';this.ready=true;this.rev++;
   }
   async follow(){

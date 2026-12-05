@@ -28,6 +28,7 @@ import {Sources} from './sources.mjs';
 import {Rotation} from './rotation.mjs';
 import {Payer} from './payer.mjs';
 import {MvpCorrection} from './mvp-correction.mjs';
+import {scanTierSubs,TIER_REASON} from './tier-sub-correction.mjs';
 import {PointsAudit} from './points-audit.mjs';
 import {StreamAwards} from './awards.mjs';
 import {LiveFeed} from './live-feed.mjs';
@@ -352,20 +353,32 @@ const pointsAudit=await new PointsAudit({dataDir,games:auditGames,skip:m=>AUDIT_
 const mvpFix=await new MvpCorrection({dataDir,balances:()=>community?.state.members||{},call:(op,a)=>{if(!payer)throw new Error('The Points Ledger is not available.');return payer.call(op,a);},
   lifetime:(key,amount)=>{const cur=cards.memberLife(key);if(!cur)throw new Error('not in the points list');cards.correctLifetime(key,Math.max(0,Math.round(cur.lifetime-amount)));},
   ranks:{preview:adjust=>cards.rankPreview(adjust),settle:(keys,o)=>cards.settleRanks(keys,o)},log:m=>console.log('[mvp-correction] '+m)}).load();
+// 3.0.2: Tier 2 / Tier 3 sub points that stayed in a balance (tier-sub-correction.mjs). Same engine, its own record.
+const tierFix=await new MvpCorrection({dataDir,file:'tier-sub-correction.json',reason:TIER_REASON,scan:scanTierSubs,since:Date.parse('2026-10-18T00:00:00Z'),
+  detail:r=>' ('+r.payments+' sub'+(r.payments===1?'':'s')+': the tier price was left in the balance)',
+  balances:()=>community?.state.members||{},call:(op,a)=>{if(!payer)throw new Error('The Points Ledger is not available.');return payer.call(op,a);},
+  lifetime:(key,amount)=>{const cur=cards.memberLife(key);if(!cur)throw new Error('not in the points list');cards.correctLifetime(key,Math.max(0,Math.round(cur.lifetime-amount)));},
+  ranks:{preview:adjust=>cards.rankPreview(adjust),settle:(keys,o)=>cards.settleRanks(keys,o)},log:m=>console.log('[tier-sub-correction] '+m)}).load();
+// Once the owner has run it once, new cases are corrected by themselves 20 minutes after the sub (time for the fast track to finish).
+let tierFixAt=0;
+async function tierFixAuto(){const now=Date.now();if(now-tierFixAt<10*60000||!tierFix.last||tierFix.busy||!bot.status.connected||!payer)return;tierFixAt=now;
+  try{const plan=await tierFix.plan();if(!(plan.toTake>0))return;const newest=Math.max(0,...plan.rows.flatMap(r=>(r.events||[]).map(e=>e.at)));if(now-newest<20*60000)return;
+    const r=await tierFix.apply({lifetime:true});console.log('[tier-sub-correction] automatic: took '+r.last.took+' from '+r.last.members+' member(s)');}catch(e){console.log('[tier-sub-correction] automatic: '+(e?.message||'failed'));}}
 // 2.54.1: Voyager's own copy of the balances is only as new as its last reading from the Points Ledger. If that reading is
 // older than the correction, the points taken back are taken off the copy as well (once per reading), so the pages do not
 // show a balance above the corrected lifetime until Streamer.bot is connected again.
 async function correctionOnBalances(){try{if(!community)return 0;const s=community.state,read=Number(s.membersAt)||0;let n=0;
   // What was taken back comes from the ledger's own files where they can be read (a removal whose reply never reached Voyager
   // is still counted), otherwise from Voyager's record.
-  const taken={};for(const [key,rec] of Object.entries(mvpFix.done||{}))taken[key]=Number(rec.taken)||0;
-  try{for(const r of (await mvpFix.plan()).rows)taken[r.key]=Math.max(taken[r.key]||0,r.taken||0);}catch{}
-  for(const [key,amount] of Object.entries(taken)){const m=s.members[key],rec=mvpFix.done[key]||(mvpFix.done[key]={taken:0,lifetime:0,spent:0}),at=Number(rec.at)||Number(cards.state.fixes?.[key]?.at)||0;
+  for(const fix of [mvpFix,tierFix]){
+  const taken={};for(const [key,rec] of Object.entries(fix.done||{}))taken[key]=Number(rec.taken)||0;
+  try{for(const r of (await fix.plan()).rows)taken[r.key]=Math.max(taken[r.key]||0,r.taken||0);}catch{}
+  for(const [key,amount] of Object.entries(taken)){const m=s.members[key],rec=fix.done[key]||(fix.done[key]={taken:0,lifetime:0,spent:0}),at=Number(rec.at)||Number(cards.state.fixes?.[key]?.at)||0;
     if(!m||!(amount>0)||!at||read>=at||rec.shownFor===read||!Number.isFinite(m.balance))continue;
-    m.balance=Math.max(0,m.balance-amount);rec.shownFor=read;n++;}
-  if(n){community.persist();void mvpFix.persist();console.log('[mvp-correction] balances shown brought into line for '+n+' member(s); the last ledger reading predates the correction');}return n;}catch{return 0;}}
+    m.balance=Math.max(0,m.balance-amount);rec.shownFor=read;n++;}}
+  if(n){community.persist();void mvpFix.persist();void tierFix.persist();console.log('[mvp-correction] balances shown brought into line for '+n+' member(s); the last ledger reading predates the correction');}return n;}catch{return 0;}}
 void correctionOnBalances();
-if(community)community.pointsAdjust=()=>{const out={};for(const [k,r] of Object.entries(mvpFix.done||{}))if(r.lifetime>0)out[k]=r.lifetime;return out;}; // 2.52.0: corrected points are not run points
+if(community)community.pointsAdjust=()=>{const out={};for(const fix of [mvpFix,tierFix])for(const [k,r] of Object.entries(fix.done||{}))if(r.lifetime>0)out[k]=(out[k]||0)+r.lifetime;return out;}; // 2.52.0: corrected points are not run points
 if(community)community.onPoints=list=>{try{moments.points(list);}catch{}};medals.onStreak=list=>{try{moments.streaks(list);}catch{}};
 function packet(){const snapshot=game.snapshot();let calls=null;try{calls=gameCalls.strip();}catch{}for(const r of snapshot.result?.rewards||[])r.status=economy.data.rewards.find(x=>x.id===r.id)?.status||r.status;return {serverTime:Date.now(),version:VERSION,calls,stage:stage.mode(...stageState())==='versus',game:snapshot,connection:bot.status,rewards:rewards.snapshot(),announcements:announcements.snapshot(),matchChat:matchChat.snapshot(),entries:entries.snapshot(),pilotLeaderboard:pilots.snapshot()};}
 const failures=new Map();
@@ -522,6 +535,7 @@ const server=http.createServer(async(req,res)=>{
       if(!validToken(req)){response(res,403,{message:'Open the local Missions or Seasons page.'});return;}
       if(url.pathname==='/api/community/points-check'&&req.method==='GET'){response(res,200,{ok:true,...pointsAudit.view()});return;}
       if(url.pathname==='/api/community/mvp-correction'&&req.method==='GET'){try{response(res,200,{ok:true,connected:bot.status.connected,...await mvpFix.plan()});}catch(e){response(res,200,{ok:false,message:e?.message||'Could not read the Points Ledger.',rows:[]});}return;}
+      if(url.pathname==='/api/community/tier-correction'&&req.method==='GET'){try{response(res,200,{ok:true,connected:bot.status.connected,...await tierFix.plan()});}catch(e){response(res,200,{ok:false,message:e?.message||'Could not read the Points Ledger.',rows:[]});}return;}
       if(url.pathname==='/api/community'&&req.method==='GET'){community.roll(Date.now());response(res,200,{...community.view(),sourceAt:sourceSeen.community,autoPay:payer?.view()||null,youtube:youtubeSubs?.view()||null,ticketGrants:ticketGranter.view()});return;}
       if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json')){response(res,405,{message:'Method not allowed.'});return;}
       try{
@@ -540,6 +554,7 @@ const server=http.createServer(async(req,res)=>{
         if(url.pathname==='/api/community/points-check/settings'){response(res,200,{ok:true,...pointsAudit.configure(input||{})});return;}
         if(url.pathname==='/api/community/mvp-correction-balances'){response(res,200,{ok:true,adjusted:await correctionOnBalances()});return;}
         if(url.pathname==='/api/community/mvp-correction'){if(!bot.status.connected&&(await mvpFix.plan()).toTake>0)throw new Error('Voyager is not connected to Streamer.bot, so the Points Ledger cannot be reached.');if(input?.confirm!=='REMOVE')throw new Error('Not confirmed.');response(res,200,await mvpFix.apply({lifetime:input?.lifetime!==false}));return;}
+        if(url.pathname==='/api/community/tier-correction'){if(!bot.status.connected&&(await tierFix.plan()).toTake>0)throw new Error('Voyager is not connected to Streamer.bot, so the Points Ledger cannot be reached.');if(input?.confirm!=='REMOVE')throw new Error('Not confirmed.');const out=await tierFix.apply({lifetime:input?.lifetime!==false});try{await correctionOnBalances();}catch{}response(res,200,out);return;}
         if(url.pathname==='/api/community/autopay'){response(res,200,{ok:true,autoPay:payer?payer.configure(input||{}):null});return;}
         response(res,404,{message:'Not found.'});
       }catch(e){response(res,400,{ok:false,message:e.message});}
@@ -757,7 +772,7 @@ let ticks=0,lastStatsAsk=0,lastPointsAsk=0;const timer=setInterval(()=>{
   try{battleship.tick();}catch{}
   try{raffle.tick();}catch{}
   if(ticks%5===2)try{awards.tick();}catch{}
-  if(ticks%50===7)void liveFeed.tick().catch(()=>{}); // every 5 s: new ledger lines and ticket grants
+  if(ticks%50===7)void liveFeed.tick();if(ticks%600===311)void tierFixAuto().catch(()=>{}); // every 5 s: new ledger lines and ticket grants
   if(ticks%100===33)void requests.poll().catch(()=>{}); // every 10 s
   if(ticks%10===5)void rotation.tick({stageUp:!!stage.mode(...stageState()),connected:bot.status.connected}).catch(()=>{});
   if(ticks%20===0)try{moments.tick();}catch{}
