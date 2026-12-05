@@ -2,6 +2,17 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.0.1 (5 December 2026)
+
+**Live board: points that pass straight through a balance are not "earned".**
+
+- When a membership renews, the ledger shows an unlabelled credit to the member and, a second later, an equal debit
+  as the points move on to the tier account. The website's live board and the Stream MVP points board counted the
+  credit as "Stream activity" and ignored the debit, so the member looked as if they had earned it.
+- Both boards now leave out an unlabelled credit that is taken back in full within a minute. Example from the
+  5 December stream: one Gold member showed 6,065 points earned; the real figure is 3,065 (a 3,055 resub award and
+  10 for first words). No balances were wrong and none were changed.
+
 ## 3.0.0 (4 December 2026)
 
 **A new look for the Voyager app and the Voyager website.**

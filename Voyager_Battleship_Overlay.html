@@ -1,12 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voyager • OBS Battleship</title><link rel="icon" href="brand-assets/voyager.png">
-<link rel="stylesheet" href="voyager-game-hud.css?v=3.0.0">
+<link rel="stylesheet" href="voyager-game-hud.css?v=3.0.1">
 <style>
-/* Voyager Battleship stage (3.0.0): an OBS browser source, 1920 × 1080 (any 16:9 size works). Invisible until a battle is
+/* Voyager Battleship stage (3.0.1): an OBS browser source, 1920 × 1080 (any 16:9 size works). Invisible until a battle is
    started from Voyager Control › Battleship. Reads /api/battleship/overlay from the local host and draws the grid (misses,
    hits, sunk ships, sonar contacts, air strikes) under the same HUD as the Dreadnought: lobby splash, nameplate and bar,
    clock, crew panel with the MVP, feed, legend, banners and the result card.
    ?preview=1 plays a simulated battle for placing the source; ?backdrop=0 leaves the background transparent.
-   3.0.0: the sea, ships and effects are 3D (battleship-3d.js). ?quality=high|medium|low pins the picture resolution
+   3.0.1: the sea, ships and effects are 3D (battleship-3d.js). ?quality=high|medium|low pins the picture resolution
    (it otherwise lowers itself if frames run late); ?flat=1 uses the earlier flat drawing. */
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
 #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;opacity:0;transition:opacity .8s;overflow:hidden}
@@ -38,9 +38,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
  </div>
 </div>
 <script type="module">
-import {createSea} from './battleship-3d.js?v=3.0.0';
+import {createSea} from './battleship-3d.js?v=3.0.1';
 (()=>{'use strict';
-const BUILD='3.0.0'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
+const BUILD='3.0.1'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
 const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d'),q=new URLSearchParams(location.search),preview=q.has('preview'),stageIn=q.get('stage')==='1',backdrop=q.get('backdrop')!=='0',W=1920,H=1080,LETTERS='ABCDEFGHIJ';
 const BOARD={x:602,y:244,s:716}; // the grid square
 let aside=false,S=null,offset=0,phase='',gameId='',seen=0,resultAt=0,leadKey='',shipKey='',prevCells='',lastMark=-1,lastFrame=0;
@@ -83,7 +83,7 @@ function hud(b,now){
   const k=b.totalCells?b.hitCells/b.totalCells:0,sunk=(b.ships||[]).filter(s=>s.sunk).length,total=(b.ships||[]).length;
   $('bar').firstElementChild.style.transform='scaleX('+cl(k)+')';setText('bartext','FLEET DESTROYED '+Math.floor(k*100)+'% · '+sunk+' OF '+total+' SHIPS SUNK');
   setText('count',n+' player'+(n===1?'':'s'));setText('hits',String(b.hitCells));setText('shipsleft',(total-sunk)+' AFLOAT');
-  const low=phase==='battle'&&left<30000;$('clock').classList.toggle('low',low);setText('clocktime',phase==='battle'?mmss(left):mmss((b.result?.secondsLeft||0)*1000));
+  const low=phase==='battle'&&left<3.0.1;$('clock').classList.toggle('low',low);setText('clocktime',phase==='battle'?mmss(left):mmss((b.result?.secondsLeft||0)*1000));
   const tk=[b.size,b.practice,low,b.tickets].join('|');if($('tags').dataset.k!==tk){$('tags').dataset.k=tk;const T=$('tags');T.textContent='';const add=(t,c)=>{const x=document.createElement('b');x.textContent=t;if(c)x.className=c;T.append(x);};
     add(b.size+' × '+b.size+' GRID · A1 TO '+LETTERS[b.size-1]+b.size);if(b.practice)add('PRACTICE · NO TICKETS','cy');else add('REWARD '+b.tickets+' TICKET'+(b.tickets===1?'':'S')+' EACH','gd');if(low)add('LAST 30 SECONDS','rage');}
   const lk=JSON.stringify(b.leaders||[]);if(lk!==leadKey){leadKey=lk;const ol=$('leaders');ol.textContent='';(b.leaders||[]).forEach((p,i)=>{const li=document.createElement('li'),r=document.createElement('span');r.className='r';r.textContent=String(i+1);const dot=document.createElement('span');dot.className='p '+p.platform;const nm=document.createElement('span');nm.className='n';nm.textContent=p.name;const d=document.createElement('span');d.className='d';d.textContent=p.shots?p.hits+' HIT'+(p.hits===1?'':'S'):'READY';if(i===0&&p.score>0)li.className='mvp';li.append(r,dot,nm,d);ol.append(li);});}

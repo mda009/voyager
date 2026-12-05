@@ -70,3 +70,15 @@ test('2.58.2 website promotions carry the rank the member was promoted to',()=>{
   const feed=buildFeed({collected:{},settings:{...DEFAULT_SETTINGS,showNames:true},companion:{ranks:{ladder,top:[],promotions:[{at:T0,key:'twitch:1',name:'NebulaKnight',platform:'twitch',from:2,to:3}]}},now:T0});
   assert.equal(feed.ranks.promotions.length,1);assert.equal(feed.ranks.promotions[0].rank,3);
 });
+
+test('3.0.1 an unlabelled credit taken straight back is not counted as earned',async()=>{
+  const {LiveFeed}=await import('../local/live-feed.mjs');const {reversedCredits}=await import('../local/points-audit.mjs');
+  const f=new LiveFeed({folder:'',now:()=>2e12});const t=1.9e12,k='twitch:1',n='NebulaKnight';
+  f.movement({key:k,name:n,delta:1,actionLabel:'Watchtime / 1 point per 5 minutes',happenedAt:t});
+  f.movement({key:k,name:n,delta:3000,actionLabel:'',happenedAt:t+1000});
+  f.movement({key:k,name:n,delta:-3000,actionLabel:'',happenedAt:t+2000});
+  f.movement({key:k,name:n,delta:5,actionLabel:'',happenedAt:t+3000});
+  f.movement({key:k,name:n,delta:3055,actionLabel:'StreamUP / TwitchReSub',happenedAt:t+9000});
+  const b=f.build(),m=b.members.nebulaknight;assert.equal(m[1],3061);assert.equal(b.recent.some(r=>r[4]===3000),false);
+  const mv=[{key:k,delta:3000,label:'',at:1},{key:k,delta:-3000,label:'',at:900},{key:k,delta:5,label:'',at:950}];assert.deepEqual([...reversedCredits(mv)],[mv[0]]);
+});

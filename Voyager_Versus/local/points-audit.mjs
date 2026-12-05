@@ -42,6 +42,16 @@ export function classify(label){
 // to the same member again is a repeat of one win (the fault corrected on 4 December 2026), not a new award.
 // Returns a key to remember, or '' when the reward may repeat.
 export function onceKey(key,label){const c=classify(label);return c.group==='voyager'&&/ MVP · /.test(c.title||'')?key+'|'+c.title:'';}
+// Unlabelled credits that were taken straight back (3.0.1). A membership renewal shows in the ledger as an unlabelled
+// credit to the member followed within moments by an equal unlabelled debit (the points move on to the tier account).
+// The member never kept those points, so "points earned" must not count them. Returns the Set of credit movements
+// to leave out. `movements` are in ledger order: {key,delta,label,at}.
+export const REVERSAL_MS=60000;
+export function reversedCredits(movements){const out=new Set(),open=new Map();
+  for(const m of movements){if(m.label||!m.delta)continue;const list=open.get(m.key)||[];
+    if(m.delta>0){list.push(m);open.set(m.key,list);}
+    else{const i=list.findLastIndex(c=>c.delta===-m.delta&&m.at-c.at<=REVERSAL_MS&&m.at>=c.at);if(i>=0){out.add(list[i]);list.splice(i,1);}}}
+  return out;}
 export const GROUP_NAMES={watch:'Watch time',voyager:'Voyager rewards',first:'First words',events:'Subs, bits, raids and other stream events',membership:'Membership',unclassified:'Unexplained',other:'Other'};
 
 // Reads the movement entries of the ledger files that can hold anything from `from` on (a day early, for time zones).

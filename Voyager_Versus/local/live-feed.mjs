@@ -8,7 +8,7 @@
    or Bits: a cheer shows as the Voyager points it earned. Reads only. */
 import {open,readdir,stat} from 'node:fs/promises';
 import {join} from 'node:path';
-import {readMovements,findStreams,classify,ledgerFolder,onceKey} from './points-audit.mjs';
+import {readMovements,findStreams,classify,ledgerFolder,onceKey,reversedCredits,REVERSAL_MS} from './points-audit.mjs';
 
 const MIN=60000,HOUR=60*MIN,GAP=30*MIN,BUCKET=/^mdavoyager(silver|gold|platinum)$/i;
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
@@ -42,25 +42,34 @@ export class LiveFeed{
   // True the first time a once-only reward is seen this stream; a repeat of the same win is not counted again.
   first(key,label){const k=onceKey(key,label);if(!k)return true;if(this.once.has(k))return false;this.once.add(k);return true;}
   member(key,name){let m=this.members.get(key);if(!m){m={key,name:clean(name,40)||key,platform:String(key).split(':')[0],points:0,tickets:0,by:new Map(),ev:[]};this.members.set(key,m);}if(name)m.name=clean(name,40)||m.name;return m;}
+  // 3.0.1: an unlabelled credit that is taken straight back (a membership renewal passing through the member's balance)
+  // was never earned. When the matching debit arrives, take the credit back off the board.
+  undo(key,amount,at){const m=this.members.get(key),src='Stream activity',k='p|'+src;if(!m||!((m.by.get(k)||0)>=amount))return false;
+    const i=(m.unl||[]).findLastIndex(c=>c.amount===amount&&at-c.at<=REVERSAL_MS&&at>=c.at);if(i<0)return false;const c=m.unl[i];m.unl.splice(i,1);
+    m.points-=amount;const left=m.by.get(k)-amount;if(left>0)m.by.set(k,left);else m.by.delete(k);
+    const e=m.ev.findLastIndex(x=>x[1]==='p'&&x[3]===src&&x[2]>=amount&&Math.abs(x[0]-c.at)<=90000);if(e>=0){m.ev[e][2]-=amount;if(!(m.ev[e][2]>0))m.ev.splice(e,1);}
+    const r=this.recent.findLastIndex(x=>x[1]===m.name&&x[3]==='p'&&x[5]===src&&x[4]===amount&&x[0]===c.at);if(r>=0)this.recent.splice(r,1);
+    this.rev++;return true;}
   // One earning. kind: 'p' points or 't' tickets.
   add(key,name,kind,amount,source,at){
     if(!key||!(amount>0)||!source||BUCKET.test(name||''))return;const m=this.member(key,name),k=kind+'|'+source;
     if(kind==='p')m.points+=amount;else m.tickets+=amount;m.by.set(k,(m.by.get(k)||0)+amount);
     const last=m.ev[m.ev.length-1];if(last&&last[1]===kind&&last[3]===source&&at-last[0]<90000){last[2]+=amount;last[0]=at;}else{m.ev.push([at,kind,amount,source]);if(m.ev.length>14)m.ev.shift();}
+    if(kind==='p'&&source==='Stream activity'){(m.unl||(m.unl=[])).push({at,amount});if(m.unl.length>8)m.unl.shift();}
     if(source!=='Watch time'){this.recent.push([at,m.name,m.platform,kind,amount,source]);if(this.recent.length>60)this.recent.shift();}
     this.rev++;
   }
   movement(o){
     const at=Number(o.happenedAt)||Number(o.at)||0,label=String(o.actionLabel||''),name=String(o.name||o.user?.name||'');if(!o.key||!Number.isFinite(o.delta)||!at)return;
     if(classify(label).group==='watch'){if(this.lastWatch&&at-this.lastWatch>GAP)this.reset(at-5*MIN);if(!this.start)this.reset(at-5*MIN);this.lastWatch=Math.max(this.lastWatch,at);}
-    if(!this.start||at<this.start||!(o.delta>0))return;const src=sourceOf(label);if(src&&this.first(o.key,label))this.add(o.key,name,'p',o.delta,src,at);
+    if(!this.start||at<this.start)return;if(o.delta<0){if(!label)this.undo(o.key,-o.delta,at);return;}if(!(o.delta>0))return;const src=sourceOf(label);if(src&&this.first(o.key,label))this.add(o.key,name,'p',o.delta,src,at);
   }
   // First reading: the current stream from the ledger. After that: only what has been appended to the newest file.
   async prime(){
     const dir=this.dir();if(!dir)throw new Error('The Points Ledger folder was not found on this PC.');const now=this.now();
     const names=(await readdir(dir)).filter(n=>/^ledger-\d{4}-\d{2}-\d{2}\.jsonl$/.test(n)).sort(),file=names[names.length-1]||'';const size=file?(await stat(join(dir,file))).size:0;
     const moves=await readMovements(dir,now-36*HOUR),st=findStreams(moves).pop();this.members=new Map();this.recent=[];this.once=new Set();this.start=0;this.lastWatch=0;
-    if(st){this.start=st.start-5*MIN;for(const m of moves){if(m.at<this.start)continue;if(classify(m.label).group==='watch')this.lastWatch=Math.max(this.lastWatch,m.at);if(m.delta>0){const s=sourceOf(m.label);if(s&&this.first(m.key,m.label))this.add(m.key,m.name,'p',m.delta,s,m.at);}}}
+    if(st){this.start=st.start-5*MIN;const back=reversedCredits(moves);for(const m of moves){if(m.at<this.start||back.has(m))continue;if(classify(m.label).group==='watch')this.lastWatch=Math.max(this.lastWatch,m.at);if(m.delta>0){const s=sourceOf(m.label);if(s&&this.first(m.key,m.label))this.add(m.key,m.name,'p',m.delta,s,m.at);}}}
     this.file=file;this.offset=size;this.tail='';this.ready=true;this.rev++;
   }
   async follow(){
