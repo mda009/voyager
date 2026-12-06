@@ -2,6 +2,22 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.0.6 (6 December 2026)
+
+**A tier sub counts for the member who generated it, even though the points go to the tier account.**
+
+This replaces the 3.0.5 rule, which left the tier price out of the boards altogether.
+
+- **Generated, not kept.** A Tier 3 sub generates 3,000 points (Tier 2: 1,200) plus 5 per month. Those points buy the
+  tier and go to the tier account, so they are not in the member's balance, but the member generated them this
+  stream. The website's live board and the Stream MVP board now count the sub at its full value for that member.
+- **Counted once.** It is taken from StreamUP's sub credit when that carries the tier price, otherwise from the fast
+  track's pass-through, never both. So a Gold resub shows about 3,090, not 6,090 and not 90.
+- **Corrections do not reduce it.** When Voyager takes the over-paid tier price back out of the balance, the board
+  still shows what the member generated.
+- Balances are unchanged by this release. On the Stream MVP board, subs count only when "count supporter points" is
+  on, as before.
+
 ## 3.0.5 (6 December 2026)
 
 **The tier price in a sub is never counted as "points earned": Stream MVP and the website.**

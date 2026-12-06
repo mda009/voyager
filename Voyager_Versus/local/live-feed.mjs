@@ -10,7 +10,7 @@ import {open,readdir,stat} from 'node:fs/promises';
 import {join} from 'node:path';
 import {readMovements,findStreams,classify,ledgerFolder,onceKey,reversedCredits,REVERSAL_MS,tierPart} from './points-audit.mjs';
 
-const MIN=60000,HOUR=60*MIN,GAP=30*MIN,BUCKET=/^mdavoyager(silver|gold|platinum)$/i;
+const TIER_PRICES=[3000,1200],MIN=60000,HOUR=60*MIN,GAP=30*MIN,BUCKET=/^mdavoyager(silver|gold|platinum)$/i;
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const GAME_LABEL={dreadnought:'The Dreadnought',battleship:'Battleship',bounty:'Bounty Hunt',prospect:'Prospect Run',quiz:'Bridge Quiz',raffle:'Raffle'};
 
@@ -64,15 +64,25 @@ export class LiveFeed{
   movement(o){
     const at=Number(o.happenedAt)||Number(o.at)||0,label=String(o.actionLabel||''),name=String(o.name||o.user?.name||'');if(!o.key||!Number.isFinite(o.delta)||!at)return;
     if(classify(label).group==='watch'){if(this.lastWatch&&at-this.lastWatch>GAP)this.reset(at-5*MIN);if(!this.start)this.reset(at-5*MIN);this.lastWatch=Math.max(this.lastWatch,at);}
-    if(!this.start||at<this.start)return;if(o.delta<0){if(!label.includes('Correction:'))this.undo(o.key,-o.delta,at);return;}
-    if(o.delta>=1200&&this.onBig){try{this.onBig(at);}catch{}}if(!(o.delta>0))return;const src=sourceOf(label);if(src&&this.first(o.key,label))this.add(o.key,name,'p',o.delta-tierPart(label,o.delta),src,at);
+    if(!this.start||at<this.start)return;if(o.delta>=1200&&this.onBig){try{this.onBig(at);}catch{}}this.apply(o.key,name,o.delta,label,at);
   }
+  // 3.0.6: what a member GENERATED this stream, which is not always what stayed in their balance. A Tier 2 / Tier 3 sub
+  // counts at its full value (the tier price plus the monthly part) even though the tier price goes on to the tier
+  // account. It is counted once: either in StreamUP's sub credit (when that carries the tier price) or as the fast
+  // track's pass-through (when StreamUP pays only the normal reward), never both. Corrections never reduce it.
+  apply(key,name,delta,label,at){
+    if(delta<0){if(!label.includes('Correction:')&&this.undo(key,-delta,at)&&TIER_PRICES.includes(-delta))this.tierPass(key,name,-delta,at);return;}
+    if(!(delta>0))return;const src=sourceOf(label);if(!src||!this.first(key,label))return;const tp=tierPart(label,delta);let amount=delta;
+    if(tp){const m=this.member(key,name);if(m.pass&&m.pass.price===tp&&Math.abs(at-m.pass.at)<=HOUR){amount=delta-tp;m.pass=null;}else m.sub={at,price:tp};}
+    this.add(key,name,'p',amount,src,at);
+  }
+  tierPass(key,name,price,at){const m=this.member(key,name);if(m.sub&&m.sub.price===price&&Math.abs(at-m.sub.at)<=HOUR){m.sub=null;return;}this.add(key,name,'p',price,'Subscription',at);m.pass={at,price};}
   // First reading: the current stream from the ledger. After that: only what has been appended to the newest file.
   async prime(){
     const dir=this.dir();if(!dir)throw new Error('The Points Ledger folder was not found on this PC.');const now=this.now();
     const names=(await readdir(dir)).filter(n=>/^ledger-\d{4}-\d{2}-\d{2}\.jsonl$/.test(n)).sort(),file=names[names.length-1]||'';const size=file?(await stat(join(dir,file))).size:0;
     const moves=await readMovements(dir,now-36*HOUR),st=findStreams(moves).pop();this.members=new Map();this.recent=[];this.once=new Set();this.start=0;this.lastWatch=0;
-    if(st){this.start=st.start-5*MIN;const back=reversedCredits(moves);for(const m of moves){if(m.at<this.start||back.has(m))continue;if(classify(m.label).group==='watch')this.lastWatch=Math.max(this.lastWatch,m.at);if(m.delta>0){const s=sourceOf(m.label);if(s&&this.first(m.key,m.label))this.add(m.key,m.name,'p',m.delta-tierPart(m.label,m.delta),s,m.at);}}}
+    if(st){this.start=st.start-5*MIN;for(const m of moves){if(m.at<this.start)continue;if(classify(m.label).group==='watch')this.lastWatch=Math.max(this.lastWatch,m.at);this.apply(m.key,m.name,m.delta,String(m.label||''),m.at);}}
     this.file=file;this.offset=size;this.tail='';this.ready=true;this.rev++;
   }
   async follow(){

@@ -56,8 +56,16 @@ export function gameWinners(sources={},start=0,end=Infinity){
 }
 // Points each member earned in the stream, from the ledger's movements.
 export function pointsBoard(movements,start,{support=false,n=5}={}){
-  const t=new Map();let total=0;const once=new Set(),back=reversedCredits(movements);
-  for(const m of movements){if(m.at<start||!(m.delta>0)||BUCKET.test(m.name||''))continue;const g=classify(m.label).group;if(g==='membership'||(g==='events'&&!support)||(g==='unclassified'&&!support))continue;if(back.has(m))continue;const ok=onceKey(m.key,m.label);if(ok){if(once.has(ok))continue;once.add(ok);}const d=m.delta-tierPart(m.label,m.delta);if(!(d>0))continue;add(t,m.key,clean(m.name,40),String(m.key).split(':')[0],d);total+=d;}
+  // 3.0.6: a Tier 2 / Tier 3 sub counts at its full value for the member who subscribed (they generated those points,
+  // even though the tier price goes on to the tier account), and it is counted once: in StreamUP's sub credit when that
+  // carries the tier price, otherwise as the fast track's pass-through. Like all supporter points, only with `support`.
+  const t=new Map();let total=0;const once=new Set(),back=reversedCredits(movements),tier=new Map(),HOUR=3600000;
+  const st=k=>tier.get(k)||tier.set(k,{}).get(k),put=(m,d)=>{if(!(d>0))return;add(t,m.key,clean(m.name,40),String(m.key).split(':')[0],d);total+=d;};
+  for(const m of movements){if(m.at<start||!(m.delta>0)||BUCKET.test(m.name||''))continue;
+    if(back.has(m)){if(!support||(m.delta!==3000&&m.delta!==1200))continue;const s=st(m.key);if(s.sub&&s.sub.price===m.delta&&Math.abs(m.at-s.sub.at)<=HOUR){s.sub=null;continue;}s.pass={at:m.at,price:m.delta};put(m,m.delta);continue;}
+    const g=classify(m.label).group;if(g==='membership'||(g==='events'&&!support)||(g==='unclassified'&&!support))continue;const ok=onceKey(m.key,m.label);if(ok){if(once.has(ok))continue;once.add(ok);}
+    const tp=tierPart(m.label,m.delta);let d=m.delta;if(tp){const s=st(m.key);if(s.pass&&s.pass.price===tp&&Math.abs(m.at-s.pass.at)<=HOUR){d-=tp;s.pass=null;}else s.sub={at:m.at,price:tp};}
+    put(m,d);}
   return {rows:top(t,n),players:t.size,total:Math.round(total)};
 }
 

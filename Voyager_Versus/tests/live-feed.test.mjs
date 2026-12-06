@@ -79,7 +79,7 @@ test('3.0.1 an unlabelled credit taken straight back is not counted as earned',a
   f.movement({key:k,name:n,delta:-3000,actionLabel:'',happenedAt:t+2000});
   f.movement({key:k,name:n,delta:5,actionLabel:'',happenedAt:t+3000});
   f.movement({key:k,name:n,delta:3055,actionLabel:'StreamUP / TwitchReSub',happenedAt:t+9000});
-  const b=f.build(),m=b.members.nebulaknight;assert.equal(m[1],61);assert.equal(b.recent.some(r=>r[4]===3000),false);
+  const b=f.build(),m=b.members.nebulaknight;assert.equal(m[1],3061);assert.equal(b.recent.some(r=>r[4]===3000&&r[5]==='Stream activity'),false);assert.deepEqual(m[3].find(x=>x[0]==='Subscription'),['Subscription',3055,'p']);
   const mv=[{key:k,delta:3000,label:'',at:1},{key:k,delta:-3000,label:'',at:900},{key:k,delta:5,label:'',at:950}];assert.deepEqual([...reversedCredits(mv)],[mv[0]]);
 });
 
@@ -90,14 +90,26 @@ test('3.0.4 a credit taken back by a labelled tier purchase is not counted eithe
   f.movement({key:k,name:n,delta:3000,actionLabel:'',happenedAt:t+1000});
   f.movement({key:k,name:n,delta:-3000,actionLabel:'Gold Membership Purchase',happenedAt:t+1000});
   f.movement({key:k,name:n,delta:3090,actionLabel:'StreamUP / TwitchReSub',happenedAt:t+24000});
-  assert.equal(f.build().members.nebulaknight[1],91);assert.equal(big,2);
+  assert.equal(f.build().members.nebulaknight[1],3091);assert.equal(big,2);
   const mv=[{key:k,delta:3000,label:'',at:1},{key:k,delta:-3000,label:'Gold Membership Purchase',at:1}];assert.deepEqual([...reversedCredits(mv)],[mv[0]]);
 });
 
-test('3.0.5 the tier price in a sub credit is never counted as points earned',async()=>{
+test('3.0.6 a tier sub counts once at its full value for the member who generated it',async()=>{
   const {tierPart}=await import('../local/points-audit.mjs');const {pointsBoard}=await import('../local/awards.mjs');
   assert.equal(tierPart('StreamUP / TwitchReSub',3090),3000);assert.equal(tierPart('StreamUP / TwitchSub',1200),1200);assert.equal(tierPart('StreamUP / TwitchReSub',305),0);
   assert.equal(tierPart('',3040),3000);assert.equal(tierPart('',3000),0);assert.equal(tierPart('StreamUP / TwitchCheer',3000),0);
   const mv=[{key:'twitch:1',name:'NebulaKnight',delta:3090,label:'StreamUP / TwitchReSub',at:10},{key:'twitch:2',name:'AuroraFox',delta:400,label:'StreamUP / TwitchReSub',at:11}];
-  const b=pointsBoard(mv,0,{support:true,n:5});assert.deepEqual(b.rows.map(r=>[r.name,r.value]),[['AuroraFox',400],['NebulaKnight',90]]);
+  const b=pointsBoard(mv,0,{support:true,n:5});assert.deepEqual(b.rows.map(r=>[r.name,r.value]),[['NebulaKnight',3090],['AuroraFox',400]]);
+});
+
+test('3.0.6 after the StreamUP amounts are lowered, the fast track pass-through carries the tier price',async()=>{
+  const {LiveFeed}=await import('../local/live-feed.mjs');const {pointsBoard}=await import('../local/awards.mjs');
+  const f=new LiveFeed({folder:'',now:()=>2e12}),t=1.9e12,k='twitch:1',n='NebulaKnight';
+  f.movement({key:k,name:n,delta:1,actionLabel:'Watchtime / 1 point per 5 minutes',happenedAt:t});
+  f.movement({key:k,name:n,delta:3000,actionLabel:'',happenedAt:t+1000});f.movement({key:k,name:n,delta:-3000,actionLabel:'Gold Membership Purchase',happenedAt:t+2000});
+  f.movement({key:k,name:n,delta:340,actionLabel:'StreamUP / TwitchReSub',happenedAt:t+20000});
+  f.movement({key:k,name:n,delta:-3000,actionLabel:'Voyager control / Correction: tier sub points credited twice (1 sub)',happenedAt:t+200000});
+  assert.equal(f.build().members.nebulaknight[1],3341);
+  const mv=[{key:k,name:n,delta:3000,label:'',at:1},{key:k,name:n,delta:-3000,label:'Gold Membership Purchase',at:2},{key:k,name:n,delta:3090,label:'StreamUP / TwitchReSub',at:30}];
+  assert.equal(pointsBoard(mv,0,{support:true}).rows[0].value,3090);assert.equal(pointsBoard(mv,0,{support:false}).rows.length,0);
 });
