@@ -10,12 +10,12 @@ import {open,readdir,stat} from 'node:fs/promises';
 import {join} from 'node:path';
 import {readMovements,findStreams,classify,ledgerFolder,onceKey,reversedCredits,REVERSAL_MS,tierPart} from './points-audit.mjs';
 
-const TIER_PRICES=[3000,1200],MIN=60000,HOUR=60*MIN,GAP=30*MIN,BUCKET=/^mdavoyager(silver|gold|platinum)$/i;
+const SUPPORT_SOURCE={sub:'Subscription',resub:'Subscription',gift:'Gifted subs',bits:'Bits'},TIER_PRICES=[3000,1200],MIN=60000,HOUR=60*MIN,GAP=30*MIN,BUCKET=/^mdavoyager(silver|gold|platinum)$/i;
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const GAME_LABEL={dreadnought:'The Dreadnought',battleship:'Battleship',bounty:'Bounty Hunt',prospect:'Prospect Run',quiz:'Bridge Quiz',raffle:'Raffle'};
 
 // A short, viewer-friendly name for where points came from, from the ledger's label.
-export function sourceOf(label){
+export function sourceOf(label,delta=0){
   const c=classify(label),l=String(label||'');
   if(c.group==='watch')return 'Watch time';
   if(c.group==='first')return 'First words';
@@ -28,17 +28,17 @@ export function sourceOf(label){
     if(/^Daily muster/i.test(t))return 'Daily muster';if(/^Crew surge/i.test(t))return 'Crew surge';if(/^Community goal: /.test(t))return 'Goal: '+clean(t.slice(16).replace(/ \(.*$/,''),30);
     if(/quiz/i.test(t))return 'Bridge Quiz';if(/versus/i.test(t))return 'Voyager Versus';if(/^Points x/.test(t))return 'Goal bonus';if(/^Correction/i.test(t))return '';
     return clean(t.replace(/ \([^)]*\)$/,''),36)||'Voyager reward';}
-  if(c.group==='unclassified')return 'Stream activity';
+  if(c.group==='unclassified')return delta===1?'Watch time':'Stream activity';   // 3.0.7: an unlabelled single point is a watch-time tick
   return clean(l.replace(/^[^/]*\/\s*/,''),30)||'Other';
 }
 
 export class LiveFeed{
-  constructor({folder=ledgerFolder,tickets=()=>[],now=Date.now,log=()=>{}}={}){
+  constructor({folder=ledgerFolder,tickets=()=>[],support=()=>[],now=Date.now,log=()=>{}}={}){this.support=support;this.usedSupport=new Set();
     this.folder=folder;this.tickets=tickets;this.now=now;this.log=log;this.onBig=null;
     this.start=0;this.lastWatch=0;this.members=new Map();this.recent=[];this.file='';this.offset=0;this.tail='';this.ready=false;this.busy=false;this.error='';this.rev=0;this.seenTickets=new Set();this.once=new Set();
   }
   dir(){return typeof this.folder==='function'?this.folder():this.folder;}
-  reset(start){this.start=start;this.members=new Map();this.recent=[];this.seenTickets=new Set();this.once=new Set();this.rev++;}
+  reset(start){this.start=start;this.members=new Map();this.recent=[];this.seenTickets=new Set();this.once=new Set();this.usedSupport=new Set();this.rev++;}
   // True the first time a once-only reward is seen this stream; a repeat of the same win is not counted again.
   first(key,label){const k=onceKey(key,label);if(!k)return true;if(this.once.has(k))return false;this.once.add(k);return true;}
   member(key,name){let m=this.members.get(key);if(!m){m={key,name:clean(name,40)||key,platform:String(key).split(':')[0],points:0,tickets:0,by:new Map(),ev:[]};this.members.set(key,m);}if(name)m.name=clean(name,40)||m.name;return m;}
@@ -72,10 +72,21 @@ export class LiveFeed{
   // track's pass-through (when StreamUP pays only the normal reward), never both. Corrections never reduce it.
   apply(key,name,delta,label,at){
     if(delta<0){if(!label.includes('Correction:')&&this.undo(key,-delta,at)&&TIER_PRICES.includes(-delta))this.tierPass(key,name,-delta,at);return;}
-    if(!(delta>0))return;const src=sourceOf(label);if(!src||!this.first(key,label))return;const tp=tierPart(label,delta);let amount=delta;
+    if(!(delta>0))return;let src=sourceOf(label,delta);if(!src||!this.first(key,label))return;if(src==='Stream activity')src=this.named(name,at)||(delta>250&&delta<=850&&(delta-250)%5===0&&delta%50!==0?'Subscription':src);   // no alert to go by (after a restart): 250 + 5 per month is a sub, unless it is a round number that could be a cheerconst tp=tierPart(label,delta);let amount=delta;
     if(tp){const m=this.member(key,name);if(m.pass&&m.pass.price===tp&&Math.abs(at-m.pass.at)<=HOUR){amount=delta-tp;m.pass=null;}else m.sub={at,price:tp};}
     this.add(key,name,'p',amount,src,at);
   }
+  // 3.0.7: the ledger sometimes records a sub, gift or cheer payment with no label. Voyager's own support alerts know
+  // what happened, so an unlabelled credit beside one (same name, within five minutes) is named after it.
+  named(name,at){const n=String(name||'').toLowerCase();if(!n)return '';
+    for(const e of this.support()||[]){const src=SUPPORT_SOURCE[e?.sub];if(!src||e.test||this.usedSupport.has(e.id)||String(e.name||'').toLowerCase()!==n||Math.abs((Number(e.at)||0)-at)>5*MIN)continue;this.usedSupport.add(e.id);return src;}
+    return '';}
+  // The alert can arrive after the payment: move a recent "Stream activity" credit to its real name when it does.
+  relabel(){const from='Stream activity';
+    for(const e of this.support()||[]){const src=SUPPORT_SOURCE[e?.sub];if(!src||e.test||this.usedSupport.has(e.id))continue;const n=String(e.name||'').toLowerCase(),m=[...this.members.values()].find(x=>x.name.toLowerCase()===n);if(!m)continue;
+      const i=(m.unl||[]).findIndex(c=>c.amount>1&&Math.abs(c.at-(Number(e.at)||0))<=5*MIN);if(i<0)continue;const c=m.unl[i],have=m.by.get('p|'+from)||0;if(have<c.amount)continue;m.unl.splice(i,1);this.usedSupport.add(e.id);
+      if(have-c.amount>0)m.by.set('p|'+from,have-c.amount);else m.by.delete('p|'+from);m.by.set('p|'+src,(m.by.get('p|'+src)||0)+c.amount);
+      for(const x of m.ev)if(x[1]==='p'&&x[3]===from&&x[2]===c.amount&&x[0]===c.at)x[3]=src;for(const x of this.recent)if(x[1]===m.name&&x[3]==='p'&&x[5]===from&&x[4]===c.amount&&x[0]===c.at)x[5]=src;this.rev++;}}
   tierPass(key,name,price,at){const m=this.member(key,name);if(m.sub&&m.sub.price===price&&Math.abs(at-m.sub.at)<=HOUR){m.sub=null;return;}this.add(key,name,'p',price,'Subscription',at);m.pass={at,price};}
   // First reading: the current stream from the ledger. After that: only what has been appended to the newest file.
   async prime(){
@@ -100,7 +111,7 @@ export class LiveFeed{
   // Game tickets are counted once the giveaway has actually taken them (not while waiting, never if refused).
   noteTickets(){for(const g of this.tickets()||[]){if(!g?.id||this.seenTickets.has(g.id)||g.at<this.start||g.refused||g.pending)continue;this.seenTickets.add(g.id);for(const r of g.rows||[])this.add(r.key||('name:'+String(r.name).toLowerCase()),r.name,'t',Number(r.tickets)||0,GAME_LABEL[g.game]||'Game',g.at);}}
   // Called every few seconds by the host.
-  async tick(){if(this.busy)return;this.busy=true;try{if(!this.ready)await this.prime();else await this.follow();if(this.start)this.noteTickets();this.error='';}catch(e){this.error=clean(e?.message,160);}finally{this.busy=false;}}
+  async tick(){if(this.busy)return;this.busy=true;try{if(!this.ready)await this.prime();else await this.follow();if(this.start){this.noteTickets();this.relabel();}this.error='';}catch(e){this.error=clean(e?.message,160);}finally{this.busy=false;}}
   // What is published. Rows are positional to keep the file small.
   build(){
     const now=this.now(),rows=[...this.members.values()].filter(m=>m.points>0||m.tickets>0).sort((a,b)=>b.points-a.points||b.tickets-a.tickets||a.name.localeCompare(b.name));

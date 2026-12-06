@@ -2,6 +2,18 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.0.7 (6 December 2026)
+
+**Website: payments the ledger recorded without a label are named properly.**
+
+- A sub, gifted sub or cheer that the Points Ledger records with no label showed as "Stream activity". Voyager now
+  names it from its own support alert for the same member (within five minutes): Subscription, Gifted subs or Bits.
+  If the alert arrives after the payment, the entry is renamed when it does. With no alert to go by (after a
+  restart), an amount of 250 plus 5 per month is taken as a Subscription unless it is a round number that could be
+  a cheer.
+- An unlabelled single point is a watch-time tick and now counts under Watch time.
+- Only the names change. Totals, places and balances are the same.
+
 ## 3.0.6 (6 December 2026)
 
 **A tier sub counts for the member who generated it, even though the points go to the tier account.**

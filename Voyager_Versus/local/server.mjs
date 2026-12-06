@@ -311,7 +311,7 @@ const awards=await new StreamAwards({dataDir,say:text=>{void runActionResult('Vo
   sources:()=>({dreadnought:boss.history,battleship:battleship.history,bounty:bounty.history,prospect:prospect.history,quiz:engage.state.quiz.history,versus:economy.data.rewards,raffle:raffle.history})}).load();
 {const grant=ticketGranter.grant.bind(ticketGranter);ticketGranter.grant=g=>{const job=grant(g);try{awards.noteTickets(g);}catch{}return job;};} // every game grant is noted, per member, for the ticket leaderboard
 // 2.58.0: the website's live board follows the Points Ledger and the game ticket grants as they happen.
-const liveFeed=new LiveFeed({log:m=>console.log('[live] '+m),tickets:()=>awards.grants.map(g=>{const st=ticketGranter.history.find(j=>j.id===g.id)?.status||'';return {...g,pending:!st,refused:st==='skipped'||st==='failed'};})});
+const liveFeed=new LiveFeed({support:()=>moments.events.filter(e=>e.kind==='support'),log:m=>console.log('[live] '+m),tickets:()=>awards.grants.map(g=>{const st=ticketGranter.history.find(j=>j.id===g.id)?.status||'';return {...g,pending:!st,refused:st==='skipped'||st==='failed'};})});
 liveFeed.onBig=()=>{tierFixDue=Date.now()+2*60000+5000;};   // a large credit just landed: look for a tier sub two minutes from now
 publicSite?.setLive(()=>liveFeed.ready&&liveFeed.start?liveFeed.build():null);
 const gameCalls=await new GameCalls({dataDir,busy:gameBusy,onAir:()=>Date.now()-lastChatAt<10*60000,known:crewName,

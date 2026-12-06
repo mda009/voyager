@@ -113,3 +113,17 @@ test('3.0.6 after the StreamUP amounts are lowered, the fast track pass-through 
   const mv=[{key:k,name:n,delta:3000,label:'',at:1},{key:k,name:n,delta:-3000,label:'Gold Membership Purchase',at:2},{key:k,name:n,delta:3090,label:'StreamUP / TwitchReSub',at:30}];
   assert.equal(pointsBoard(mv,0,{support:true}).rows[0].value,3090);assert.equal(pointsBoard(mv,0,{support:false}).rows.length,0);
 });
+
+test('3.0.7 unlabelled payments are named from the support alert, and a single unlabelled point is watch time',async()=>{
+  const {LiveFeed,sourceOf}=await import('../local/live-feed.mjs');const t=1.9e12,k='twitch:1',n='NebulaKnight',alerts=[];
+  const f=new LiveFeed({folder:'',now:()=>2e12,support:()=>alerts});
+  f.movement({key:k,name:n,delta:1,actionLabel:'Watchtime / 1 point per 10 minutes',happenedAt:t});
+  f.movement({key:k,name:n,delta:1,actionLabel:'',happenedAt:t+60000});
+  alerts.push({id:1,at:t+119000,kind:'support',sub:'resub',name:'nebulaknight',months:13});
+  f.movement({key:k,name:n,delta:315,actionLabel:'',happenedAt:t+120000});
+  f.movement({key:k,name:n,delta:500,actionLabel:'',happenedAt:t+300000});
+  let m=f.build().members.nebulaknight;assert.deepEqual(m[3],[['Stream activity',500,'p'],['Subscription',315,'p'],['Watch time',2,'p']]);
+  alerts.push({id:2,at:t+302000,kind:'support',sub:'bits',name:'NebulaKnight',amount:500});f.relabel();
+  m=f.build().members.nebulaknight;assert.deepEqual(m[3],[['Bits',500,'p'],['Subscription',315,'p'],['Watch time',2,'p']]);assert.equal(m[1],817);
+  assert.equal(sourceOf('',1),'Watch time');assert.equal(sourceOf('',315),'Stream activity');
+});
