@@ -70,9 +70,11 @@ export class LiveFeed{
   // counts at its full value (the tier price plus the monthly part) even though the tier price goes on to the tier
   // account. It is counted once: either in StreamUP's sub credit (when that carries the tier price) or as the fast
   // track's pass-through (when StreamUP pays only the normal reward), never both. Corrections never reduce it.
+  // An unlabelled credit with no alert to go by (after a restart): 250 + 5 per month is a sub, unless it is a round
+  // number that could be a cheer.
   apply(key,name,delta,label,at){
     if(delta<0){if(!label.includes('Correction:')&&this.undo(key,-delta,at)&&TIER_PRICES.includes(-delta))this.tierPass(key,name,-delta,at);return;}
-    if(!(delta>0))return;let src=sourceOf(label,delta);if(!src||!this.first(key,label))return;if(src==='Stream activity')src=this.named(name,at)||(delta>250&&delta<=850&&(delta-250)%5===0&&delta%50!==0?'Subscription':src);   // no alert to go by (after a restart): 250 + 5 per month is a sub, unless it is a round number that could be a cheerconst tp=tierPart(label,delta);let amount=delta;
+    if(!(delta>0))return;let src=sourceOf(label,delta);if(!src||!this.first(key,label))return;if(src==='Stream activity')src=this.named(name,at)||(delta>250&&delta<=850&&(delta-250)%5===0&&delta%50!==0?'Subscription':src);const tp=tierPart(label,delta);let amount=delta;
     if(tp){const m=this.member(key,name);if(m.pass&&m.pass.price===tp&&Math.abs(at-m.pass.at)<=HOUR){amount=delta-tp;m.pass=null;}else m.sub={at,price:tp};}
     this.add(key,name,'p',amount,src,at);
   }
