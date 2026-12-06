@@ -52,6 +52,11 @@ export function reversedCredits(movements){const out=new Set(),open=new Map();
     if(m.delta>0){list.push(m);open.set(m.key,list);}
     else{const i=list.findLastIndex(c=>c.delta===-m.delta&&m.at-c.at<=REVERSAL_MS&&m.at>=c.at);if(i>=0){out.add(list[i]);list.splice(i,1);}}}
   return out;}
+// The part of a sub credit that is the tier price (3.0.5). A Tier 3 sub's 3,000 (Tier 2: 1,200) exists only to buy the
+// Gold / Silver tier and is never the member's to keep, so "points earned" boards count only what is above it (the
+// 5 per month). Applies to StreamUP's labelled sub and resub credits and to unlabelled credits of the same shape.
+export function tierPart(label,delta){const l=String(label||'');if(!(delta>0)||(l&&!/Twitch(Re)?Sub$/i.test(l)))return 0;
+  if(!l&&delta%5!==0)return 0;if(l?delta>=3000&&delta<=3600:delta>3000&&delta<=3400)return 3000;if(l?delta>=1200&&delta<=1800:delta>1200&&delta<=1500)return 1200;return 0;}
 export const GROUP_NAMES={watch:'Watch time',voyager:'Voyager rewards',first:'First words',events:'Subs, bits, raids and other stream events',membership:'Membership',unclassified:'Unexplained',other:'Other'};
 
 // Reads the movement entries of the ledger files that can hold anything from `from` on (a day early, for time zones).

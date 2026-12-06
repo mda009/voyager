@@ -1,5 +1,5 @@
-import {cooldownView,gamesView} from './cooldown-state.mjs?v=3.0.4';
-const BUILD='3.0.4';
+import {cooldownView,gamesView} from './cooldown-state.mjs?v=3.0.5';
+const BUILD='3.0.5';
 
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);

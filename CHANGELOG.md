@@ -2,6 +2,18 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.0.5 (6 December 2026)
+
+**The tier price in a sub is never counted as "points earned": Stream MVP and the website.**
+
+- A Tier 3 sub's 3,000 points (Tier 2: 1,200) only buy the Gold or Silver tier. The end-of-stream Stream MVP board and
+  the website's live board now leave that part out of a sub or resub credit from the moment it lands, and count only
+  what is above it (5 points per month). They no longer wait for the correction to take it back.
+- Stream MVP therefore cannot be won on a tier sub, with "count supporter points" on or off. With it off (the
+  default) subs, bits and unlabelled credits were already left out.
+- Together with 2.58.1 (each Dreadnought MVP win counted once) and 3.0.1 / 3.0.4 (credits taken straight back are not
+  counted), the boards now show only points a member was meant to keep.
+
 ## 3.0.4 (6 December 2026)
 
 **Tier sub points are taken back within about two minutes, and the live board no longer shows them as earned.**
