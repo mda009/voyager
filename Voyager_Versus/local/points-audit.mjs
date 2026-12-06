@@ -48,7 +48,7 @@ export function onceKey(key,label){const c=classify(label);return c.group==='voy
 // to leave out. `movements` are in ledger order: {key,delta,label,at}.
 export const REVERSAL_MS=60000;
 export function reversedCredits(movements){const out=new Set(),open=new Map();
-  for(const m of movements){if(m.label||!m.delta)continue;const list=open.get(m.key)||[];
+  for(const m of movements){if(!m.delta||(m.delta>0&&m.label))continue;const list=open.get(m.key)||[];   // 3.0.4: the debit may carry a label ("Gold Membership Purchase")
     if(m.delta>0){list.push(m);open.set(m.key,list);}
     else{const i=list.findLastIndex(c=>c.delta===-m.delta&&m.at-c.at<=REVERSAL_MS&&m.at>=c.at);if(i>=0){out.add(list[i]);list.splice(i,1);}}}
   return out;}

@@ -34,7 +34,7 @@ export function sourceOf(label){
 
 export class LiveFeed{
   constructor({folder=ledgerFolder,tickets=()=>[],now=Date.now,log=()=>{}}={}){
-    this.folder=folder;this.tickets=tickets;this.now=now;this.log=log;
+    this.folder=folder;this.tickets=tickets;this.now=now;this.log=log;this.onBig=null;
     this.start=0;this.lastWatch=0;this.members=new Map();this.recent=[];this.file='';this.offset=0;this.tail='';this.ready=false;this.busy=false;this.error='';this.rev=0;this.seenTickets=new Set();this.once=new Set();
   }
   dir(){return typeof this.folder==='function'?this.folder():this.folder;}
@@ -64,7 +64,8 @@ export class LiveFeed{
   movement(o){
     const at=Number(o.happenedAt)||Number(o.at)||0,label=String(o.actionLabel||''),name=String(o.name||o.user?.name||'');if(!o.key||!Number.isFinite(o.delta)||!at)return;
     if(classify(label).group==='watch'){if(this.lastWatch&&at-this.lastWatch>GAP)this.reset(at-5*MIN);if(!this.start)this.reset(at-5*MIN);this.lastWatch=Math.max(this.lastWatch,at);}
-    if(!this.start||at<this.start)return;if(o.delta<0){if(!label)this.undo(o.key,-o.delta,at);else if(label.includes('Correction: tier sub points'))this.less(o.key,'Subscription',-o.delta);return;}if(!(o.delta>0))return;const src=sourceOf(label);if(src&&this.first(o.key,label))this.add(o.key,name,'p',o.delta,src,at);
+    if(!this.start||at<this.start)return;if(o.delta<0){if(label.includes('Correction: tier sub points'))this.less(o.key,'Subscription',-o.delta);else this.undo(o.key,-o.delta,at);return;}
+    if(o.delta>=1200&&this.onBig){try{this.onBig(at);}catch{}}if(!(o.delta>0))return;const src=sourceOf(label);if(src&&this.first(o.key,label))this.add(o.key,name,'p',o.delta,src,at);
   }
   // First reading: the current stream from the ledger. After that: only what has been appended to the newest file.
   async prime(){

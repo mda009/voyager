@@ -2,6 +2,17 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.0.4 (6 December 2026)
+
+**Tier sub points are taken back within about two minutes, and the live board no longer shows them as earned.**
+
+- The automatic correction for Tier 2 / Tier 3 subs waited 20 minutes. Across the whole ledger the tier purchase has
+  always landed within 7 seconds of the sub credit (or before it), so it now acts two minutes after the sub, as soon
+  as Voyager sees the credit in the ledger.
+- The website's live board counted the fast track's 3,000 as "Stream activity" when the matching debit carried a
+  label ("Gold Membership Purchase"), so a Gold resub showed about 6,000 points earned. Any credit taken straight back
+  by an equal debit is now left out, labelled or not.
+
 ## 3.0.3 (5 December 2026)
 
 **Fix: Battleship, Bounty Hunt and Prospect Run showed a black screen in 3.0.1 and 3.0.2.**

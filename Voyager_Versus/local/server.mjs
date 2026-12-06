@@ -312,6 +312,7 @@ const awards=await new StreamAwards({dataDir,say:text=>{void runActionResult('Vo
 {const grant=ticketGranter.grant.bind(ticketGranter);ticketGranter.grant=g=>{const job=grant(g);try{awards.noteTickets(g);}catch{}return job;};} // every game grant is noted, per member, for the ticket leaderboard
 // 2.58.0: the website's live board follows the Points Ledger and the game ticket grants as they happen.
 const liveFeed=new LiveFeed({log:m=>console.log('[live] '+m),tickets:()=>awards.grants.map(g=>{const st=ticketGranter.history.find(j=>j.id===g.id)?.status||'';return {...g,pending:!st,refused:st==='skipped'||st==='failed'};})});
+liveFeed.onBig=()=>{tierFixDue=Date.now()+2*60000+5000;};   // a large credit just landed: look for a tier sub two minutes from now
 publicSite?.setLive(()=>liveFeed.ready&&liveFeed.start?liveFeed.build():null);
 const gameCalls=await new GameCalls({dataDir,busy:gameBusy,onAir:()=>Date.now()-lastChatAt<10*60000,known:crewName,
   starters:{battleship:{on:()=>battleship.settings.enabled,start:()=>battleship.start({})},bounty:{on:()=>bounty.settings.enabled,start:()=>bounty.start({})},prospect:{on:()=>prospect.settings.enabled,start:()=>prospect.start({})},dreadnought:{on:()=>true,start:by=>boss.call({by})},quiz:{on:()=>engage.state.settings.quiz.enabled,running:()=>!!engage.quizRound(),start:by=>engage.startRound({by})},
@@ -359,10 +360,11 @@ const tierFix=await new MvpCorrection({dataDir,file:'tier-sub-correction.json',r
   balances:()=>community?.state.members||{},call:(op,a)=>{if(!payer)throw new Error('The Points Ledger is not available.');return payer.call(op,a);},
   lifetime:(key,amount)=>{const cur=cards.memberLife(key);if(!cur)throw new Error('not in the points list');cards.correctLifetime(key,Math.max(0,Math.round(cur.lifetime-amount)));},
   ranks:{preview:adjust=>cards.rankPreview(adjust),settle:(keys,o)=>cards.settleRanks(keys,o)},log:m=>console.log('[tier-sub-correction] '+m)}).load();
-// Once the owner has run it once, new cases are corrected by themselves 20 minutes after the sub (time for the fast track to finish).
-let tierFixAt=0;
-async function tierFixAuto(){const now=Date.now();if(now-tierFixAt<10*60000||!tierFix.last||tierFix.busy||!bot.status.connected||!payer)return;tierFixAt=now;
-  try{const plan=await tierFix.plan();if(!(plan.toTake>0))return;const newest=Math.max(0,...plan.rows.flatMap(r=>(r.events||[]).map(e=>e.at)));if(now-newest<20*60000)return;
+// Once the owner has run it once, new cases are corrected by themselves. 3.0.4: two minutes after the sub instead of twenty.
+// In every case in the ledger the tier purchase landed within 7 seconds of the sub credit (or before it), so two minutes is ample.
+let tierFixAt=0,tierFixDue=0;
+async function tierFixAuto(){const now=Date.now(),due=tierFixDue&&now>=tierFixDue;if((!due&&now-tierFixAt<10*60000)||!tierFix.last||tierFix.busy||!bot.status.connected||!payer)return;tierFixAt=now;if(due)tierFixDue=0;
+  try{const plan=await tierFix.plan();if(!(plan.toTake>0))return;const newest=Math.max(0,...plan.rows.flatMap(r=>(r.events||[]).map(e=>e.at)));if(now-newest<2*60000){tierFixDue=newest+2*60000+5000;return;}
     const r=await tierFix.apply({lifetime:true});console.log('[tier-sub-correction] automatic: took '+r.last.took+' from '+r.last.members+' member(s)');}catch(e){console.log('[tier-sub-correction] automatic: '+(e?.message||'failed'));}}
 // 2.54.1: Voyager's own copy of the balances is only as new as its last reading from the Points Ledger. If that reading is
 // older than the correction, the points taken back are taken off the copy as well (once per reading), so the pages do not
@@ -772,7 +774,7 @@ let ticks=0,lastStatsAsk=0,lastPointsAsk=0;const timer=setInterval(()=>{
   try{battleship.tick();}catch{}
   try{raffle.tick();}catch{}
   if(ticks%5===2)try{awards.tick();}catch{}
-  if(ticks%50===7)void liveFeed.tick();if(ticks%600===311)void tierFixAuto().catch(()=>{}); // every 5 s: new ledger lines and ticket grants
+  if(ticks%50===7)void liveFeed.tick();if(ticks%50===31)void tierFixAuto().catch(()=>{}); // every 5 s: new ledger lines and ticket grants
   if(ticks%100===33)void requests.poll().catch(()=>{}); // every 10 s
   if(ticks%10===5)void rotation.tick({stageUp:!!stage.mode(...stageState()),connected:bot.status.connected}).catch(()=>{});
   if(ticks%20===0)try{moments.tick();}catch{}
