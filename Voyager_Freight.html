@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voyager • Freight</title>
+<link rel="icon" href="brand-assets/voyager.png">
+<link rel="stylesheet" href="stream-command.css">
+<link rel="stylesheet" href="voyager-brand.css">
+<link rel="stylesheet" href="settings.css?v=2.18">
+<link rel="stylesheet" href="community.css?v=2.20.48">
+<link rel="stylesheet" href="voyager-glass.css?v=2.21.0"><link rel="stylesheet" href="voyager-next.css?v=3.0.0">
+<link rel="stylesheet" href="voyager-freight.css?v=3.0.8">
+</head>
+<body class="voyager-console voyager-settings voyager-community">
+<div class="shell">
+<aside class="rail"><a class="brand" href="Voyager_Stream_Deck.html"><img class="logo-voyager" src="brand-assets/voyager.png" alt="Voyager membership program" width="68" height="68"><span>VOYAGER<small>MDA009 · MISSION CONTROL</small></span></a></aside>
+<main>
+<header class="top"><div><span class="eyebrow">GAMES &amp; EVENTS</span><h1>Freight</h1></div><div class="toolbar"><span class="st-note">Star Citizen hauling: best routes for your ship, a run checklist and a trade log</span><a class="button" href="https://voyagercommand.com/#freight" target="_blank" rel="noopener">Viewers' page ↗</a></div></header>
+<!-- Voyager Freight: the same planner as the website's Freight page (voyager-freight.js). Prices are read from the website,
+     which fetches them from UEX every six hours, so this page needs an internet connection but not Streamer.bot. -->
+<div id="freight-root"></div>
+<p class="st-hint" style="margin-top:16px">Your crew has the same planner on the website's Freight page. Prices come from UEX (uexcorp.space), reported by players, and are refreshed by the website every six hours. Your form, the run in progress and the trade log are kept in this app only.</p>
+</main>
+</div>
+<script src="voyager-freight.js?v=3.0.8"></script>
+<script>
+// The price file lives on the public website (site/worker.mjs, /api/freight).
+VoyagerFreight.mount(document.getElementById('freight-root'),{dataUrl:'https://voyagercommand.com/api/freight',storageKey:'voyager-freight-control'});
+</script>
+<script src="voyager-shell.js?v=3.0.8"></script>
+<script src="voyager-navigation.js"></script>
+</body>
+</html>

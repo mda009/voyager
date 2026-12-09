@@ -5,6 +5,7 @@
 - `viewer/manifest.webmanifest`, `viewer/sw.js`: install to the home screen and offline support.
 - `download.html`: the app download page, served at `/download/`.
 - `manual/manual.pdf`, `manual/cover.jpg`: the member manual, served at `/manual.pdf` and shown in the Guide tab.
+- `freight-feed.mjs`: turns UEX commodity prices into the price file for the Freight page; the Worker refreshes it every six hours and serves it at `/api/freight`. The page itself is `voyager-freight.js` and `voyager-freight.css` in the repository root, shared with the Voyager app's Freight page.
 - `build-site.mjs`: builds both pages into `_site/`.
 - `cloudflare.mjs`: adds Cloudflare deploy settings and security headers.
 

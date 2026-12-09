@@ -34,6 +34,8 @@ const DESTINATIONS=[
   tabs:[['Voyager_Bounty.html','Bounty Hunt']]},
  {id:'prospect',label:'Prospect Run',ico:'⛏',group:'Games & events',live:true,help:'Voyager_Guide.html',keys:'prospect run mining hauling haul mine ore lumenite cargo pirate interdiction jump sell exchange tickets giveaway crew contract !mine !fire !sell star citizen',
   tabs:[['Voyager_Prospect.html','Prospect Run']]},
+ {id:'freight',label:'Freight',ico:'⛟',group:'Games & events',help:'Voyager_Guide.html',keys:'freight hauling haul cargo trade route routes planner commodity commodities prices uex scu profit auec star citizen run checklist trade log quartz laranite',
+  tabs:[['Voyager_Freight.html','Freight']]},
  {id:'doorframe',label:'Doorframe',ico:'▯',group:'Games & events',live:true,help:'Voyager_Guide.html',keys:'doorframe door game clumsy platform boots bonk bones duck hop squeeze obstacle cat coffee table',
   tabs:[['Voyager_Doorframe.html','Doorframe']]},
  {id:'engage',label:'Chat engagement',ico:'✺',group:'Games & events',live:true,help:'Voyager_Guide.html',keys:'viewer requests request overlay alert website ask sc intel star citizen news comm-link ships on sale pledge store ccu warbond upgrades deals events free fly !news !sales !deals !events chat engagement report muster quiz trivia squadron squadrons team relay comms arrival log captain recap commands command cooldown duplicates',

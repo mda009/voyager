@@ -22,6 +22,8 @@ export async function buildSite(repo,out){
   // 2.21.8: the card template import is stamped with this build's version, so a new template is never served from an old cached copy.
   const version=JSON.parse(await readFile(join(root,'package.json'),'utf8')).version||'0';
   await writeFile(join(out,'companion.js'),(await readFile(join(root,'site','viewer','companion.js'),'utf8')).replace(/card-template\.js\?v=[0-9.]+/,'card-template.js?v='+version));
+  // Voyager Freight: the hauling planner shared with the Voyager app (voyager-freight.js / .css in the repository root).
+  await copyFile(join(root,'voyager-freight.js'),join(out,'freight.js'));await copyFile(join(root,'voyager-freight.css'),join(out,'freight.css'));
   for(const f of ['manifest.webmanifest','sw.js'])await copyFile(join(root,'site','viewer',f),join(out,f));
   // 2.20.20: the membership card template the stream overlay uses, so My card shows the very same front.
   await copyFile(join(root,'Voyager_Versus','dist','card-template.mjs'),join(out,'card-template.js'));
