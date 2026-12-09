@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070d16">
 <link rel="icon" href="assets/icon.png" type="image/png">
-<link rel="stylesheet" href="freight.css?v=3.0.8.1">
+<link rel="stylesheet" href="freight.css?v=3.0.8.2">
 <style>
 @font-face{font-family:'Space Grotesk';src:url(assets/SpaceGrotesk-var.woff2) format('woff2');font-weight:500 700;font-display:swap}
 @font-face{font-family:Inter;src:url(assets/Inter-var.woff2) format('woff2');font-weight:400 700;font-display:swap}
@@ -859,8 +859,8 @@ a{color:var(--accent)}
 </div>
 <script src="fair-draw.js"></script>
 <script src="companion.js?v=3.0.0" defer></script>
-<script src="freight.js?v=3.0.8.1" defer></script>
-<script>document.addEventListener('DOMContentLoaded',()=>{try{window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight'});}catch{}});</script>
+<script src="freight.js?v=3.0.8.2" defer></script>
+<script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null});}catch{}});</script>
 <script>
 (()=>{'use strict';
 // ?embed=1: shown inside another site. Report our height so the host page can size its frame.

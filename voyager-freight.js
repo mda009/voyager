@@ -12,6 +12,7 @@
    Nothing here talks to the game. The form, the run in progress and the trade log are kept in this browser only
    (localStorage keys voyager-freight-*). Travel and loading times are estimates, not measured distances. */
 (()=>{'use strict';
+const navigator_=globalThis.navigator; // the browser's navigator; `navigator` below is the travel-time maker
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const SHIPS=[['C2 Hercules',696],['Caterpillar',576],['M2 Hercules',522],['Starlancer MAX',224],['RAFT',192],['Constellation Taurus',174],['Zeus Mk II CL',128],['Freelancer MAX',120],['C1 Spirit',64],['Hull A',64],['Cutlass Black',46],['Nomad',24],['Avenger Titan',8],['Other (enter capacity)',100]];
@@ -117,14 +118,44 @@ function compareDrives(data,opt,drives,size,gm,now=Date.now()){
 function shipRow(data,opt,ship,nav,basePph,now=Date.now()){const size=driveSizeFor(ship.name)||2,r=rateWith(data,{...opt,cap:ship.scu,box:ship.box},null,nav(size),now,true),gain=r.pph-basePph;return {ship,pph:r.pph,profit:r.profit,mins:r.mins,payback:ship.price&&gain>1?ship.price/gain:null};}
 const shipNavs=(drives,gm)=>{const navs={};return size=>navs[size]||(navs[size]=navigator(gm,assumedSpeed(drives,size)));};
 function compareShips(data,opt,ships,drives,gm,basePph,now=Date.now()){const nav=shipNavs(drives,gm);return (ships||[]).map(s=>shipRow(data,opt,s,nav,basePph,now)).sort((a,b)=>b.pph-a.pph);}
-const engine={SHIPS,ageH,fresh,ageText,travel,loadMinutes,bestLegs,planRoutes,priceTable,runActual,index,navigator,pairKey,driveSizeFor,assumedSpeed,compareDrives,compareShips,driveRow,shipRow,shipNavs,sortDrives,rateWith};
+// A plan as a short code for a link (?haul=...): the planner settings only, never prices or anything personal. Decoding
+// accepts nothing but the known fields, each checked, so a hand-made link cannot put text or odd values on the page.
+const SHARE_LOADS=['auto','tractor','hand'];
+function cleanForm(f){
+  if(!f||typeof f!=='object')return null;const n=(v,min,max)=>{const x=Number(v);return Number.isFinite(x)?Math.min(max,Math.max(min,x)):null;},t=v=>String(v??'').replace(/[\u0000-\u001f<>]/g,'').slice(0,60);
+  const cap=n(f.cap,1,100000),start=n(f.start,1,1e9),budget=n(f.budget,0,1e12);if(cap===null||start===null||budget===null||!t(f.ship))return null;
+  return {ship:t(f.ship),cap:Math.floor(cap),start:String(Math.floor(start)),budget:Math.floor(budget),legs:String(f.legs)==='1'?'1':'2',load:SHARE_LOADS.includes(f.load)?f.load:'auto',sameSystem:f.sameSystem!==false,safe:f.safe!==false,dsize:[1,2,3,4].includes(Number(f.dsize))?Number(f.dsize):2,drive:t(f.drive),fitted:true};
+}
+function encodeShare(form){const f=cleanForm(form);if(!f)return '';const a=[f.ship,f.cap,f.start,f.budget,f.legs,f.load,f.sameSystem?1:0,f.safe?1:0,f.dsize,f.drive];
+  return btoa(unescape(encodeURIComponent(JSON.stringify(a)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function decodeShare(code){
+  try{const c=String(code||'');if(!/^[A-Za-z0-9_-]{8,600}$/.test(c))return null;const a=JSON.parse(decodeURIComponent(escape(atob(c.replace(/-/g,'+').replace(/_/g,'/')))));if(!Array.isArray(a)||a.length<10)return null;
+    return cleanForm({ship:a[0],cap:a[1],start:a[2],budget:a[3],legs:a[4],load:a[5],sameSystem:!!a[6],safe:!!a[7],dsize:a[8],drive:a[9]});}catch{return null;}
+}
+// Planner options for a saved form: the ship's largest container and, with distances, travel times for its drive.
+function optionsFor(form,ref,gm){
+  const ship=(ref?.ships||[]).find(s=>s.name===form.ship),drive=(ref?.drives||[]).find(d=>d.name===form.drive&&d.size===Number(form.dsize)),size=Number(form.dsize)||2,speed=drive?.speed||assumedSpeed(ref?.drives,size);
+  return {...form,box:ship?.box||16,speed,travel:navigator(gm,speed)};
+}
+// The run as plain text for Discord or chat, with the profit split evenly between the crew.
+function crewBrief(run,crew,link){
+  const n=Math.max(1,Math.floor(Number(crew)||1)),lines=['Voyager Freight run · '+run.ship];
+  run.steps.forEach((s,i)=>lines.push((i+1)+'. '+s.k.toUpperCase()+' '+fmt(s.q)+' SCU '+s.c+' at '+s.at+' ('+fmt(s.p)+'/SCU)'));
+  lines.push('Planned profit '+fmt(run.planned)+' aUEC'+(run.mins?' · about '+Math.round(run.mins)+' min':'')+(n>1?' · '+n+' crew: '+fmt(run.planned/n)+' each':''));
+  if(link)lines.push('Plan: '+link);return lines.join('\n');
+}
+const engine={cleanForm,encodeShare,decodeShare,optionsFor,crewBrief,SHIPS,ageH,fresh,ageText,travel,loadMinutes,bestLegs,planRoutes,priceTable,runActual,index,navigator,pairKey,driveSizeFor,assumedSpeed,compareDrives,compareShips,driveRow,shipRow,shipNavs,sortDrives,rateWith};
 
 // ---------- page ----------
-function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUrl=dataUrl+'/distances',storageKey='voyager-freight'}={}){
+function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUrl=dataUrl+'/distances',storageKey='voyager-freight',shareBase='',shared=null,onPlan=null}={}){
   if(!root||root.dataset.vfMounted)return;root.dataset.vfMounted='1';root.classList.add('vf');
   const store={get(k,d){try{const v=localStorage.getItem(storageKey+'-'+k);return v?JSON.parse(v):d;}catch{return d;}},set(k,v){try{localStorage.setItem(storageKey+'-'+k,JSON.stringify(v));}catch{}}};
   let data=null,term={},routes=[],run=store.get('run',null),log=store.get('log',[]),view='planner',ref=null,gm=null,ships=SHIPS.map(([name,scu])=>({name,scu,box:16,pad:'',price:0,at:''}));
   if(!Array.isArray(log))log=[];
+  // A plan opened from a crewmate's link replaces the saved form once, and says so.
+  let incoming=cleanForm(shared);const savedForm=()=>incoming||store.get('form',null);
+  const shareLink=form=>{const code=encodeShare(form);if(!code)return '';const base=shareBase||(location.origin+location.pathname);return base+'?haul='+code+'#freight';};
+  async function copy(text,say,done){try{await navigator_.clipboard.writeText(text);say(done);}catch{say('Copying was blocked. Select and copy this: '+text);}}
   root.innerHTML=`
 <div class="vf-head">
  <div class="vf-views" role="tablist" aria-label="Freight">
@@ -133,6 +164,7 @@ function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUr
  <span class="vf-chip" data-id="chip" role="status"><span class="vf-dot" style="background:var(--vf-mute)"></span>Loading prices…</span>
 </div>
 <p class="vf-warn" data-id="problem" hidden></p>
+<p class="vf-card" data-id="sharedNote" hidden style="border-color:var(--vf-accent)">This plan was shared with you. Prices may have moved since it was made, so the routes below are worked out fresh.</p>
 
 <div class="vf-plan" data-pane="planner">
  <form class="vf-card vf-form" data-id="form" autocomplete="off">
@@ -169,8 +201,12 @@ function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUr
  <div class="vf-card" data-id="runBox" hidden style="display:flex;flex-direction:column;gap:4px">
   <div class="vf-rhead" style="margin-bottom:10px"><h3 data-id="runTitle"></h3><span data-id="runPlan" style="color:var(--vf-body);font-size:13px"></span></div>
   <div data-id="steps"></div>
+  <p class="vf-note" data-id="runMsg" role="status" style="overflow-wrap:anywhere"></p>
   <div class="vf-runfoot">
    <span style="flex:1 1 200px">Actual profit so far: <b class="vf-num" data-id="runActual" style="color:var(--vf-amber);font-size:18px">0</b> aUEC</span>
+   <label class="vf-act" style="font-size:13px;color:var(--vf-body)">Crew <input class="vf-fld" data-id="crew" type="number" min="1" max="50" value="1" inputmode="numeric" style="width:72px"></label>
+   <span data-id="crewEach" style="flex:1 1 160px;color:var(--vf-body)"></span>
+   <button class="vf-btn" type="button" data-id="brief">Copy crew brief</button><button class="vf-btn" type="button" data-id="shareRun">Copy plan link</button>
    <button class="vf-btn" type="button" data-id="replan">Re-plan from here</button><button class="vf-btn" type="button" data-id="abandon">Abandon run</button><button class="vf-btn vf-pri" type="button" data-id="finish">Finish and log run</button>
   </div>
  </div>
@@ -205,7 +241,7 @@ function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUr
   const shipNow=()=>ships.find(s=>s.name===$('ship').value)||null;
   const driveNow=()=>ref?.drives?.find(d=>d.name===$('drive').value)||null;
   // Planner settings with the chosen ship's largest container and, when distances are loaded, travel times for the chosen drive.
-  function planOptions(){const f=formValues(),size=f.dsize,speed=driveNow()?.speed||assumedSpeed(ref?.drives,size);return {...f,box:shipNow()?.box||16,speed,travel:navigator(gm,speed)};}
+  function planOptions(){return optionsFor(formValues(),ref,gm);}
   const hours=h=>h<1?'under 1 h':h<100?(Math.round(h*10)/10)+' h':Math.round(h)+' h';
   const chipFor=h=>{const f=fresh(h);return `<span class="vf-chip"><span class="vf-dot" style="background:${f[1]}"></span>${f[0]} · ${ageText(h)}</span>`;};
 
@@ -216,7 +252,7 @@ function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUr
   root.querySelector('.vf-views').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)show(b.dataset.view);});
 
   // ----- planner -----
-  function plan(){if(!data)return;const f=formValues();routes=planRoutes(data,planOptions());for(const r of routes)r.ship=f.ship;store.set('form',f);drawRoutes();drawAdvisor();if(view==='ships')drawShips();}
+  function plan(){if(!data)return;const f=formValues();routes=planRoutes(data,planOptions());for(const r of routes)r.ship=f.ship;store.set('form',f);drawRoutes();drawAdvisor();if(view==='ships')drawShips();try{onPlan?.({form:f,code:encodeShare(f),link:shareLink(f),routes});}catch{}}
   function fillDrives(keep){const size=Number($('dsize').value)||2,list=(ref?.drives||[]).filter(d=>d.size===size);
     $('drive').innerHTML='<option value="">Stock or not sure (estimate)</option>'+list.map(d=>`<option value="${esc(d.name)}">${esc(d.name)} · ${esc(d.grade)} · ${esc(d.speed)} Mm/s</option>`).join('');
     if(keep&&list.some(d=>d.name===keep))$('drive').value=keep;}
@@ -257,10 +293,12 @@ function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUr
 <div class="vf-stats"><span>Profit <b>${fmt(r.profit)}</b></span><span>Time <b>${Math.round(r.mins)} min</b></span><span>Capital <b>${fmt(r.cost)}</b></span>${chipFor(r.age)}${r.risk?'<span class="vf-chip" style="border-color:#5A2231;color:var(--vf-red)">Lawless stop</span>':''}</div>
 ${r.legs.map(l=>`<div class="vf-leg vf-first"><span class="vf-tag">BUY</span><span><b style="font-weight:600">${fmt(l.q)} SCU ${esc(l.c)}</b> at ${esc(l.from.name)} <span style="color:var(--vf-mute)">${esc(l.from.body)} · ${fmt(l.buy)}/SCU</span></span></div>
 <div class="vf-leg"><span class="vf-tag vf-sell">SELL</span><span>at <b style="font-weight:600">${esc(l.to.name)}</b> <span style="color:var(--vf-mute)">${esc(l.to.body)} · ${fmt(l.sell)}/SCU</span></span></div>`).join('')}
-<div><button class="vf-btn${i?'':' vf-pri'}" type="button" data-start="${i}">Start run</button></div></article>`).join('');
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button class="vf-btn${i?'':' vf-pri'}" type="button" data-start="${i}">Start run</button><button class="vf-btn" type="button" data-share="${i}">Copy plan link</button><span class="vf-note" data-msg="${i}" role="status" style="overflow-wrap:anywhere"></span></div></article>`).join('');
   }
-  $('routes').addEventListener('click',e=>{const b=e.target.closest('[data-start]');if(!b)return;const r=routes[Number(b.dataset.start)];if(!r)return;
-    run={ship:r.ship,planned:r.profit,started:Date.now(),steps:r.legs.flatMap(l=>[{k:'buy',c:l.c,q:l.q,p:l.buy,at:l.from.name,tid:l.from.id,done:false,actual:''},{k:'sell',c:l.c,q:l.q,p:l.sell,at:l.to.name,tid:l.to.id,done:false,actual:''}])};
+  $('routes').addEventListener('click',e=>{const sh=e.target.closest('[data-share]');
+    if(sh){const msg=root.querySelector('[data-msg="'+sh.dataset.share+'"]');copy(shareLink(formValues()),t=>{msg.textContent=t;},'Link copied. It opens the planner with your ship, start and budget.');return;}
+    const b=e.target.closest('[data-start]');if(!b)return;const r=routes[Number(b.dataset.start)];if(!r)return;
+    run={ship:r.ship,planned:r.profit,mins:r.mins,form:cleanForm(formValues()),started:Date.now(),steps:r.legs.flatMap(l=>[{k:'buy',c:l.c,q:l.q,p:l.buy,at:l.from.name,tid:l.from.id,done:false,actual:''},{k:'sell',c:l.c,q:l.q,p:l.sell,at:l.to.name,tid:l.to.id,done:false,actual:''}])};
     store.set('run',run);show('run');});
   $('form').addEventListener('submit',e=>{e.preventDefault();plan();});
   $('ship').addEventListener('change',()=>{shipChanged();plan();});
@@ -272,11 +310,16 @@ ${r.legs.map(l=>`<div class="vf-leg vf-first"><span class="vf-tag">BUY</span><sp
     $('steps').innerHTML=run.steps.map((s,i)=>`<div class="vf-step${s.done?' vf-done':''}"><input type="checkbox" id="${storageKey}-s${i}" data-i="${i}" ${s.done?'checked':''}>
 <label class="vf-what" for="${storageKey}-s${i}"><span class="vf-tag${s.k==='sell'?' vf-sell':''}">${s.k.toUpperCase()}</span> <b style="font-weight:600">${fmt(s.q)} SCU ${esc(s.c)}</b> at ${esc(s.at)} <span style="color:var(--vf-mute)">· plan ${fmt(s.p)}/SCU</span></label>
 <label class="vf-act">Actual /SCU <input class="vf-fld" type="number" min="0" inputmode="numeric" data-p="${i}" value="${esc(s.actual)}" placeholder="${esc(s.p)}"></label></div>`).join('');
-    $('runActual').textContent=fmt(runActual(run));
+    $('runActual').textContent=fmt(runActual(run));crewShare();
   }
+  function crewShare(){if(!run)return;const n=Math.max(1,Math.floor(Number($('crew').value)||1));$('crewEach').textContent=n>1?'Each of '+n+': '+fmt(run.planned/n)+' planned · '+fmt(runActual(run)/n)+' so far':'';}
+  $('crew').addEventListener('input',crewShare);
+  const runSay=t=>{$('runMsg').textContent=t;};
+  $('brief').addEventListener('click',()=>{if(run)copy(crewBrief(run,$('crew').value,run.form?shareLink(run.form):''),runSay,'Crew brief copied. Paste it in Discord or chat.');});
+  $('shareRun').addEventListener('click',()=>{if(run)copy(shareLink(run.form||formValues()),runSay,'Link copied. It opens the planner with your ship, start and budget.');});
   $('steps').addEventListener('change',e=>{const t=e.target;if(!run)return;
     if(t.dataset.i){run.steps[Number(t.dataset.i)].done=t.checked;store.set('run',run);drawRun();}
-    else if(t.dataset.p){run.steps[Number(t.dataset.p)].actual=t.value;store.set('run',run);$('runActual').textContent=fmt(runActual(run));}});
+    else if(t.dataset.p){run.steps[Number(t.dataset.p)].actual=t.value;store.set('run',run);$('runActual').textContent=fmt(runActual(run));crewShare();}});
   const endRun=()=>{run=null;store.set('run',null);drawRun();};
   $('abandon').addEventListener('click',endRun);
   $('finish').addEventListener('click',()=>{if(!run)return;for(const s of run.steps)s.done=true;
@@ -294,7 +337,7 @@ ${r.legs.map(l=>`<div class="vf-leg vf-first"><span class="vf-tag">BUY</span><sp
   $('logRows').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;log=log.filter(r=>String(r.id)!==b.dataset.del);store.set('log',log);drawLog();});
   $('copyCsv').addEventListener('click',()=>{const csv=['date,ship,route,planned,actual,minutes',...log.map(r=>[r.date,'"'+String(r.ship).replace(/"/g,'""')+'"','"'+String(r.route).replace(/"/g,'""')+'"',Math.round(r.planned),Math.round(r.actual),r.mins].join(','))].join('\n');
     const say=t=>{$('copyMsg').textContent=t;};
-    try{navigator.clipboard.writeText(csv).then(()=>say('Copied '+log.length+' runs to the clipboard.'),()=>say('Copying was blocked by the browser.'));}catch{say('Copying was blocked by the browser.');}});
+    copy(csv,say,'Copied '+log.length+' runs to the clipboard.');});
 
   // ----- prices -----
   function drawPrices(){
@@ -311,19 +354,21 @@ ${r.legs.map(l=>`<div class="vf-leg vf-first"><span class="vf-tag">BUY</span><sp
     const home=list.find(t=>!t.risk);if(home)$('start').value=home.id;
     const h=(Date.now()-Date.parse(d.updated_at))/36e5,late=h>36;
     $('chip').innerHTML=`<span class="vf-dot" style="background:${late?'var(--vf-amber)':'var(--vf-green)'}"></span>UEX prices · refreshed ${h<1?'under an hour ago':h<48?Math.round(h)+' h ago':Math.round(h/24)+' days ago'}${late?' · refresh overdue':''}`;
-    const f=store.get('form',null);
+    const f=savedForm();
     if(f&&typeof f==='object'){if(ships.some(s=>s.name===f.ship))$('ship').value=f.ship;if(f.cap>0)$('cap').value=f.cap;if(term[f.start]&&used.has(Number(f.start)))$('start').value=f.start;if(f.budget>=0)$('budget').value=f.budget;if(['1','2'].includes(String(f.legs)))$('legs').value=f.legs;if(['auto','tractor','hand'].includes(f.load))$('load').value=f.load;$('sameSystem').checked=f.sameSystem!==false;$('safe').checked=f.safe!==false;}
+    if(incoming){$('sharedNote').hidden=false;view='planner';}
     plan();show(view);
   }
   // Ships, drives and distances arrive on their own; each one that loads sharpens the plan, none is required.
   function useRef(d){
-    if(!Array.isArray(d?.ships)||!Array.isArray(d?.drives)||!d.ships.length)return;ref=d;const f=store.get('form',null)||{},was=$('ship').value,wanted=ships.some(s=>s.name===f.ship)?f.ship:was;
+    if(!Array.isArray(d?.ships)||!Array.isArray(d?.drives)||!d.ships.length)return;ref=d;const f=savedForm()||{},was=$('ship').value,wanted=ships.some(s=>s.name===f.ship)?f.ship:was;
     const match=n=>d.ships.find(s=>s.name===n)||d.ships.find(s=>s.name.startsWith(n))||null;
     ships=d.ships;$('ship').innerHTML=ships.map(s=>`<option value="${esc(s.name)}">${esc(s.name)} · ${fmt(s.scu)} SCU</option>`).join('');
     const pick=match(f.ship||'')||match(wanted)||match('C2 Hercules')||ships[0];$('ship').value=pick.name;
     const cap=Number($('cap').value)||0;shipChanged();if(f.cap>0&&match(f.ship||'')&&f.cap!==pick.scu)$('cap').value=f.cap;else if(!match(f.ship||'')&&cap&&!match(was))$('cap').value=cap;
     // A drive choice is only restored if it was made with the ship list loaded (fitted); before that the form has no real one.
     const fitted=f.fitted&&match(f.ship||'');if(fitted&&[1,2,3,4].includes(Number(f.dsize)))$('dsize').value=f.dsize;fillDrives(fitted?f.drive:'');$('driveBox').hidden=false;
+    if(incoming){incoming=null;}
     if(data)plan();
   }
   function useDistances(d){if(!d?.gm||typeof d.gm!=='object'||Object.keys(d.gm).length<50)return;gm=d.gm;$('timeNote').firstChild.textContent='Quantum travel uses UEX distances and your drive\'s speed; take-off, landing and loading are estimates.';if(data)plan();}
