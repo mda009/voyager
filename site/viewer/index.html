@@ -812,7 +812,7 @@ a{color:var(--accent)}
    <div class="card" id="intel-events-card" hidden><span class="kind">Events</span><ul class="rows plain intel-list" id="intel-events"></ul></div>
   </div>
   <div class="cmds" id="intel-cmds" aria-label="Chat commands to copy"></div>
-  <p class="lede small">Ask in chat and Voyager answers: !news, !patch, !sales, !deals, !events. News and patch notes from robertsspaceindustries.com and Spectrum with api.star-citizen.wiki as back-up, ships via fleetyards.net. Voyager is a fan project, not affiliated with Cloud Imperium Games.</p>
+  <p class="lede small">Ask in chat and Voyager answers: !news, !patch, !sales, !deals, !events, !haul. News and patch notes from robertsspaceindustries.com and Spectrum with api.star-citizen.wiki as back-up, ships via fleetyards.net. Voyager is a fan project, not affiliated with Cloud Imperium Games.</p>
  </section>
  <!-- Voyager Freight: hauling route planner for Star Citizen (voyager-freight.js, prices from api/freight) -->
  <section id="freight" data-tab="freight" aria-labelledby="h-freight">
@@ -926,7 +926,8 @@ const COMMANDS=[
  ['Star Citizen intel','Voyager answers in chat with what is on the SC Intel tab of this site.',[
   [['!news'],'The latest Comm-Links from RSI.','When you want to know what just dropped.',['30 seconds for everyone']],
   [['!patch','!version'],'The current LIVE and PTU versions with a link to the newest patch notes.','After a patch, or when a PTU wave opens.',['30 seconds for everyone']],
-  [['!sales','!deals','!events'],'Ships buyable in the pledge store, CCU and warbond deals MDA has listed, and events that are on (IAE, Free Fly and more).','Before you spend, or to see what is on.',['30 seconds for everyone']]]],
+  [['!sales','!deals','!events'],'Ships buyable in the pledge store, CCU and warbond deals MDA has listed, and events that are on (IAE, Free Fly and more).','Before you spend, or to see what is on.',['30 seconds for everyone']],
+  [['!haul','!freight'],'The best safe hauling trade in Stanton right now for a C2 Hercules with 500,000 aUEC, and a link to the Freight planner on this site.','Before a cargo run, or to see what is paying.',['30 seconds for everyone']]]],
  ['Voyager Versus','One-on-one fighter battles in the arena, Twitch chat only. A battle lasts up to 2 minutes, or until one ship is destroyed.',[
   [['!versus'],'Calls a battle, or answers an open call as the challenger.','When the arena is open: it recharges for 45 minutes after each battle.',['45 min arena recharge','One call + one answer per viewer each stream','Twitch']],
   [['!ship interceptor','!ship sentinel','!ship phantom'],'Picks your fighter: VX-01 Dart (balanced), VX-02 Bulwark (heavy), VX-03 Wraith (shields).','Any time before your next battle.',['No cooldown','Twitch']],

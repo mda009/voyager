@@ -157,3 +157,28 @@ test('2.31.0 the website Worker refreshes SC Intel on its own every six hours an
   assert.deepEqual(await intelTick(env,dead,NOW+13*3600000+60000),{skipped:'fresh'});
   assert.equal((await intelApi({PUSH:{async get(){return null;}}})).status,404);
 });
+
+// ---------- !haul (Voyager Freight) ----------
+import {bestHaul,FREIGHT_URL} from '../local/intel.mjs';
+import {rm} from 'node:fs/promises';
+const HAUL_NOW=Date.UTC(2026,11,9,4,0,0),hAt=h=>new Date(HAUL_NOW-h*3600000).toISOString();
+const HAUL_DATA={terminals:[{id:1,name:'Shubin SM0-13',system:'Stanton',body:'MicroTech',risk:false},{id:2,name:'New Babbage',system:'Stanton',body:'MicroTech',risk:false},{id:3,name:'Ruin Station',system:'Pyro',body:'Pyro VI',risk:true},{id:4,name:'Old Post',system:'Stanton',body:'Hurston',risk:false}],
+  prices:[{t:1,c:'Quartz',buy:2964,sell:0,scu_buy:500,scu_sell:0,reported_at:hAt(3)},{t:2,c:'Quartz',buy:0,sell:4400,scu_buy:0,scu_sell:300,reported_at:hAt(5)},
+    {t:3,c:'Quartz',buy:0,sell:99999,scu_buy:0,scu_sell:900,reported_at:hAt(1)},{t:4,c:'Quartz',buy:0,sell:88888,scu_buy:0,scu_sell:900,reported_at:hAt(72)},
+    {t:1,c:'Scrap',buy:100,sell:0,scu_buy:900,scu_sell:0,reported_at:hAt(2)},{t:2,c:'Scrap',buy:0,sell:160,scu_buy:0,scu_sell:900,reported_at:hAt(2)}]};
+test('!haul answers with the best safe Stanton trade and never a lawless or stale one',async()=>{
+  const b=bestHaul(HAUL_DATA,HAUL_NOW);
+  assert.deepEqual(b,{commodity:'Quartz',q:168,buy:2964,sell:4400,from:'Shubin SM0-13',to:'New Babbage',profit:168*(4400-2964)});
+  assert.equal(bestHaul({terminals:[],prices:[]},HAUL_NOW),null);assert.equal(bestHaul(null,HAUL_NOW),null);
+  const dir=await mkdtemp(join(tmpdir(),'voyager-haul-'));let calls=0,fail=false;const said=[];
+  const i=new Intel({dataDir:dir,now:()=>HAUL_NOW,say:(t,p)=>{said.push([t,p]);return {ok:true};},fetchJson:async url=>{if(url===FREIGHT_URL){calls++;if(fail)throw new Error('HTTP 500');return HAUL_DATA;}throw new Error('offline');},fetchText:async()=>{throw new Error('offline');},postJson:async()=>{throw new Error('offline');}});
+  const first=i.chat({text:'!haul',platform:'kick'});assert.equal(first.kind,'haul');assert.match(first.text,/loading — try again in a minute/);
+  await new Promise(r=>setTimeout(r,20));assert.equal(calls,1,'the first !haul starts the fetch');
+  i.cooldowns.clear();const r=i.chat({text:'!freight now',platform:'twitch'});
+  assert.equal(r.text,'🚚 Best safe haul now (C2 Hercules, 500,000 aUEC): buy 168 SCU Quartz at Shubin SM0-13 (2,964), sell at New Babbage (4,400) for about 241,248 profit. Prices move — plan your own ship and route: voyagercommand.com/#freight');
+  assert.ok(r.text.length<450);assert.deepEqual(i.chat({text:'!haul'}),{ok:false,ignored:true,message:'cooling down'});
+  assert.match(i.reply('intel'),/!haul best hauling trade/);assert.match(i.view().preview.haul,/Best safe haul/);
+  await i.refreshHaul();assert.equal(calls,1,'fresh prices are not fetched again');
+  fail=true;await i.refreshHaul(true);assert.equal(calls,2);assert.match(i.reply('haul'),/Quartz/,'a failed refresh keeps the last good answer');
+  await rm(dir,{recursive:true,force:true});
+});
