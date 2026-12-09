@@ -334,7 +334,7 @@ function renderIntel(){
  for(const m of x.sales||[])s.append(irow('','',m.name,(m.maker||'')+(m.status?' · '+m.status.replace(/-/g,' '):''),'$'+(Math.round(m.price)===m.price?m.price:m.price.toFixed(2)),'PLEDGE',m.url,m.image||''));
  for(const [id,list] of [['deals',x.deals||[]],['events',x.events||[]]]){const card=$('intel-'+id+'-card'),ul=$('intel-'+id);ul.textContent='';card.hidden=!list.length;
   for(const d of list)ul.append(irow(IKIND[d.kind]||'NOTE',d.kind,d.title,d.detail,until(d.until).toUpperCase(),'',d.url));}
- const c=$('intel-cmds');c.textContent='';for(const [cmd,hint] of [['!news','latest Comm-Links'],['!patch','game version & patch notes'],['!sales','ships in the store'],['!deals','CCU & warbond deals'],['!events','events & Free Fly']])if(!x.commands?.length||x.commands.includes(cmd))c.append(copyChip(cmd,hint));
+ const c=$('intel-cmds');c.textContent='';for(const [cmd,hint] of [['!news','latest Comm-Links'],['!patch','game version & patch notes'],['!sales','ships in the store'],['!deals','CCU & warbond deals'],['!events','events & Free Fly'],['!haul','best hauling trade']])if(!x.commands?.length||x.commands.includes(cmd))c.append(copyChip(cmd,hint));
  loadSiteIntel();
 }
 function renderLog(){

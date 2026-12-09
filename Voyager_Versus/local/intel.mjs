@@ -25,6 +25,7 @@ export const INTEL_COMMANDS=[
   {word:'!deals',also:['!ccu','!upgrades','!warbond'],kind:'deals',text:'Your listed CCU, warbond and ship deals'},
   {word:'!events',also:['!freefly','!event'],kind:'events',text:'Your listed events plus event and Free Fly Comm-Links from the last three weeks'},
   {word:'!patch',also:['!patchnotes','!version','!ptu'],kind:'patch',text:'The current LIVE and PTU versions with a link to the newest patch notes'},
+  {word:'!haul',also:['!freight','!cargo'],kind:'haul',text:'The best safe hauling trade in Stanton right now, with a link to the Freight planner'},
   {word:'!intel',also:['!sc'],kind:'intel',text:'Lists these commands'}];
 export const DEAL_KINDS={ccu:'CCU / upgrade',sale:'Ship deal',event:'Event',freefly:'Free Fly',note:'Note'};
 export const SALES_URL='https://api.fleetyards.net/v1/models?q[onSaleEq]=true&perPage=100'; // 2.21.16: no sorts param (Fleetyards validates it against a fixed list); sorted here by lastUpdatedAt
@@ -65,9 +66,25 @@ const when=(at,now)=>{if(!at)return '';const d=Math.floor((now-at)/86400000);ret
 const money=p=>'$'+(Math.round(p)===p?p:p.toFixed(2));
 const untilText=d=>d.until?' (until '+new Date(d.until+'T12:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'})+')':'';
 
+// !haul (Voyager Freight): the best safe trade for a reference hauler, from the price file the website keeps
+// (site/worker.mjs, /api/freight: UEX prices, refreshed there every six hours). Safe = Stanton, no lawless stop, both prices
+// reported in the last 48 hours. The quantity is capped by the hold, the budget, and the terminal's stock and demand.
+export const FREIGHT_URL='https://voyagercommand.com/api/freight',FREIGHT_SITE='voyagercommand.com/#freight';
+const HAUL_MS=30*60000,HAUL_SHIP={name:'C2 Hercules',scu:696,budget:500000},HAUL_MAX_AGE_MS=48*3600000;
+export function bestHaul(data,now=Date.now(),ship=HAUL_SHIP){
+  const term=new Map((Array.isArray(data?.terminals)?data.terminals:[]).map(t=>[t.id,t])),ok=p=>{const t=term.get(p?.t);return t&&t.system==='Stanton'&&!t.risk&&now-Date.parse(p.reported_at)<HAUL_MAX_AGE_MS;};
+  const sells=new Map();let best=null;
+  for(const p of Array.isArray(data?.prices)?data.prices:[])if(p?.sell>0&&ok(p)){const l=sells.get(p.c)||[];l.push(p);sells.set(p.c,l);}
+  for(const b of Array.isArray(data?.prices)?data.prices:[]){if(!(b?.buy>0)||!ok(b))continue;
+    for(const s of sells.get(b.c)||[]){if(s.t===b.t||!(s.sell>b.buy))continue;
+      const q=Math.floor(Math.min(ship.scu,ship.budget/b.buy,b.scu_buy||ship.scu,s.scu_sell||ship.scu)),profit=q*(s.sell-b.buy);
+      if(q>=1&&(!best||profit>best.profit))best={commodity:clean(b.c,40),q,buy:b.buy,sell:s.sell,from:clean(term.get(b.t).name,40),to:clean(term.get(s.t).name,40),profit};}}
+  return best;
+}
+
 export class Intel{
   // say(text,platform) posts to chat; fetchJson/fetchText are the network (injected in tests).
-  constructor({dataDir,say=()=>{},now=Date.now,fetchJson=null,fetchText=null,postJson=null,log=()=>{}}={}){
+  constructor({dataDir,say=()=>{},now=Date.now,fetchJson=null,fetchText=null,postJson=null,log=()=>{},freightUrl=FREIGHT_URL}={}){
     this.dataDir=dataDir;this.file=join(dataDir,'intel.json');this.cacheFile=join(dataDir,'intel-cache.json');this.say=say;this.now=now;this.log=log;
     this.fetchJson=fetchJson||(async url=>{const r=await fetch(url,{headers:{'user-agent':UA,accept:'application/json'},signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});
     this.postJson=postJson||(async(url,body)=>{const r=await fetch(url,{method:'POST',headers:{'user-agent':UA,accept:'application/json','content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});
@@ -75,6 +92,7 @@ export class Intel{
     this.settings=normalizeIntelSettings({});this.deals=[];
     this.news={items:[],patches:[],versions:[],sources:{},at:0,ok:null,message:'Not fetched yet',source:'',tried:0};this.sales={items:[],at:0,ok:null,message:'Not fetched yet',source:'',tried:0};
     this.cooldowns=new Map();this.chatOut=[];this.busy={news:false,sales:false};this.saving=null;
+    this.freightUrl=freightUrl;this.haul={best:null,at:0,tried:0,busy:false,wanted:false};
   }
   async load(){
     try{const raw=JSON.parse(await readFile(this.file,'utf8'));this.settings=normalizeIntelSettings(raw.settings||{});this.deals=normalizeDeals(raw.deals||[]);}catch{}
@@ -113,8 +131,17 @@ export class Intel{
     finally{this.busy.sales=false;}
     return s;
   }
-  async tick(){if(!this.settings.enabled)return;await Promise.all([this.refreshNews(),this.refreshSales()]);}
-  async refresh(){await Promise.all([this.refreshNews(true),this.refreshSales(true)]);return this.view();}
+  // Prices for !haul: read from the website every 30 minutes (a failure keeps the last good answer and retries in 5).
+  async refreshHaul(force=false){
+    const now=this.now(),h=this.haul;if(h.busy||!this.freightUrl)return h;if(!force&&now-h.tried<(h.at&&now-h.at<HAUL_MS?HAUL_MS:RETRY_MS))return h;
+    h.busy=true;h.tried=now;
+    try{const data=await this.fetchJson(this.freightUrl);if(!Array.isArray(data?.prices)||!data.prices.length)throw new Error('No prices in the answer');h.best=bestHaul(data,now);h.at=now;}
+    catch(e){this.log('freight prices: '+(e?.message||e));}
+    finally{h.busy=false;}
+    return h;
+  }
+  async tick(){if(!this.settings.enabled)return;await Promise.all([this.refreshNews(),this.refreshSales(),this.haul.wanted?this.refreshHaul():null]);} // prices are only kept fresh once someone has asked for !haul
+  async refresh(){await Promise.all([this.refreshNews(true),this.refreshSales(true),this.refreshHaul(true)]);return this.view();}
 
   releases(now=this.now()){return buildReleases({patches:this.news.patches,versions:this.news.versions,manual:this.settings.releases,now});}
   spotlights(now=this.now()){return spotlights({news:this.news.items,own:this.activeDeals(now).filter(d=>d.kind==='event'||d.kind==='freefly'),now});}
@@ -127,7 +154,12 @@ export class Intel{
   }
   reply(kind,now=this.now()){
     const p=this.settings.panel;
-    if(kind==='intel')return '🛰 SC Intel — '+INTEL_COMMANDS.filter(c=>c.kind!=='intel').map(c=>c.word+' '+({news:'latest Comm-Links',sales:'ships in the pledge store',deals:'CCU & warbond deals',events:'events & Free Fly',patch:'game version & patch notes'})[c.kind]).join(' · ');
+    if(kind==='intel')return '🛰 SC Intel — '+INTEL_COMMANDS.filter(c=>c.kind!=='intel').map(c=>c.word+' '+({news:'latest Comm-Links',sales:'ships in the pledge store',deals:'CCU & warbond deals',events:'events & Free Fly',patch:'game version & patch notes',haul:'best hauling trade'})[c.kind]).join(' · ');
+    if(kind==='haul'){const h=this.haul,b=h.best;h.wanted=true;if(h.at&&now-h.at>=HAUL_MS)void this.refreshHaul().catch(()=>{});
+      if(!h.at){void this.refreshHaul().catch(()=>{});return '🚚 Hauling prices are loading — try again in a minute. Plan your own run: '+FREIGHT_SITE;}
+      if(!b)return '🚚 No safe hauling trade stands out in Stanton right now. Plan your own run: '+FREIGHT_SITE;
+      const n=v=>Math.round(v).toLocaleString('en-US');
+      return '🚚 Best safe haul now ('+HAUL_SHIP.name+', '+n(HAUL_SHIP.budget)+' aUEC): buy '+n(b.q)+' SCU '+b.commodity+' at '+b.from+' ('+n(b.buy)+'), sell at '+b.to+' ('+n(b.sell)+') for about '+n(b.profit)+' profit. Prices move — plan your own ship and route: '+FREIGHT_SITE;}
     if(kind==='patch'){const rel=this.releases(now),notes=this.news.patches;if(!rel.length&&!notes.length)return '🛠 Patch notes not loaded yet — try again in a minute. robertsspaceindustries.com/patch-notes';
       const one=r=>r.channel+' Alpha '+r.version+(r.audience?' ('+r.audience+')':'')+(r.at?' · '+when(r.at,now):'');const link=(rel.find(r=>r.channel==='LIVE'&&r.url)||notes.find(p=>p.channel==='LIVE')||notes[0])?.url||'robertsspaceindustries.com/patch-notes';
       return '🛠 Star Citizen: '+(rel.length?rel.map(one).join(' · '):short(notes[0].title,80))+' — notes: '+link.replace(/^https:\/\//,'');}
@@ -174,5 +206,5 @@ export class Intel{
         sources:Object.entries(this.news.sources||{}).map(([k,v])=>({key:k,label:SOURCE_LABELS[k]||k,ok:!!v.ok,count:v.count||0,message:v.message||''}))},
       releases:this.releases(now),patches:this.news.patches.slice(0,8).map(p=>({...p,when:when(p.at,now)})),spotlights:this.spotlights(now),
       sales:{ok:this.sales.ok,at:this.sales.at,message:this.sales.message,source:this.sales.source,count:this.sales.items.length,items:this.sales.items.slice(0,12)},
-      chatOut:this.chatOut,preview:Object.fromEntries(['news','patch','sales','deals','events','intel'].map(k=>[k,this.reply(k,now)]))};}
+      chatOut:this.chatOut,preview:Object.fromEntries(['news','patch','sales','deals','events','haul','intel'].map(k=>[k,this.reply(k,now)]))};}
 }
