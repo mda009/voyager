@@ -16,6 +16,8 @@
 // SC Intel sources and parsers, shared with the Voyager app (bundled into the Worker by wrangler at deploy).
 import {gather,buildReleases,spotlights} from '../Voyager_Versus/local/intel-sources.mjs';
 
+// Voyager Mining: ores and where to find them, what they sell for, refineries and mining gear (see the Mining section).
+import {WIKI_COMMODITIES,GEAR_CATEGORIES,reduceWikiPage,finishOres,oresLookRight,buildMarket,marketLooksRight,buildGear,gearLooksRight} from './mining-feed.mjs';
 // Voyager Freight: UEX commodity prices for the Freight planner (see the Freight section below).
 import {buildFreight,freightLooksRight,UEX_PRICES,UEX_TERMINALS,UEX,QD_CATEGORY,STAR_SYSTEMS,buildShips,buildDrives,shipsLookRight,addDistances} from './freight-feed.mjs';
 
@@ -205,9 +207,43 @@ export async function freightDistancesTick(env,fetcher=fetch,now=Date.now()){
 }
 // One job a run, the most urgent first.
 export async function freightJobs(env,fetcher=fetch,now=Date.now()){
-  for(const job of [freightTick,freightShipsTick,freightDistancesTick]){const r=await job(env,fetcher,now);if(!r.skipped)return r;}
+  for(const job of [freightTick,freightShipsTick,freightDistancesTick,miningMarketTick,miningGearTick,miningOresTick]){const r=await job(env,fetcher,now);if(!r.skipped)return r;}
   return {skipped:'fresh'};
 }
+// ---------- Voyager Mining ----------
+// Three files for the Mining planner, each refreshed once a day, one small job a run (after the Freight jobs):
+//   mining-ores    ores and where they are found, from the Star Citizen Wiki API: one page of its commodity list a run
+//                  (7 pages), collected in 'mining-ores-build' and published when the last page is in
+//   mining-market  what each ore sells for, refineries and their yield bonuses, refining methods (UEX)
+//   mining-gear    mining lasers, modules and gadgets with their modifiers and shop prices (UEX)
+// A failed job keeps the last good file and is tried again after an hour.
+const stamp=now=>new Date(now).toISOString().replace(/\.\d+Z$/,'Z');
+async function refJob(env,key,now,build,ok){
+  const meta=await env.PUSH.get(key+'-meta','json');if(meta&&now-(meta.tried||0)<(meta.ok===false?FREIGHT_RETRY_MS:REF_MS))return {skipped:'fresh'};
+  let built=null,error='';try{built=await build();if(!ok(built)){built=null;error='The list looked incomplete';}}catch(e){error=String(e?.message||e).slice(0,120);}
+  if(!built){await env.PUSH.put(key+'-meta',JSON.stringify({...(meta||{}),tried:now,ok:false,error}));return {failed:true,error};}
+  await env.PUSH.put(key,JSON.stringify(built));await env.PUSH.put(key+'-meta',JSON.stringify({at:now,tried:now,ok:true}));return {refreshed:key};
+}
+export const miningMarketTick=(env,fetcher=fetch,now=Date.now())=>refJob(env,'mining-market',now,async()=>{
+  const [commodities,raw,yields,methods]=await Promise.all(['commodities','commodities_raw_prices_all','refineries_yields','refineries_methods'].map(p=>uexList(fetcher,p)));return buildMarket(commodities,raw,yields,methods,now);},marketLooksRight);
+export const miningGearTick=(env,fetcher=fetch,now=Date.now())=>refJob(env,'mining-gear',now,async()=>{
+  const part=async id=>{const [items,attrs,prices]=await Promise.all(['items?id_category=','items_attributes?id_category=','items_prices?id_category='].map(p=>uexList(fetcher,p+id)));return {items,attrs,prices};};
+  const [lasers,modules,gadgets]=await Promise.all([part(GEAR_CATEGORIES.lasers),part(GEAR_CATEGORIES.modules),part(GEAR_CATEGORIES.gadgets)]);return {updated_at:stamp(now),...buildGear({lasers,modules,gadgets})};},gearLooksRight);
+export async function miningOresTick(env,fetcher=fetch,now=Date.now()){
+  const meta=await env.PUSH.get('mining-ores-meta','json')||{};
+  if(!meta.page&&now-(meta.at||0)<REF_MS)return {skipped:'fresh'};                       // published within the day, nothing in progress
+  if(meta.ok===false&&now-(meta.tried||0)<FREIGHT_RETRY_MS)return {skipped:'fresh'};      // a page failed: wait an hour
+  const page=meta.page||1;let reduced=null,error='';
+  try{const r=await fetcher(WIKI_COMMODITIES+'?page%5Bnumber%5D='+page,{headers:{'user-agent':INTEL_UA,accept:'application/json'}});if(!r.ok)throw new Error('HTTP '+r.status);reduced=reduceWikiPage(await r.json());}catch(e){error=String(e?.message||e).slice(0,120);}
+  if(!reduced){await env.PUSH.put('mining-ores-meta',JSON.stringify({...meta,tried:now,ok:false,error}));return {failed:true,error};}
+  const build=page===1?[]:(await env.PUSH.get('mining-ores-build','json'))||[];build.push(...reduced.ores);
+  if(page<Math.min(reduced.last,20)){await env.PUSH.put('mining-ores-build',JSON.stringify(build));await env.PUSH.put('mining-ores-meta',JSON.stringify({...meta,page:page+1,tried:now,ok:true}));return {page,of:reduced.last};}
+  const done=finishOres(build,now);
+  if(!oresLookRight(done)){await env.PUSH.put('mining-ores-meta',JSON.stringify({at:meta.at||0,page:0,tried:now,ok:false,error:'The ore list looked incomplete'}));return {failed:true,error:'The ore list looked incomplete'};}
+  await env.PUSH.put('mining-ores',JSON.stringify(done));await env.PUSH.put('mining-ores-meta',JSON.stringify({at:now,page:0,tried:now,ok:true,ores:done.ores.length,places:done.places.length}));await env.PUSH.put('mining-ores-build','[]');
+  return {refreshed:'mining-ores',ores:done.ores.length,places:done.places.length};
+}
+
 // Public and read-only, so the Voyager app (served from 127.0.0.1) may read it too. key: 'freight' (prices), 'freight-ships' or 'freight-distances'.
 export async function freightApi(env,key='freight'){
   const cors={'access-control-allow-origin':'*'};
@@ -250,6 +286,6 @@ export async function requestApi(req,env,url,fetcher=fetch,now=Date.now()){
   return json({ok:true,id:entry.id,round});
 }
 export default {
-  async fetch(req,env){const url=new URL(req.url);if(url.pathname==='/api/intel'&&req.method==='GET')return intelApi(env).catch(()=>json({message:'Intel is unavailable right now.'},500));const fk={'/api/freight':'freight','/api/freight/ships':'freight-ships','/api/freight/distances':'freight-distances'}[url.pathname];if(fk&&req.method==='GET')return freightApi(env,fk).catch(()=>json({message:'Prices are unavailable right now.'},500));if(url.pathname==='/api/request'||url.pathname==='/api/requests')return requestApi(req,env,url).catch(()=>json({message:'Requests are unavailable right now.'},500));if(url.pathname.startsWith('/api/push/'))return api(req,env,url).catch(e=>json({message:'Notifications are unavailable right now.'},500));return env.ASSETS.fetch(req);},
+  async fetch(req,env){const url=new URL(req.url);if(url.pathname==='/api/intel'&&req.method==='GET')return intelApi(env).catch(()=>json({message:'Intel is unavailable right now.'},500));const fk={'/api/freight':'freight','/api/freight/ships':'freight-ships','/api/freight/distances':'freight-distances','/api/mining/ores':'mining-ores','/api/mining/market':'mining-market','/api/mining/gear':'mining-gear'}[url.pathname];if(fk&&req.method==='GET')return freightApi(env,fk).catch(()=>json({message:'Prices are unavailable right now.'},500));if(url.pathname==='/api/request'||url.pathname==='/api/requests')return requestApi(req,env,url).catch(()=>json({message:'Requests are unavailable right now.'},500));if(url.pathname.startsWith('/api/push/'))return api(req,env,url).catch(e=>json({message:'Notifications are unavailable right now.'},500));return env.ASSETS.fetch(req);},
   async scheduled(event,env,ctx){ctx.waitUntil(tick(env).catch(()=>{}));if(new Date().getUTCMinutes()%10===3)ctx.waitUntil(intelTick(env).catch(()=>{}));if(env.PUSH&&new Date().getUTCMinutes()%10===7)ctx.waitUntil(freightJobs(env).catch(()=>{}));}
 };
