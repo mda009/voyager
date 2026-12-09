@@ -17,7 +17,7 @@
 import {gather,buildReleases,spotlights} from '../Voyager_Versus/local/intel-sources.mjs';
 
 // Voyager Freight: UEX commodity prices for the Freight planner (see the Freight section below).
-import {buildFreight,freightLooksRight,UEX_PRICES,UEX_TERMINALS} from './freight-feed.mjs';
+import {buildFreight,freightLooksRight,UEX_PRICES,UEX_TERMINALS,UEX,QD_CATEGORY,STAR_SYSTEMS,buildShips,buildDrives,shipsLookRight,addDistances} from './freight-feed.mjs';
 
 export const TOPICS={live:'l',dread:'d',giveaway:'g',win:'w'};
 const BATCH=40,MAX_SUBS=5000,STALE_MS=5*60000,LIVE_COOLDOWN_MS=3*3600000,DREAD_COOLDOWN_MS=8*60000;
@@ -178,11 +178,41 @@ export async function freightTick(env,fetcher=fetch,now=Date.now()){
   await env.PUSH.put('freight-meta',JSON.stringify({at:now,tried:now,ok:true,rows:built.prices.length,terminals:built.terminals.length}));
   return {refreshed:true,rows:built.prices.length};
 }
-// Public and read-only, so the Voyager app (served from 127.0.0.1) may read it too.
-export async function freightApi(env){
+// Reference data for the planner, each refreshed once a day in a tick of its own (a tick does one job, so no single run
+// has to parse everything): cargo ships and quantum drives ('freight-ships'), and the distances between orbits, one star
+// system a run ('freight-distances'). Both are optional for the page, which falls back to rough travel times without them.
+const REF_MS=24*3600000;
+const uexList=async(fetcher,path)=>{const r=await fetcher(UEX+path,{headers:{'user-agent':INTEL_UA,accept:'application/json'}});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(d?.status!=='ok'||!Array.isArray(d.data))throw new Error('Unexpected answer');return d.data;};
+export async function freightShipsTick(env,fetcher=fetch,now=Date.now()){
+  const meta=await env.PUSH.get('freight-ships-meta','json');if(meta&&now-(meta.tried||0)<(meta.ok===false?FREIGHT_RETRY_MS:REF_MS))return {skipped:'fresh'};
+  let built=null,error='';
+  try{const [vehicles,purchases,items,attributes,prices]=await Promise.all(['vehicles','vehicles_purchases_prices_all','items?id_category='+QD_CATEGORY,'items_attributes?id_category='+QD_CATEGORY,'items_prices?id_category='+QD_CATEGORY].map(p=>uexList(fetcher,p)));
+    built={updated_at:new Date(now).toISOString().replace(/\.\d+Z$/,'Z'),ships:buildShips(vehicles,purchases),drives:buildDrives(items,attributes,prices)};if(!shipsLookRight(built)){built=null;error='The ship list looked incomplete';}}catch(e){error=String(e?.message||e).slice(0,120);}
+  if(!built){await env.PUSH.put('freight-ships-meta',JSON.stringify({...(meta||{}),tried:now,ok:false,error}));return {failed:true,error};}
+  await env.PUSH.put('freight-ships',JSON.stringify(built));await env.PUSH.put('freight-ships-meta',JSON.stringify({at:now,tried:now,ok:true,ships:built.ships.length,drives:built.drives.length}));
+  return {refreshed:true,ships:built.ships.length,drives:built.drives.length};
+}
+export async function freightDistancesTick(env,fetcher=fetch,now=Date.now()){
+  const meta=await env.PUSH.get('freight-distances-meta','json')||{},done=meta.done||{};
+  if(now-(meta.tried||0)<FREIGHT_RETRY_MS&&meta.ok===false)return {skipped:'fresh'};
+  const system=STAR_SYSTEMS.find(id=>now-(done[id]||0)>=REF_MS);if(!system)return {skipped:'fresh'};
+  let rows=null,error='';try{rows=await uexList(fetcher,'orbits_distances?id_star_system='+system);}catch(e){error=String(e?.message||e).slice(0,120);}
+  if(!rows){await env.PUSH.put('freight-distances-meta',JSON.stringify({...meta,tried:now,ok:false,error}));return {failed:true,error};}
+  const had=await env.PUSH.get('freight-distances','json'),gm=addDistances(had?.gm,rows);
+  await env.PUSH.put('freight-distances',JSON.stringify({updated_at:new Date(now).toISOString().replace(/\.\d+Z$/,'Z'),gm}));
+  await env.PUSH.put('freight-distances-meta',JSON.stringify({tried:now,ok:true,done:{...done,[system]:now},pairs:Object.keys(gm).length}));
+  return {refreshed:true,system,pairs:Object.keys(gm).length};
+}
+// One job a run, the most urgent first.
+export async function freightJobs(env,fetcher=fetch,now=Date.now()){
+  for(const job of [freightTick,freightShipsTick,freightDistancesTick]){const r=await job(env,fetcher,now);if(!r.skipped)return r;}
+  return {skipped:'fresh'};
+}
+// Public and read-only, so the Voyager app (served from 127.0.0.1) may read it too. key: 'freight' (prices), 'freight-ships' or 'freight-distances'.
+export async function freightApi(env,key='freight'){
   const cors={'access-control-allow-origin':'*'};
-  const body=env.PUSH?await env.PUSH.get('freight'):null;if(!body)return new Response(JSON.stringify({message:'No prices yet.'}),{status:404,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...cors}});
-  return new Response(body,{headers:{'content-type':'application/json; charset=utf-8','cache-control':'public, max-age=900',...cors}});
+  const body=env.PUSH?await env.PUSH.get(key):null;if(!body)return new Response(JSON.stringify({message:'Nothing here yet.'}),{status:404,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...cors}});
+  return new Response(body,{headers:{'content-type':'application/json; charset=utf-8','cache-control':'public, max-age='+(key==='freight'?900:3600),...cors}});
 }
 
 // ---------- viewer requests (2.24.0) ----------
@@ -220,6 +250,6 @@ export async function requestApi(req,env,url,fetcher=fetch,now=Date.now()){
   return json({ok:true,id:entry.id,round});
 }
 export default {
-  async fetch(req,env){const url=new URL(req.url);if(url.pathname==='/api/intel'&&req.method==='GET')return intelApi(env).catch(()=>json({message:'Intel is unavailable right now.'},500));if(url.pathname==='/api/freight'&&req.method==='GET')return freightApi(env).catch(()=>json({message:'Prices are unavailable right now.'},500));if(url.pathname==='/api/request'||url.pathname==='/api/requests')return requestApi(req,env,url).catch(()=>json({message:'Requests are unavailable right now.'},500));if(url.pathname.startsWith('/api/push/'))return api(req,env,url).catch(e=>json({message:'Notifications are unavailable right now.'},500));return env.ASSETS.fetch(req);},
-  async scheduled(event,env,ctx){ctx.waitUntil(tick(env).catch(()=>{}));if(new Date().getUTCMinutes()%10===3)ctx.waitUntil(intelTick(env).catch(()=>{}));if(env.PUSH&&new Date().getUTCMinutes()%10===7)ctx.waitUntil(freightTick(env).catch(()=>{}));}
+  async fetch(req,env){const url=new URL(req.url);if(url.pathname==='/api/intel'&&req.method==='GET')return intelApi(env).catch(()=>json({message:'Intel is unavailable right now.'},500));const fk={'/api/freight':'freight','/api/freight/ships':'freight-ships','/api/freight/distances':'freight-distances'}[url.pathname];if(fk&&req.method==='GET')return freightApi(env,fk).catch(()=>json({message:'Prices are unavailable right now.'},500));if(url.pathname==='/api/request'||url.pathname==='/api/requests')return requestApi(req,env,url).catch(()=>json({message:'Requests are unavailable right now.'},500));if(url.pathname.startsWith('/api/push/'))return api(req,env,url).catch(e=>json({message:'Notifications are unavailable right now.'},500));return env.ASSETS.fetch(req);},
+  async scheduled(event,env,ctx){ctx.waitUntil(tick(env).catch(()=>{}));if(new Date().getUTCMinutes()%10===3)ctx.waitUntil(intelTick(env).catch(()=>{}));if(env.PUSH&&new Date().getUTCMinutes()%10===7)ctx.waitUntil(freightJobs(env).catch(()=>{}));}
 };

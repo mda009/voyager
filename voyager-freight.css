@@ -31,6 +31,8 @@
 .vf .vf-form label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--vf-text)}
 .vf .vf-form .vf-chk{flex-direction:row;align-items:center;gap:10px;min-height:44px}
 .vf .vf-chk input{width:18px;height:18px;accent-color:var(--vf-accent);flex:none}
+.vf .vf-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:10px}
+.vf a{color:#92d0ff}
 .vf .vf-routes{flex:999 1 400px;min-width:0;display:flex;flex-direction:column;gap:12px}
 .vf .vf-route{display:flex;flex-direction:column;gap:12px}
 .vf .vf-route.vf-best{border-color:var(--vf-accent)}

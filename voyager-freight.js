@@ -5,6 +5,10 @@
    (Voyager_Freight.html). Use: VoyagerFreight.mount(element,{dataUrl}). Prices come from the site Worker's /api/freight,
    which reads UEX (uexcorp.space) every six hours; see site/freight-feed.mjs for the file's shape.
 
+   Ships, quantum drives and distances (optional, from /api/freight/ships and /api/freight/distances) turn the rough
+   travel times into ones for the player's own ship and drive, and feed the drive advisor and the ship comparison. Without
+   them the planner still works, on fixed travel estimates.
+
    Nothing here talks to the game. The form, the run in progress and the trade log are kept in this browser only
    (localStorage keys voyager-freight-*). Travel and loading times are estimates, not measured distances. */
 (()=>{'use strict';
@@ -20,39 +24,71 @@ const fresh=h=>h<=12?['Fresh','var(--vf-green)',1]:h<=48?['Ageing','var(--vf-amb
 const ageText=h=>h<1?'under 1 h old':h<48?Math.round(h)+' h old':Math.round(h/24)+' days old';
 // Minutes between two terminals: same place 0, same orbit 5, same system 12, another system 26.
 function travel(a,b){if(!a||!b||a.id===b.id)return 0;if(a.system!==b.system)return 26;return a.body===b.body?5:12;}
-// Minutes to load or unload q SCU. auto: a freight elevator / paid loading; tractor: large containers; hand: small boxes.
-const loadMinutes=(q,mode)=>mode==='auto'?4:mode==='tractor'?2+q/16:2+q/4;
-function index(data){
-  const term=Object.fromEntries((data.terminals||[]).map(t=>[t.id,t])),buys=[],sells={};
-  for(const p of data.prices||[]){if(p.buy>0)buys.push(p);if(p.sell>0)(sells[p.c]||(sells[p.c]=[])).push(p);}
-  return {term,buys,sells};
+// Minutes to load or unload q SCU. auto: a freight elevator / paid loading; tractor: the ship's largest containers
+// (box SCU each, about 25 seconds a container); hand: 1 SCU boxes.
+const loadMinutes=(q,mode,box=16)=>mode==='auto'?4:mode==='tractor'?2+Math.ceil(q/Math.max(1,box))*0.4:2+q/4;
+// Travel between two terminals with a known quantum drive and UEX's orbit distances (gigametres).
+//   quantum seconds = 1.5 x distance / drive speed + 20   (1.5: a jump averages about two thirds of the drive's top speed,
+//   matched against the travel tables on the Star Citizen Wiki; 20 s: spooling and calibration)
+//   plus 6 minutes a hop for take-off, leaving the atmosphere or hangar, and landing. Same orbit (a planet and its own
+//   moons and stations): 4 minutes. Another star system adds 3 minutes for the jump tunnel.
+// Any pair without a distance falls back to the fixed estimate above.
+const pairKey=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+function navigator(gm,speed){
+  if(!gm||!(speed>0))return travel;
+  const memo=new Map();
+  return (a,b)=>{if(!a||!b||a.id===b.id)return 0;const k=a.id*100003+b.id;let m=memo.get(k);if(m!==undefined)return m;
+    if(a.body===b.body)m=4;else{const d=gm[pairKey(a.body,b.body)];m=d>0?(1.5*d*1000/speed+20)/60+6+(a.system!==b.system?3:0):travel(a,b);}
+    memo.set(k,m);return m;};
 }
-// Every profitable single trade reachable from `from` with this budget and hold.
-function bestLegs(ix,from,budget,cap,opt,now){
-  const out=[];
-  for(const b of ix.buys){const tb=ix.term[b.t];if(!tb)continue;
-    if(opt.system&&tb.system!==opt.system)continue;if(opt.safe&&(tb.risk||ageH(b,now)>SAFE_MAX_AGE_H))continue;
-    for(const s of ix.sells[b.c]||[]){if(!(s.sell>b.buy)||s.t===b.t)continue;const ts=ix.term[s.t];if(!ts)continue;
-      if(opt.system&&ts.system!==opt.system)continue;if(opt.safe&&(ts.risk||ageH(s,now)>SAFE_MAX_AGE_H))continue;
-      const q=Math.floor(Math.min(cap,budget/b.buy,b.scu_buy||cap,s.scu_sell||cap));if(q<1)continue;
-      const mins=travel(from,tb)+travel(tb,ts)+loadMinutes(q,opt.load)*2;
-      out.push({c:b.c,q,buy:b.buy,sell:s.sell,from:tb,to:ts,profit:q*(s.sell-b.buy),cost:q*b.buy,mins,age:Math.max(ageH(b,now),ageH(s,now)),risk:!!(tb.risk||ts.risk)});
-    }}
-  return out;
+// The drive size a ship usually takes, for ships we are sure of; anything else is asked for. Players should confirm their
+// own ship's fit on erkul.games.
+const DRIVE_SIZE=[[/^(C2|M2|A2) Hercules|^Carrack|^Reclaimer|^Starfarer|^890 Jump|^Hull C|^Ironclad/,3],[/^Caterpillar|^Freelancer|^Cutlass|^Constellation|^Starlancer|^RAFT|^Zeus|^Corsair|^Mercury|^400i/,2],[/^Avenger|^Nomad|^Hull A|^Aurora|^Mustang|^Cutter|^Reliant|^Intrepid|^100i|^300i|^315p|^325a|^350r|^Titan/,1]];
+const driveSizeFor=name=>{for(const [rx,size] of DRIVE_SIZE)if(rx.test(String(name)))return size;return 0;};
+// With no drive chosen the planner assumes a middling drive of that size (the median speed).
+function assumedSpeed(drives,size){const list=(drives||[]).filter(d=>d.size===size).map(d=>d.speed).sort((a,b)=>a-b);return list.length?list[Math.floor(list.length/2)]:0;}
+// Every (buy here, sell there) pair that makes money, worked out once for a price file: the planner asks for routes many
+// times over (each drive, each ship), and only the quantity and the travel time change between those.
+const indexed=new WeakMap();
+function index(data,now=Date.now()){
+  const had=indexed.get(data);if(had&&Math.abs(had.now-now)<600000)return had;
+  const term=Object.fromEntries((data.terminals||[]).map(t=>[t.id,t])),buys=[],sells={},pairs=[];
+  for(const p of data.prices||[]){if(p.buy>0)buys.push(p);if(p.sell>0)(sells[p.c]||(sells[p.c]=[])).push(p);}
+  for(const b of buys){const tb=term[b.t];if(!tb)continue;const ab=ageH(b,now);
+    for(const s of sells[b.c]||[]){if(!(s.sell>b.buy)||s.t===b.t)continue;const ts=term[s.t];if(!ts)continue;const as=ageH(s,now);
+      pairs.push({b,s,tb,ts,age:Math.max(ab,as),risk:!!(tb.risk||ts.risk),old:ab>SAFE_MAX_AGE_H||as>SAFE_MAX_AGE_H});}}
+  const ix={term,buys,sells,pairs,now,filtered:{}};indexed.set(data,ix);return ix;
+}
+// The best trades reachable from `from` with this budget and hold: the top `keep` by `rank`. Only those are built as
+// objects; the planner runs this thousands of times when it compares drives and ships.
+function bestLegs(ix,from,budget,cap,opt,keep,rank,skip){
+  const go=opt.travel||travel,pairs=opt.pairs||ix.pairs,found=[];let best=-1,bestValue=-Infinity,bestQ=0,bestMins=0;
+  for(let i=0;i<pairs.length;i++){const p=pairs[i];if(skip&&skip(p))continue;const b=p.b,s=p.s;
+    const q=Math.floor(Math.min(cap,budget/b.buy,b.scu_buy||cap,s.scu_sell||cap));if(q<1)continue;
+    const mins=go(from,p.tb)+go(p.tb,p.ts)+loadMinutes(q,opt.load,opt.box)*2,value=rank(q*(s.sell-b.buy),mins,p.age);
+    if(keep===1){if(value>bestValue){bestValue=value;best=i;bestQ=q;bestMins=mins;}}else found.push([value,i,q,mins]);}
+  const make=(i,q,mins)=>{const {b,s,tb,ts,age,risk}=pairs[i];return {c:b.c,q,buy:b.buy,sell:s.sell,from:tb,to:ts,profit:q*(s.sell-b.buy),cost:q*b.buy,mins,age,risk};};
+  if(keep===1)return best<0?[]:[make(best,bestQ,bestMins)];
+  return found.sort((a,b)=>b[0]-a[0]).slice(0,keep).map(([,i,q,mins])=>make(i,q,mins));
 }
 const perHour=r=>r.profit/r.mins*60;
 const score=r=>perHour(r)*fresh(r.age)[2];
-// opt: {start (terminal id), cap, budget, legs (1|2), load, sameSystem, safe}. Returns up to `limit` routes, best first.
+const rankScore=(profit,mins,age)=>profit/mins*fresh(age)[2],rankRate=(profit,mins)=>profit/mins;
+// opt: {start (terminal id), cap, budget, legs (1|2), load, sameSystem, safe, travel? (a,b)=>minutes, box? (largest
+// container, SCU), quick? (try fewer chains; for the ship comparison)}. Returns up to `limit` routes, best first.
 function planRoutes(data,opt,now=Date.now(),limit=6){
-  const ix=index(data),from=ix.term[opt.start];if(!from)return [];
+  const ix=index(data,now),from=ix.term[opt.start];if(!from)return [];
   const cap=Math.max(1,Math.floor(Number(opt.cap)||1)),budget=Math.max(0,Number(opt.budget)||0);
-  const o={system:opt.sameSystem?from.system:null,safe:!!opt.safe,load:opt.load||'auto'};
+  const system=opt.sameSystem?from.system:null,safe=!!opt.safe,fkey=(safe?'s':'a')+'|'+(system||'');
+  // Safe mode drops lawless stops and prices over 48 h old; "stay in my system" drops everything outside it.
+  const pairs=ix.filtered[fkey]||(ix.filtered[fkey]=ix.pairs.filter(p=>!(safe&&(p.risk||p.old))&&!(system&&(p.tb.system!==system||p.ts.system!==system))));
+  const o={load:opt.load||'auto',travel:opt.travel,box:opt.box,pairs};
   const mk=legs=>({legs,profit:legs.reduce((a,l)=>a+l.profit,0),mins:legs.reduce((a,l)=>a+l.mins,0),cost:legs[0].cost,age:Math.max(...legs.map(l=>l.age)),risk:legs.some(l=>l.risk)});
-  const first=bestLegs(ix,from,budget,cap,o,now).map(l=>mk([l])).sort((a,b)=>score(b)-score(a)),all=first.slice(0,40);
+  const first=bestLegs(ix,from,budget,cap,o,40,rankScore).map(l=>mk([l])),all=first.slice();
   // A second trade starts where the first one ended, with the first trade's profit added to the budget. It may not reuse the
   // first trade's stock or demand (same commodity at the same buy or sell terminal).
-  if(Number(opt.legs)===2)for(const r of first.slice(0,25)){const l=r.legs[0];
-    const next=bestLegs(ix,l.to,budget+l.profit,cap,o,now).filter(n=>!(n.c===l.c&&(n.from.id===l.from.id||n.to.id===l.to.id))).sort((a,b)=>perHour(b)-perHour(a))[0];
+  if(Number(opt.legs)===2)for(const r of first.slice(0,opt.quick?8:25)){const l=r.legs[0];
+    const next=bestLegs(ix,l.to,budget+l.profit,cap,o,1,rankRate,p=>p.b.c===l.c&&(p.tb.id===l.from.id||p.ts.id===l.to.id))[0];
     if(next)all.push(mk([l,next]));}
   const seen=new Set();
   return all.sort((a,b)=>score(b)-score(a)).filter(r=>{const k=r.legs.map(l=>l.c+':'+l.from.id+'>'+l.to.id).join('|');if(seen.has(k))return false;seen.add(k);return true;}).slice(0,limit);
@@ -66,18 +102,33 @@ function priceTable(data,now=Date.now()){
 }
 const stepPrice=s=>s.actual!==''&&Number(s.actual)>0?Number(s.actual):s.p;
 const runActual=run=>run.steps.filter(s=>s.done).reduce((a,s)=>a+(s.k==='sell'?1:-1)*s.q*stepPrice(s),0);
-const engine={SHIPS,ageH,fresh,ageText,travel,loadMinutes,bestLegs,planRoutes,priceTable,runActual,index};
+// The drive advisor: the best route's profit per hour with each drive of this size, fastest earner first. base = the same
+// plan with the drive in use now. payback = hours of hauling until the drive has paid for itself (null: no gain, or no
+// known shop price).
+function rateWith(data,opt,gm,speed,now,quick){const r=planRoutes(data,{...opt,quick,travel:typeof speed==='function'?speed:navigator(gm,speed)},now,1)[0];return r?{pph:perHour(r),mins:r.mins,profit:r.profit}:{pph:0,mins:0,profit:0};}
+function driveRow(data,opt,drive,gm,basePph,now=Date.now()){const r=rateWith(data,opt,gm,drive.speed,now,false),price=drive.shops?.[0]?.price||0,gain=r.pph-basePph;return {drive,pph:r.pph,mins:r.mins,gain,price,payback:price&&gain>1?price/gain:null};}
+const sortDrives=rows=>rows.sort((a,b)=>b.pph-a.pph||a.price-b.price);
+function compareDrives(data,opt,drives,size,gm,now=Date.now()){
+  const base=rateWith(data,opt,gm,opt.speed||assumedSpeed(drives,size),now,false);
+  return {base,rows:sortDrives((drives||[]).filter(d=>d.size===size).map(d=>driveRow(data,opt,d,gm,base.pph,now)))};
+}
+// The ship comparison: each cargo ship's best route under the same settings, with a middling drive of its usual size
+// (size 2 when unknown). payback = hours of hauling until the ship has paid for itself over the current one.
+function shipRow(data,opt,ship,nav,basePph,now=Date.now()){const size=driveSizeFor(ship.name)||2,r=rateWith(data,{...opt,cap:ship.scu,box:ship.box},null,nav(size),now,true),gain=r.pph-basePph;return {ship,pph:r.pph,profit:r.profit,mins:r.mins,payback:ship.price&&gain>1?ship.price/gain:null};}
+const shipNavs=(drives,gm)=>{const navs={};return size=>navs[size]||(navs[size]=navigator(gm,assumedSpeed(drives,size)));};
+function compareShips(data,opt,ships,drives,gm,basePph,now=Date.now()){const nav=shipNavs(drives,gm);return (ships||[]).map(s=>shipRow(data,opt,s,nav,basePph,now)).sort((a,b)=>b.pph-a.pph);}
+const engine={SHIPS,ageH,fresh,ageText,travel,loadMinutes,bestLegs,planRoutes,priceTable,runActual,index,navigator,pairKey,driveSizeFor,assumedSpeed,compareDrives,compareShips,driveRow,shipRow,shipNavs,sortDrives,rateWith};
 
 // ---------- page ----------
-function mount(root,{dataUrl='api/freight',storageKey='voyager-freight'}={}){
+function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUrl=dataUrl+'/distances',storageKey='voyager-freight'}={}){
   if(!root||root.dataset.vfMounted)return;root.dataset.vfMounted='1';root.classList.add('vf');
   const store={get(k,d){try{const v=localStorage.getItem(storageKey+'-'+k);return v?JSON.parse(v):d;}catch{return d;}},set(k,v){try{localStorage.setItem(storageKey+'-'+k,JSON.stringify(v));}catch{}}};
-  let data=null,term={},routes=[],run=store.get('run',null),log=store.get('log',[]),view='planner';
+  let data=null,term={},routes=[],run=store.get('run',null),log=store.get('log',[]),view='planner',ref=null,gm=null,ships=SHIPS.map(([name,scu])=>({name,scu,box:16,pad:'',price:0,at:''}));
   if(!Array.isArray(log))log=[];
   root.innerHTML=`
 <div class="vf-head">
  <div class="vf-views" role="tablist" aria-label="Freight">
-  <button type="button" role="tab" data-view="planner">Route planner</button><button type="button" role="tab" data-view="run">Run mode</button><button type="button" role="tab" data-view="log">Trade log</button><button type="button" role="tab" data-view="prices">Prices</button>
+  <button type="button" role="tab" data-view="planner">Route planner</button><button type="button" role="tab" data-view="run">Run mode</button><button type="button" role="tab" data-view="ships">Ships</button><button type="button" role="tab" data-view="log">Trade log</button><button type="button" role="tab" data-view="prices">Prices</button>
  </div>
  <span class="vf-chip" data-id="chip" role="status"><span class="vf-dot" style="background:var(--vf-mute)"></span>Loading prices…</span>
 </div>
@@ -87,7 +138,12 @@ function mount(root,{dataUrl='api/freight',storageKey='voyager-freight'}={}){
  <form class="vf-card vf-form" data-id="form" autocomplete="off">
   <h3>Plan a run</h3>
   <label><span class="vf-lab">Ship</span><select class="vf-fld" data-id="ship">${SHIPS.map(s=>`<option>${esc(s[0])}</option>`).join('')}</select></label>
-  <label><span class="vf-lab">Cargo capacity (SCU)</span><input class="vf-fld" data-id="cap" type="number" min="1" inputmode="numeric" value="${SHIPS[0][1]}"></label>
+  <label><span class="vf-lab">Cargo capacity (SCU)</span><input class="vf-fld" data-id="cap" type="number" min="1" inputmode="numeric" value="${SHIPS[0][1]}"><span class="vf-note" data-id="shipNote"></span></label>
+  <div class="vf-two" data-id="driveBox" hidden>
+   <label><span class="vf-lab">Drive size</span><select class="vf-fld" data-id="dsize"><option value="1">Size 1</option><option value="2">Size 2</option><option value="3">Size 3</option><option value="4">Size 4</option></select></label>
+   <label><span class="vf-lab">Quantum drive</span><select class="vf-fld" data-id="drive"></select></label>
+   <span class="vf-note" style="grid-column:1/-1">Not sure what your ship takes? Check its fit on <a href="https://www.erkul.games/" target="_blank" rel="noopener">Erkul ↗</a></span>
+  </div>
   <label><span class="vf-lab">Starting at</span><select class="vf-fld" data-id="start"></select></label>
   <label><span class="vf-lab">Budget (aUEC)</span><input class="vf-fld" data-id="budget" type="number" min="0" step="1000" inputmode="numeric" value="500000"></label>
   <label><span class="vf-lab">Route length</span><select class="vf-fld" data-id="legs"><option value="2">Chain up to two trades</option><option value="1">Single trade</option></select></label>
@@ -99,7 +155,12 @@ function mount(root,{dataUrl='api/freight',storageKey='voyager-freight'}={}){
  <div class="vf-routes">
   <div class="vf-rhead"><h3>Best routes</h3><span class="vf-note" style="font-size:13px">Ranked by profit per hour, marked down for stale prices</span></div>
   <div data-id="routes" style="display:flex;flex-direction:column;gap:12px"></div>
-  <p class="vf-note">Travel and loading times are estimates. Stock and demand at a terminal can change before you arrive. Prices are reported by players to UEX (uexcorp.space); Voyager is not affiliated with Cloud Imperium Games.</p>
+  <div class="vf-card" data-id="advisor" hidden style="display:flex;flex-direction:column;gap:10px">
+   <div class="vf-rhead"><h3>Quantum drive advisor</h3><span class="vf-note" data-id="advNote" style="font-size:13px"></span></div>
+   <div class="vf-tw"><table><thead><tr><th>Drive</th><th class="vf-r">Speed</th><th class="vf-r">Best run</th><th class="vf-r">aUEC / h</th><th class="vf-r">Price</th><th>Cheapest at</th><th class="vf-r">Pays back in</th><th></th></tr></thead><tbody data-id="advRows"></tbody></table></div>
+   <p class="vf-note">Each row is today's best route for your ship with that drive fitted. Speed is the drive's top quantum speed; fuel use, cooling and power are not compared here. Build the full fit on <a href="https://www.erkul.games/" target="_blank" rel="noopener">Erkul ↗</a>.</p>
+  </div>
+  <p class="vf-note" data-id="timeNote">Travel and loading times are estimates. Stock and demand at a terminal can change before you arrive. Prices are reported by players to UEX (uexcorp.space); Voyager is not affiliated with Cloud Imperium Games.</p>
  </div>
 </div>
 
@@ -114,6 +175,13 @@ function mount(root,{dataUrl='api/freight',storageKey='voyager-freight'}={}){
   </div>
  </div>
  <p class="vf-note">Enter the price you actually paid or received per SCU if it differs from the plan. Leave it alone to use the planned price.</p>
+</div>
+
+<div data-pane="ships" hidden style="display:flex;flex-direction:column;gap:12px">
+ <p class="vf-warn" data-id="shipsEmpty" hidden>The ship list has not loaded yet. It is refreshed once a day; the planner works without it.</p>
+ <div class="vf-card vf-tw" data-id="shipsCard"><div class="vf-rhead" style="margin-bottom:8px"><h3>Which ship earns most?</h3><span class="vf-note" data-id="shipsNote" style="font-size:13px"></span></div>
+  <table><thead><tr><th>Ship</th><th class="vf-r">Cargo</th><th class="vf-r">Largest box</th><th class="vf-r">Best run</th><th class="vf-r">aUEC / h</th><th class="vf-r">In-game price</th><th>Sold at</th><th class="vf-r">Pays back in</th></tr></thead><tbody data-id="shipRows"></tbody></table></div>
+ <p class="vf-note">Every ship is run through your planner settings (start, budget, route length, loading, safe mode) with a middling quantum drive of its usual size. Your budget caps what a bigger hold can carry, so raise it to see what large ships can really do. Prices are in-game aUEC purchases reported to UEX; ships that are pledge-only show no price.</p>
 </div>
 
 <div data-pane="log" hidden style="display:flex;flex-direction:column;gap:12px">
@@ -133,17 +201,55 @@ function mount(root,{dataUrl='api/freight',storageKey='voyager-freight'}={}){
  <div class="vf-card vf-tw"><table><thead><tr><th>Commodity</th><th>Cheapest to buy</th><th class="vf-r">Buy</th><th>Best place to sell</th><th class="vf-r">Sell</th><th class="vf-r">Margin / SCU</th><th>Freshness</th></tr></thead><tbody data-id="priceRows"></tbody></table></div>
 </div>`;
   const $=id=>root.querySelector('[data-id="'+id+'"]');
-  const formValues=()=>({ship:$('ship').value,cap:Math.max(1,Number($('cap').value)||1),start:$('start').value,budget:Math.max(0,Number($('budget').value)||0),legs:$('legs').value,load:$('load').value,sameSystem:$('sameSystem').checked,safe:$('safe').checked});
+  const formValues=()=>({ship:$('ship').value,cap:Math.max(1,Number($('cap').value)||1),start:$('start').value,budget:Math.max(0,Number($('budget').value)||0),legs:$('legs').value,load:$('load').value,sameSystem:$('sameSystem').checked,safe:$('safe').checked,dsize:Number($('dsize').value)||2,drive:$('drive').value,fitted:!!ref});
+  const shipNow=()=>ships.find(s=>s.name===$('ship').value)||null;
+  const driveNow=()=>ref?.drives?.find(d=>d.name===$('drive').value)||null;
+  // Planner settings with the chosen ship's largest container and, when distances are loaded, travel times for the chosen drive.
+  function planOptions(){const f=formValues(),size=f.dsize,speed=driveNow()?.speed||assumedSpeed(ref?.drives,size);return {...f,box:shipNow()?.box||16,speed,travel:navigator(gm,speed)};}
+  const hours=h=>h<1?'under 1 h':h<100?(Math.round(h*10)/10)+' h':Math.round(h)+' h';
   const chipFor=h=>{const f=fresh(h);return `<span class="vf-chip"><span class="vf-dot" style="background:${f[1]}"></span>${f[0]} · ${ageText(h)}</span>`;};
 
   function show(v){view=v;
     for(const p of root.querySelectorAll('[data-pane]'))p.hidden=p.dataset.pane!==v;
     for(const b of root.querySelectorAll('[data-view]'))b.setAttribute('aria-selected',String(b.dataset.view===v));
-    if(v==='run')drawRun();if(v==='log')drawLog();if(v==='prices')drawPrices();}
+    if(v==='run')drawRun();if(v==='log')drawLog();if(v==='prices')drawPrices();if(v==='ships')drawShips();}
   root.querySelector('.vf-views').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)show(b.dataset.view);});
 
   // ----- planner -----
-  function plan(){if(!data)return;const f=formValues();routes=planRoutes(data,f);for(const r of routes)r.ship=f.ship;store.set('form',f);drawRoutes();}
+  function plan(){if(!data)return;const f=formValues();routes=planRoutes(data,planOptions());for(const r of routes)r.ship=f.ship;store.set('form',f);drawRoutes();drawAdvisor();if(view==='ships')drawShips();}
+  function fillDrives(keep){const size=Number($('dsize').value)||2,list=(ref?.drives||[]).filter(d=>d.size===size);
+    $('drive').innerHTML='<option value="">Stock or not sure (estimate)</option>'+list.map(d=>`<option value="${esc(d.name)}">${esc(d.name)} · ${esc(d.grade)} · ${esc(d.speed)} Mm/s</option>`).join('');
+    if(keep&&list.some(d=>d.name===keep))$('drive').value=keep;}
+  function shipChanged(){const s=shipNow();if(s){$('cap').value=s.scu;$('shipNote').textContent=ref?'Largest container '+s.box+' SCU'+(s.pad?' · '+s.pad+' pad':''):'';const size=driveSizeFor(s.name);if(size&&ref){$('dsize').value=size;fillDrives('');}}}
+  // The comparisons run a plan for every drive or ship, so they are worked out a little at a time after the routes are on
+  // screen; a newer plan cancels an older comparison.
+  let advJob=0,shipJob=0;const breathe=()=>new Promise(r=>setTimeout(r,0));
+  async function drawAdvisor(){
+    const box=$('advisor'),job=++advJob;if(!ref?.drives?.length||!gm||!routes.length){box.hidden=true;return;}
+    const o=planOptions(),size=o.dsize,current=driveNow(),list=ref.drives.filter(d=>d.size===size);if(!list.length){box.hidden=true;return;}
+    box.hidden=false;const base=perHour(routes[0]);
+    $('advNote').textContent='Size '+size+' drives · compared with '+(current?current.name:'a middling size '+size+' drive')+' at '+fmt(base)+' aUEC / h';
+    $('advRows').innerHTML='<tr><td colspan="8" style="color:var(--vf-body)">Comparing '+list.length+' drives…</td></tr>';
+    const rows=[];let t=Date.now();
+    for(const d of list){rows.push(driveRow(data,o,d,gm,base));if(Date.now()-t>30){await breathe();if(job!==advJob)return;t=Date.now();}}
+    sortDrives(rows);const value=rows.filter(r=>r.payback!==null).sort((a,b)=>a.payback-b.payback)[0];
+    $('advRows').innerHTML=rows.slice(0,8).map((r,i)=>{const d=r.drive,shop=d.shops[0],on=current&&current.name===d.name;
+      return `<tr><td style="font-weight:600;white-space:normal">${esc(d.name)} <span style="color:var(--vf-mute);font-weight:400">${esc(d.grade)}${d.cls?' · '+esc(d.cls):''}</span>${i===0?' <span class="vf-chip" style="border-color:var(--vf-accent);color:var(--vf-accent)">Fastest earner</span>':''}${value&&value.drive.name===d.name?' <span class="vf-chip" style="border-color:var(--vf-green);color:var(--vf-green)">Best value</span>':''}</td>
+<td class="vf-r">${esc(d.speed)} Mm/s</td><td class="vf-r">${Math.round(r.mins)} min</td><td class="vf-r" style="color:var(--vf-amber);font-weight:600">${fmt(r.pph)}</td><td class="vf-r">${shop?fmt(shop.price):'—'}</td><td style="white-space:normal">${shop?esc(shop.at)+' <span style="color:var(--vf-mute)">'+esc(shop.body)+'</span>':'<span style="color:var(--vf-mute)">No shop reported</span>'}</td>
+<td class="vf-r">${on?'<span style="color:var(--vf-mute)">fitted</span>':r.payback===null?'—':hours(r.payback)}</td><td class="vf-r">${on?'':`<button class="vf-btn" type="button" data-use="${esc(d.name)}" style="min-height:36px;padding:0 10px">Use</button>`}</td></tr>`;}).join('');
+  }
+  $('advRows').addEventListener('click',e=>{const b=e.target.closest('[data-use]');if(!b)return;$('drive').value=b.dataset.use;plan();});
+  $('dsize').addEventListener('change',()=>{fillDrives('');plan();});$('drive').addEventListener('change',plan);
+  async function drawShips(){
+    const has=!!ref?.ships?.length&&!!data,job=++shipJob;$('shipsEmpty').hidden=has;$('shipsCard').hidden=!has;if(!has)return;
+    const o=planOptions(),mine=routes[0]?perHour(routes[0]):0,nav=shipNavs(ref.drives,gm),all=[];
+    $('shipsNote').textContent='Compared with your '+o.ship+' at '+fmt(mine)+' aUEC / h';
+    $('shipRows').innerHTML='<tr><td colspan="8" style="color:var(--vf-body)">Comparing '+ref.ships.length+' ships…</td></tr>';
+    // Your own ship is shown with the drive you chose (the route planner's top route), every other ship with a middling drive.
+    let t=Date.now();for(const s of ref.ships){all.push(s.name===o.ship&&routes[0]&&Number(o.cap)===s.scu?{ship:s,pph:mine,profit:routes[0].profit,mins:routes[0].mins,payback:null}:shipRow(data,o,s,nav,mine));if(Date.now()-t>30){await breathe();if(job!==shipJob)return;t=Date.now();}}
+    const rows=all.filter(r=>r.pph>0).sort((a,b)=>b.pph-a.pph).slice(0,40);
+    $('shipRows').innerHTML=rows.map(r=>{const s=r.ship,me=s.name===o.ship;return `<tr${me?' style="background:#161F31"':''}><td style="font-weight:600;white-space:normal">${esc(s.name)}${me?' <span class="vf-chip">Yours</span>':''}</td><td class="vf-r">${fmt(s.scu)} SCU</td><td class="vf-r">${esc(s.box)} SCU</td><td class="vf-r">${Math.round(r.mins)} min</td><td class="vf-r" style="color:var(--vf-amber);font-weight:600">${fmt(r.pph)}</td><td class="vf-r">${s.price?fmt(s.price):'—'}</td><td style="white-space:normal">${s.at?esc(s.at):'<span style="color:var(--vf-mute)">Pledge only or not reported</span>'}</td><td class="vf-r">${me?'':r.payback===null?'—':hours(r.payback)}</td></tr>`;}).join('')||'<tr><td colspan="8" style="color:var(--vf-body)">No ship has a profitable route with these settings.</td></tr>';
+  }
   function drawRoutes(){
     if(!routes.length){$('routes').innerHTML='<div class="vf-card" style="color:var(--vf-body)">No profitable route fits these settings. Try a bigger budget, turning off safe mode, or allowing other systems.</div>';return;}
     $('routes').innerHTML=routes.map((r,i)=>`<article class="vf-card vf-route${i?'':' vf-best'}">
@@ -157,7 +263,7 @@ ${r.legs.map(l=>`<div class="vf-leg vf-first"><span class="vf-tag">BUY</span><sp
     run={ship:r.ship,planned:r.profit,started:Date.now(),steps:r.legs.flatMap(l=>[{k:'buy',c:l.c,q:l.q,p:l.buy,at:l.from.name,tid:l.from.id,done:false,actual:''},{k:'sell',c:l.c,q:l.q,p:l.sell,at:l.to.name,tid:l.to.id,done:false,actual:''}])};
     store.set('run',run);show('run');});
   $('form').addEventListener('submit',e=>{e.preventDefault();plan();});
-  $('ship').addEventListener('change',()=>{const s=SHIPS.find(x=>x[0]===$('ship').value);if(s)$('cap').value=s[1];});
+  $('ship').addEventListener('change',()=>{shipChanged();plan();});
 
   // ----- run mode -----
   function drawRun(){
@@ -206,17 +312,30 @@ ${r.legs.map(l=>`<div class="vf-leg vf-first"><span class="vf-tag">BUY</span><sp
     const h=(Date.now()-Date.parse(d.updated_at))/36e5,late=h>36;
     $('chip').innerHTML=`<span class="vf-dot" style="background:${late?'var(--vf-amber)':'var(--vf-green)'}"></span>UEX prices · refreshed ${h<1?'under an hour ago':h<48?Math.round(h)+' h ago':Math.round(h/24)+' days ago'}${late?' · refresh overdue':''}`;
     const f=store.get('form',null);
-    if(f&&typeof f==='object'){if(SHIPS.some(s=>s[0]===f.ship))$('ship').value=f.ship;if(f.cap>0)$('cap').value=f.cap;if(term[f.start]&&used.has(Number(f.start)))$('start').value=f.start;if(f.budget>=0)$('budget').value=f.budget;if(['1','2'].includes(String(f.legs)))$('legs').value=f.legs;if(['auto','tractor','hand'].includes(f.load))$('load').value=f.load;$('sameSystem').checked=f.sameSystem!==false;$('safe').checked=f.safe!==false;}
+    if(f&&typeof f==='object'){if(ships.some(s=>s.name===f.ship))$('ship').value=f.ship;if(f.cap>0)$('cap').value=f.cap;if(term[f.start]&&used.has(Number(f.start)))$('start').value=f.start;if(f.budget>=0)$('budget').value=f.budget;if(['1','2'].includes(String(f.legs)))$('legs').value=f.legs;if(['auto','tractor','hand'].includes(f.load))$('load').value=f.load;$('sameSystem').checked=f.sameSystem!==false;$('safe').checked=f.safe!==false;}
     plan();show(view);
   }
+  // Ships, drives and distances arrive on their own; each one that loads sharpens the plan, none is required.
+  function useRef(d){
+    if(!Array.isArray(d?.ships)||!Array.isArray(d?.drives)||!d.ships.length)return;ref=d;const f=store.get('form',null)||{},was=$('ship').value,wanted=ships.some(s=>s.name===f.ship)?f.ship:was;
+    const match=n=>d.ships.find(s=>s.name===n)||d.ships.find(s=>s.name.startsWith(n))||null;
+    ships=d.ships;$('ship').innerHTML=ships.map(s=>`<option value="${esc(s.name)}">${esc(s.name)} · ${fmt(s.scu)} SCU</option>`).join('');
+    const pick=match(f.ship||'')||match(wanted)||match('C2 Hercules')||ships[0];$('ship').value=pick.name;
+    const cap=Number($('cap').value)||0;shipChanged();if(f.cap>0&&match(f.ship||'')&&f.cap!==pick.scu)$('cap').value=f.cap;else if(!match(f.ship||'')&&cap&&!match(was))$('cap').value=cap;
+    // A drive choice is only restored if it was made with the ship list loaded (fitted); before that the form has no real one.
+    const fitted=f.fitted&&match(f.ship||'');if(fitted&&[1,2,3,4].includes(Number(f.dsize)))$('dsize').value=f.dsize;fillDrives(fitted?f.drive:'');$('driveBox').hidden=false;
+    if(data)plan();
+  }
+  function useDistances(d){if(!d?.gm||typeof d.gm!=='object'||Object.keys(d.gm).length<50)return;gm=d.gm;$('timeNote').firstChild.textContent='Quantum travel uses UEX distances and your drive\'s speed; take-off, landing and loading are estimates.';if(data)plan();}
+  const optional=(url,use)=>fetch(url,{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(d=>{if(d)use(d);}).catch(()=>{});
   function problem(text){$('chip').innerHTML='<span class="vf-dot" style="background:var(--vf-red)"></span>No prices';const p=$('problem');p.textContent=text;p.hidden=false;$('routes').innerHTML='';}
   let loading=false;
   async function load(){
     if(loading||data)return;loading=true;
     try{const r=await fetch(dataUrl,{cache:'no-cache'});if(r.status===404){problem('Prices have not been loaded yet. The website fetches them from UEX every six hours; try again later.');return;}
       if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();
-      if(!Array.isArray(d?.prices)||!Array.isArray(d?.terminals)||!d.prices.length)throw new Error('Unexpected price file');useData(d);}
-    catch{problem('Prices could not be loaded. Check your connection and open this page again.');}
+      if(!Array.isArray(d?.prices)||!Array.isArray(d?.terminals)||!d.prices.length)throw new Error('Unexpected price file');useData(d);optional(shipsUrl,useRef);optional(distancesUrl,useDistances);}
+    catch(e){try{console.error('Voyager Freight:',e);}catch{}problem('Prices could not be loaded. Check your connection and open this page again.');}
     finally{loading=false;}
   }
   show(run?'run':'planner');
