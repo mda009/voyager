@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070d16">
 <link rel="icon" href="assets/icon.png" type="image/png">
+<link rel="stylesheet" href="freight.css?v=3.0.8">
 <style>
 @font-face{font-family:'Space Grotesk';src:url(assets/SpaceGrotesk-var.woff2) format('woff2');font-weight:500 700;font-display:swap}
 @font-face{font-family:Inter;src:url(assets/Inter-var.woff2) format('woff2');font-weight:400 700;font-display:swap}
@@ -813,6 +814,11 @@ a{color:var(--accent)}
   <div class="cmds" id="intel-cmds" aria-label="Chat commands to copy"></div>
   <p class="lede small">Ask in chat and Voyager answers: !news, !patch, !sales, !deals, !events. News and patch notes from robertsspaceindustries.com and Spectrum with api.star-citizen.wiki as back-up, ships via fleetyards.net. Voyager is a fan project, not affiliated with Cloud Imperium Games.</p>
  </section>
+ <!-- Voyager Freight: hauling route planner for Star Citizen (voyager-freight.js, prices from api/freight) -->
+ <section id="freight" data-tab="freight" aria-labelledby="h-freight">
+  <h2 id="h-freight">Freight</h2><p class="lede">Plan a Star Citizen hauling run: the best routes for your ship and budget ranked by profit per hour, a checklist for the run, and a log of what you really earned. Prices from UEX, refreshed every six hours.</p>
+  <div id="freight-root"></div>
+ </section>
  <section id="commands" data-tab="commands" aria-labelledby="h-commands">
   <h2 id="h-commands">Chat commands</h2><p class="lede">Every Voyager command, what it does, when to use it and its limits. Type a command on its own at the start of a message. They work in Twitch, YouTube and Kick chat unless marked; tap a command to copy it.</p>
   <div class="cmd-groups" id="cmd-groups"></div>
@@ -853,6 +859,8 @@ a{color:var(--accent)}
 </div>
 <script src="fair-draw.js"></script>
 <script src="companion.js?v=3.0.0" defer></script>
+<script src="freight.js?v=3.0.8" defer></script>
+<script>document.addEventListener('DOMContentLoaded',()=>{try{window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight'});}catch{}});</script>
 <script>
 (()=>{'use strict';
 // ?embed=1: shown inside another site. Report our height so the host page can size its frame.

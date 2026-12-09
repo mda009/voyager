@@ -16,6 +16,9 @@
 // SC Intel sources and parsers, shared with the Voyager app (bundled into the Worker by wrangler at deploy).
 import {gather,buildReleases,spotlights} from '../Voyager_Versus/local/intel-sources.mjs';
 
+// Voyager Freight: UEX commodity prices for the Freight planner (see the Freight section below).
+import {buildFreight,freightLooksRight,UEX_PRICES,UEX_TERMINALS} from './freight-feed.mjs';
+
 export const TOPICS={live:'l',dread:'d',giveaway:'g',win:'w'};
 const BATCH=40,MAX_SUBS=5000,STALE_MS=5*60000,LIVE_COOLDOWN_MS=3*3600000,DREAD_COOLDOWN_MS=8*60000;
 const PUSH_HOSTS=/(^|\.)(fcm\.googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/i;
@@ -160,6 +163,28 @@ export async function intelApi(env,now=Date.now()){
   return new Response(JSON.stringify({at:rec.at,source:rec.source||'',news:rec.news,patches:rec.patches||[],releases:rec.releases||[],spotlights:spotlights({news:rec.news,now})}),{headers:{'content-type':'application/json; charset=utf-8','cache-control':'public, max-age=300'}});
 }
 
+// ---------- Voyager Freight ----------
+// Commodity prices for the Freight planner (the website's Freight page and the Freight page in the Voyager app), read from
+// UEX every six hours and kept in KV. Two outside requests per refresh; no API token is needed for these two lists.
+// A failed or odd-looking refresh keeps the last good copy and is tried again after an hour.
+const FREIGHT_MS=6*3600000,FREIGHT_RETRY_MS=3600000;
+export async function freightTick(env,fetcher=fetch,now=Date.now()){
+  const meta=await env.PUSH.get('freight-meta','json');if(meta&&now-(meta.tried||0)<(meta.ok===false?FREIGHT_RETRY_MS:FREIGHT_MS))return {skipped:'fresh'};
+  const get=async url=>{const r=await fetcher(url,{headers:{'user-agent':INTEL_UA,accept:'application/json'}});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(d?.status!=='ok'||!Array.isArray(d.data))throw new Error('Unexpected answer');return d.data;};
+  let built=null,error='';
+  try{const [prices,terminals]=await Promise.all([get(UEX_PRICES),get(UEX_TERMINALS)]);built=buildFreight(prices,terminals,now);if(!freightLooksRight(built,now)){built=null;error='The price list looked incomplete';}}catch(e){error=String(e?.message||e).slice(0,120);}
+  if(!built){await env.PUSH.put('freight-meta',JSON.stringify({...(meta||{}),tried:now,ok:false,error}));return {failed:true,error};}
+  await env.PUSH.put('freight',JSON.stringify(built));
+  await env.PUSH.put('freight-meta',JSON.stringify({at:now,tried:now,ok:true,rows:built.prices.length,terminals:built.terminals.length}));
+  return {refreshed:true,rows:built.prices.length};
+}
+// Public and read-only, so the Voyager app (served from 127.0.0.1) may read it too.
+export async function freightApi(env){
+  const cors={'access-control-allow-origin':'*'};
+  const body=env.PUSH?await env.PUSH.get('freight'):null;if(!body)return new Response(JSON.stringify({message:'No prices yet.'}),{status:404,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...cors}});
+  return new Response(body,{headers:{'content-type':'application/json; charset=utf-8','cache-control':'public, max-age=900',...cors}});
+}
+
 // ---------- viewer requests (2.24.0) ----------
 // The website posts a request here; the Voyager app reads the list (GET /api/requests) and decides what to accept.
 // Kept in one KV entry: the newest 300 from the last 12 hours. 2.30.0: one request per OPTION per name and per device each stream. No free text: a card name and one of the streamer's options.
@@ -195,6 +220,6 @@ export async function requestApi(req,env,url,fetcher=fetch,now=Date.now()){
   return json({ok:true,id:entry.id,round});
 }
 export default {
-  async fetch(req,env){const url=new URL(req.url);if(url.pathname==='/api/intel'&&req.method==='GET')return intelApi(env).catch(()=>json({message:'Intel is unavailable right now.'},500));if(url.pathname==='/api/request'||url.pathname==='/api/requests')return requestApi(req,env,url).catch(()=>json({message:'Requests are unavailable right now.'},500));if(url.pathname.startsWith('/api/push/'))return api(req,env,url).catch(e=>json({message:'Notifications are unavailable right now.'},500));return env.ASSETS.fetch(req);},
-  async scheduled(event,env,ctx){ctx.waitUntil(tick(env).catch(()=>{}));if(new Date().getUTCMinutes()%10===3)ctx.waitUntil(intelTick(env).catch(()=>{}));}
+  async fetch(req,env){const url=new URL(req.url);if(url.pathname==='/api/intel'&&req.method==='GET')return intelApi(env).catch(()=>json({message:'Intel is unavailable right now.'},500));if(url.pathname==='/api/freight'&&req.method==='GET')return freightApi(env).catch(()=>json({message:'Prices are unavailable right now.'},500));if(url.pathname==='/api/request'||url.pathname==='/api/requests')return requestApi(req,env,url).catch(()=>json({message:'Requests are unavailable right now.'},500));if(url.pathname.startsWith('/api/push/'))return api(req,env,url).catch(e=>json({message:'Notifications are unavailable right now.'},500));return env.ASSETS.fetch(req);},
+  async scheduled(event,env,ctx){ctx.waitUntil(tick(env).catch(()=>{}));if(new Date().getUTCMinutes()%10===3)ctx.waitUntil(intelTick(env).catch(()=>{}));if(env.PUSH&&new Date().getUTCMinutes()%10===7)ctx.waitUntil(freightTick(env).catch(()=>{}));}
 };
