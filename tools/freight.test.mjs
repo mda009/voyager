@@ -76,3 +76,66 @@ test('the website and the app both carry the Freight page',async()=>{
   assert.match(await read('voyager-shell.js'),/Voyager_Freight\.html/);
   const page=await read('Voyager_Freight.html');assert.match(page,/voyager-freight\.js/);assert.match(page,/voyager-shell\.js/);
 });
+
+// ---------- ships, quantum drives and distances ----------
+import {buildShips,buildDrives,addDistances,pairKey,shipsLookRight} from '../site/freight-feed.mjs';
+import {freightShipsTick,freightDistancesTick,freightJobs} from '../site/worker.mjs';
+const kvEnv=()=>{const kv=new Map();return {kv,PUSH:{get:async(k,type)=>{const v=kv.get(k);return v===undefined?null:type==='json'?JSON.parse(v):v;},put:async(k,v)=>{kv.set(k,v);}}};};
+const VEHICLES=[{id:1,name:'C2 Hercules Starlifter',scu:696,container_sizes:'1,2,4,8,16,24,32',pad_type:'L',is_spaceship:1,is_concept:0,is_addon:0,is_quantum_capable:1},
+  {id:2,name:'Hull A',scu:64,container_sizes:'1,2,4,8,16',pad_type:'S',is_spaceship:1,is_concept:0,is_addon:0,is_quantum_capable:1},
+  {id:3,name:'Concept Hauler',scu:900,container_sizes:'32',is_spaceship:1,is_concept:1,is_addon:0,is_quantum_capable:1},{id:4,name:'Arrow',scu:0,is_spaceship:1,is_concept:0,is_addon:0,is_quantum_capable:1},
+  {id:5,name:'Mule',scu:1,container_sizes:'1',is_spaceship:0,is_concept:0,is_addon:0,is_quantum_capable:0}];
+const DRIVE_ITEMS=[{id:10,name:'Erebos',size:'3'},{id:11,name:'TS-2',size:'3'},{id:12,name:'Odyssey',size:'2'},{id:13,name:'Mystery',size:'2'},{id:14,name:'Burst',size:'1'}];
+const at=(id_item,attribute_name,value)=>({id_item,attribute_name,value});
+const DRIVE_ATTRS=[at(10,'Quantum Speed','344.00'),at(10,'Grade','A'),at(10,'Class','Civilian'),at(11,'Quantum Speed','395000'),at(12,'Quantum Speed','201:00'),at(13,'Quantum Speed',''),at(14,'Quantum Speed','198.00')];
+const DRIVE_PRICES=[{id_item:10,price_buy:340000,terminal_name:'Far Shop',star_system_name:'Stanton',orbit_name:'MicroTech'},{id_item:10,price_buy:336000,terminal_name:'Near Shop',star_system_name:'Stanton',orbit_name:'ArcCorp'},{id_item:11,price_buy:0,terminal_name:'Nowhere'}];
+
+test('buildShips lists flyable cargo ships with their largest container and cheapest in-game price',()=>{
+  const ships=buildShips(VEHICLES,[{id_vehicle:1,price_buy:19000000,terminal_name:'Dear'},{id_vehicle:1,price_buy:18900000,terminal_name:'Astro Armada'},{id_vehicle:2,price_buy:0,terminal_name:'x'}]);
+  assert.deepEqual(ships,[{name:'C2 Hercules Starlifter',scu:696,box:32,pad:'L',price:18900000,at:'Astro Armada'},{name:'Hull A',scu:64,box:16,pad:'S',price:0,at:''}]);
+});
+test('buildDrives puts every speed in Mm/s, drops drives without one and lists the cheapest shops first',()=>{
+  const d=buildDrives(DRIVE_ITEMS,DRIVE_ATTRS,DRIVE_PRICES);
+  assert.deepEqual(d.map(x=>[x.name,x.size,x.speed]),[['Burst',1,198],['Odyssey',2,201],['TS-2',3,395],['Erebos',3,344]]);
+  const erebos=d.find(x=>x.name==='Erebos');assert.equal(erebos.grade,'A');assert.deepEqual(erebos.shops.map(s=>s.at),['Near Shop','Far Shop']);assert.equal(erebos.shops[0].body,'ArcCorp');
+  assert.deepEqual(d.find(x=>x.name==='TS-2').shops,[]);
+});
+test('addDistances keys each pair once, whatever the direction',()=>{
+  const gm=addDistances({'A|B':1},[{orbit_origin_name:'Hurston',orbit_destination_name:'Crusader',distance:'32'},{orbit_origin_name:'Crusader',orbit_destination_name:'Hurston',distance:'32'},{orbit_origin_name:'X',orbit_destination_name:'X',distance:'5'},{orbit_origin_name:'Y',orbit_destination_name:'Z',distance:''}]);
+  assert.deepEqual(gm,{'A|B':1,'Crusader|Hurston':32});assert.equal(pairKey('b','a'),'a|b');
+});
+test('the Worker refreshes ships and drives daily, distances one system a run, and does one job a tick',async()=>{
+  const env=kvEnv(),many=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+  const vehicles=many(50,i=>({...VEHICLES[0],id:i+1,name:'Ship '+String(i).padStart(2,'0')})),items=many(20,i=>({id:i+1,name:'Drive '+i,size:String(i%3+1)})),attrs=items.map(it=>at(it.id,'Quantum Speed',String(150+it.id)));
+  const seen=[],fetcher=async url=>{const u=String(url);seen.push(u.split('/2.0/')[1]);
+    const data=u.includes('orbits_distances')?[{orbit_origin_name:'Hurston',orbit_destination_name:'Sys'+u.split('=')[1],distance:'10'}]:u.includes('vehicles_purchases')?[]:u.endsWith('/vehicles')?vehicles:u.includes('items_attributes')?attrs:u.includes('items_prices')?[]:u.includes('items?')?items:null;
+    return data?{ok:true,status:200,json:async()=>({status:'ok',data})}:{ok:false,status:500};};
+  assert.deepEqual(await freightShipsTick(env,fetcher,NOW),{refreshed:true,ships:50,drives:20});assert.equal(seen.length,5);
+  assert.deepEqual(await freightShipsTick(env,fetcher,NOW+3600000),{skipped:'fresh'});
+  const ships=await (await freightApi(env,'freight-ships')).json();assert.equal(shipsLookRight(ships),true);assert.equal(ships.drives[0].speed>0,true);
+  assert.equal((await freightApi(env,'freight-distances')).status,404);
+  for(const system of [68,64,55])assert.equal((await freightDistancesTick(env,fetcher,NOW)).system,system);
+  assert.deepEqual(await freightDistancesTick(env,fetcher,NOW+3600000),{skipped:'fresh'});
+  assert.deepEqual(Object.keys((await (await freightApi(env,'freight-distances')).json()).gm).sort(),['Hurston|Sys55','Hurston|Sys64','Hurston|Sys68']);
+  assert.equal((await freightDistancesTick(env,fetcher,NOW+24*3600000+1)).system,68,'a day later the first system is read again');
+  // Prices are due first, and a run does one job: the failing price fetch is the only thing this run tries.
+  const before=seen.length;assert.equal((await freightJobs(env,fetcher,NOW+48*3600000)).failed,true);assert.equal(seen.length-before,2);
+});
+test('travel times use the drive and the distance; the advisor and ship comparison rank by profit per hour',async()=>{
+  const ctx={globalThis:null};ctx.globalThis=ctx;vm.createContext(ctx);vm.runInContext(await readFile(new URL('../voyager-freight.js',import.meta.url),'utf8'),ctx);
+  const e=ctx.VoyagerFreight.engine,data=buildFreight(PRICES,TERMINALS,NOW),gm={'ArcCorp|Hurston':40};
+  const [area18,baijini,everus]=[1,2,3].map(id=>data.terminals.find(t=>t.id===id));
+  const slow=e.navigator(gm,100),fast=e.navigator(gm,400);
+  assert.equal(slow(area18,area18),0);assert.equal(slow(area18,baijini),4,'same orbit is a short hop');
+  assert.equal(Math.round(slow(area18,everus)*100)/100,Math.round(((1.5*40*1000/100+20)/60+6)*100)/100);assert.ok(fast(area18,everus)<slow(area18,everus));
+  assert.equal(e.navigator(null,200)(area18,everus),12,'no distances: the fixed estimate');assert.equal(e.navigator({},200)(area18,everus),12,'an unknown pair: the fixed estimate');
+  assert.equal(e.loadMinutes(64,'tractor',32),2.8);assert.equal(e.loadMinutes(64,'tractor',1)>e.loadMinutes(64,'tractor',32),true);
+  assert.equal(e.driveSizeFor('C2 Hercules Starlifter'),3);assert.equal(e.driveSizeFor('Caterpillar'),2);assert.equal(e.driveSizeFor('Hull A'),1);assert.equal(e.driveSizeFor('Unknown Ship'),0);
+  const drives=buildDrives(DRIVE_ITEMS,DRIVE_ATTRS,DRIVE_PRICES);assert.equal(e.assumedSpeed(drives,3),395);assert.equal(e.assumedSpeed(drives,4),0);
+  const opt={start:1,cap:100,budget:1e6,legs:1,load:'auto',sameSystem:true,safe:true,box:32,speed:200};
+  const c=e.compareDrives(data,opt,drives,3,gm,NOW);
+  assert.deepEqual(c.rows.map(r=>r.drive.name),['TS-2','Erebos']);assert.ok(c.rows[0].pph>c.rows[1].pph&&c.rows[1].pph>c.base.pph);
+  assert.equal(c.rows[0].payback,null,'no shop price, no payback');assert.equal(Math.round(c.rows[1].payback*1000),Math.round(336000/(c.rows[1].pph-c.base.pph)*1000));
+  const ships=e.compareShips(data,opt,buildShips(VEHICLES,[{id_vehicle:1,price_buy:18900000,terminal_name:'Astro Armada'}]),drives,gm,0,NOW);
+  assert.deepEqual(ships.map(r=>r.ship.name),['C2 Hercules Starlifter','Hull A']);assert.ok(ships[0].pph>ships[1].pph);assert.ok(ships[0].payback>0);assert.equal(ships[1].payback,null);
+});

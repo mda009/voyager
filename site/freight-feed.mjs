@@ -31,3 +31,44 @@ export function freightLooksRight(f,now=Date.now()){
   const recent=f.prices.filter(p=>now-Date.parse(p.reported_at)<30*86400000).length;
   return recent>=f.prices.length/2;
 }
+
+// ---------- ships, quantum drives and distances (reference data, refreshed once a day) ----------
+export const UEX='https://api.uexcorp.uk/2.0/',QD_CATEGORY=22,STAR_SYSTEMS=[68,64,55]; // Stanton, Pyro, Nyx
+const num=v=>{const n=parseFloat(String(v??'').replace(':','.').replace(/[^0-9.]/g,''));return Number.isFinite(n)?n:0;};
+// Cargo ships: every flyable, quantum-capable ship with a cargo grid. box = the largest container it takes (SCU);
+// price / at = the cheapest in-game purchase, when the ship is sold for aUEC.
+export function buildShips(vehiclesRaw,purchasesRaw){
+  const cheapest=new Map();
+  for(const p of Array.isArray(purchasesRaw)?purchasesRaw:[]){const price=int(p?.price_buy);if(!price)continue;const had=cheapest.get(p.id_vehicle);if(!had||price<had.price)cheapest.set(p.id_vehicle,{price,at:text(p.terminal_name,60)});}
+  const out=[];
+  for(const v of Array.isArray(vehiclesRaw)?vehiclesRaw:[]){
+    if(!v||v.is_spaceship!==1||v.is_concept===1||v.is_addon===1||v.is_quantum_capable!==1)continue;const scu=int(v.scu),name=text(v.name,60);if(!scu||!name)continue;
+    const box=Math.max(0,...String(v.container_sizes||'').split(',').map(int)),buy=cheapest.get(v.id);
+    out.push({name,scu,box:box||1,pad:text(v.pad_type,4),price:buy?.price||0,at:buy?.at||''});
+  }
+  return out.sort((a,b)=>a.name.localeCompare(b.name));
+}
+// Quantum drives. UEX lists speed in km/s for some drives and Mm/s for others; speed here is always Mm/s (megametres a
+// second). A drive with no usable speed is left out. shops = up to six cheapest places to buy it.
+export function buildDrives(itemsRaw,attributesRaw,pricesRaw){
+  const attr=new Map();
+  for(const a of Array.isArray(attributesRaw)?attributesRaw:[]){if(!a)continue;const o=attr.get(a.id_item)||{};o[String(a.attribute_name||'')]=a.value;attr.set(a.id_item,o);}
+  const shops=new Map();
+  for(const p of Array.isArray(pricesRaw)?pricesRaw:[]){const price=int(p?.price_buy);if(!price)continue;const list=shops.get(p.id_item)||[];list.push({price,at:text(p.terminal_name,60),system:text(p.star_system_name,40),body:text(p.orbit_name||p.planet_name,60)});shops.set(p.id_item,list);}
+  const out=[];
+  for(const it of Array.isArray(itemsRaw)?itemsRaw:[]){
+    if(!it)continue;const a=attr.get(it.id)||{},size=int(it.size||a.Size),name=text(it.name,60);let speed=num(a['Quantum Speed']);if(speed>5000)speed/=1000;
+    if(!name||size<1||size>4||speed<50||speed>1000)continue;
+    out.push({name,size,grade:text(a.Grade,2),cls:text(a.Class,20),speed:Math.round(speed*10)/10,shops:(shops.get(it.id)||[]).sort((x,y)=>x.price-y.price).slice(0,6)});
+  }
+  return out.sort((a,b)=>a.size-b.size||b.speed-a.speed);
+}
+export const shipsLookRight=r=>Array.isArray(r?.ships)&&r.ships.length>=40&&Array.isArray(r?.drives)&&r.drives.length>=15;
+// Distances between orbits in gigametres, as {"A|B":gm} with the two orbit names in alphabetical order. A terminal's
+// `body` in the price file is its orbit name, so the planner looks a pair of terminals up directly.
+export const pairKey=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+export function addDistances(map,rowsRaw){
+  const out={...(map||{})};
+  for(const r of Array.isArray(rowsRaw)?rowsRaw:[]){const a=text(r?.orbit_origin_name,60),b=text(r?.orbit_destination_name,60),gm=num(r?.distance);if(!a||!b||a===b||!(gm>0)||gm>5000)continue;out[pairKey(a,b)]=Math.round(gm*10)/10;}
+  return out;
+}
