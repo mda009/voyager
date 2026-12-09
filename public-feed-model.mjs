@@ -309,6 +309,14 @@ export function projectCompanion(raw,settings=DEFAULT_SETTINGS,online=true,crewC
   const s=normalizeSettings(settings),show=s.sections,name=n=>s.showNames?n:initials(n),out={};
   const person=p=>{const n=clean(p?.name,LIMITS.name);return n?{name:name(n),platform:oneOf(p?.platform,Object.keys(PLATFORMS),'')}:null;};
   if(show.live)out.live={onAir:online&&raw.live?.onAir===true};
+  // 3.2.0 Stream awards: the MVPs and winners shown in the end-of-stream show, stream by stream. Display names follow
+  // "Show viewer names" (initials otherwise). Shown with the Recent winners section.
+  if(show.winners&&Array.isArray(raw.awards)){const KIND=['points','tickets','game'],streams=[];
+    for(const e of raw.awards.slice(0,12)){const at=time(e?.start);if(!at)continue;const aw=[];
+      for(const a of list(e.awards).slice(0,12)){const rows=list(a?.rows).slice(0,5).map(r=>{const p=person(r);return p?{...p,value:int(r.value,0,1e9)??0,note:clean(r.note,40)}:null;}).filter(Boolean);if(!rows.length)continue;
+        aw.push({key:clean(a.key,20),kind:oneOf(a.kind,KIND,'game'),title:clean(a.title,40),label:clean(a.label,30),unit:clean(a.unit,20),rows});}
+      if(aw.length)streams.push({at,awards:aw});}
+    if(streams.length)out.awards=streams;}
   // 2.34.0 Raffle: open or drawing, time left, how many are in, and the winners once they have been shown on stream (names only with Show viewer names).
   if(show.live&&online&&raw.raffle&&typeof raw.raffle==='object'){const r=raw.raffle;
     out.raffle={phase:oneOf(r.phase,['intro','open','drawing','result'],'open'),endsAt:time(r.endsAt),count:int(r.count,0,1e5)??0,want:int(r.want,1,5)??1,prize:int(r.prize,0,100)??0,

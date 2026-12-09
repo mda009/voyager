@@ -244,7 +244,7 @@ publicSite?.setCompanion(()=>{
     dreadnought:{...d,history:boss.history.slice(0,6)},
     ranks:{ladder:rv.ranks,top:rv.members.slice(0,25),promotions:rv.promotions},
     medals:{catalogue:cat,honour:medals.leaderboard(10),recent:medals.state.recent.slice(0,12)},
-    intel:intel.share(),requests:(()=>{const r=requests.share();if(r&&!prospect.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='prospect');if(r&&!battleship.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='battleship');return r;})(),calls:gameCalls.share(),raffle:raffle.share(),prospect:prospect.share(),bounty:bounty.share(),battleship:battleship.share(), // game off: viewers cannot ask for it either
+    intel:intel.share(),requests:(()=>{const r=requests.share();if(r&&!prospect.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='prospect');if(r&&!battleship.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='battleship');return r;})(),calls:gameCalls.share(),awards:awards.share(12),raffle:raffle.share(),prospect:prospect.share(),bounty:bounty.share(),battleship:battleship.share(), // game off: viewers cannot ask for it either
     quiz:(()=>{const b=engage.quizBoard(10);return {all:b.all,stream:b.stream};})()};
 });
 publicSite?.setCrew(()=>cards.crewRows(2000));
@@ -406,6 +406,7 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/api/sources'&&req.method==='GET'){if(!validToken(req)){response(res,403,{message:'Open the local control panel.'});return;}response(res,200,{origin:'http://127.0.0.1:'+port,sources:sources.list(),...sources.summary()});return;}
     if(url.pathname==='/api/shutdown'&&req.method==='POST'){if(!validToken(req)||!req.headers['content-type']?.startsWith('application/json')){response(res,403,{message:'Open the local control panel.'});return;}response(res,200,{ok:true,message:'Saving and stopping Voyager.'});setImmediate(()=>void stop());return;}
     if(url.pathname==='/api/system'&&req.method==='GET'){if(!validToken(req)){response(res,403,{message:'Open the local control panel.'});return;}let writable=true;try{const probe=join(dataDir,'.write-test');await writeFile(probe,'ok');await unlink(probe);}catch{writable=false;}response(res,200,{version:VERSION,node:process.versions.node,platform:process.platform,dataDir,dataWritable:writable,importedFrom,legacyDataPresent:await hasJson(legacyDataDir)&&legacyDataDir!==dataDir,controlBundled:hasControl});return;}
+    // (awards.share() also feeds the public website's Stream awards list, 3.2.0)
     if(url.pathname==='/api/awards/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');response(res,200,awards.overlay());return;} // OBS source: display names and totals
     if(url.pathname.startsWith('/api/awards')){
       if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Stream awards.'});return;}
@@ -416,6 +417,7 @@ const server=http.createServer(async(req,res)=>{
         if(url.pathname==='/api/awards/settings'){response(res,200,{ok:true,...awards.configure(input||{})});return;}
         if(url.pathname==='/api/awards/play'){if(input?.kind==='all')await awards.playAll({preview:input?.preview===true});else await awards.play(String(input?.kind||''),{game:String(input?.game||''),preview:input?.preview===true});response(res,200,{ok:true,...awards.view()});return;}
         if(url.pathname==='/api/awards/stop'){response(res,200,{ok:true,...awards.stop()});return;}
+        if(url.pathname==='/api/awards/hall/remove'){response(res,200,{ok:true,...awards.removeStream(input?.start)});return;} // 3.2.0: take one stream off the website's Stream awards list
         response(res,404,{message:'Not found.'});
       }catch(e){response(res,400,{message:e.message||'That did not work.'});}
       return;

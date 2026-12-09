@@ -559,6 +559,17 @@ nav.tabbar button .pip{box-shadow:none}
 a{color:var(--accent)}
 :is(button,a,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:760px){nav.tabbar{background:#0B0F17F5;border-top-color:var(--line)}nav.tabbar button{font-size:11px;letter-spacing:0}}
+/* Stream awards (3.2.0): each stream's MVPs and winners */
+.aw-stream{margin-top:12px;padding:16px}
+.aw-stream h3{margin:0 0 12px;font:600 17px/1.2 var(--display)}
+.aw-stream h3 small{font:400 13px/1 var(--body);color:var(--muted);margin-left:8px}
+.aw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.aw-item{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);min-width:0}
+.aw-item.top{border-color:var(--line-strong);background:var(--panel-2)}
+.aw-item .t{display:block;font:500 11px/1.2 var(--body);letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.aw-item .n{display:block;margin-top:6px;font:700 19px/1.15 var(--display);overflow-wrap:anywhere}
+.aw-item .v{display:block;margin-top:4px;font-size:14px;color:var(--amber)}
+.aw-item .o{display:block;margin-top:6px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 /* First visit: three plain steps instead of an empty page */
 .starter{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .starter button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:16px;min-height:112px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);font:400 14px/1.45 var(--body);cursor:pointer}
@@ -741,6 +752,11 @@ a{color:var(--accent)}
   <div class="grid" id="mission-list"></div>
  </section>
 
+ <section id="showawards" data-tab="community" aria-labelledby="h-showawards" hidden>
+  <h2 id="h-showawards">Stream awards</h2><p class="lede">The MVPs and winners from the end-of-stream show, stream by stream.</p>
+  <div id="showawards-list"></div>
+ </section>
+
  <section id="winners" data-tab="community" aria-labelledby="h-winners" hidden>
   <h2 id="h-winners">Recent winners</h2><p class="lede">Congratulations to everyone who won.</p>
   <div class="card"><ol class="rows" id="winner-list"></ol></div>
@@ -858,7 +874,7 @@ a{color:var(--accent)}
  <footer><p id="updated">Updates every few minutes while the stream tools are running.</p><p><a href="manual.pdf" target="_blank" rel="noopener">Voyager member manual (PDF)</a></p><p>Voyager community site. Giveaway entry happens in stream chat only; this site never asks for passwords or payment.</p></footer>
 </div>
 <script src="fair-draw.js"></script>
-<script src="companion.js?v=3.1.1" defer></script>
+<script src="companion.js?v=3.2.0" defer></script>
 <script src="freight.js?v=3.1.0" defer></script>
 <script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null});}catch{}});</script>
 <script>

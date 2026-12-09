@@ -31,7 +31,7 @@ const TABS=[
  ['guide','Guide','M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z M20 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z']];
 const BAR=['home','live','crew','community','more'],PARENT={notify:'more',goal:'more',intel:'more',freight:'more',commands:'more',guide:'more'};
 const SUB_TEXT={notify:'Alerts when the stream goes live, the Dreadnought appears, a giveaway opens or you win',goal:'The community goal, giveaway goals and standings',intel:'Star Citizen news, patch notes, live events, ships in the store and deals',freight:'Star Citizen hauling: best trade routes for your ship, a run checklist and a trade log',commands:'Every chat command and what it does',guide:'How Voyager works, and the member manual'};
-const TAB_ALIAS={quiz:'community',medals:'community',winners:'community',boards:'community',leaderboards:'community',squad:'community',season:'goal',goals:'goal',dread:'live',giveaways:'live',missions:'live',arena:'live',ranks:'crew',find:'crew',program:'guide',manual:'guide',command:'commands',cmd:'commands',cmds:'commands',news:'intel',sales:'intel',ships:'intel',store:'intel',deals:'intel',events:'intel',sc:'intel',haul:'freight',hauling:'freight',cargo:'freight',trade:'freight',routes:'freight',card:'crew',me:'crew'};
+const TAB_ALIAS={showawards:'community',mvp:'community',quiz:'community',medals:'community',winners:'community',boards:'community',leaderboards:'community',squad:'community',season:'goal',goals:'goal',dread:'live',giveaways:'live',missions:'live',arena:'live',ranks:'crew',find:'crew',program:'guide',manual:'guide',command:'commands',cmd:'commands',cmds:'commands',news:'intel',sales:'intel',ships:'intel',store:'intel',deals:'intel',events:'intel',sc:'intel',haul:'freight',hauling:'freight',cargo:'freight',trade:'freight',routes:'freight',card:'crew',me:'crew'};
 const resolveTab=h=>TABS.some(([t])=>t===h)?h:TAB_ALIAS[h]||(document.getElementById(h)?.dataset?.tab)||null;
 let pendingCard='';{const m=location.hash.match(/^#card\/(.+)$/);if(m){try{pendingCard=decodeURIComponent(m[1]).toLowerCase();}catch{}}}
 let tab=pendingCard?'crew':(resolveTab(location.hash.slice(1))||'home'),wanted=tab; // a link to #crew waits for the feed before it can open that tab
@@ -272,6 +272,20 @@ function renderRanks(){
 
 // ---------- squadrons and the Captain's Log (2.20.22) ----------
 const SQC={red:['#ff8a8a','#c0283c'],gold:['#ffe08a','#b8862b'],blue:['#97dfff','#1f5fd0']};
+// 3.2.0 Stream awards: the MVPs and winners shown in the end-of-stream show, latest stream first.
+function renderAwards(){
+ const list=feed.awards||[],sec=$('showawards');if(!sec)return;sec.hidden=!list.length;if(sec.hidden)return;const box=$('showawards-list');box.textContent='';
+ const n=v=>Number(v||0).toLocaleString(),plural=(v,u)=>n(v)+' '+u+(v===1||/s$/.test(u)?'':'s');
+ list.forEach((st,i)=>{const card=el('article','card aw-stream'),h=el('h3','',new Date(st.at).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}));if(i===0)h.append(el('small','','latest stream'));card.append(h);
+  const grid=el('div','aw-grid');
+  for(const a of st.awards){const w=a.rows[0],item=el('div','aw-item'+(a.kind==='game'?'':' top')),raffle=a.key==='raffle';
+   item.append(el('span','t',a.kind==='game'?a.label+' · '+a.title:a.title));
+   if(raffle){item.append(el('span','n',a.rows.map(r=>r.name).join(', ')),el('span','v','Winning tickets'));}
+   else{item.append(el('span','n',w.name+(PLATFORM[w.platform]?' · '+PLATFORM[w.platform]:'')),el('span','v',plural(w.value,a.unit||'point')));
+    if(a.rows.length>1)item.append(el('span','o','Then '+a.rows.slice(1).map(r=>r.name+' ('+n(r.value)+')').join(', ')));}
+   grid.append(item);}
+  card.append(grid);box.append(card);});
+}
 function renderSquad(){
  const q=feed.squadrons,sec=$('squad');sec.hidden=!q||!q.standings?.length;if(sec.hidden)return;
  const box=$('squad-list');box.textContent='';const max=Math.max(1,...q.standings.map(x=>x.score));
@@ -661,7 +675,7 @@ function renderLive(){
 addEventListener('voyager:feed',e=>{
  feed=e.detail;
  try{loadLive();}catch{}
- try{renderNow();}catch{}try{renderHome();}catch{}try{renderWatch();}catch{}try{renderRequests();}catch{}try{renderCalls();}catch{}try{push.render();}catch{}try{renderDread();}catch{}try{renderProspect();}catch{}try{renderBounty();}catch{}try{renderBattleship();}catch{}try{renderRaffle();}catch{}try{renderRanks();}catch{}try{renderMedals();}catch{}try{renderSquad();}catch{}try{renderLog();}catch{}try{renderIntel();}catch{}
+ try{renderNow();}catch{}try{renderHome();}catch{}try{renderWatch();}catch{}try{renderRequests();}catch{}try{renderCalls();}catch{}try{push.render();}catch{}try{renderDread();}catch{}try{renderAwards();}catch{}try{renderProspect();}catch{}try{renderBounty();}catch{}try{renderBattleship();}catch{}try{renderRaffle();}catch{}try{renderRanks();}catch{}try{renderMedals();}catch{}try{renderSquad();}catch{}try{renderLog();}catch{}try{renderIntel();}catch{}
  $('arena').hidden=$('versus').hidden;
  $('find').hidden=!feed.crew;
  renderTabs();

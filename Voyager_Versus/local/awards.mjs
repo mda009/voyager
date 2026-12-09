@@ -72,14 +72,25 @@ export function pointsBoard(movements,start,{support=false,n=5}={}){
 export class StreamAwards{
   constructor({dataDir,folder=ledgerFolder,sources=()=>({}),grantStatus=()=>'',now=Date.now,say=()=>{},log=()=>{}}={}){
     this.dataDir=dataDir;this.file=join(dataDir,'stream-awards.json');this.folder=folder;this.sources=sources;this.grantStatus=grantStatus;this.now=now;this.say=say;this.log=log;
-    this.settings={...AWARD_DEFAULTS};this.grants=[];this.show=null;this.queue=[];this.busy=false;this.last=null;this.error='';
+    this.settings={...AWARD_DEFAULTS};this.grants=[];this.hall=[];this.show=null;this.queue=[];this.busy=false;this.last=null;this.error='';
   }
-  async load(){try{const raw=JSON.parse(await readFile(this.file,'utf8'));this.settings=normalizeAwardSettings(raw.settings||{});if(Array.isArray(raw.grants))this.grants=raw.grants.slice(-800);this.last=raw.last||null;}catch{}return this;}
-  async persist(){try{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,JSON.stringify({schema:1,settings:this.settings,grants:this.grants,last:this.last}));await rename(tmp,this.file);}catch{}}
+  async load(){try{const raw=JSON.parse(await readFile(this.file,'utf8'));this.settings=normalizeAwardSettings(raw.settings||{});if(Array.isArray(raw.grants))this.grants=raw.grants.slice(-800);if(Array.isArray(raw.hall))this.hall=raw.hall.filter(e=>e&&Number(e.start)>0&&Array.isArray(e.awards)).slice(0,60);this.last=raw.last||null;}catch{}return this;}
+  async persist(){try{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,JSON.stringify({schema:1,settings:this.settings,grants:this.grants,hall:this.hall,last:this.last}));await rename(tmp,this.file);}catch{}}
   configure(raw={}){this.settings=normalizeAwardSettings(raw,this.settings);void this.persist();return this.view();}
   // Every game ticket grant passes through here as it is queued (the host wraps the ticket granter).
   noteTickets(g){try{const game=gameOf(g?.id);if(!game)return;const now=this.now(),rows=(g.grants||[]).filter(r=>r&&Number(r.tickets)>0&&r.name).slice(0,300).map(r=>({key:clean(r.key,120),name:clean(r.name,40),tickets:Math.round(Number(r.tickets))}));
     if(!rows.length||this.grants.some(x=>x.id===g.id))return;this.grants.push({id:clean(g.id,80),game:game.key,at:now,rows});this.grants=this.grants.filter(x=>now-x.at<KEEP_MS).slice(-800);void this.persist();}catch{}}
+  // 3.2.0: the roll of honour. Every award that is actually shown on stream (never a practice run) is kept, grouped by
+  // stream, so the website can list each stream's MVPs and winners. Showing an award again replaces that stream's entry
+  // for it. Sixty streams are kept.
+  record(start,kind,g,data){const now=this.now(),key=kind==='game'?g.key:kind,many=g?.key==='raffle';
+    let e=this.hall.find(x=>Math.abs(x.start-start)<3*HOUR);if(!e){e={start,at:now,awards:[]};this.hall.unshift(e);}
+    const row={key,kind,title:kind==='points'?'Stream MVP':kind==='tickets'?'Ticket Champion':g.title,label:g?g.label:'',unit:kind==='points'?'points':kind==='tickets'?'tickets':g.unit,at:now,
+      rows:data.rows.slice(0,many?5:3).map(r=>({name:clean(r.name,40),platform:clean(r.platform,12),value:Math.round(Number(r.value)||0),note:clean(r.note,40)}))};
+    e.awards=e.awards.filter(a=>a.key!==key).concat(row);e.at=now;this.hall.sort((a,b)=>b.start-a.start);this.hall=this.hall.slice(0,60);}
+  // For the public website: the latest streams first, each with its awards in show order.
+  share(n=12){const order=['points','tickets',...AWARD_GAMES.map(g=>g.key)];return this.hall.slice(0,n).map(e=>({start:e.start,at:e.at,awards:[...e.awards].sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key))}));}
+  removeStream(start){this.hall=this.hall.filter(e=>e.start!==Number(start));void this.persist();return this.view();}
   dir(){return typeof this.folder==='function'?this.folder():this.folder;}
   // The stream to report on: the latest run of watch-time points in the ledger. Without a ledger, the last 8 hours.
   async window(){const now=this.now();let moves=[];try{moves=await readMovements(this.dir(),now-36*HOUR);const st=findStreams(moves).pop();if(st)return {start:st.start-5*60000,end:now,from:'ledger',moves};}catch(e){this.error=clean(e?.message,160);}
@@ -99,13 +110,13 @@ export class StreamAwards{
   async play(kind,{game='',preview=false,queued=false}={}){
     if(!['points','tickets','game'].includes(kind))throw new Error('Unknown award.');const g=kind==='game'?AWARD_GAMES.find(x=>x.key===game):null;if(kind==='game'&&!g)throw new Error('Unknown game.');
     if(!queued)this.queue=[];
-    const s=this.settings,now0=this.now();let data;
-    if(preview)data=this.sample(kind,game);else{const st=await this.standings();data=kind==='points'?st.points:kind==='tickets'?st.tickets:st.games[g.key];
+    const s=this.settings,now0=this.now();let data,streamStart=0;
+    if(preview)data=this.sample(kind,game);else{const st=await this.standings();streamStart=st.window.start;data=kind==='points'?st.points:kind==='tickets'?st.tickets:st.games[g.key];
       if(!data.rows.length){const why=kind==='points'?(st.window.from==='ledger'?'Nobody has earned points this stream yet.':'The Points Ledger could not be read, so there is no points leaderboard.'):kind==='tickets'?'No game tickets have been won this stream yet.':'No '+g.label+' winner this stream.';if(queued)return null;throw new Error(why);}}
     const now=this.now(),seconds=kind==='game'?s.gameSeconds+(g.key==='raffle'?Math.min(6,data.rows.length):0):s.boardSeconds;
     this.show={id:randomUUID().slice(0,8),kind,game:g?g.key:'',label:g?g.label:'',title:kind==='points'?'Stream MVP':kind==='tickets'?'Ticket Champion':g.title,unit:kind==='points'?'points':kind==='tickets'?'tickets':g.unit,
       rows:data.rows,players:data.players||0,total:data.total||0,played:data.played||0,startedAt:now,endsAt:now+seconds*1000,seconds,preview:!!preview};
-    if(!preview){this.last={at:now,kind,game:this.show.game,winner:data.rows[0]?.name||''};void this.persist();this.log(kind+(g?' '+g.key:'')+' → '+(data.rows[0]?.name||''));
+    if(!preview){this.last={at:now,kind,game:this.show.game,winner:data.rows[0]?.name||''};try{this.record(streamStart,kind,g,data);}catch{}void this.persist();this.log(kind+(g?' '+g.key:'')+' → '+(data.rows[0]?.name||''));
       if(s.announce){const w=data.rows[0],line=kind==='points'?'🏆 Stream MVP: '+w.name+' with '+w.value.toLocaleString('en-US')+' Voyager points earned this stream!'+(data.rows[1]?' Runners-up: '+data.rows.slice(1,3).map(r=>r.name).join(', ')+'.':'')
         :kind==='tickets'?'🎟 Ticket Champion: '+w.name+' won '+w.value.toLocaleString('en-US')+' giveaway tickets in the games this stream!'
         :g.key==='raffle'?'🎟 Raffle winners this stream: '+data.rows.map(r=>r.name).join(', ')+'.'
@@ -126,5 +137,5 @@ export class StreamAwards{
   // Called about once a second: clears a finished segment and starts the next one in a show.
   tick(){const now=this.now();if(this.show&&now>=this.show.endsAt+GAP_MS){this.show=null;}if(!this.show&&this.queue.length)void this.advance();}
   overlay(){const now=this.now(),s=this.show;return {serverAt:now,show:s&&now<s.endsAt+GAP_MS?s:null,queued:this.queue.length};}
-  view(){return {settings:this.settings,defaults:AWARD_DEFAULTS,games:AWARD_GAMES.map(g=>({key:g.key,label:g.label,title:g.title})),show:this.overlay().show,queued:this.queue.map(q=>q.kind==='game'?q.game:q.kind),last:this.last,error:this.error};}
+  view(){return {settings:this.settings,defaults:AWARD_DEFAULTS,games:AWARD_GAMES.map(g=>({key:g.key,label:g.label,title:g.title})),show:this.overlay().show,queued:this.queue.map(q=>q.kind==='game'?q.game:q.kind),last:this.last,hall:this.share(20),error:this.error};}
 }

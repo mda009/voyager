@@ -2,6 +2,22 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.2.0 (10 December 2026)
+
+**Website: a Stream awards list, so everyone can see each stream's MVPs and winners.**
+
+- **Community › Stream awards** on voyagercommand.com lists the end-of-stream show stream by stream, latest first:
+  Stream MVP, Ticket Champion, and each game's winner (Fleet MVP, Top Gunner, Top Hunter, Top Prospector, Quiz
+  Master, Arena Champion, the raffle's Lucky Winners), with the winning figure and the runners-up.
+- **How it fills.** Every award you play on stream is added under that stream's date as it is shown. Practice runs
+  are never added, and playing an award again replaces it. Up to 12 streams show on the site; 60 are kept.
+- **It starts from this version.** Shows played before 3.2.0 were not recorded, so the list begins with the next
+  show you play.
+- **Control.** Games & events › Stream awards has a new "Stream awards list" card showing what is on the site, with
+  a Remove button per stream in case a show was played by mistake.
+- Names follow the site's "Show viewer names" setting (initials when it is off), and the list is shown with the
+  Recent winners section.
+
 ## 3.1.1 (10 December 2026)
 
 **Viewer game calls: each game once every 60 minutes, and only one game every 45 minutes.**
