@@ -139,3 +139,25 @@ test('travel times use the drive and the distance; the advisor and ship comparis
   const ships=e.compareShips(data,opt,buildShips(VEHICLES,[{id_vehicle:1,price_buy:18900000,terminal_name:'Astro Armada'}]),drives,gm,0,NOW);
   assert.deepEqual(ships.map(r=>r.ship.name),['C2 Hercules Starlifter','Hull A']);assert.ok(ships[0].pph>ships[1].pph);assert.ok(ships[0].payback>0);assert.equal(ships[1].payback,null);
 });
+
+// ---------- plan links, the crew brief and the OBS panel ----------
+test('a plan link carries the planner settings and nothing else; odd codes are refused',async()=>{
+  const ctx={globalThis:null,btoa,atob};ctx.globalThis=ctx;vm.createContext(ctx);vm.runInContext(await readFile(new URL('../voyager-freight.js',import.meta.url),'utf8'),ctx);
+  const e=ctx.VoyagerFreight.engine,form={ship:'C2 Hercules Starlifter',cap:696,start:'12',budget:500000,legs:'2',load:'tractor',sameSystem:true,safe:false,dsize:3,drive:'Erebos',extra:'<script>'};
+  const code=e.encodeShare(form);assert.match(code,/^[A-Za-z0-9_-]+$/);
+  const back=e.decodeShare(code);assert.equal(JSON.stringify(back),JSON.stringify({ship:'C2 Hercules Starlifter',cap:696,start:'12',budget:500000,legs:'2',load:'tractor',sameSystem:true,safe:false,dsize:3,drive:'Erebos',fitted:true}));
+  for(const bad of ['','abc','!!!!!!!!!!','x'.repeat(700),ctx.btoa('{"a":1}'),ctx.btoa('[1,2,3]')])assert.equal(e.decodeShare(bad),null);
+  const odd=e.decodeShare(e.encodeShare({...form,ship:'<img src=x>',load:'teleport',legs:'9',dsize:7,cap:-5,budget:1e99}));
+  assert.equal(odd.ship,'img src=x');assert.equal(odd.load,'auto');assert.equal(odd.legs,'2');assert.equal(odd.dsize,2);assert.equal(odd.cap,1);assert.equal(odd.budget,1e12);
+  assert.equal(e.encodeShare({ship:'',cap:1,start:1,budget:1}),'');
+  const run={ship:'C2 Hercules Starlifter',planned:400000,mins:39.4,steps:[{k:'buy',c:'Quartz',q:168,p:2964,at:'Shubin SM0-13'},{k:'sell',c:'Quartz',q:168,p:4400,at:'New Babbage'}]};
+  assert.equal(e.crewBrief(run,4,'https://example.test/?haul=x#freight'),'Voyager Freight run · C2 Hercules Starlifter\n1. BUY 168 SCU Quartz at Shubin SM0-13 (2,964/SCU)\n2. SELL 168 SCU Quartz at New Babbage (4,400/SCU)\nPlanned profit 400,000 aUEC · about 39 min · 4 crew: 100,000 each\nPlan: https://example.test/?haul=x#freight');
+  assert.ok(!e.crewBrief(run,1,'').includes('crew'));
+  const opt=e.optionsFor(back,{ships:[{name:'C2 Hercules Starlifter',box:32}],drives:[{name:'Erebos',size:3,speed:344}]},{'A|B':10});assert.equal(opt.box,32);assert.equal(opt.speed,344);assert.equal(typeof opt.travel,'function');
+});
+test('the Freight panel and the plan link are wired into both pages',async()=>{
+  const read=f=>readFile(new URL('../'+f,import.meta.url),'utf8');
+  const panel=await read('Voyager_Freight_Panel.html');assert.match(panel,/voyager-freight\.js/);assert.match(panel,/decodeShare/);assert.ok(!/innerHTML/.test(panel),'the panel writes text, never markup');
+  const page=await read('Voyager_Freight.html');assert.match(page,/Voyager_Freight_Panel\.html/);assert.match(page,/shareBase/);
+  assert.match(await read('site/viewer/index.html'),/decodeShare\(haul\)/);
+});
