@@ -2,6 +2,24 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.1.1 (10 December 2026)
+
+**Viewer game calls: each game once every 60 minutes, and only one game every 45 minutes.**
+
+- **Each game keeps its own 60-minute timer** (Battleship, Bounty Hunt, Prospect Run, the Dreadnought, Bridge Quiz,
+  Raffle).
+- **New shared wait: 45 minutes between any two viewer-called games.** After any game is called, no other game can be
+  called for 45 minutes, even if its own timer is at zero. A game is "ready" only when both have run out, and the
+  ready card, the reminders, the on-stream timer and the website buttons all follow that. Chat is told which wait
+  applies ("The next game can be called in 35 minutes").
+- **Only one runs at a time.** The raffle no longer starts beside a running game: like the others it waits and starts
+  when the game has finished. Only one call can be waiting; a second is turned away, because it would start inside
+  the 45 minutes.
+- **Setting.** Games & events › Viewer requests › Viewer game calls › "Minutes before any other game can be called"
+  (45; 0 switches the shared wait off). It is on for existing installs.
+- Games you start yourself from Voyager Control are not held by either timer, as before. Voyager Versus keeps its
+  own 45-minute arena recharge.
+- The website's Call a game text and the member manual (revised 10 Dec) say the same.
 ## 3.1.0 (9 December 2026)
 
 **Voyager Freight: a Star Citizen hauling planner, on the website and in Voyager Control.**

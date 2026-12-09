@@ -66,7 +66,8 @@
 <label class="check"><input type="checkbox" name="onlyLive"> Only while the stream is live</label>
 <label class="check"><input type="checkbox" name="perGame"> Each game has its own timer</label>
 <label class="check"><input type="checkbox" name="announce"> Announce on screen when a game is ready</label>
-<label>Minutes before a game can be called again<input type="number" name="cooldownMinutes" min="1" max="720" style="width:110px"></label>
+<label>Minutes before the same game can be called again<input type="number" name="cooldownMinutes" min="1" max="720" style="width:110px"></label>
+<label>Minutes before any other game can be called (0 = no shared wait)<input type="number" name="globalMinutes" min="0" max="720" style="width:110px"></label>
 <label>Seconds an announcement stays on screen<input type="number" name="announceSeconds" min="4" max="60" style="width:110px"></label>
 <label>Remind every (minutes) while a game is ready and not played, 0 = never<input type="number" name="remindMinutes" min="0" max="240" style="width:110px"></label>
 <div style="grid-column:1/-1"><span class="eyebrow" style="display:block;margin-bottom:8px">GAMES THEY CAN CALL</span><div id="calls-games" style="display:grid;gap:8px"></div></div>
@@ -122,7 +123,7 @@
 </main>
 </div>
 <script src="requests-control.js?v=2.48.0"></script>
-<script src="voyager-shell.js?v=3.1.0"></script>
+<script src="voyager-shell.js?v=3.1.1"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* Voyager Bounty Hunt: the 3D sector (3.1.0). Used by Voyager_Bounty_Overlay.html.
+/* Voyager Bounty Hunt: the 3D sector (3.1.1). Used by Voyager_Bounty_Overlay.html.
    Voyager's own fighters (the Versus ship models and their hull surface maps) fly the search ring through an asteroid
    belt in front of a gas giant; the ring, its radar sweep and the scanner pulses are one shader on a disc; the target
    is revealed, bracketed and captured or streaks away at the end.
@@ -9,9 +9,9 @@
    run late (?quality=high|medium|low pins it). No third-party art: the textures are Voyager's own or generated here. */
 import * as T from '/vendor/three.module.min.js';
 import {RoomEnvironment} from '/vendor/RoomEnvironment.mjs';
-import {createShip,shipMeshesReady,materialsReady} from '/ship-models.mjs?v=3.1.0';
-import {Pacer,LEVELS,particlePool,noiseNormal} from './battleship-3d.js?v=3.1.0';
-import {CineCam,orbitFrom} from './game-pacer.js?v=3.1.0';
+import {createShip,shipMeshesReady,materialsReady} from '/ship-models.mjs?v=3.1.1';
+import {Pacer,LEVELS,particlePool,noiseNormal} from './battleship-3d.js?v=3.1.1';
+import {CineCam,orbitFrom} from './game-pacer.js?v=3.1.1';
 
 const MAXH=40,MAXW=20,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 // Where things are, from the hunt's own numbers (angle picks the target's hiding place; fix closes the ring onto it).
@@ -78,7 +78,7 @@ export async function createSector(canvas,{solo=false,quality=''}={}){
   let t=0,level=LEVELS.findIndex(l=>l.name===quality);const pinned=level>=0;if(level<0)level=0;const pacer=new Pacer({level,pinned});
   let lastOutcome='',escT=0;
   function size(){const L=LEVELS[level];renderer.setSize(L.w,L.h,false);camera.aspect=16/9;camera.updateProjectionMatrix();const sc=L.h/(2*Math.tan(camera.fov*Math.PI/360));trail.m.uniforms.scale.value=sparks.m.uniforms.scale.value=sc;}
-  // 3.1.0 cinematic camera: a slow wide orbit while the hunt is called, then it follows the search ring and closes in as the
+  // 3.1.1 cinematic camera: a slow wide orbit while the hunt is called, then it follows the search ring and closes in as the
   // fix tightens, pushes right in on the capture and circles it, or whips after a target that gets away.
   const cam=new CineCam(orbitFrom([Math.sin(.06)*150+6,86,Math.cos(.06)*150],[6,-4,2]),{az:.085,el:.022,dist:.04,look:1.2,minEl:.14,shake:1.2});let camMode='';
   const AIM=[0,0,0],SH={lobby:{spin:.04,el:-.18,dist:1.25,ease:.5},hunt:{look:AIM,pull:.55,dist:1,el:0,ease:1.1},captured:{look:AIM,pull:.85,dist:.5,el:-.22,spin:.07,ease:1.5},escaped:{look:AIM,pull:.5,az:.28,dist:1.1,el:-.12,ease:1.3}};

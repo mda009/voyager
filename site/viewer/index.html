@@ -791,7 +791,7 @@ a{color:var(--accent)}
   <h2 id="h-manual">Member manual</h2>
   <div class="card manual">
    <a href="manual.pdf" target="_blank" rel="noopener" class="cover"><img src="assets/manual-cover.jpg" width="360" height="466" alt="Cover of the Voyager member manual" loading="lazy"></a>
-   <div><span class="kind">Official member manual &amp; FAQ · December 2026 (revised 6 Dec)</span>
+   <div><span class="kind">Official member manual &amp; FAQ · December 2026 (revised 10 Dec)</span>
     <p>Everything about Voyager in one place: the tiers, your membership card, naval ranks, all 41 medals, how points and subs work, missions and community goals, every live game and how to call one, Stream awards, this site's live board, giveaways and every chat command.</p>
     <p class="small">31 pages · PDF · about 5.7 MB</p>
     <div class="links"><a class="watch" href="manual.pdf" target="_blank" rel="noopener">Read the manual</a><a href="manual.pdf" download="Voyager-Member-Manual.pdf">Download PDF</a></div>
@@ -832,7 +832,7 @@ a{color:var(--accent)}
   <div class="card" style="margin-top:14px"><span class="kind">New this week · 4 December</span>
    <ul class="rows plain">
     <li><b>Call a raffle.</b> A Raffle button has joined the Call a game buttons on the Live tab, or type !raffle in chat when none is open. Once every 60 minutes.</li>
-    <li><b>Games can be called once an hour.</b> Battleship, Bounty Hunt, Prospect Run, the Dreadnought and the Bridge Quiz each have their own 60-minute timer. Calls made at the same time queue up and play one after another.</li>
+    <li><b>One game every 45 minutes.</b> Battleship, Bounty Hunt, Prospect Run, the Dreadnought, the Bridge Quiz and the Raffle each have their own 60-minute timer, and after any game is called the next call opens 45 minutes later. Only one runs at a time.</li>
     <li><b>The Dreadnought fights in four stages.</b> Fighters from 75% hull, shields and bombers from 50%, and an enraged last stand from 25%.</li>
     <li><b>Quiz rounds and game wins pay giveaway tickets.</b> A Bridge Quiz round is ten questions with a ticket for each first correct answer; winning crews in Battleship, Bounty Hunt and Prospect Run earn tickets, and the MVP earns 50 Voyager points on top.</li>
     <li><b>Voyager Versus battles last up to 2 minutes.</b></li>
@@ -858,7 +858,7 @@ a{color:var(--accent)}
  <footer><p id="updated">Updates every few minutes while the stream tools are running.</p><p><a href="manual.pdf" target="_blank" rel="noopener">Voyager member manual (PDF)</a></p><p>Voyager community site. Giveaway entry happens in stream chat only; this site never asks for passwords or payment.</p></footer>
 </div>
 <script src="fair-draw.js"></script>
-<script src="companion.js?v=3.0.0" defer></script>
+<script src="companion.js?v=3.1.1" defer></script>
 <script src="freight.js?v=3.1.0" defer></script>
 <script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null});}catch{}});</script>
 <script>
@@ -912,7 +912,7 @@ const COMMANDS=[
   [['!fire B5','!shot B5'],'Shoots that square (a letter for the column, a number for the row). You can also just type the square, like B5. A square that is already shot costs nothing. Cheers ping the sonar and gifted subs call an air strike for the whole crew, but only shots earn tickets.','From the moment the fleet is sighted until it is sunk or time runs out.',['6 seconds','Free','All platforms']]]],
  ['Bounty Hunt','A crew hunt MDA starts or a viewer calls: a wanted ship is hiding and chat closes a search ring on it before it jumps. Every hunter who tracked earns giveaway tickets on a capture, and the MVP a few more.',[
   [['!track','!hunt'],'Joins the hunt, then tightens the search ring each time it counts. Cheers fire a scanner pulse and gifted subs launch wingmen that help the whole crew, but only !track earns tickets.','From the moment the bounty is posted until the target is caught or jumps.',['8 seconds','Free','All platforms']]]],
- ['Call a game','Start a game for the whole stream yourself, in chat or with the Call a game buttons on the Live tab. Each game has its own 60-minute timer (shown on its button), and anyone can call it when the timer reaches zero. A game called while another is running waits in a queue and starts by itself; a raffle runs alongside the games.',[
+ ['Call a game','Start a game for the whole stream yourself, in chat or with the Call a game buttons on the Live tab. Each game has its own 60-minute timer (shown on its button), and only one game can be called every 45 minutes, by anyone. Only one runs at a time: a call made while a game is running waits and starts by itself when it ends.',[
   [['!battleship'],'Starts a Battleship battle.','When you fancy sinking a fleet.',['Own 60-minute timer','While live']],
   [['!bountyhunt','!bounty'],'Starts a Bounty Hunt.','When chat is busy enough to track a target.',['Own 60-minute timer','While live']],
   [['!prospect'],'Starts a Prospect Run.','When the crew wants a mining contract.',['Own 60-minute timer','While live']],
