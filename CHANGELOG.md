@@ -2,6 +2,39 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.1.0 (9 December 2026)
+
+**Voyager Freight: a Star Citizen hauling planner, on the website and in Voyager Control.**
+
+New
+- **Freight page on the website** (More › Freight, `#freight`) and **in Voyager Control** (Games & events › Freight). Pick a
+  ship, a starting station and a budget; it ranks trade routes by profit per hour, marks routes built on old prices down,
+  and can chain two trades. Safe mode skips lawless stops and prices over 48 hours old.
+- **Your ship and quantum drive.** 107 cargo ships with their real cargo capacity and largest container. Choose the drive
+  size and the drive; quantum legs then use the drive's speed and the real distance between orbits.
+- **Quantum drive advisor.** Today's best route with each drive of your ship's size: profit per hour, the cheapest shop,
+  and the hours of hauling until the drive has paid for itself. Links to Erkul for the full build.
+- **Ships view.** Every cargo ship on your settings, with its in-game price, where it is sold and the payback.
+- **Run mode and trade log.** A tick-off checklist for the run with the prices you really paid, the crew's even split,
+  and a log of planned against actual profit (kept in the browser; copy it out as CSV).
+- **Plan links and the crew brief.** "Copy plan link" opens the same plan on the website for a crewmate; "Copy crew
+  brief" is the run as text for Discord.
+- **Freight panel for OBS** (`Voyager_Freight_Panel.html`, 640 × 400): cycles your top three routes. The address is on the
+  Freight page in Voyager Control.
+- **`!haul`** (also `!freight`, `!cargo`): Voyager answers in chat with the best safe hauling trade in Stanton for a C2
+  Hercules with 500,000 aUEC, and a link to the planner. Uses the SC Intel switch, cooldown and Streamer.bot action.
+
+How it gets its data
+- Prices, ships, drives and distances come from UEX (uexcorp.space), read by the website: prices every six hours, the
+  rest once a day. The Freight page in Voyager Control and the OBS panel read them from the website, so they need an
+  internet connection but not Streamer.bot.
+
+Good to know
+- Travel and loading times are estimates. The drive size each ship takes comes from a short built-in list; check your
+  own ship on Erkul and change the size if it is wrong.
+- Quantum fuel range, refuel stops and hauling contracts are not covered.
+- `!haul` has not yet been run in a live chat.
+
 ## 3.0.8 (6 December 2026)
 
 **Member manual: December 2026 edition (revised 6 Dec), 31 pages.**
