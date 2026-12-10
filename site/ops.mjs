@@ -118,8 +118,8 @@ export function buildActivity(body,now=Date.now()){
 }
 // ---------- the org: admins and officers, the goal and what members hold (KV 'ops-org') ----------
 // The org admin is whoever holds the admin key (the Worker secret OPS_ADMIN_KEY, or the Voyager Flight key when that is
-// not set). The admin can make members officers; an officer is remembered by their browser's id.
-export const emptyOrg=()=>({officers:[],requests:[],goals:[],stock:{},fleet:[],bank:[],scale:{...DEFAULT_SCALE}});
+// not set), or signed in with the admin's email address. Leadership signs in by email too (see the sign-in section below).
+export const emptyOrg=()=>({officers:[],requests:[],leads:[],goals:[],stock:{},fleet:[],bank:[],scale:{...DEFAULT_SCALE}});
 // An org saved before 3.8.0 had one goal; it becomes the first of the list.
 export function loadOrg(raw){const o={...emptyOrg(),...(raw||{})};if(o.goal){if(!o.goals.length)o.goals=[{id:'g1',...o.goal}];}delete o.goal;return o;}
 export const GOALS_MAX=6,FLEET_PER_MEMBER=12,BANK_KEEP=200,BANK_KINDS=['Deposit','Withdrawal','Purchase','Correction'];
@@ -131,7 +131,7 @@ const cleanScale=raw=>{const out={};for(const [k,v] of Object.entries(raw&&typeo
 export function publicOrg(org,now=Date.now()){
   const stock={};for(const [item,rows] of Object.entries(org.stock||{}))stock[item]=rows.filter(r=>r.n>0).map(r=>({name:r.name,n:r.n}));
   const fleet={};for(const f of org.fleet||[])(fleet[f.ship]||(fleet[f.ship]=[])).push(f.name);
-  return {goals:org.goals||[],stock,fleet,scale:org.scale||{...DEFAULT_SCALE},officers:(org.officers||[]).map(o=>o.name)};
+  return {goals:org.goals||[],stock,fleet,scale:org.scale||{...DEFAULT_SCALE},officers:(org.leads||[]).map(l=>l.name)};
 }
 // One change to the org. who = {name, dev, admin (key holder or officer), keyAdmin (key holder)}. body.name is always the
 // member's own card name, so a goal's name is body.title and another member is body.target.
@@ -141,10 +141,6 @@ export function applyOrg(org,action,body,who,now=Date.now()){
     const item=String(body?.item||'');if(!goalItems(next).has(item))return no('That item is not in an org goal.');
     const n=int(body?.n,0,9999),rows=(next.stock[item]||[]).filter(r=>r.dev!==who.dev&&!same(r.name,who.name));if(n>0)rows.push({name:who.name,dev:who.dev,n,at:now});
     if(rows.length>60)return no('Too many members are listed for that item.',409);next.stock[item]=rows;return ok();
-  }
-  if(action==='officer-request'){
-    if(next.officers.some(o=>o.dev===who.dev))return no('You are already an officer.',409);
-    next.requests=[...next.requests.filter(r=>r.dev!==who.dev&&now-r.at<7*86400000),{name:who.name,dev:who.dev,at:now}].slice(-20);return ok();
   }
   if(action==='fleet-add'||action==='fleet-remove'){ // a member lists the ships they own; names come from the Freight ship list
     const ship=String(body?.ship||''),mine=f=>f.dev===who.dev||same(f.name,who.name);
@@ -167,13 +163,6 @@ export function applyOrg(org,action,body,who,now=Date.now()){
     const id=String(body?.id||''),at=next.goals.findIndex(g=>g.id===id),goal={id:at>=0?id:'g'+now.toString(36),name,recipe,by:who.name,at:now};
     if(at>=0)next.goals[at]=goal;else{if(next.goals.length>=GOALS_MAX)return no('There are already '+GOALS_MAX+' goals. Clear one first.',409);next.goals.push(goal);}
     prune();return ok();
-  }
-  if(action==='officer-add'||action==='officer-remove'){
-    if(!who.keyAdmin)return no('Only the org admin can choose officers.',403);const name=clean(body?.target,60);
-    if(action==='officer-remove'){next.officers=next.officers.filter(o=>!same(o.name,name));return ok();}
-    const req=next.requests.find(r=>same(r.name,name));if(!req)return no('That member has not asked to be an officer. They ask from the board first.',404);
-    if(next.officers.length>=12)return no('There are already 12 officers.',409);
-    next.officers=[...next.officers.filter(o=>o.dev!==req.dev),{name:req.name,dev:req.dev,at:now}];next.requests=next.requests.filter(r=>r.dev!==req.dev);return ok();
   }
   return no('Not found.',404);
 }
@@ -275,13 +264,67 @@ export function orgRecord(history,records,roster,who){
   return {ops:all.length,people:people.size,loot,byType,byMonth:Object.entries(byMonth).sort(),first:all.length?all[all.length-1].at:0,mine,
     ...(who.admin?{entries:all.slice(0,300),turnout:Object.values(times).sort((a,b)=>b.ops-a.ops||a.name.localeCompare(b.name)).slice(0,60)}:{})};
 }
-const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
+const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...extra}});
+
+// ---------- leadership sign-in by email ----------
+// The org admin's address is the Worker secret OPS_ADMIN_EMAIL; the admin adds leadership addresses (kept in 'ops-org', never
+// shown on the open board). Signing in: a six-digit code is emailed (Resend, secret RESEND_API_KEY), good for ten minutes and
+// five tries; the right code sets a session cookie the page's scripts cannot read. Codes and sessions are stored hashed.
+export const SIGNIN_CODE_MS=10*60000,SIGNIN_TRIES=5,SIGNIN_GAP_MS=60000,SIGNIN_PER_HOUR=5,SIGNIN_PER_NET=12,SESSION_MS=30*86400000,LEADS_MAX=12,COOKIE='vo_session';
+export const cleanEmail=v=>{const e=String(v??'').trim().toLowerCase();return e.length<=120&&/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(e)?e:'';};
+export const maskEmail=e=>{const [a,d]=String(e).split('@');return d?a.slice(0,1)+'…@'+d:'';};
+const adminEmail=env=>cleanEmail(env.OPS_ADMIN_EMAIL);
+export const mailReady=env=>!!(env.RESEND_API_KEY&&adminEmail(env));
+const roleOf=(email,env,org)=>!email?'':email===adminEmail(env)?'admin':(org.leads||[]).some(l=>l.email===email)?'lead':'';
+const kvDel=async(env,k)=>{if(env.PUSH.delete)await env.PUSH.delete(k);else await env.PUSH.put(k,'null');};
+const randomHex=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('');
+export const newCode=()=>String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0');
+export async function mailSend(env,to,subject,text,fetcher=fetch){
+  if(!env.RESEND_API_KEY)return false;
+  try{const r=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{authorization:'Bearer '+env.RESEND_API_KEY,'content-type':'application/json'},body:JSON.stringify({from:clean(env.OPS_MAIL_FROM,120)||'Voyager <signin@voyagercommand.com>',to:[to],subject,text})});return !!r.ok;}catch{return false;}
+}
+const SIGNIN_SAID='If that address is on the leadership list, a code is on its way. It works for ten minutes.';
+// Step one: email a code. The answer is the same whether or not the address is on the list, so the list cannot be guessed at.
+export async function signinStart(env,org,body,net,now,fetcher,code=newCode()){
+  if(!mailReady(env))return {error:'Email sign-in is not switched on for this site yet.',status:503};
+  const email=cleanEmail(body?.email);if(!email)return {error:'Enter a full email address.'};
+  const nk='ops-signin-net:'+net,seen=int(await env.PUSH.get(nk,'json'),0,9999);if(seen>=SIGNIN_PER_NET)return {error:'Too many sign-in tries from this network today. Try again tomorrow.',status:429};
+  await env.PUSH.put(nk,JSON.stringify(seen+1),{expirationTtl:86400});
+  if(!roleOf(email,env,org))return {said:SIGNIN_SAID};
+  const k='ops-signin:'+(await sha(email)).slice(0,32),old=await env.PUSH.get(k,'json'),sent=(old?.sent||[]).filter(t=>t>now-3600000);
+  if(sent.some(t=>t>now-SIGNIN_GAP_MS))return {error:'A code was sent a moment ago. Wait a minute before asking for another.',status:429};
+  if(sent.length>=SIGNIN_PER_HOUR)return {said:SIGNIN_SAID};
+  await env.PUSH.put(k,JSON.stringify({h:await sha(code+':'+email),exp:now+SIGNIN_CODE_MS,tries:0,sent:[...sent,now]}),{expirationTtl:3600});
+  const ok=await mailSend(env,email,'Your Voyager sign-in code: '+code,'Your Voyager Operations sign-in code is '+code+'.\n\nIt works for ten minutes. If you did not ask for it, ignore this email; nobody can sign in without the code.',fetcher);
+  return ok?{said:SIGNIN_SAID}:{error:'The code could not be emailed just now. Try again in a minute.',status:502};
+}
+// Step two: the code. Right: a session and its cookie. Wrong five times: the code is thrown away.
+export async function signinCheck(env,org,body,now){
+  const email=cleanEmail(body?.email),code=String(body?.code||'').replace(/\D/g,''),bad={error:'That code is not right, or it has run out. Ask for a new one.',status:403};
+  if(!email||code.length!==6||!roleOf(email,env,org))return bad;
+  const k='ops-signin:'+(await sha(email)).slice(0,32),rec=await env.PUSH.get(k,'json');if(!rec?.h||rec.exp<now||rec.tries>=SIGNIN_TRIES)return bad;
+  if(await sha(code+':'+email)!==rec.h){await env.PUSH.put(k,JSON.stringify({...rec,tries:rec.tries+1}),{expirationTtl:3600});return bad;}
+  await env.PUSH.put(k,JSON.stringify({sent:rec.sent||[]}),{expirationTtl:3600});
+  const token=randomHex(32);await env.PUSH.put('ops-session:'+await sha(token),JSON.stringify({email,exp:now+SESSION_MS}),{expirationTtl:SESSION_MS/1000});
+  return {email,cookie:`${COOKIE}=${token}; Path=/; Max-Age=${SESSION_MS/1000}; HttpOnly; Secure; SameSite=Strict`};
+}
+const cookieToken=req=>{const m=(req.headers.get('cookie')||'').match(new RegExp('(?:^|;\\s*)'+COOKIE+'=([a-f0-9]{64})(?:;|$)'));return m?m[1]:'';};
+export async function sessionEmail(req,env,now){const t=cookieToken(req);if(!t)return '';const rec=await env.PUSH.get('ops-session:'+await sha(t),'json');return rec?.email&&rec.exp>now?cleanEmail(rec.email):'';}
+const CLEAR_COOKIE=`${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`;
+// The admin's list of leadership addresses.
+export function applyLeads(org,action,body,now){
+  const next=structuredClone(org);next.leads=next.leads||[];const email=cleanEmail(body?.email);if(!email)return {error:'Enter a full email address.'};
+  if(action==='lead-remove'){next.leads=next.leads.filter(l=>l.email!==email);return {org:next};}
+  const name=clean(body?.target,60);if(!name)return {error:'Enter the member\'s name as well.'};
+  if(next.leads.some(l=>l.email===email))return {error:'That address is already on the list.',status:409};if(next.leads.length>=LEADS_MAX)return {error:'There are already '+LEADS_MAX+' on the leadership list.',status:409};
+  next.leads.push({email,name,at:now});return {org:next};
+}
 async function sha(text){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(b=>b.toString(16).padStart(2,'0')).join('');}
 // Which key was given. Hashes are compared, so the comparison time says nothing about the key.
 export async function isAdminKey(key,env){
   const k=String(key||''),real=env.OPS_ADMIN_KEY||env.FLIGHT_KEY||'';if(k.length<16||k.length>200||real.length<16)return false;return await sha(k)===await sha(real);
 }
-const ORG_ACTIONS=['hold','officer-request','goal','goal-clear','scale','officer-add','officer-remove','fleet-add','fleet-remove','bank'],PAY_ACTIONS=['pay-open','pay-sent','pay-confirm','loot'];
+const ORG_ACTIONS=['hold','goal','goal-clear','scale','fleet-add','fleet-remove','bank'],PAY_ACTIONS=['pay-open','pay-sent','pay-confirm','loot'];
 // GET /api/ops: the board, the goal and what members hold. POST /api/ops: {action, name, device, key?, …} then the board again,
 // with `me` (am I an admin, my pay) for the visitor who asked.
 export async function opsApi(req,env,now=Date.now(),fetcher=fetch){
@@ -294,12 +337,20 @@ export async function opsApi(req,env,now=Date.now(),fetcher=fetch){
   const name=clean(body?.name,60),dev=String(body?.device||''),action=String(body?.action||'');
   if(!name||!/^[a-f0-9]{16,40}$/.test(dev))return json({message:'Find your card first, then try again.'},400);
   const net=(await sha((req.headers.get('cf-connecting-ip')||'')+':'+new Date(now).toISOString().slice(0,10))).slice(0,16);
-  const keyAdmin=body?.key?await isAdminKey(body.key,env):false;if(body?.key&&!keyAdmin)return json({message:'That admin key is not right.'},403);
-  const who={name,dev,net,keyAdmin,admin:keyAdmin||org.officers.some(o=>o.dev===dev)};
+  const keyOk=body?.key?await isAdminKey(body.key,env):false;if(body?.key&&!keyOk)return json({message:'That admin key is not right.'},403);
+  // Who is leadership: the key holder, or someone signed in by email whose address is still the admin's or on the list.
+  let email=await sessionEmail(req,env,now),role=roleOf(email,env,org),cookie='';
+  if(action==='signin-start'){const r=await signinStart(env,org,body,net,now,fetcher);return r.error?json({message:r.error},r.status||400):json({ok:true,message:r.said});}
+  if(action==='signin-check'){const r=await signinCheck(env,org,body,now);if(r.error)return json({message:r.error},r.status||400);email=r.email;role=roleOf(email,env,org);cookie=r.cookie;}
+  if(action==='signout'){const t=cookieToken(req);if(t)await kvDel(env,'ops-session:'+await sha(t));email='';role='';cookie=CLEAR_COOKIE;}
+  if(action.startsWith('officer-'))return json({message:'Leadership now signs in by email. The org admin adds leadership from the Org record page.'},410);
+  const keyAdmin=keyOk||role==='admin',who={name,dev,net,keyAdmin,admin:keyAdmin||role==='lead'};
   let records=await env.PUSH.get('ops-pay','json');records=Array.isArray(records)?records:[];
   let history=await env.PUSH.get('ops-history','json');history=Array.isArray(history)?history:[];
   let nextRuns=runs,nextLedger=ledger,nextOrg=org,id,said='',roster=null,imported;const site=new URL(req.url).origin;
-  if(action==='me'){/* nothing to change */}
+  if(action==='me'||action==='signin-check'||action==='signout'){/* nothing more to change */}
+  else if(action==='lead-add'||action==='lead-remove'){
+    if(!keyAdmin)return json({message:'Only the org admin can choose leadership.'},403);const r=applyLeads(org,action,body,now);if(r.error)return json({message:r.error},r.status||400);nextOrg=r.org;await env.PUSH.put('ops-org',JSON.stringify(nextOrg));}
   else if(action==='history-import'||action==='history-delete'){
     if(!keyAdmin)return json({message:'Only the org admin can change the org record.'},403);
     if(action==='history-delete')history=history.filter(e=>e.id!==String(body?.id||''));
@@ -322,6 +373,6 @@ export async function opsApi(req,env,now=Date.now(),fetcher=fetch){
   }
   if(said)await discordSend(env,said,fetcher);
   roster=roster||await env.PUSH.get('ops-roster','json');
-  const me={admin:who.admin,keyAdmin,officer:org.officers.some(o=>o.dev===dev),asked:nextOrg.requests.some(r=>r.dev===dev),pay:payView(records,who),roster:rosterView(roster,who),record:orgRecord(history,records,roster,who),myShips:nextOrg.fleet.filter(f=>f.dev===dev).map(f=>f.ship),...(who.admin?{bank:nextOrg.bank.slice(-30).reverse()}:{}),...(keyAdmin?{requests:nextOrg.requests.map(r=>r.name)}:{})};
-  return json({ok:true,id,imported,...board(nextRuns,nextLedger,nextOrg),me});
+  const me={admin:who.admin,keyAdmin,officer:role==='lead',signedIn:role,email:role?maskEmail(email):'',mail:mailReady(env),pay:payView(records,who),roster:rosterView(roster,who),record:orgRecord(history,records,roster,who),myShips:nextOrg.fleet.filter(f=>f.dev===dev).map(f=>f.ship),...(who.admin?{bank:nextOrg.bank.slice(-30).reverse()}:{}),...(keyAdmin?{leads:(nextOrg.leads||[]).map(l=>({name:l.name,email:l.email}))}:{})};
+  return json({ok:true,id,imported,...board(nextRuns,nextLedger,nextOrg),me},200,cookie?{'set-cookie':cookie}:{});
 }
