@@ -283,7 +283,15 @@ export function applyInventory(inv,action,body,who,now){
     for(const raw of Array.isArray(body?.rows)?body.rows.slice(0,INV_MAX):[]){const r=inventoryRow(raw);if(!r)continue;const dup=fresh.find(x=>x.id===r.id);if(dup)dup.qty=Math.min(9999,dup.qty+r.qty);else fresh.push(r);}
     if(!fresh.length)return no('There were no inventory rows in that. Paste the whole file.');return done(fresh.sort((a,b)=>a.item.localeCompare(b.item)||a.size-b.size));
   }
-  if(!who.admin)return no('Only org leadership can change the inventory.',403);const id=String(body?.id||''),i=rows.findIndex(r=>r.id===id);if(i<0)return no('That row is no longer in the inventory.',404);
+  if(!who.admin)return no('Only org leadership can change the inventory.',403);const sorted=list=>list.slice().sort((a,b)=>a.item.localeCompare(b.item)||a.size-b.size);
+  if(action==='inv-add'){ // a new line; the same component in the same place with the same custodian is added to the line already there
+    const r=inventoryRow(body);if(!r)return no('Give the component a name.');const k=rows.findIndex(x=>x.id===r.id);
+    if(k>=0){const next=rows.slice();next[k]={...rows[k],qty:Math.min(9999,rows[k].qty+r.qty),note:r.note||rows[k].note};return done(next);}
+    if(rows.length>=INV_MAX)return no('The inventory is full at '+INV_MAX+' lines.',409);return done(sorted([...rows,r]));
+  }
+  const id=String(body?.id||''),i=rows.findIndex(r=>r.id===id);if(i<0)return no('That row is no longer in the inventory.',404);
+  if(action==='inv-edit'){const r=inventoryRow(body);if(!r)return no('Give the component a name.');if(r.id!==id&&rows.some(x=>x.id===r.id))return no('There is already a line for that component in that place. Change that line instead.',409);
+    const next=rows.slice();next[i]=r;return done(sorted(next));}
   if(action==='inv-remove')return done(rows.filter((r,k)=>k!==i));
   if(action==='inv-set'){const next=rows.slice();next[i]={...rows[i],qty:int(body?.qty,0,9999)};return done(next);}
   return no('Not found.',404);
