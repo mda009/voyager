@@ -14,7 +14,6 @@
 <meta name="theme-color" content="#070d16">
 <link rel="icon" href="assets/icon.png" type="image/png">
 <link rel="stylesheet" href="freight.css?v=3.1.0">
-<link rel="stylesheet" href="flight.css?v=3.3.0">
 <style>
 @font-face{font-family:'Space Grotesk';src:url(assets/SpaceGrotesk-var.woff2) format('woff2');font-weight:500 700;font-display:swap}
 @font-face{font-family:Inter;src:url(assets/Inter-var.woff2) format('woff2');font-weight:400 700;font-display:swap}
@@ -836,12 +835,6 @@ a{color:var(--accent)}
   <h2 id="h-freight">Freight</h2><p class="lede">Plan a Star Citizen hauling run: the best routes for your ship and budget ranked by profit per hour, a checklist for the run, and a log of what you really earned. Prices from UEX, refreshed every six hours.</p>
   <div id="freight-root"></div>
  </section>
- <!-- Voyager Flight: the streamer's Star Citizen flight, live (voyager-flight.js, data from api/flight) -->
- <section id="flight" data-tab="flight" aria-labelledby="h-flight" hidden>
-  <h2 id="h-flight">Flight</h2><p class="lede">The Star Citizen flight as it happens: the ship and what it is doing, the flight log, the journey, what the run earned, and chapters for the video. When nobody is flying, the last flight stays here.</p>
-  <div id="flight-root"></div>
-  <p class="lede small">Read from the game's own log and telemetry on the pilot's PC by the Voyager Flight recorder. Other pilots are not named. Voyager is a fan project, not affiliated with Cloud Imperium Games.</p>
- </section>
  <section id="commands" data-tab="commands" aria-labelledby="h-commands">
   <h2 id="h-commands">Chat commands</h2><p class="lede">Every Voyager command, what it does, when to use it and its limits. Type a command on its own at the start of a message. They work in Twitch, YouTube and Kick chat unless marked; tap a command to copy it.</p>
   <div class="cmd-groups" id="cmd-groups"></div>
@@ -881,10 +874,8 @@ a{color:var(--accent)}
  <footer><p id="updated">Updates every few minutes while the stream tools are running.</p><p><a href="manual.pdf" target="_blank" rel="noopener">Voyager member manual (PDF)</a></p><p>Voyager community site. Giveaway entry happens in stream chat only; this site never asks for passwords or payment.</p></footer>
 </div>
 <script src="fair-draw.js"></script>
-<script src="companion.js?v=3.3.0" defer></script>
+<script src="companion.js?v=3.4.0" defer></script>
 <script src="freight.js?v=3.1.0" defer></script>
-<script src="flight.js?v=3.3.0" defer></script>
-<script>document.addEventListener('DOMContentLoaded',()=>{try{window.VoyagerFlight?.mount(document.getElementById('flight-root'),{dataUrl:'api/flight',onAvailable(){const sec=document.getElementById('flight');if(!sec.hidden)return;sec.hidden=false;if(location.hash==='#flight')window.dispatchEvent(new Event('hashchange'));}});}catch{}});</script>
 <script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null});}catch{}});</script>
 <script>
 (()=>{'use strict';

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Voyager Flight recorder: runs on the PC that runs Star Citizen and sends the flight to the Voyager website.
+// Voyager Flight recorder: runs on the PC that runs Star Citizen and sends the flight to your Voyager website's private
+// flight deck, where only your own Voyager app can read it (Voyager Control > Flight).
 //
 //   node recorder.mjs            record and send (START-FLIGHT-RECORDER.bat does this)
 //   node recorder.mjs --check    show what it can read for 20 seconds; sends nothing
-//   node recorder.mjs --demo     send a two-minute made-up flight, to see the Flight page work without the game
+//   node recorder.mjs --demo     send a two-minute made-up flight, to see Flight in Voyager Control work without the game
 //   node recorder.mjs --new-key  print two new random keys (one for you, one for your org pilots); changes nothing
 //
 // It reads two things, and only reads:
@@ -117,7 +118,7 @@ async function main(argv){
   stop.push(()=>uplink.close());
   let lastSent='',lastSentAt=0,savedAt=0,sentEnded=false,hello=false;
   if(demo){
-    say('Demo flight: about two minutes. Open the Flight page on '+cfg.site+' to watch it.');
+    say('Demo flight: about two minutes. Open Voyager Control > Flight on your streaming PC to watch it.');
     const start=Date.now();session.handle='demo';session.begin(start);
     for(const [t,kind,data] of demoScript()){const timer=setTimeout(()=>{const at=start+t*1000;dataAt=Date.now();if(kind==='frame')session.frame(data,at);else session.log({...data,at});},t*1000);stop.push(()=>clearTimeout(timer));}
     setTimeout(()=>{say('Demo finished.');shutdown();},112000);

@@ -1,5 +1,6 @@
-// Voyager Flight: the flight deck on the site Worker (site/flight-deck.mjs), the page's engine (voyager-flight.js) and
-// how both are built into the website. The recorder has its own tests in Voyager_Flight/tests.
+// Voyager Flight: the private flight deck on the site Worker (site/flight-deck.mjs), the page's engine (voyager-flight.js),
+// the app's side (Voyager_Versus/local/flight.mjs: the key, reading the deck, the end-of-show summary) and the overlay.
+// The recorder has its own tests in Voyager_Flight/tests.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,mkdtemp,rm} from 'node:fs/promises';
@@ -11,9 +12,11 @@ import worker from '../site/worker.mjs';
 import {wranglerConfig} from '../site/cloudflare.mjs';
 import {buildSite} from '../site/build-site.mjs';
 import {EXCLUDE} from './build-release.mjs';
+import {FlightDesk,buildSummary,sampleFlight,normalizeFlightSettings,FLIGHT_SITE} from '../Voyager_Versus/local/flight.mjs';
 
 const NOW=Date.UTC(2026,11,10,5,0,0),START=NOW-3600000,read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
 const KEYS={FLIGHT_KEY:'streamer-key-0123456789abcdef',FLIGHT_CREW_KEY:'crew-key-0123456789abcdefgh'};
+const get=(deck,key=KEYS.FLIGHT_KEY,path='/api/flight')=>deck.fetch(new Request('https://voyagercommand.com'+path,{headers:key?{authorization:'Bearer '+key}:{}}));
 const state=(over={},now={})=>({sid:'stest1',startedAt:START,ended:false,
   now:{ship:'Drake Cutlass Black',lastShip:'Drake Cutlass Black',seated:true,role:'PILOT',loco:'SEATED',landed:false,quantum:false,speed:212,alt:1500,heading:90,hFuel:.82,qFuel:.5,g:2.4,gMax:11,boost:false,health:100,where:{name:'Lorville',body:'Hurston',system:'Stanton'},jurisdiction:'Hurston Dynamics',...now},
   totals:{flightMs:600000,distanceM:52000,topSpeed:900,maxG:6.5,takeoffs:1,landings:0,jumps:1,kills:1,npcKills:2,shipKills:1,deaths:0,shipsLost:0,contractsDone:1,contractsFailed:0,earned:48500,spent:1000},...over});
@@ -81,10 +84,8 @@ async function connect(deck,sockets,path){
 }
 const say=(deck,ws,m)=>deck.webSocketMessage(ws,typeof m==='string'?m:JSON.stringify(m));
 
-test('the flight deck: a recorder says hello and viewers get the view, then ticks',async()=>{
+test('the flight deck: a recorder says hello with the key, and only the streamer key can read the flight',async()=>{
   const {deck,sockets,stored}=makeDeck();
-  const viewer=(await connect(deck,sockets,'/api/flight/live')).ws;
-  assert.equal(viewer.sent[0].t,'view');assert.equal(viewer.sent[0].view.sid,'');
   const source=(await connect(deck,sockets,'/api/flight/source')).ws;
   await say(deck,source,{t:'state',s:state()});assert.deepEqual(source.closed,[1008,'Key not accepted.'],'state before hello is not accepted');
   const src=(await connect(deck,sockets,'/api/flight/source')).ws;
@@ -92,29 +93,30 @@ test('the flight deck: a recorder says hello and viewers get the view, then tick
   const rec=(await connect(deck,sockets,'/api/flight/source')).ws;
   await say(deck,rec,{t:'hello',key:KEYS.FLIGHT_KEY,name:'MDA009'});assert.deepEqual(rec.sent[0],{t:'ok',role:'streamer',name:'MDA009'});
   await say(deck,rec,{t:'state',s:{...state(),startedAt:Date.now()-60000}});
-  const last=viewer.sent.at(-1);assert.equal(last.t,'view');assert.equal(last.view.live,true);assert.equal(last.view.now.ship,'Drake Cutlass Black');
   assert.ok(stored.get('deck').pilots.streamer,'a new session is saved at once');
-  // a viewer who talks is hung up on; an oversized or non-JSON message from a recorder closes it
-  await say(deck,viewer,'hello?');assert.deepEqual(viewer.closed,[1008,'Viewers only listen.']);
+  // reading: the streamer key and nothing else. Where the streamer is flying is never public.
+  const got=await get(deck);assert.equal(got.status,200);const view=await got.json();assert.equal(view.live,true);assert.equal(view.now.ship,'Drake Cutlass Black');assert.equal(view.now.where.name,'Lorville');
+  assert.equal(got.headers.get('access-control-allow-origin'),null,'no other website may read it either');assert.equal(got.headers.get('cache-control'),'no-store');
+  for(const key of ['',KEYS.FLIGHT_CREW_KEY,'wrong-key-0123456789abcdef']){const r=await get(deck,key);assert.equal(r.status,401);assert.ok(!(await r.text()).includes('Lorville'));}
+  assert.equal((await deck.fetch(new Request('https://voyagercommand.com/api/flight?key='+KEYS.FLIGHT_KEY))).status,401,'a key in the address is not accepted');
+  // there is no public viewer socket any more, and a recorder that sends junk is hung up on
+  assert.equal((await connect(deck,sockets,'/api/flight/live')).r.status,404);
   const big=(await connect(deck,sockets,'/api/flight/source')).ws;await say(deck,big,'x'.repeat(LIMITS.messageBytes+1));assert.equal(big.closed[0],1009);
   const junk=(await connect(deck,sockets,'/api/flight/source')).ws;await say(deck,junk,'not json');assert.equal(junk.closed[0],1007);
   // a second recorder with the same key takes over
   const second=(await connect(deck,sockets,'/api/flight/source')).ws;await say(deck,second,{t:'hello',key:KEYS.FLIGHT_KEY,name:'MDA009'});
   assert.equal(rec.sent.at(-1).t,'replaced');assert.ok(rec.closed);assert.equal(second.sent[0].t,'ok');
-  // GET gives the same view; other paths and plain requests are refused
-  const got=await deck.fetch(new Request('https://voyagercommand.com/api/flight'));assert.equal(got.status,200);assert.equal((await got.json()).now.ship,'Drake Cutlass Black');assert.equal(got.headers.get('access-control-allow-origin'),'*');
-  assert.equal((await deck.fetch(new Request('https://voyagercommand.com/api/flight/live'))).status,426);assert.equal((await deck.fetch(new Request('https://voyagercommand.com/api/flight/other'))).status,404);
-  assert.equal((await deck.fetch(new Request('https://voyagercommand.com/api/flight',{method:'OPTIONS'}))).status,204);
+  assert.equal((await get(deck,KEYS.FLIGHT_KEY,'/api/flight/source')).status,426);assert.equal((await get(deck,KEYS.FLIGHT_KEY,'/api/flight/other')).status,404);
   // it wakes up with what it saved
   const woke=makeDeck(KEYS,stored.get('deck'));await new Promise(r=>setTimeout(r,0)); // the runtime holds requests until the saved deck is loaded
-  assert.equal((await (await woke.deck.fetch(new Request('https://voyagercommand.com/api/flight'))).json()).name,'MDA009');
+  assert.equal((await (await get(woke.deck)).json()).name,'MDA009');
 });
 test('the flight deck: events outlive a cut connection, and a finished session sent by an idle recorder is not live',async()=>{
   const {deck,sockets,stored,ctx}=makeDeck();
   const rec=(await connect(deck,sockets,'/api/flight/source')).ws;await say(deck,rec,{t:'hello',key:KEYS.FLIGHT_KEY,name:''});
   const started=Date.now()-22*3600000,quitAt=started+7200000;
   await say(deck,rec,{t:'state',s:{...state({startedAt:started,ended:false},{alt:null,heading:null,hFuel:null,health:null}),idle:true,at:quitAt}});
-  let view=await (await deck.fetch(new Request('https://voyagercommand.com/api/flight'))).json();
+  let view=await (await get(deck)).json();
   assert.equal(view.live,false,'the game is not running');assert.equal(view.seenAt,quitAt);assert.ok(view.at>quitAt);assert.equal(stored.get('deck').pilots.streamer.at,quitAt,'last seen is when the game last wrote something');
   assert.deepEqual([view.now.alt,view.now.heading,view.now.hFuel,view.now.health],[null,null,null,null],'unknown stays unknown, never 0');
   await say(deck,rec,{t:'events',sid:'stest1',events:[event('place',started+60000,'At Port Tressler, microTech',{place:'Port Tressler',body:'microTech',system:'Stanton'}),event('session',quitAt,'Left the game')]});
@@ -123,18 +125,18 @@ test('the flight deck: events outlive a cut connection, and a finished session s
   // the window is closed without a goodbye: what it sent is kept, and a deck that wakes later still has it
   await say(deck,rec,{t:'events',sid:'stest1',events:[event('kill',quitAt-5,'Took down a hostile',{npc:true})]});await deck.webSocketError(rec);
   const woke=makeDeck(KEYS,stored.get('deck'));await new Promise(r=>setTimeout(r,0));
-  view=await (await woke.deck.fetch(new Request('https://voyagercommand.com/api/flight'))).json();assert.deepEqual(view.events.map(e=>e.type),['place','kill','session']);assert.equal(view.name,'Pilot');
+  view=await (await get(woke.deck)).json();assert.deepEqual(view.events.map(e=>e.type),['place','kill','session']);assert.equal(view.name,'Pilot');
 });
 test('the flight deck: crew pilots join with the crew key only; without a key the site says Flight is off',async()=>{
   const {deck,sockets}=makeDeck();
   const crew=(await connect(deck,sockets,'/api/flight/source')).ws;await say(deck,crew,{t:'hello',key:KEYS.FLIGHT_CREW_KEY,role:'streamer',name:'Tarn Okoro'});
   assert.deepEqual(crew.sent[0],{t:'ok',role:'crew',name:'Tarn Okoro'},'the key decides the role, not what the recorder claims');
   await say(deck,crew,{t:'state',s:{...state({sid:'screw1'}),startedAt:Date.now()-60000}});
-  const view=await (await deck.fetch(new Request('https://voyagercommand.com/api/flight'))).json();
+  const view=await (await get(deck)).json();
   assert.equal(view.sid,'','a crew pilot never becomes the streamer');assert.equal(view.crew[0].name,'Tarn Okoro');
   const nameless=(await connect(deck,sockets,'/api/flight/source')).ws;await say(deck,nameless,{t:'hello',key:KEYS.FLIGHT_CREW_KEY,name:''});assert.equal(nameless.sent[0].t,'denied');
   const off=makeDeck({});
-  assert.equal((await off.deck.fetch(new Request('https://voyagercommand.com/api/flight'))).status,503);assert.equal((await connect(off.deck,off.sockets,'/api/flight/source')).r.status,503);
+  assert.equal((await get(off.deck)).status,503);assert.equal((await connect(off.deck,off.sockets,'/api/flight/source')).r.status,503);
   assert.equal((await flightApi(new Request('https://voyagercommand.com/api/flight'),{})).status,503);
 });
 test('the Worker sends /api/flight to the one deck and leaves /api/freight alone',async()=>{
@@ -162,28 +164,94 @@ test('the page engine: clocks, status, chapters and the map',async()=>{
   assert.equal(e.mapOf([{name:'Levski',body:'Delamar',system:'Nyx'}]),null);assert.equal(e.mapOf([]),null);
   assert.equal(e.mapOf([{name:'Area18',body:'ArcCorp',system:'Stanton'},{name:'Ruin Station',body:'Terminus',system:'Pyro'}]).system,'Pyro','the map follows the pilot to the next system');
 });
-test('the page never builds markup from what it is sent',async()=>{
-  const js=await read('voyager-flight.js');
-  assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(js),'text only: textContent and created elements');
-  assert.ok(!/\.send\(/.test(js),'the page only listens on its socket');
+test('the page never builds markup from what it is sent, and never talks to the website itself',async()=>{
+  for(const f of ['voyager-flight.js','flight-control.js','Voyager_Flight_Overlay.html']){const js=await read(f);assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(js),f+': text only');}
+  const js=await read('voyager-flight.js');assert.ok(!/WebSocket|fetch\(|voyagercommand/.test(js),'the host page supplies the flight; this script reaches nothing');
+});
+
+// ---------- the app: the key, reading the deck, the summary ----------
+const reply=(status,data)=>({status,ok:status>=200&&status<300,json:async()=>data});
+test('the app keeps the flight key on this PC, reads the private deck with it, and never hands the key back',async()=>{
+  const dataDir=await mkdtemp(join(tmpdir(),'vflight-app-'));let now=NOW,asked=[];
+  try{
+    const deckView={v:1,at:NOW,seenAt:NOW,live:true,sid:'stest1',name:'MDA009',startedAt:START,now:state().now,totals:state().totals,route:[],chapters:[],events:[],ledger:[],crew:[],crewFeed:[]};
+    let answer=()=>reply(200,deckView);
+    const desk=await new FlightDesk({dataDir,now:()=>now,fetchImpl:async(url,init)=>{asked.push([url,init.headers.authorization]);return answer();}}).load();
+    assert.equal(desk.view().hasKey,false);assert.equal(await desk.refresh(true),null);assert.equal(asked.length,0,'nothing is asked without a key');
+    await assert.rejects(desk.configure({key:'short'}),/flight key/);await assert.rejects(desk.configure({key:'has spaces in it and is long enough'}),/flight key/);
+    const v=await desk.configure({key:'  '+KEYS.FLIGHT_KEY+'  '});assert.equal(v.hasKey,true);assert.ok(!JSON.stringify(v).includes(KEYS.FLIGHT_KEY),'no page is given the key');
+    assert.match(await readFile(join(dataDir,'flight.json'),'utf8'),new RegExp(KEYS.FLIGHT_KEY));
+    assert.equal((await desk.refresh(true)).sid,'stest1');assert.deepEqual(asked[0],[FLIGHT_SITE+'/api/flight','Bearer '+KEYS.FLIGHT_KEY]);
+    await desk.refresh();await desk.refresh();assert.equal(asked.length,1,'asked at most every second and a half');now+=2000;await desk.refresh();assert.equal(asked.length,2);
+    assert.equal(desk.view().status.lastError,'');assert.equal(desk.view().flight.now.ship,'Drake Cutlass Black');
+    // what the website says when something is wrong, in words that say what to do
+    now+=2000;answer=()=>reply(401,{});await desk.refresh();assert.match(desk.view().status.lastError,/did not accept the flight key/);assert.equal(desk.view().flight.sid,'stest1','the last good flight stays');
+    now+=2000;answer=()=>reply(503,{});await desk.refresh();assert.match(desk.view().status.lastError,/VOYAGER_FLIGHT_KEY/);
+    now+=2000;answer=()=>{throw new TypeError('fetch failed');};await desk.refresh();assert.match(desk.view().status.lastError,/could not be reached/);
+    // it is all still there after a restart; removing the key forgets the flight
+    const again=await new FlightDesk({dataDir,now:()=>now}).load();assert.equal(again.view().hasKey,true);
+    const gone=await desk.configure({clearKey:true});assert.equal(gone.hasKey,false);assert.equal(gone.flight,null);assert.ok(!(await readFile(join(dataDir,'flight.json'),'utf8')).includes(KEYS.FLIGHT_KEY));
+    // where it reads: the saved web address when it is https, never anything else
+    assert.equal(new FlightDesk({dataDir,siteUrl:()=>'https://flights.example.com/'}).site(),'https://flights.example.com');
+    for(const bad of ['http://evil.example','https://mda009.github.io/voyager/','javascript:alert(1)',''])assert.equal(new FlightDesk({dataDir,siteUrl:()=>bad}).site(),FLIGHT_SITE);
+    assert.deepEqual(normalizeFlightSettings({sceneSeconds:99}),{sceneSeconds:8});assert.deepEqual(normalizeFlightSettings({sceneSeconds:12}),{sceneSeconds:12});
+  }finally{await rm(dataDir,{recursive:true,force:true});}
+});
+test('the flight summary: a scene for each part of the flight, quiet parts left out, timed end to end',async()=>{
+  const full=buildSummary(sampleFlight(NOW),{sceneSeconds:8});
+  assert.deepEqual(full.scenes.map(s=>s.kind),['title','air','journey','combat','ledger','moments','signoff']);
+  assert.deepEqual(full.scenes.map(s=>s.at),[0,5000,13000,21000,29000,37000,45000]);assert.equal(full.ms,50000);
+  const [title,air,journey,combat,ledger,moments]=full.scenes;
+  assert.equal(title.ship,'Drake Cutlass Black');assert.equal(title.sessionMs,134*60000);assert.equal(air.topSpeed,1184);assert.equal(air.maxG,9.6);
+  assert.deepEqual(journey.stops.map(s=>s.name),['Area18','Baijini Point','Everus Harbor','Lorville','HUR-L1','Lorville']);assert.equal(journey.skipped,0);
+  assert.deepEqual([combat.kills,combat.npcKills,combat.shipKills,combat.deaths,combat.shipsLost],[1,9,2,1,1]);assert.equal(ledger.net,424500);
+  assert.deepEqual(moments.moments.map(m=>m.type),['shiplost','shipkill','kill','contract'],'the four biggest, in the order they happened');assert.equal(moments.moments[0].time,'0:48:00');
+  assert.ok(!moments.moments.some(m=>/accepted/i.test(m.text)),'taking a contract is not a moment; finishing one is');
+  // a quiet flight: no combat, no money, nothing in the log worth a moment
+  const quiet=buildSummary({v:1,sid:'s1',at:NOW,seenAt:NOW,startedAt:START,now:{lastShip:'<b>Aurora</b>'},totals:{flightMs:600000,distanceM:9000,topSpeed:200,maxG:2,jumps:0,landings:1,kills:0,npcKills:0,shipKills:0,deaths:0,shipsLost:0,earned:0,spent:0,contractsDone:0},route:[],chapters:[{at:START+5,type:'board',text:'Boarded the Aurora'}]},{sceneSeconds:6});
+  assert.deepEqual(quiet.scenes.map(s=>s.kind),['title','air','signoff']);assert.equal(quiet.ms,16000);assert.equal(quiet.scenes[0].ship,'b Aurora /b','nothing that looks like markup reaches the overlay');
+  // a long trip shows where it began and the last five stops
+  const far=buildSummary({...sampleFlight(NOW),route:Array.from({length:11},(_,i)=>({at:START+i,name:'Stop '+i,body:'B',system:'Stanton'}))});
+  assert.deepEqual(far.scenes.find(s=>s.kind==='journey').stops.map(s=>s.name),['Stop 0','Stop 6','Stop 7','Stop 8','Stop 9','Stop 10']);assert.equal(far.scenes.find(s=>s.kind==='journey').skipped,5);
+  assert.equal(buildSummary(null),null);assert.equal(buildSummary({sid:''}),null);
+});
+test('playing the summary: the real flight when there is one, a sample only for practice, and it clears itself',async()=>{
+  const dataDir=await mkdtemp(join(tmpdir(),'vflight-show-'));let now=NOW;
+  try{
+    const none=await new FlightDesk({dataDir,now:()=>now,fetchImpl:async()=>reply(200,{v:1,sid:'',totals:null})}).load();
+    await assert.rejects(none.play(),/Paste the flight key first/);
+    await none.configure({key:KEYS.FLIGHT_KEY});await assert.rejects(none.play(),/no flight to summarise yet/);
+    const practice=await none.play({preview:true});assert.equal(practice.show.preview,true);assert.equal(practice.show.sample,true);assert.equal(practice.show.scenes[0].kind,'title');
+    assert.equal(none.overlay().show.id,practice.show.id);none.stop();assert.equal(none.overlay().show,null);
+    const real={...sampleFlight(NOW),sample:undefined,sid:'sreal',name:'MDA009'};
+    const desk=await new FlightDesk({dataDir,now:()=>now,fetchImpl:async()=>reply(200,real)}).load();
+    const v=await desk.play();assert.equal(v.show.preview,false);assert.equal(v.show.sample,false);assert.equal(v.show.startedAt,now+600);assert.equal(v.show.endsAt,now+600+50000);
+    assert.ok(!JSON.stringify(desk.overlay()).includes(KEYS.FLIGHT_KEY),'the OBS source is never given the key');
+    assert.equal(desk.overlay().serverAt,now);now=v.show.endsAt+500;desk.tick();assert.ok(desk.overlay().show,'a short pause before it clears');now+=1000;desk.tick();assert.equal(desk.overlay().show,null);
+  }finally{await rm(dataDir,{recursive:true,force:true});}
 });
 
 // ---------- built into the site ----------
-test('the website build carries the Flight page, and the deploy binds the flight deck',async()=>{
+test('the public website shows nothing of Flight; the deploy still binds the private flight deck',async()=>{
   const out=await mkdtemp(join(tmpdir(),'vflight-site-'));
   try{
     await buildSite('mda009/voyager',out);
-    const html=await readFile(join(out,'index.html'),'utf8');
-    assert.match(html,/<section id="flight" data-tab="flight" aria-labelledby="h-flight" hidden>/,'out of the menu until the site answers');
-    assert.match(html,/<script src="flight\.js\?v=[\d.]+" defer><\/script>/);assert.match(html,/href="flight\.css\?v=[\d.]+"/);assert.match(html,/VoyagerFlight\?\.mount\(document\.getElementById\('flight-root'\),\{dataUrl:'api\/flight'/);
-    assert.equal(await readFile(join(out,'flight.js'),'utf8'),await read('voyager-flight.js'));assert.equal(await readFile(join(out,'flight.css'),'utf8'),await read('voyager-flight.css'));
-    const companion=await readFile(join(out,'companion.js'),'utf8');assert.match(companion,/\['flight','Flight',/);assert.match(companion,/flight:'more'/);
+    for(const f of ['index.html','companion.js','sw.js']){const text=await readFile(join(out,f),'utf8');assert.ok(!/flight-root|VoyagerFlight|flight\.js|flight\.css|\['flight'/.test(text),f+' has no Flight page');}
+    for(const f of ['flight.js','flight.css'])await assert.rejects(readFile(join(out,f)),/ENOENT/);
   }finally{await rm(out,{recursive:true,force:true});}
-  const sw=await read('site/viewer/sw.js');assert.match(sw,/'flight\.js','flight\.css'/);assert.match(sw,/if\(url\.pathname\.includes\('\/api\/flight'\)\)return;/,'live data is never served from the cache');
+  assert.match(await read('site/viewer/sw.js'),/if\(url\.pathname\.includes\('\/api\/flight'\)\)return;/,'nothing under /api/flight is ever kept by the browser');
   const w=wranglerConfig('./_site',{pushKv:'0123456789abcdef0123456789abcdef',feedUrl:'https://example.com/feed.json'});
   assert.deepEqual(w.durable_objects,{bindings:[{name:'FLIGHT',class_name:'FlightDeck'}]});assert.deepEqual(w.migrations,[{tag:'flight-v1',new_sqlite_classes:['FlightDeck']}]);
   assert.ok(!JSON.stringify(w).includes('FLIGHT_KEY'),'the keys are Worker secrets, never written into the deploy settings');
-  const flow=await read('.github/workflows/public-site.yml');assert.match(flow,/'voyager-flight\.js', 'voyager-flight\.css'/);assert.match(flow,/secrets\.VOYAGER_FLIGHT_KEY/);assert.ok(!/echo[^\n]*\$FLIGHT_(CREW_)?KEY/.test(flow),'a key is never printed');
+  const flow=await read('.github/workflows/public-site.yml');assert.match(flow,/secrets\.VOYAGER_FLIGHT_KEY/);assert.ok(!/echo[^\n]*\$FLIGHT_(CREW_)?KEY/.test(flow),'a key is never printed');
+});
+test('Voyager Control has the Flight page, its server routes and the OBS source',async()=>{
+  const page=await read('Voyager_Flight.html');assert.match(page,/voyager-flight\.js/);assert.match(page,/flight-control\.js/);assert.match(page,/Voyager_Flight_Overlay\.html/);assert.match(page,/type="password" id="key" autocomplete="off"/);
+  assert.match(await read('voyager-shell.js'),/Voyager_Flight\.html/);
+  const server=await read('Voyager_Versus/local/server.mjs');
+  assert.match(server,/if\(url\.pathname==='\/api\/flight\/overlay'&&req\.method==='GET'\)/);assert.match(server,/if\(!validToken\(req\)\)\{response\(res,403,\{message:'Open Voyager Control › Flight\.'\}\);return;\}/,'everything but the overlay needs the control token');
+  const {SOURCES}=await import('../Voyager_Versus/local/sources.mjs').catch(()=>({}));const src=await read('Voyager_Versus/local/sources.mjs');assert.match(src,/key:'flight',group:'Takeovers',name:'Flight summary',page:'\/control\/Voyager_Flight_Overlay\.html'/);
+  const overlay=await read('Voyager_Flight_Overlay.html');assert.match(overlay,/fetch\('\/api\/flight\/overlay'/);for(const id of ['title','air','journey','combat','ledger','moments','signoff'])assert.match(overlay,new RegExp('class="scene" id="'+id+'"'));
 });
 test('the recorder settings never leave the PC: they are kept out of the repository and the release',async()=>{
   const ignore=await read('.gitignore');assert.match(ignore,/^Voyager_Flight\/flight-config\.json$/m);assert.match(ignore,/^Voyager_Flight\/flight-session\.json$/m);

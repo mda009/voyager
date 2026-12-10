@@ -31,6 +31,7 @@ import {MvpCorrection} from './mvp-correction.mjs';
 import {scanTierSubs,TIER_REASON} from './tier-sub-correction.mjs';
 import {PointsAudit} from './points-audit.mjs';
 import {StreamAwards} from './awards.mjs';
+import {FlightDesk} from './flight.mjs';
 import {LiveFeed} from './live-feed.mjs';
 import {YoutubeSubs} from './youtube-subs.mjs';
 import {Intel} from './intel.mjs';
@@ -309,6 +310,8 @@ const gameBusy=()=>engage.quizRound()?'Bridge Quiz':boss.active()?boss.settings.
 const awards=await new StreamAwards({dataDir,say:text=>{void runActionResult('Voyager - Medals',{medalSay:text,medalSayPlatform:''});},log:m=>console.log('[awards] '+m),
   grantStatus:id=>ticketGranter.history.find(j=>j.id===id)?.status||'',
   sources:()=>({dreadnought:boss.history,battleship:battleship.history,bounty:bounty.history,prospect:prospect.history,quiz:engage.state.quiz.history,versus:economy.data.rewards,raffle:raffle.history})}).load();
+// 3.4.0 Voyager Flight: the Flight page and the end-of-show flight summary. Reads the website's private flight deck with the flight key.
+const flight=await new FlightDesk({dataDir,siteUrl:()=>publicSite?.view?.().siteUrl||'',log:m=>console.log('[flight] '+m)}).load();
 {const grant=ticketGranter.grant.bind(ticketGranter);ticketGranter.grant=g=>{const job=grant(g);try{awards.noteTickets(g);}catch{}return job;};} // every game grant is noted, per member, for the ticket leaderboard
 // 2.58.0: the website's live board follows the Points Ledger and the game ticket grants as they happen.
 const liveFeed=new LiveFeed({support:()=>moments.events.filter(e=>e.kind==='support'),log:m=>console.log('[live] '+m),tickets:()=>awards.grants.map(g=>{const st=ticketGranter.history.find(j=>j.id===g.id)?.status||'';return {...g,pending:!st,refused:st==='skipped'||st==='failed'};})});
@@ -407,6 +410,20 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/api/shutdown'&&req.method==='POST'){if(!validToken(req)||!req.headers['content-type']?.startsWith('application/json')){response(res,403,{message:'Open the local control panel.'});return;}response(res,200,{ok:true,message:'Saving and stopping Voyager.'});setImmediate(()=>void stop());return;}
     if(url.pathname==='/api/system'&&req.method==='GET'){if(!validToken(req)){response(res,403,{message:'Open the local control panel.'});return;}let writable=true;try{const probe=join(dataDir,'.write-test');await writeFile(probe,'ok');await unlink(probe);}catch{writable=false;}response(res,200,{version:VERSION,node:process.versions.node,platform:process.platform,dataDir,dataWritable:writable,importedFrom,legacyDataPresent:await hasJson(legacyDataDir)&&legacyDataDir!==dataDir,controlBundled:hasControl});return;}
     // (awards.share() also feeds the public website's Stream awards list, 3.2.0)
+    // 3.4.0 Voyager Flight. The overlay address is read by the OBS source (only the summary that is playing, never the key).
+    if(url.pathname==='/api/flight/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');response(res,200,flight.overlay());return;}
+    if(url.pathname==='/api/flight'||url.pathname.startsWith('/api/flight/')){
+      if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Flight.'});return;}
+      if(url.pathname==='/api/flight'&&req.method==='GET'){await flight.refresh();response(res,200,flight.view());return;}
+      if(req.method==='POST'&&req.headers['content-type']?.startsWith('application/json')){
+        try{const input=await body(req,8192);
+          if(url.pathname==='/api/flight/settings'){response(res,200,{ok:true,...await flight.configure(input||{})});return;}
+          if(url.pathname==='/api/flight/play'){response(res,200,{ok:true,...await flight.play({preview:input?.preview===true})});return;}
+          if(url.pathname==='/api/flight/stop'){response(res,200,{ok:true,...flight.stop()});return;}
+        }catch(e){response(res,400,{ok:false,message:e.message});return;}
+      }
+      response(res,404,{message:'Not found.'});return;
+    }
     if(url.pathname==='/api/awards/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');response(res,200,awards.overlay());return;} // OBS source: display names and totals
     if(url.pathname.startsWith('/api/awards')){
       if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Stream awards.'});return;}
@@ -776,6 +793,7 @@ let ticks=0,lastStatsAsk=0,lastPointsAsk=0;const timer=setInterval(()=>{
   try{battleship.tick();}catch{}
   try{raffle.tick();}catch{}
   if(ticks%5===2)try{awards.tick();}catch{}
+  if(ticks%5===3)try{flight.tick();}catch{}
   if(ticks%50===7)void liveFeed.tick();if(ticks%50===31)void tierFixAuto().catch(()=>{}); // every 5 s: new ledger lines and ticket grants
   if(ticks%100===33)void requests.poll().catch(()=>{}); // every 10 s
   if(ticks%10===5)void rotation.tick({stageUp:!!stage.mode(...stageState()),connected:bot.status.connected}).catch(()=>{});
