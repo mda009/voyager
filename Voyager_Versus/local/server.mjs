@@ -518,6 +518,8 @@ const server=http.createServer(async(req,res)=>{
       try{const input=await body(req,65536);
         if(url.pathname==='/api/requests/calls'){if(input?.testAnnounce===true){const v=gameCalls.view(),g=v.games.filter(x=>x.enabled&&x.gameOn).slice(0,1);requests.announce({games:g.map(x=>({label:x.label,command:v.settings.chat?x.words[0]:''})),website:v.settings.website,seconds:v.settings.announceSeconds,test:true});response(res,200,{ok:true,calls:v});return;}
           if(input?.clearQueue===true){response(res,200,{ok:true,calls:gameCalls.clearQueue()});return;}
+          /* 3.4.2: the app overrides. Make every game ready now also ends the Versus arena's own recharge. */
+          if(input?.reset===true&&!(typeof input.game==='string'&&input.game)&&game.cooldownUntil>Date.now()){try{game.onCooldown(0);game.cooldownUntil=0;game.note('Arena recharge cleared from Voyager Control. A battle can be called now.','system');}catch{}}
           response(res,200,{ok:true,calls:input?.reset===true?gameCalls.reset(typeof input.game==='string'?input.game:''):gameCalls.configure(input||{})});return;}
         if(url.pathname==='/api/requests/settings'){response(res,200,{ok:true,...requests.configure(input||{})});return;}
         if(url.pathname==='/api/requests/mark'){response(res,200,{ok:true,...requests.mark(String(input?.id||''),String(input?.status||''))});return;}

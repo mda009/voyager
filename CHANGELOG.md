@@ -2,6 +2,15 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.4.2 (10 December 2026)
+
+**"Make every game ready now" also opens the Versus arena.**
+
+Changed
+- The button on Viewer requests › Viewer game calls already cleared the one-game-an-hour wait and every game's own
+  timer. It now ends the Voyager Versus arena's 60-minute recharge as well, so one press from the app really does
+  make everything callable.
+
 ## 3.4.1 (10 December 2026)
 
 **One game an hour, Voyager Versus included; one game at a time from the website. The app still overrides.**
