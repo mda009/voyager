@@ -23,3 +23,4 @@
 .vo .vo-admin summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
 @media (max-width:640px){.vo .vo-goalrow{grid-template-columns:minmax(0,1fr) auto}.vo .vo-goalrow .vf-bar{grid-column:1/-1;order:3}.vo .vo-hold{grid-column:1/-1;order:4}
  .vo .vo-payline{grid-template-columns:minmax(0,1fr) auto}.vo .vo-payline>span{grid-column:1/-1}}
+.vo .vo-fleet{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}

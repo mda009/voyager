@@ -98,6 +98,7 @@ jobs:
           FLIGHT_KEY: ${{ secrets.VOYAGER_FLIGHT_KEY }}
           FLIGHT_CREW_KEY: ${{ secrets.VOYAGER_FLIGHT_CREW_KEY }}
           OPS_ADMIN_KEY: ${{ secrets.VOYAGER_OPS_KEY }}
+          DISCORD_WEBHOOK: ${{ secrets.VOYAGER_DISCORD_WEBHOOK }}
         run: |
           put(){ # name, value: the value goes in on standard input and is never printed
             if [ ${#2} -lt 16 ]; then echo "::warning title=Voyager Flight::$1 is shorter than 16 characters and was not set. Use a long random key."; return 0; fi
@@ -118,6 +119,8 @@ jobs:
           fi
           # Voyager Operations: the org admin key (optional). Without it the org admin is whoever holds VOYAGER_FLIGHT_KEY.
           if [ -n "$OPS_ADMIN_KEY" ]; then put OPS_ADMIN_KEY "$OPS_ADMIN_KEY"; fi
+          # Voyager Operations: a Discord webhook address (optional). New runs, operations, finished runs and goals are posted to that channel.
+          if [ -n "$DISCORD_WEBHOOK" ]; then put DISCORD_WEBHOOK "$DISCORD_WEBHOOK"; fi
 
   github-pages:
     needs: target

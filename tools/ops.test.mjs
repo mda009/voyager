@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {containers,boxCount,buildRun,publicRun,applyAction,liveRuns,publicLedger,weekOf,opsApi,OPS_OPEN_MS,OPS_DONE_MS,ACTIVITIES,buildActivity,emptyOrg,applyOrg,publicOrg,payRecord,paySheet,applyPay,payView,isAdminKey} from '../site/ops.mjs';
+import {containers,boxCount,buildRun,publicRun,applyAction,liveRuns,publicLedger,weekOf,opsApi,OPS_OPEN_MS,OPS_DONE_MS,ACTIVITIES,buildActivity,emptyOrg,applyOrg,publicOrg,payRecord,paySheet,applyPay,payView,isAdminKey,loadOrg,rosterAdd,rosterView,discordLine,discordSend,LOOT_ITEMS} from '../site/ops.mjs';
 
 const NOW=Date.UTC(2026,11,10,9,0,0);
 const FREIGHT={terminals:[{id:1,name:'Shubin SM0-13',system:'Stanton',body:'MicroTech'},{id:2,name:'Seraphim Station',system:'Stanton',body:'Crusader'},{id:3,name:'Port Tressler',system:'Stanton',body:'MicroTech'}],
@@ -108,13 +108,15 @@ test('time on an operation runs from when a member joined',()=>{
 test('the goal and what members hold: only admins set it, members log only goal items',()=>{
   const org=emptyOrg();assert.equal(applyOrg(org,'goal',{title:'RAFT',recipe:[['Wikelo Favor',8]]},A,NOW).status,403);
   let o=applyOrg(org,'goal',{title:' RAFT <b> ',recipe:[['Wikelo Favor',8],['Wikelo Favor',99],['Fang <i>',10],['',5],['Zero',0]]},OFFICER,NOW).org;
-  assert.deepEqual(o.goal,{name:'RAFT b',recipe:[['Wikelo Favor',8],['Fang i',10],['Zero',1]],by:'Bravo',at:NOW});assert.ok(applyOrg(org,'goal',{title:'',recipe:[['x',1]]},ADMIN,NOW).error);assert.ok(applyOrg(org,'goal',{title:'x',recipe:[]},ADMIN,NOW).error);
+  assert.equal(o.goals.length,1);const {id:gid,...g0}=o.goals[0];assert.deepEqual(g0,{name:'RAFT b',recipe:[['Wikelo Favor',8],['Fang i',10],['Zero',1]],by:'Bravo',at:NOW});assert.ok(applyOrg(org,'goal',{title:'',recipe:[['x',1]]},ADMIN,NOW).error);assert.ok(applyOrg(org,'goal',{title:'x',recipe:[]},ADMIN,NOW).error);
   assert.equal(applyOrg(o,'hold',{item:'Gold',n:5},A,NOW).status,400);
   o=applyOrg(o,'hold',{item:'Wikelo Favor',n:5},A,NOW).org;o=applyOrg(o,'hold',{item:'Wikelo Favor',n:2},B,NOW).org;o=applyOrg(o,'hold',{item:'Wikelo Favor',n:7},A,NOW).org;
   assert.deepEqual(publicOrg(o).stock['Wikelo Favor'].map(r=>[r.name,r.n]).sort(),[['Alpha',7],['Bravo',2]]);assert.ok(!JSON.stringify(publicOrg(o)).includes(A.dev));
   o=applyOrg(o,'hold',{item:'Wikelo Favor',n:0},B,NOW).org;assert.equal(publicOrg(o).stock['Wikelo Favor'].length,1);
-  const changed=applyOrg(o,'goal',{title:'Other',recipe:[['Carinite',3]]},ADMIN,NOW).org;assert.deepEqual(Object.keys(changed.stock),[],'stock of items no longer in the goal is dropped');
-  assert.equal(applyOrg(o,'goal-clear',{},ADMIN,NOW).org.goal,null);
+  const changed=applyOrg(o,'goal',{id:gid,title:'Other',recipe:[['Carinite',3]]},ADMIN,NOW).org;assert.equal(changed.goals.length,1);assert.deepEqual(Object.keys(changed.stock),[],'stock of items no longer in any goal is dropped');
+  const two=applyOrg(o,'goal',{title:'Second',recipe:[['Carinite',3]]},ADMIN,NOW+1).org;assert.equal(two.goals.length,2);assert.ok(two.stock['Wikelo Favor'],'adding a goal keeps the stock');assert.equal(applyOrg(two,'hold',{item:'Carinite',n:1},A,NOW).org.stock.Carinite.length,1);
+  let full=o;for(let i=0;i<5;i++)full=applyOrg(full,'goal',{title:'G'+i,recipe:[['x',1]]},ADMIN,NOW+10+i).org;assert.equal(applyOrg(full,'goal',{title:'Seventh',recipe:[['x',1]]},ADMIN,NOW+99).status,409);
+  assert.equal(applyOrg(o,'goal-clear',{id:gid},ADMIN,NOW).org.goals.length,0);assert.deepEqual(loadOrg({goal:{name:'Old',recipe:[['a',1]],by:'x',at:1}}).goals.map(g=>g.name),['Old'],'an org saved with one goal keeps it');assert.equal(loadOrg({goal:{name:'Old',recipe:[]}}).goal,undefined);
 });
 test('officers: a member asks, only the key holder decides',()=>{
   let o=applyOrg(emptyOrg(),'officer-request',{},B,NOW).org;assert.deepEqual(o.requests.map(r=>r.name),['Bravo']);
@@ -156,7 +158,7 @@ test('/api/ops: the admin key, an officer, a goal and a pay sheet over HTTP',asy
   assert.equal((await call({action:'goal',...b,title:'RAFT',recipe:[['Wikelo Favor',8]]})).status,403);
   r=await call({action:'officer-request',...b});assert.equal(r.d.me.asked,true);assert.equal(r.d.me.requests,undefined,'who asked is shown to the key holder only');
   r=await call({action:'officer-add',...a,key:KEY,target:'Bravo'});assert.deepEqual(r.d.org.officers,['Bravo']);
-  r=await call({action:'goal',...b,title:'RAFT',recipe:[['Wikelo Favor',8]]});assert.equal(r.status,200);assert.equal(r.d.org.goal.name,'RAFT');assert.equal(r.d.org.goal.by,'Bravo','the goal is signed with the member\'s own name');assert.equal(r.d.me.admin,true);
+  r=await call({action:'goal',...b,title:'RAFT',recipe:[['Wikelo Favor',8]]});assert.equal(r.status,200);assert.equal(r.d.org.goals[0].name,'RAFT');assert.equal(r.d.org.goals[0].by,'Bravo','the goal is signed with the member\'s own name');assert.equal(r.d.me.admin,true);
   r=await call({action:'hold',...a,item:'Wikelo Favor',n:3});assert.deepEqual(r.d.org.stock['Wikelo Favor'],[{name:'Alpha',n:3}]);
   r=await call({action:'activity',...a,type:'favor',start:NOW});const id=r.d.id;assert.equal(r.d.runs[0].kind,'activity');assert.ok(r.d.activities.favor);
   await call({action:'join',...b,id,slot:1},NOW+60000);r=await call({action:'finish',...a,id,actual:0},NOW+30*60000);assert.equal(r.d.me.pay.length,1);assert.equal(r.d.me.pay[0].sheet,null);
@@ -170,8 +172,59 @@ test('the page has the goal, activity, pay and admin panels, and the workflow ca
   for(const t of ['function goalCard','function activityCard','function payCard','function adminCard','adminEntry=false'])assert.ok(page.includes(t),t);
   assert.match(page,/JSON\.stringify\(\{\.\.\.extra,action,name:m\.name,device:m\.device/,'nothing an action adds can replace who the member is');assert.match(await read('site/viewer/index.html'),/adminEntry:new URLSearchParams\(location\.search\)\.has\('admin'\)/);
   const c={globalThis:null};c.globalThis=c;vm.createContext(c);vm.runInContext(page,c);const e=c.VoyagerOps.engine;
-  const org={goal:{name:'RAFT',recipe:[['Wikelo Favor',8],['Irradiated Valakkar Pearl (Grade AAA)',1]]},stock:{'Wikelo Favor':[{name:'A',n:3},{name:'B',n:9}]}};
+  const org={goals:[{id:'g1',name:'RAFT',recipe:[['Wikelo Favor',8],['Irradiated Valakkar Pearl (Grade AAA)',1]]}],stock:{'Wikelo Favor':[{name:'A',n:3},{name:'B',n:9}]}};
   const g=e.goalRows(org);assert.equal(g.pct,89);assert.equal(JSON.stringify(g.rows.map(r=>[r.have,r.short])),'[[12,0],[0,1]]');
   assert.equal(JSON.stringify(e.gapActivities(org,ACTIVITIES).map(x=>x.type)),'["apex"]');assert.equal(e.titleOf({kind:'activity',type:'apex'},ACTIVITIES),'Apex valakkar hunt');
   assert.match(await read('.github/workflows/public-site.yml'),/OPS_ADMIN_KEY: \$\{\{ secrets\.VOYAGER_OPS_KEY \}\}/);
+});
+
+// ---------- loot, the bank log, the fleet, the roster and Discord ----------
+test('loot: the crew logs listed items, leadership any item; others cannot',()=>{
+  const rec={id:'r1',title:'Hunt',kind:'activity',doneAt:NOW,mins:60,suggested:0,crew:[{name:'Alpha',dev:A.dev,role:'Lead',mins:60}],loot:{},sheet:null},org=emptyOrg();
+  assert.equal(applyPay([rec],org,'loot',{rec:'r1',items:[['Wikelo Favor',2]]},B,NOW).status,403);
+  let recs=applyPay([rec],org,'loot',{rec:'r1',items:[['Irradiated Valakkar Fang (Apex)',6],['Wikelo Favor',0],['',5]],known:[]},A,NOW).records;assert.deepEqual(recs[0].loot,{'Irradiated Valakkar Fang (Apex)':6});assert.equal(recs[0].lootBy,'Alpha');
+  assert.equal(applyPay(recs,org,'loot',{rec:'r1',items:[['Made Up Thing',1]],known:[]},A,NOW).status,400);assert.deepEqual(applyPay(recs,org,'loot',{rec:'r1',items:[['Goal Thing',1]],known:['Goal Thing']},A,NOW).records[0].loot,{'Goal Thing':1},'a goal item is allowed');
+  assert.deepEqual(applyPay(recs,org,'loot',{rec:'r1',items:[[' New <b>Loot ',3]],known:[]},{...B,admin:true},NOW).records[0].loot,{'New b Loot':3});
+  assert.ok(LOOT_ITEMS.includes('Irradiated Valakkar Pearl (Grade AAA)'));assert.deepEqual(payView(recs,A)[0].loot,{'Irradiated Valakkar Fang (Apex)':6});assert.ok(ACTIVITIES.olp&&ACTIVITIES.recomb);
+});
+test('the bank log keeps a running balance and is for leadership',()=>{
+  const org=emptyOrg();assert.equal(applyOrg(org,'bank',{kind:'Deposit',amount:500},A,NOW).status,403);assert.ok(applyOrg(org,'bank',{kind:'Gift',amount:500},ADMIN,NOW).error);assert.ok(applyOrg(org,'bank',{kind:'Deposit',amount:0},ADMIN,NOW).error);
+  let o=applyOrg(org,'bank',{kind:'Deposit',amount:500000},ADMIN,NOW).org;o=applyOrg(o,'bank',{kind:'Purchase',amount:120000},ADMIN,NOW+1).org;o=applyOrg(o,'bank',{kind:'Correction',amount:-30000},ADMIN,NOW+2).org;o=applyOrg(o,'bank',{kind:'Withdrawal',amount:-50000},ADMIN,NOW+3).org;
+  assert.deepEqual(o.bank.map(b=>[b.kind,b.amount,b.balance]),[['Deposit',500000,500000],['Purchase',-120000,380000],['Correction',-30000,350000],['Withdrawal',-50000,300000]]);assert.ok(!JSON.stringify(publicOrg(o)).includes('balance'),'the bank is never in the public board');
+});
+test('the fleet register: ships from the list, a dozen each, removed by their owner',()=>{
+  const known=['C2 Hercules Starlifter','Prospector'];let o=applyOrg(emptyOrg(),'fleet-add',{ship:'C2 Hercules Starlifter',known},A,NOW).org;
+  assert.equal(applyOrg(o,'fleet-add',{ship:'Made Up',known},A,NOW).status,400);assert.equal(applyOrg(o,'fleet-add',{ship:'C2 Hercules Starlifter',known},A,NOW).status,409);
+  o=applyOrg(o,'fleet-add',{ship:'C2 Hercules Starlifter',known},B,NOW).org;o=applyOrg(o,'fleet-add',{ship:'Prospector',known},B,NOW).org;assert.deepEqual(publicOrg(o).fleet,{'C2 Hercules Starlifter':['Alpha','Bravo'],Prospector:['Bravo']});
+  assert.deepEqual(publicOrg(applyOrg(o,'fleet-remove',{ship:'C2 Hercules Starlifter'},A,NOW).org).fleet['C2 Hercules Starlifter'],['Bravo']);
+  let many=emptyOrg();const names=Array.from({length:13},(_,i)=>'Ship '+i);for(const n of names.slice(0,12))many=applyOrg(many,'fleet-add',{ship:n,known:names},A,NOW).org;assert.equal(applyOrg(many,'fleet-add',{ship:'Ship 12',known:names},A,NOW).status,409);
+});
+test('the roster counts finished operations by role; a member sees only their own row',()=>{
+  const rec=(id,crew)=>({id,doneAt:NOW,crew});let r=rosterAdd(null,rec('1',[{name:'Alpha',dev:A.dev,role:'Lead',mins:60},{name:'Bravo',dev:B.dev,role:'Medic',mins:30}]));r=rosterAdd(r,rec('2',[{name:'Bravo',dev:B.dev,role:'Medic',mins:45},{name:'Bravo2',dev:C.dev,role:'Ground team',mins:45}]));
+  assert.equal(JSON.stringify(rosterView(r,{...A,admin:true}).map(x=>[x.name,x.ops,x.mins])),JSON.stringify([['Bravo',2,75],['Alpha',1,60],['Bravo2',1,45]]));
+  const mine=rosterView(r,B);assert.equal(mine.length,1);assert.deepEqual(mine[0].roles,{Medic:2});assert.deepEqual(mine[0].spec,{Medic:2});assert.ok(!JSON.stringify(rosterView(r,{...A,admin:true})).includes(B.dev));assert.deepEqual(rosterView(r,C)[0].spec,{Infantry:1});assert.equal(rosterView(null,A).length,0);
+});
+test('Discord: one plain line per event, sent only to a real webhook address and never pinging anyone',async()=>{
+  const run={id:'x',kind:'activity',type:'apex',legs:[],slots:Array(7).fill({})};
+  assert.equal(discordLine('activity',{id:'x',runs:[run]},{},{name:'@everyone *Alpha*'},'https://site.test'),'**New operation:** Apex valakkar hunt, led by everyone Alpha · 6 crew slots open. https://site.test/#ops');
+  assert.match(discordLine('finish',{record:{title:'Hunt',crew:[1,2],mins:90}},{},A,''),/^\*\*Finished:\*\* Hunt · 2 on it for 90 min\.$/);assert.match(discordLine('goal',{org:{}},{title:'RAFT'},A,''),/Org goal set:\*\* RAFT/);assert.equal(discordLine('join',{id:'x',runs:[run]},{},A,''),'');
+  const sent=[],fetcher=async(url,init)=>{sent.push([url,JSON.parse(init.body)]);return {ok:true};};
+  assert.equal(await discordSend({},'hi',fetcher),false);assert.equal(await discordSend({DISCORD_WEBHOOK:'https://evil.test/api/webhooks/1/abc'},'hi',fetcher),false);assert.equal(await discordSend({DISCORD_WEBHOOK:'https://discord.com/api/webhooks/123/abc-DEF_1'},'',fetcher),false);
+  assert.equal(await discordSend({DISCORD_WEBHOOK:'https://discord.com/api/webhooks/123/abc-DEF_1'},'hello',fetcher),true);assert.deepEqual(sent,[['https://discord.com/api/webhooks/123/abc-DEF_1',{content:'hello',allowed_mentions:{parse:[]}}]]);
+  assert.equal(await discordSend({DISCORD_WEBHOOK:'https://discord.com/api/webhooks/123/abc'},'x',async()=>{throw new Error('down');}),false,'a failed post never breaks the board');
+});
+test('/api/ops: loot, the treasury cut in the bank, the roster, the fleet and a Discord post over HTTP',async()=>{
+  const KEY='k'.repeat(24),HOOK='https://discord.com/api/webhooks/1/tok',kv=new Map([['freight',JSON.stringify(FREIGHT)],['freight-ships',JSON.stringify(SHIPS)]]),env={OPS_ADMIN_KEY:KEY,DISCORD_WEBHOOK:HOOK,PUSH:{get:async(k,type)=>{const v=kv.get(k);return v===undefined?null:type==='json'?JSON.parse(v):v;},put:async(k,v)=>{kv.set(k,v);}}};
+  const posts=[],fetcher=async(url,init)=>{posts.push(JSON.parse(init.body).content);return {ok:true};};
+  const call=async(body,now=NOW)=>{const r=await opsApi(new Request('https://voyager.test/api/ops',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),env,now,fetcher);return {status:r.status,d:await r.json()};};
+  const a={name:'Alpha',device:A.dev,key:KEY},b={name:'Bravo',device:B.dev};
+  let r=await call({action:'activity',...a,type:'apex',start:NOW});const id=r.d.id;await call({action:'join',...b,id,slot:5});r=await call({action:'finish',...a,id,actual:0},NOW+3600000);
+  assert.equal(posts.length,2);assert.match(posts[0],/New operation:\*\* Apex valakkar hunt, led by Alpha.*https:\/\/voyager\.test\/#ops/);assert.match(posts[1],/Finished/);
+  assert.deepEqual(r.d.me.roster.map(x=>[x.name,x.ops]),[['Alpha',1],['Bravo',1]]);
+  r=await call({action:'loot',...b,rec:id,items:[['Irradiated Valakkar Fang (Apex)',6],['Irradiated Valakkar Pearl (Grade AAA)',5]]});assert.equal(r.status,200);assert.deepEqual(r.d.me.pay[0].loot,{'Irradiated Valakkar Fang (Apex)':6,'Irradiated Valakkar Pearl (Grade AAA)':5});assert.equal(r.d.me.roster.length,1,'a member sees their own row');assert.equal(r.d.me.bank,undefined);
+  assert.equal((await call({action:'loot',...b,rec:id,items:[['Anything',1]],known:['Anything']})).status,400,'the page cannot widen the loot list');
+  r=await call({action:'pay-open',...a,rec:id,proceeds:1000000,cut:10,rule:'even'});assert.deepEqual(r.d.me.bank.map(x=>[x.kind,x.amount,x.balance]),[['Treasury cut · Apex valakkar hunt',100000,100000]]);
+  r=await call({action:'pay-open',...a,rec:id,proceeds:1000000,cut:20,rule:'even'});assert.equal(r.d.me.bank[0].balance,200000,'changing the sums records only the difference');
+  r=await call({action:'fleet-add',...b,ship:'C2 Hercules Starlifter',known:['Fake']});assert.deepEqual(r.d.org.fleet,{'C2 Hercules Starlifter':['Bravo']});assert.deepEqual(r.d.me.myShips,['C2 Hercules Starlifter']);assert.equal((await call({action:'fleet-add',...b,ship:'Fake',known:['Fake']})).status,400);
+  assert.equal(posts.length,2,'only new runs, operations, finishes and goals are posted');assert.ok(!kv.get('ops-org').includes('tok')&&!JSON.stringify(r.d).includes('webhooks'));
 });
