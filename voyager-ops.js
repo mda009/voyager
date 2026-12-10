@@ -59,7 +59,7 @@ function mount(root,{apiUrl='api/ops',shipsUrl='',who=()=>null,onNeedCard=null,o
   root.classList.add('vf','vo');
   root.innerHTML=`<p class="vf-warn" data-id="problem" role="alert" hidden></p><p class="vf-note" data-id="msg" role="status" style="font-size:13px;min-height:18px"></p><div data-id="body" style="display:flex;flex-direction:column;gap:16px"></div>`;
   const $=id=>root.querySelector('[data-id="'+id+'"]');
-  let board=null,room=null,busy=false,last='',start=0,loaders=2,escorts=0,meInfo=null,goalEdit=null,payEdit=null,lootEdit=null,shipNames=null,aType='apex',aStart=60;
+  let board=null,room=null,busy=false,last='',start=0,loaders=2,escorts=0,meInfo=null,goalEdit=null,payEdit=null,lootEdit=null,shipNames=null,aType='apex',aStart=60,view='board';
   const keyStore={get(){try{return localStorage.getItem('voyager-ops-key')||'';}catch{return '';}},set(v){try{if(v)localStorage.setItem('voyager-ops-key',v);else localStorage.removeItem('voyager-ops-key');}catch{}}};
   const admin=()=>!!meInfo?.admin,acts=()=>board?.activities||{};
   const say=t=>{$('msg').textContent=t||'';};
@@ -165,6 +165,27 @@ ${mine.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:cente
 <div class="vf-tools" style="border:0;padding:0;background:none"><label><span class="vf-lab">Transaction</span><select class="vf-fld" data-id="bKind">${(board.bankKinds||[]).map(k=>`<option>${esc(k)}</option>`).join('')}</select></label><label><span class="vf-lab">Amount (aUEC)</span><input class="vf-fld" type="number" inputmode="numeric" data-id="bAmount" placeholder="0"></label><button class="vf-btn" type="button" data-act="bank-add">Record it</button></div>
 ${rows.length?`<div class="vf-tw"><table><thead><tr><th>When</th><th>What</th><th>By</th><th class="vf-r">Amount</th><th class="vf-r">Balance</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(new Date(x.at).toLocaleDateString([], {day:'numeric',month:'short'}))}</td><td style="white-space:normal">${esc(x.kind)}</td><td>${esc(x.by)}</td><td class="vf-r" style="color:${x.amount<0?'var(--vf-red)':'var(--vf-green)'}">${x.amount>0?'+':''}${fmt(x.amount)}</td><td class="vf-r">${fmt(x.balance)}</td></tr>`).join('')}</tbody></table></div>`:''}</section>`;
   }
+  // ----- the org record: what the org has done and brought back, from the board and from the old Discord ledger -----
+  const bars=(rows,colour='var(--vf-amber)')=>{const top=Math.max(1,...rows.map(r=>r[1]));return rows.map(([label,n,note])=>`<div class="vo-bar"><span>${esc(label)}${note?` <span class="vf-note">${esc(note)}</span>`:''}</span><div class="vf-bar" style="max-width:none"><i style="width:${Math.max(1.5,n/top*100)}%;background:${colour}"></i></div><b class="vf-num">${fmt(n)}</b></div>`).join('');};
+  function recordHtml(m){
+    const rec=meInfo?.record;
+    if(!m)return `<div class="vf-card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span style="color:var(--vf-body)">Find your Voyager card to see the org record.</span>${onNeedCard?'<button class="vf-btn" type="button" data-act="card">Find my card</button>':''}</div>`;
+    if(!rec)return '<div class="vf-card" style="color:var(--vf-body)">Loading the org record…</div>';
+    const loot=Object.entries(rec.loot).sort((a,b)=>b[1]-a[1]),types=Object.entries(rec.byType).sort((a,b)=>b[1]-a[1]),months=rec.byMonth,mtop=Math.max(1,...months.map(x=>x[1])),since=rec.first?new Date(rec.first).toLocaleDateString([], {month:'long',year:'numeric'}):'';
+    const monthName=k=>new Date(k+'-15T00:00:00Z').toLocaleDateString([], {month:'short'});
+    return `<div class="vf-tiles"><div class="vf-tile"><span class="vf-lab">Operations logged</span><b class="vf-num">${fmt(rec.ops)}</b><span class="vf-note">${since?'since '+esc(since):'none yet'}</span></div>
+<div class="vf-tile"><span class="vf-lab">Members who took part</span><b class="vf-num">${fmt(rec.people)}</b><span class="vf-note">named on at least one</span></div>
+<div class="vf-tile"><span class="vf-lab">You were on</span><b class="vf-num" style="color:var(--vf-amber)">${fmt(rec.mine)}</b><span class="vf-note">counted under ${esc(m.name)}</span></div>
+<div class="vf-tile"><span class="vf-lab">Kinds of loot</span><b class="vf-num">${loot.length}</b><span class="vf-note">${loot[0]?'most: '+esc(loot[0][0]):'nothing logged'}</span></div></div>
+${rec.ops?`<div class="vf-plan"><section class="vf-card" style="flex:2 1 340px;min-width:0;display:flex;flex-direction:column;gap:10px"><h4>What the org has brought back</h4>${loot.length?bars(loot):'<p class="vf-note" style="font-size:13px">No loot has been logged.</p>'}<p class="vf-note">Added up from every logged operation. It is what was brought back, not what is held now.</p></section>
+<div style="flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:12px"><section class="vf-card" style="display:flex;flex-direction:column;gap:10px"><h4>Operations by month</h4><div class="vo-months" role="img" aria-label="${months.map(([k,n])=>monthName(k)+' '+n).join(', ')}">${months.slice(-12).map(([k,n])=>`<div><b class="vf-num">${n}</b><i style="height:${Math.max(4,n/mtop*90)}px"></i><span>${esc(monthName(k))}</span></div>`).join('')}</div></section>
+<section class="vf-card" style="display:flex;flex-direction:column;gap:10px"><h4>By kind of operation</h4>${bars(types,'var(--vf-accent)')}</section></div></div>`:'<div class="vf-card" style="color:var(--vf-body)">Nothing has been logged yet. Operations finished on the board appear here, and the org admin can bring in the old Discord ledger.</div>'}
+${rec.turnout?`<section class="vf-card" style="display:flex;flex-direction:column;gap:10px"><div class="vf-rhead"><h4>Turnout</h4><span class="vf-note" style="font-size:13px">Operations each member is named on. Leadership only.</span></div><div class="vo-turn">${bars(rec.turnout.slice(0,30).map(t=>[t.name,t.ops]),'var(--vf-accent)')}</div></section>`:''}
+${rec.entries?`<section class="vf-card vf-tw" style="display:flex;flex-direction:column;gap:10px"><div class="vf-rhead"><h4>Every logged operation</h4><span class="vf-note" style="font-size:13px">Leadership only. Newest first.</span></div><table><thead><tr><th>Date</th><th>Operation</th><th>Who</th><th>Loot</th><th>Note</th><th></th></tr></thead><tbody>${rec.entries.map(e=>`<tr><td>${esc(new Date(e.at).toLocaleDateString([], {day:'numeric',month:'short',year:'2-digit'}))}</td><td style="font-weight:600;white-space:normal">${esc(e.title)}<br><span class="vf-note">${e.src==='board'?'board':'from '+esc(e.src)}</span></td><td style="white-space:normal;min-width:200px">${e.crew.length?e.crew.map(esc).join(', '):'<span style="color:var(--vf-mute)">not recorded</span>'}</td><td style="white-space:normal;min-width:150px">${Object.entries(e.loot).map(([k,n])=>fmt(n)+' × '+esc(k)).join('<br>')||'<span style="color:var(--vf-mute)">not recorded</span>'}</td><td style="white-space:normal;min-width:140px;color:var(--vf-body)">${esc(e.note)}</td><td>${meInfo.keyAdmin&&e.src!=='board'?`<button class="vf-btn" type="button" data-act="history-delete" data-entry="${esc(e.id)}" style="min-height:36px" aria-label="Remove this entry">Remove</button>`:''}</td></tr>`).join('')}</tbody></table></section>`:''}
+${meInfo.keyAdmin?`<details class="vf-card vo-admin"><summary>Bring in older operations</summary><div style="display:flex;flex-direction:column;gap:10px;padding-top:10px"><p class="vf-note" style="font-size:13px">Paste a ledger file here: a list of entries, each with a date, a kind of operation, who was on it and what it brought back. Entries already in the record are skipped, so the same file can be pasted twice safely.</p>
+<textarea class="vf-fld" data-id="importText" rows="6" style="height:auto;padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:12px" placeholder='[{"date":"2026-05-24","type":"apex","crew":["Name"],"loot":{"Item":6}}]' aria-label="Ledger entries to bring in"></textarea>
+<button class="vf-btn vf-pri" type="button" data-act="history-import" style="align-self:flex-start">Bring them in</button></div></details>`:''}`;
+  }
   function adminCard(m){
     if(!m)return '';const key=keyStore.get(),officers=board.org?.officers||[];
     return `<details class="vf-card vo-admin"><summary>Org admin and leadership${meInfo?.keyAdmin?' · you are the admin':meInfo?.officer?' · you are leadership':''}</summary><div style="display:flex;flex-direction:column;gap:12px;padding-top:10px">
@@ -205,19 +226,21 @@ ${own&&open?`<section class="vf-card" style="display:flex;flex-direction:column;
 ${run.state==='done'?`<section class="vf-card"><h4>Finished</h4><p style="color:var(--vf-body)">${fmt(run.actual??run.planned)} aUEC, ${fmt(share(run))} each.</p></section>`:''}</div></div>`;
   }
   function draw(force){
-    if(!board)return;const sig=JSON.stringify([board.runs,board.ledger,board.org,meInfo,goalEdit,payEdit,lootEdit,!!shipNames,aType,room,!!draft,me()?.name||'']);if(!force&&sig===last)return;
+    if(!board)return;const sig=JSON.stringify([board.runs,board.ledger,board.org,meInfo,goalEdit,payEdit,lootEdit,!!shipNames,aType,room,view,!!draft,me()?.name||'']);if(!force&&sig===last)return;
     if(!force&&root.contains(document.activeElement)&&/^(INPUT|SELECT)$/.test(document.activeElement.tagName)&&document.activeElement.dataset.act!=='step')return; // do not redraw under someone typing
     last=sig;const now=Date.now(),m=me(),run=room&&board.runs.find(r=>r.id===room);
     if(room&&!run){room=null;say('That run is no longer on the board.');}
     if(run){$('body').innerHTML=roomHtml(run,now,m);return;}
     const open=board.runs.filter(r=>r.state==='open'),done=board.runs.filter(r=>r.state==='done'),slots=open.reduce((a,r)=>a+r.slots.filter(s=>!s.name).length,0);
-    $('body').innerHTML=`<div class="vf-rhead"><h3>Org operations board</h3><span class="vf-note" style="font-size:13px">${open.length} run${open.length===1?'':'s'} open · ${slots} crew slot${slots===1?'':'s'} free</span></div>
+    const switcher=`<div class="vf-views" role="tablist" aria-label="Org views" style="align-self:flex-start"><button type="button" role="tab" data-act="view" data-view="board" aria-selected="${view==='board'}">Operations board</button><button type="button" role="tab" data-act="view" data-view="org" aria-selected="${view==='org'}">Org record</button></div>`;
+    if(view==='org'){$('body').innerHTML=`${switcher}<div class="vf-rhead"><h3>Org record</h3><span class="vf-note" style="font-size:13px">What the org has done and brought back</span></div>${recordHtml(m)}${fleetCard(m)}${rosterCard(m)}${bankCard()}${adminCard(m)}`;return;}
+    $('body').innerHTML=`${switcher}<div class="vf-rhead"><h3>Org operations board</h3><span class="vf-note" style="font-size:13px">${open.length} run${open.length===1?'':'s'} open · ${slots} crew slot${slots===1?'':'s'} free</span></div>
 ${m?'':`<div class="vf-card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span style="color:var(--vf-body)">Find your Voyager card to post a run or join a crew. The board shows your card name.</span>${onNeedCard?'<button class="vf-btn" type="button" data-act="card">Find my card</button>':''}</div>`}
 ${goalsHtml(m)}
 ${draft?draftCard(m):`<div class="vf-card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span style="color:var(--vf-body)">Plan a route in Freight, then press <b style="color:var(--vf-text)">Post to org</b> on it to put it on this board.</span>${onPlan?'<button class="vf-btn" type="button" data-act="plan">Open Freight</button>':''}</div>`}
 <div class="vf-plan"><div style="flex:999 1 420px;min-width:0;display:flex;flex-direction:column;gap:12px">${open.length?open.map(r=>runCard(r,now,m)).join(''):'<div class="vf-card" style="color:var(--vf-body)">No runs on the board right now. Be the first to post one.</div>'}${done.length?'<span class="vf-lab">Just finished</span>'+done.map(r=>runCard(r,now,m)).join(''):''}</div>
 <div style="flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:12px">${m?activityCard():''}${ledgerCard()}</div></div>
-${payCard(m)}${fleetCard(m)}${rosterCard(m)}${bankCard()}${adminCard(m)}`;
+${payCard(m)}`;
   }
   async function load(){
     try{const m=me(),key=keyStore.get();
@@ -244,6 +267,10 @@ ${payCard(m)}${fleetCard(m)}${rosterCard(m)}${bankCard()}${adminCard(m)}`;
     else if(t.dataset.act==='step'&&room)send('step',{id:room,step:Number(t.dataset.step),on:t.checked}).then(ok=>{if(!ok)draw(true);});});
   root.addEventListener('click',async e=>{const b=e.target.closest('button[data-act]');if(!b)return;const act=b.dataset.act,id=b.dataset.idRun||room;
     if(act==='card'){onNeedCard?.();return;}if(act==='plan'){onPlan?.();return;}
+    if(act==='view'){view=b.dataset.view==='org'?'org':'board';say('');draw(true);return;}
+    if(act==='history-import'){let entries=null;try{entries=JSON.parse($('importText').value);}catch{}if(!Array.isArray(entries)){say('That is not a list of entries. Paste the whole file.');return;}
+      let done=0;for(let i=0;i<entries.length;i+=40){const d=await send('history-import',{entries:entries.slice(i,i+40)});if(!d)break;done+=d.imported||0;}if(done)say(done+' operation'+(done===1?'':'s')+' brought in.');return;}
+    if(act==='history-delete'){if(await send('history-delete',{id:b.dataset.entry}))say('Entry removed.');return;}
     if(act==='room'){room=id;say('');draw(true);root.scrollIntoView({block:'start'});return;}if(act==='back'){room=null;say('');draw(true);return;}
     if(act==='discard'){draft=null;draw(true);return;}
     if(act==='post'&&draft){const {show,...body}=draft;const d=await send('post',{...body,start:Date.now()+start*60000,loaders,escorts});if(d){draft=null;room=d.id||null;say('Your run is on the board.');draw(true);}return;}
