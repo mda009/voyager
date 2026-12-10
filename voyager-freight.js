@@ -244,7 +244,7 @@ function moneySvg(r){
 const engine={systemMap,mapSvg,wheelSvg,containers,loadPlan,moneySvg,SORTS,money,tradable,marketRows,cleanForm,encodeShare,decodeShare,optionsFor,crewBrief,SHIPS,ageH,fresh,ageText,travel,loadMinutes,bestLegs,planRoutes,priceTable,runActual,index,navigator,pairKey,driveSizeFor,assumedSpeed,compareDrives,compareShips,driveRow,shipRow,shipNavs,sortDrives,rateWith};
 
 // ---------- page ----------
-function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUrl=dataUrl+'/distances',storageKey='voyager-freight',shareBase='',shared=null,onPlan=null,marketUrl=dataUrl+'/market'}={}){
+function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUrl=dataUrl+'/distances',storageKey='voyager-freight',shareBase='',shared=null,onPlan=null,onPost=null,marketUrl=dataUrl+'/market'}={}){
   if(!root||root.dataset.vfMounted)return;root.dataset.vfMounted='1';root.classList.add('vf');
   const store={get(k,d){try{const v=localStorage.getItem(storageKey+'-'+k);return v?JSON.parse(v):d;}catch{return d;}},set(k,v){try{localStorage.setItem(storageKey+'-'+k,JSON.stringify(v));}catch{}}};
   let data=null,term={},routes=[],run=store.get('run',null),log=store.get('log',[]),view='planner',ref=null,gm=null,ships=SHIPS.map(([name,scu])=>({name,scu,box:16,pad:'',price:0,at:''}));
@@ -465,9 +465,10 @@ ${r.legs.map(l=>`<tr><td>${esc(l.c)} <span style="color:var(--vf-mute)">${fmt(l.
 <tr class="vf-total"><td>Whole run</td><td class="vf-r">${fmt(r.spend)}</td><td class="vf-r">${fmt(r.revenue)}</td><td class="vf-r" style="color:var(--vf-amber)">${fmt(r.profit)}</td></tr></tbody></table></div>
 <p class="vf-note" style="font-size:13px">You need <b style="color:var(--vf-text)">${fmt(r.capital)} aUEC</b> in your wallet to start${r.legs.length>1&&r.capital<r.spend?': the first sale pays for part of the second trade':''}.</p>
 ${vizFor(r,i)}
-<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button class="vf-btn${i?'':' vf-pri'}" type="button" data-start="${i}">Start run</button><button class="vf-btn" type="button" data-map="${i}">Show on map</button><button class="vf-btn" type="button" data-share="${i}">Copy plan link</button><span class="vf-note" data-msg="${i}" role="status" style="overflow-wrap:anywhere"></span></div></article>`).join('');
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button class="vf-btn${i?'':' vf-pri'}" type="button" data-start="${i}">Start run</button><button class="vf-btn" type="button" data-map="${i}">Show on map</button>${onPost?`<button class="vf-btn" type="button" data-post="${i}">Post to org</button>`:''}<button class="vf-btn" type="button" data-share="${i}">Copy plan link</button><span class="vf-note" data-msg="${i}" role="status" style="overflow-wrap:anywhere"></span></div></article>`).join('');
   }
-  $('routes').addEventListener('click',e=>{const mp=e.target.closest('[data-map]');if(mp){picked=Number(mp.dataset.map)||0;drawBoard();if(!$('board').hidden)$('board').scrollIntoView({behavior:'smooth',block:'start'});return;}
+  $('routes').addEventListener('click',e=>{const po=e.target.closest('[data-post]');if(po&&onPost){const r=routes[Number(po.dataset.post)];if(r){const f=formValues();onPost(r,{ship:f.ship,cap:f.cap,box:planOptions().box||16});}return;}
+    const mp=e.target.closest('[data-map]');if(mp){picked=Number(mp.dataset.map)||0;drawBoard();if(!$('board').hidden)$('board').scrollIntoView({behavior:'smooth',block:'start'});return;}
     const sh=e.target.closest('[data-share]');
     if(sh){const msg=root.querySelector('[data-msg="'+sh.dataset.share+'"]');copy(shareLink(formValues()),t=>{msg.textContent=t;},'Link copied. It opens the planner with your ship, start and budget.');return;}
     const b=e.target.closest('[data-start]');if(!b)return;const r=routes[Number(b.dataset.start)];if(!r)return;

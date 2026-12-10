@@ -13,8 +13,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070d16">
 <link rel="icon" href="assets/icon.png" type="image/png">
-<link rel="stylesheet" href="freight.css?v=3.5.0">
+<link rel="stylesheet" href="freight.css?v=3.5.1">
 <link rel="stylesheet" href="mining.css?v=3.5.0">
+<link rel="stylesheet" href="ops.css?v=3.5.1">
 <style>
 @font-face{font-family:'Space Grotesk';src:url(assets/SpaceGrotesk-var.woff2) format('woff2');font-weight:500 700;font-display:swap}
 @font-face{font-family:Inter;src:url(assets/Inter-var.woff2) format('woff2');font-weight:400 700;font-display:swap}
@@ -681,8 +682,9 @@ a{color:var(--accent)}
 
  <!-- Voyager Operations: the Star Citizen tools. Freight is a page under this tab (PARENT in companion.js). -->
  <section id="ops" data-tab="ops" aria-labelledby="h-ops">
-  <h2 id="h-ops">Voyager Operations</h2><p class="lede">Tools for flying Star Citizen with the crew.</p>
+  <h2 id="h-ops">Voyager Operations</h2><p class="lede">Tools for flying Star Citizen with the crew, and the org's board of runs to join.</p>
   <div class="more-list" id="ops-list"></div>
+  <div id="ops-root" style="margin-top:20px"></div>
  </section>
 
  <section id="more" data-tab="more" aria-labelledby="h-more">
@@ -888,10 +890,11 @@ a{color:var(--accent)}
  <footer><p id="updated">Updates every few minutes while the stream tools are running.</p><p><a href="manual.pdf" target="_blank" rel="noopener">Voyager member manual (PDF)</a></p><p>Voyager community site. Giveaway entry happens in stream chat only; this site never asks for passwords or payment.</p></footer>
 </div>
 <script src="fair-draw.js"></script>
-<script src="companion.js?v=3.5.0" defer></script>
-<script src="freight.js?v=3.5.0" defer></script>
+<script src="companion.js?v=3.5.1" defer></script>
+<script src="freight.js?v=3.5.1" defer></script>
 <script src="mining.js?v=3.5.0" defer></script>
-<script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');try{window.VoyagerMining?.mount(document.getElementById('mining-root'),{dataUrl:'api/mining',pricesUrl:'api/freight'});}catch{}window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null});}catch{}});</script>
+<script src="ops.js?v=3.5.1" defer></script>
+<script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');try{window.VoyagerMining?.mount(document.getElementById('mining-root'),{dataUrl:'api/mining',pricesUrl:'api/freight'});}catch{}const needCard=()=>window.voyagerFindCard?.();let ops=null;try{ops=window.VoyagerOps?.mount(document.getElementById('ops-root'),{apiUrl:'api/ops',who:()=>window.voyagerWho?.()||null,onNeedCard:needCard,onPlan:()=>{location.hash='#freight';}});}catch{}window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null,onPost:ops?(route,form)=>{ops.setDraft(window.VoyagerOps.engine.draftFrom(route,form));location.hash='#ops';setTimeout(()=>document.getElementById('ops-root')?.scrollIntoView({behavior:'smooth',block:'start'}),120);}:null});}catch{}});</script>
 <script>
 (()=>{'use strict';
 // ?embed=1: shown inside another site. Report our height so the host page can size its frame.
