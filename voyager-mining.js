@@ -33,7 +33,7 @@ const oreValue=(market,name)=>{const m=market?.ores?.[name];return m?(m.refined|
 // How hard a rock of this ore is to crack: resistance (-1 to 1; above 0 the rock fights the laser) and instability (0 to 1000).
 function difficulty(ore){
   const r=Math.max(0,Number(ore.resistance)||0),i=Math.min(1,Math.max(0,(Number(ore.instability)||0)/1000)),score=r*0.6+i*0.4;
-  return {score,label:score<0.2?'Easy':score<0.45?'Moderate':score<0.7?'Hard':'Very hard',colour:score<0.2?'var(--vf-green)':score<0.45?'var(--vf-accent)':score<0.7?'var(--vf-amber)':'var(--vf-red)'};
+  return {score,label:score<0.2?'Easy':score<0.45?'Moderate':score<0.7?'Hard':'Very hard',colour:score<0.2?'var(--vf-green)':score<0.45?'var(--vf-accent)':score<0.7?'var(--vf-warn)':'var(--vf-red)'};
 }
 // The places an ore is found with this method, the most sites and deposit entries first. system '' = every system.
 function placesFor(data,ore,method,system=''){
@@ -231,7 +231,7 @@ function mount(root,{dataUrl='api/mining',pricesUrl='api/freight',storageKey='vo
       $('system').innerHTML='<option value="">All systems</option>'+systems.map(s=>`<option>${esc(s)}</option>`).join('');
       if(SHIPS.some(s=>s.id===saved.ship))$('ship').value=saved.ship;if(systems.includes(saved.system))$('system').value=saved.system;
       const h=(Date.now()-Date.parse(d.updated_at))/36e5,missing=[!market&&'prices',!gear&&'gear'].filter(Boolean);
-      $('chip').innerHTML=`<span class="vf-dot" style="background:${missing.length||h>60?'var(--vf-amber)':'var(--vf-green)'}"></span>${d.ores.length} ores · ${d.places.length} places · updated ${h<1?'under an hour ago':h<48?Math.round(h)+' h ago':Math.round(h/24)+' days ago'}${missing.length?' · '+missing.join(' and ')+' not loaded yet':''}`;
+      $('chip').innerHTML=`<span class="vf-dot" style="background:${missing.length||h>60?'var(--vf-warn)':'var(--vf-green)'}"></span>${d.ores.length} ores · ${d.places.length} places · updated ${h<1?'under an hour ago':h<48?Math.round(h)+' h ago':Math.round(h/24)+' days ago'}${missing.length?' · '+missing.join(' and ')+' not loaded yet':''}`;
       show(['ores','places','fit','refine'].includes(saved.view)?saved.view:'ores');
     }catch(e){try{console.error('Voyager Mining:',e);}catch{}problem(e?.status===404?'Mining data has not been loaded yet. The website builds it once a day, a piece every ten minutes; try again in an hour or two.':'Mining data could not be loaded. Check your connection and open this page again.');}
     finally{loading=false;}

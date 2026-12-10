@@ -2,6 +2,26 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.5.0 (10 December 2026)
+
+**Voyager Freight grows up, and Voyager Mining arrives.**
+
+Added
+- Voyager Mining: what to mine with your ship, where to find it, the laser, module and gadget fit-out for it, and where
+  to refine and sell. On the website under Voyager Operations and in the app's sidebar.
+- Freight: every route shows total cost, total profit, the aUEC needed to start, return and profit per SCU, with a line
+  per trade.
+- Freight: sort routes (profit per hour, total profit, return, shortest, lowest capital, freshest) and filter them
+  (commodity, price age, minimum profit, maximum minutes). The Prices view sorts and filters too.
+- Freight: a Player market view listing open offers from the UEX marketplace; each opens on UEX.
+- Freight: a route board with a wagon wheel of the best routes and a map of the system, each route's hold drawn in
+  containers with the fewest boxes to move, a chart of the wallet through the run, and live telemetry in run mode.
+- Website: a Voyager Operations tab in the menu bar holding Freight and Mining.
+
+Changed
+- Freight and Mining use the MDA009 / Voyager / The Unprofessionals stream look: navy, royal blue and cyan with
+  Rajdhani capitals.
+
 ## 3.4.2 (10 December 2026)
 
 **"Make every game ready now" also opens the Versus arena.**

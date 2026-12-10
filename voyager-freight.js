@@ -21,7 +21,7 @@ const SAFE_MAX_AGE_H=48;
 // ---------- engine (no DOM) ----------
 const ageH=(row,now)=>Math.max(0,(now-Date.parse(row.reported_at))/36e5);
 // [label, colour, ranking weight]: a route built on old prices is marked down in the ranking, never hidden.
-const fresh=h=>h<=12?['Fresh','var(--vf-green)',1]:h<=48?['Ageing','var(--vf-amber)',.9]:['Stale','var(--vf-red)',.7];
+const fresh=h=>h<=12?['Fresh','var(--vf-green)',1]:h<=48?['Ageing','var(--vf-warn)',.9]:['Stale','var(--vf-red)',.7];
 const ageText=h=>h<1?'under 1 h old':h<48?Math.round(h)+' h old':Math.round(h/24)+' days old';
 // Minutes between two terminals: same place 0, same orbit 5, same system 12, another system 26.
 function travel(a,b){if(!a||!b||a.id===b.id)return 0;if(a.system!==b.system)return 26;return a.body===b.body?5:12;}
@@ -424,7 +424,7 @@ function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUr
     // Your own ship is shown with the drive you chose (the route planner's top route), every other ship with a middling drive.
     let t=Date.now();for(const s of ref.ships){all.push(s.name===o.ship&&routes[0]&&Number(o.cap)===s.scu?{ship:s,pph:mine,profit:routes[0].profit,mins:routes[0].mins,payback:null}:shipRow(data,o,s,nav,mine));if(Date.now()-t>30){await breathe();if(job!==shipJob)return;t=Date.now();}}
     const rows=all.filter(r=>r.pph>0).sort((a,b)=>b.pph-a.pph).slice(0,40);
-    $('shipRows').innerHTML=rows.map(r=>{const s=r.ship,me=s.name===o.ship;return `<tr${me?' style="background:#161F31"':''}><td style="font-weight:600;white-space:normal">${esc(s.name)}${me?' <span class="vf-chip">Yours</span>':''}</td><td class="vf-r">${fmt(s.scu)} SCU</td><td class="vf-r">${esc(s.box)} SCU</td><td class="vf-r">${Math.round(r.mins)} min</td><td class="vf-r" style="color:var(--vf-amber);font-weight:600">${fmt(r.pph)}</td><td class="vf-r">${s.price?fmt(s.price):'—'}</td><td style="white-space:normal">${s.at?esc(s.at):'<span style="color:var(--vf-mute)">Pledge only or not reported</span>'}</td><td class="vf-r">${me?'':r.payback===null?'—':hours(r.payback)}</td></tr>`;}).join('')||'<tr><td colspan="8" style="color:var(--vf-body)">No ship has a profitable route with these settings.</td></tr>';
+    $('shipRows').innerHTML=rows.map(r=>{const s=r.ship,me=s.name===o.ship;return `<tr${me?' style="background:#13253c"':''}><td style="font-weight:600;white-space:normal">${esc(s.name)}${me?' <span class="vf-chip">Yours</span>':''}</td><td class="vf-r">${fmt(s.scu)} SCU</td><td class="vf-r">${esc(s.box)} SCU</td><td class="vf-r">${Math.round(r.mins)} min</td><td class="vf-r" style="color:var(--vf-amber);font-weight:600">${fmt(r.pph)}</td><td class="vf-r">${s.price?fmt(s.price):'—'}</td><td style="white-space:normal">${s.at?esc(s.at):'<span style="color:var(--vf-mute)">Pledge only or not reported</span>'}</td><td class="vf-r">${me?'':r.payback===null?'—':hours(r.payback)}</td></tr>`;}).join('')||'<tr><td colspan="8" style="color:var(--vf-body)">No ship has a profitable route with these settings.</td></tr>';
   }
   const pc=v=>(Math.round(v*1000)/10)+'%';
   // ----- visuals -----
@@ -573,7 +573,7 @@ ${t('Next',next?(next.k==='buy'?'Buy ':'Sell ')+esc(next.c):'Done',next?'at '+es
     $('pSystem').innerHTML='<option value="">All systems</option>'+[...new Set(list.map(t=>t.system))].map(x=>`<option>${esc(x)}</option>`).join('');
     const lf=store.get('list',null);if(lf&&typeof lf==='object'){if(SORTS[lf.sort])$('sort').value=lf.sort;if(typeof lf.commodity==='string'){$('fCommodity').value=lf.commodity;if($('fCommodity').value!==lf.commodity)$('fCommodity').value='';}if([0,12,48].includes(Number(lf.maxAge)))$('fAge').value=String(lf.maxAge);if(lf.minProfit>0)$('fProfit').value=lf.minProfit;if(lf.maxMins>0)$('fMins').value=lf.maxMins;}
     const h=(Date.now()-Date.parse(d.updated_at))/36e5,late=h>36;
-    $('chip').innerHTML=`<span class="vf-dot" style="background:${late?'var(--vf-amber)':'var(--vf-green)'}"></span>UEX prices · refreshed ${h<1?'under an hour ago':h<48?Math.round(h)+' h ago':Math.round(h/24)+' days ago'}${late?' · refresh overdue':''}`;
+    $('chip').innerHTML=`<span class="vf-dot" style="background:${late?'var(--vf-warn)':'var(--vf-green)'}"></span>UEX prices · refreshed ${h<1?'under an hour ago':h<48?Math.round(h)+' h ago':Math.round(h/24)+' days ago'}${late?' · refresh overdue':''}`;
     const f=savedForm();
     if(f&&typeof f==='object'){if(ships.some(s=>s.name===f.ship))$('ship').value=f.ship;if(f.cap>0)$('cap').value=f.cap;if(term[f.start]&&used.has(Number(f.start)))$('start').value=f.start;if(f.budget>=0)$('budget').value=f.budget;if(['1','2'].includes(String(f.legs)))$('legs').value=f.legs;if(['auto','tractor','hand'].includes(f.load))$('load').value=f.load;$('sameSystem').checked=f.sameSystem!==false;$('safe').checked=f.safe!==false;}
     if(incoming){$('sharedNote').hidden=false;view='planner';}
