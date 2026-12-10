@@ -172,7 +172,76 @@ function crewBrief(run,crew,link){
   lines.push('Planned profit '+fmt(run.planned)+' aUEC'+(run.mins?' · about '+Math.round(run.mins)+' min':'')+(n>1?' · '+n+' crew: '+fmt(run.planned/n)+' each':''));
   if(link)lines.push('Plan: '+link);return lines.join('\n');
 }
-const engine={SORTS,money,tradable,marketRows,cleanForm,encodeShare,decodeShare,optionsFor,crewBrief,SHIPS,ageH,fresh,ageText,travel,loadMinutes,bestLegs,planRoutes,priceTable,runActual,index,navigator,pairKey,driveSizeFor,assumedSpeed,compareDrives,compareShips,driveRow,shipRow,shipNavs,sortDrives,rateWith};
+// ---------- visuals: the system map, the wagon wheel, containers and the money flow ----------
+// A flat map of one system worked out from UEX's orbit-to-orbit distances (classical multidimensional scaling): bodies far
+// apart in the game are far apart on the map. Which way is "up" is arbitrary. Returns {body:[x,y]} within -1..1, or null.
+function systemMap(gm,bodies){
+  const n=bodies.length;if(!gm||n<3)return null;
+  const D=bodies.map(a=>bodies.map(b=>a===b?0:Number(gm[pairKey(a,b)])||0));let sum=0,cnt=0;
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if(D[i][j]>0){sum+=D[i][j];cnt++;}
+  if(cnt<n)return null;const avg=sum/cnt;for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(i!==j&&!(D[i][j]>0))D[i][j]=avg;
+  const sq=D.map(r=>r.map(v=>v*v)),rm=sq.map(r=>r.reduce((a,v)=>a+v,0)/n),tm=rm.reduce((a,v)=>a+v,0)/n,B=sq.map((r,i)=>r.map((v,j)=>-0.5*(v-rm[i]-rm[j]+tm)));
+  const eig=M=>{let v=bodies.map((_,i)=>Math.sin(i*1.7+1)+1.3),l=0;for(let k=0;k<300;k++){const w=M.map(r=>r.reduce((a,x,j)=>a+x*v[j],0));l=Math.hypot(...w);if(!l)break;v=w.map(x=>x/l);}return [l,v];};
+  const [l1,v1]=eig(B),[l2,v2]=eig(B.map((r,i)=>r.map((x,j)=>x-l1*v1[i]*v1[j])));
+  let xs=v1.map(x=>x*Math.sqrt(l1)),ys=v2.map(x=>x*Math.sqrt(l2));
+  // Jump gateways sit far outside the planets: the map is centred and scaled on everything else, and gateways are pulled in to its edge.
+  const inner=bodies.map((b,i)=>i).filter(i=>!/Gateway/.test(bodies[i])),core=inner.length>=3?inner:bodies.map((b,i)=>i),cx=core.reduce((a,i)=>a+xs[i],0)/core.length,cy=core.reduce((a,i)=>a+ys[i],0)/core.length;
+  xs=xs.map(x=>x-cx);ys=ys.map(y=>y-cy);const m=Math.max(...core.map(i=>Math.hypot(xs[i],ys[i])))||1;
+  return Object.fromEntries(bodies.map((b,i)=>{let x=xs[i]/m,y=ys[i]/m;const r=Math.hypot(x,y);if(r>1.12){x*=1.12/r;y*=1.12/r;}return [b,[x,y]];}));
+}
+const LEG_COLORS=['var(--vf-amber)','var(--vf-accent)'],MAPX=p=>260+p[0]*200,MAPY=p=>172+p[1]*128;
+const shortBody=b=>String(b).replace(/ \(.*\)$/,'').replace(' Lagrange Point ',' L');
+// The route drawn on the map. Stops are numbered in order (1 = first buy); a dashed line is a flight with an empty hold.
+function mapSvg(pos,start,r){
+  if(!pos||!pos[start.body])return {svg:'',missing:[]};
+  const stops=[start,...r.legs.flatMap(l=>[l.from,l.to])],missing=[...new Set(stops.filter(t=>!pos[t.body]).map(t=>t.body))];let out='';
+  for(const [b,p] of Object.entries(pos)){const planet=!/Lagrange|Gateway/.test(b),gate=/Gateway/.test(b);
+    out+=`<circle cx="${MAPX(p).toFixed(1)}" cy="${MAPY(p).toFixed(1)}" r="${planet?6:gate?4:2.5}" style="fill:${gate?'none':'var(--vf-line2)'};stroke:var(--vf-line2)"/>`;
+    if(planet||gate)out+=`<text x="${MAPX(p).toFixed(1)}" y="${(MAPY(p)+(planet?22:17)).toFixed(1)}" text-anchor="middle" style="fill:var(--vf-mute);font-size:${planet?12:10}px">${esc(shortBody(b))}</text>`;}
+  for(let k=0;k+1<stops.length;k++){const a=pos[stops[k].body],b=pos[stops[k+1].body];if(!a||!b||stops[k].body===stops[k+1].body)continue;
+    const ax=MAPX(a),ay=MAPY(a),bx=MAPX(b),by=MAPY(b),bend=(k%2?1:-1)*0.16,mx=(ax+bx)/2-(by-ay)*bend,my=(ay+by)/2+(bx-ax)*bend,loaded=k%2===1;
+    out+=`<path d="M${ax.toFixed(1)} ${ay.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}" style="fill:none;stroke:${loaded?LEG_COLORS[((k-1)/2)%2]:'var(--vf-mute)'};stroke-width:${loaded?3:1.5}${loaded?'':';stroke-dasharray:5 6'}"/>`;}
+  const at={};stops.forEach((t,i)=>{if(i&&pos[t.body])(at[t.body]||(at[t.body]=[])).push(i);});
+  const s=pos[start.body];out+=`<circle cx="${MAPX(s).toFixed(1)}" cy="${MAPY(s).toFixed(1)}" r="${at[start.body]?17:9}" style="fill:${at[start.body]?'none':'var(--vf-bg)'};stroke:var(--vf-text);stroke-width:2"/>`;
+  for(const [b,nums] of Object.entries(at)){const p=pos[b],label=nums.join('·');
+    out+=`<circle cx="${MAPX(p).toFixed(1)}" cy="${MAPY(p).toFixed(1)}" r="12" style="fill:var(--vf-amber)"/><text x="${MAPX(p).toFixed(1)}" y="${(MAPY(p)+4).toFixed(1)}" text-anchor="middle" style="fill:var(--vf-ink);font-weight:700;font-size:${label.length>3?8:label.length>1?10:12}px">${label}</text>`;}
+  return {svg:`<svg viewBox="0 0 520 350" role="img" aria-label="Map of ${esc(start.system)} with the route's stops numbered in order">${out}</svg>`,missing};
+}
+const shortNum=n=>n>=1e6?(Math.round(n/1e5)/10)+'M':n>=1e3?Math.round(n/1e3)+'k':String(Math.round(n));
+// The wagon wheel: one spoke per route from the starting terminal, pointing at the farthest stop of the route on the map.
+// Length = profit per hour; routes that never leave the starting orbit point straight up.
+function wheelSvg(pos,start,all,picked=0){
+  const routes=all.slice(0,WHEEL_MAX);if(!routes.length)return '';if(picked>=routes.length)picked=-1;
+  const C=200,CY=140,R=112,max=Math.max(...routes.map(perHour)),pw=10**Math.floor(Math.log10(Math.max(1,max))),top=Math.ceil(max/pw)*pw,s=pos&&pos[start.body],used={},rim={};
+  const spokes=routes.map((r,i)=>{let ang=null,dest='',far=0;
+    if(s)for(const l of r.legs)for(const t of [l.from,l.to]){const p=pos[t.body];if(!p)continue;const dx=(p[0]-s[0])*200,dy=(p[1]-s[1])*128,d=Math.hypot(dx,dy);if(d>far+1e-6){far=d;ang=Math.atan2(dy,dx);dest=t.body;}}
+    if(ang===null){ang=-Math.PI/2;dest='';}
+    if(!(dest in rim))rim[dest]=ang;const n=used[dest]=(used[dest]||0)+1;ang+=Math.ceil((n-1)/2)*(n%2?-1:1)*0.14;
+    const len=Math.max(16,perHour(r)/top*R);return {i,r,x:C+Math.cos(ang)*len,y:CY+Math.sin(ang)*len};});
+  let out='';for(const k of [1,2,3]){const rr=R*k/3;out+=`<circle cx="${C}" cy="${CY}" r="${rr.toFixed(1)}" style="fill:none;stroke:var(--vf-line2)"/><text x="${C}" y="${(CY+rr+11).toFixed(1)}" text-anchor="middle" style="fill:var(--vf-mute);font-size:10px">${shortNum(top*k/3)} / h</text>`;}
+  for(const [dest,ang] of Object.entries(rim)){const x=C+Math.cos(ang)*(R+12),y=CY+Math.sin(ang)*(R+12)+4,c=Math.cos(ang);
+    out+=`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${c>0.3?'start':c<-0.3?'end':'middle'}" style="fill:var(--vf-body);font-size:11px">${esc(dest?shortBody(dest):'Local')}</text>`;}
+  const draw=({i,r,x,y})=>{const f=fresh(r.age)[2],on=i===picked;
+    return `<g data-pick="${i}" style="cursor:pointer"><title>${esc(r.legs.map(l=>l.c).join(' then '))}: ${fmt(perHour(r))} aUEC per hour</title><line x1="${C}" y1="${CY}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" style="stroke:transparent;stroke-width:14"/><line x1="${C}" y1="${CY}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" style="stroke:${on?'var(--vf-amber)':'var(--vf-accent)'};stroke-width:${on?6:4};stroke-linecap:round;opacity:${on?1:f===1?.85:f===.9?.55:.3}"/>${on?`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" style="fill:var(--vf-amber)"/>`:''}</g>`;};
+  out+=spokes.filter(k=>k.i!==picked).map(draw).join('')+spokes.filter(k=>k.i===picked).map(draw).join('');
+  return `<svg viewBox="0 0 400 290" role="img" aria-label="Wagon wheel of ${routes.length} routes from ${esc(start.name)}; the best earns ${fmt(max)} aUEC per hour">${out}<circle cx="${C}" cy="${CY}" r="7" style="fill:var(--vf-bg);stroke:var(--vf-text);stroke-width:2"/></svg>`;
+}
+// The fewest standard containers for a load, largest first, using only sizes the ship can carry. skip = what leaving the
+// small boxes (under 8 SCU) behind would save and cost, when there are at least two of them.
+const WHEEL_MAX=12;
+const BOX_SIZES=[32,24,16,8,4,2,1];
+function containers(q,box=16){const out=[];let left=Math.max(0,Math.floor(Number(q)||0));for(const size of BOX_SIZES){if(size>box)continue;const n=Math.floor(left/size);if(n){out.push([size,n]);left-=n*size;}}return out;}
+function loadPlan(q,box,margin=0){const list=containers(q,box),count=f=>list.filter(f).reduce((a,[,n])=>a+n,0),small=([size])=>size<8,scu=list.filter(small).reduce((a,[size,n])=>a+size*n,0),moves=count(()=>true);
+  return {list,moves,skip:count(small)>=2&&scu<q?{moves:count(small),scu,cost:scu*margin}:null};}
+// The wallet through the run as a step chart: down for each buy, up for each sale.
+function moneySvg(r){
+  const steps=r.legs.flatMap(l=>[[-l.cost,'Buy',l.c],[l.q*l.sell,'Sell',l.c]]);let bal=0,lo=0,hi=0;const pts=steps.map(([d,k,c])=>{const from=bal;bal+=d;lo=Math.min(lo,bal);hi=Math.max(hi,bal);return {from,to:bal,d,k,c};});
+  const W=Math.max(300,60+pts.length*74),T=26,Hh=130,y=v=>T+(hi-v)/((hi-lo)||1)*Hh;let out=`<line x1="10" y1="${y(0).toFixed(1)}" x2="${W-10}" y2="${y(0).toFixed(1)}" style="stroke:var(--vf-line2);stroke-dasharray:4 5"/>`;
+  pts.forEach((p,i)=>{const x=24+i*74,top=Math.min(y(p.from),y(p.to)),h=Math.max(2,Math.abs(y(p.from)-y(p.to))),up=p.d>0;
+    out+=`<rect x="${x}" y="${top.toFixed(1)}" width="52" height="${h.toFixed(1)}" rx="3" style="fill:${up?'var(--vf-amber)':'var(--vf-line2)'}"/><text x="${x+26}" y="${(up?top-5:top+h+13).toFixed(1)}" text-anchor="middle" style="fill:var(--vf-body);font-size:10px">${up?'+':'−'}${shortNum(Math.abs(p.d))}</text><text x="${x+26}" y="${T+Hh+32}" text-anchor="middle" style="fill:var(--vf-mute);font-size:10px">${p.k} ${esc(p.c.length>9?p.c.slice(0,8)+'…':p.c)}</text>`;});
+  return `<svg viewBox="0 0 ${W} ${T+Hh+40}" role="img" aria-label="Wallet through the run: ${pts.map(p=>(p.d>0?'plus ':'minus ')+fmt(Math.abs(p.d))).join(', ')}; ends ${fmt(bal)} ahead" style="max-width:${W}px">${out}</svg>`;
+}
+const engine={systemMap,mapSvg,wheelSvg,containers,loadPlan,moneySvg,SORTS,money,tradable,marketRows,cleanForm,encodeShare,decodeShare,optionsFor,crewBrief,SHIPS,ageH,fresh,ageText,travel,loadMinutes,bestLegs,planRoutes,priceTable,runActual,index,navigator,pairKey,driveSizeFor,assumedSpeed,compareDrives,compareShips,driveRow,shipRow,shipNavs,sortDrives,rateWith};
 
 // ---------- page ----------
 function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUrl=dataUrl+'/distances',storageKey='voyager-freight',shareBase='',shared=null,onPlan=null,marketUrl=dataUrl+'/market'}={}){
@@ -222,6 +291,14 @@ function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUr
    <label><span class="vf-lab">Max minutes</span><input class="vf-fld" data-id="fMins" type="number" min="0" step="5" inputmode="numeric" placeholder="Any"></label>
    <button class="vf-btn" type="button" data-id="fClear">Clear filters</button>
   </div>
+  <div class="vf-card vf-board" data-id="board" hidden>
+   <div class="vf-rhead"><h3>Route board</h3><span class="vf-note" style="font-size:13px">Drawn from UEX orbit distances. Which way is up is arbitrary.</span></div>
+   <div class="vf-boardgrid">
+    <figure><figcaption class="vf-lab">Best routes from <span data-id="wheelFrom"></span></figcaption><div data-id="wheel"></div>
+     <p class="vf-note" style="font-size:13px">One spoke for each of the best ${WHEEL_MAX} routes, pointing to where it takes you. Longer earns more per hour; paler has older prices. Select a spoke to see that route on the map.</p></figure>
+    <figure><figcaption class="vf-lab" data-id="mapTitle"></figcaption><div data-id="map"></div><ol class="vf-stops" data-id="mapStops"></ol><p class="vf-note" data-id="mapNote" style="font-size:13px" hidden></p></figure>
+   </div>
+  </div>
   <div data-id="routes" style="display:flex;flex-direction:column;gap:12px"></div>
   <button class="vf-btn" type="button" data-id="more" hidden>Show more routes</button>
   <div class="vf-card" data-id="advisor" hidden style="display:flex;flex-direction:column;gap:10px">
@@ -237,6 +314,7 @@ function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUr
  <div class="vf-card" data-id="runEmpty" style="color:var(--vf-body)">No run in progress. Pick a route in the route planner and press Start run.</div>
  <div class="vf-card" data-id="runBox" hidden style="display:flex;flex-direction:column;gap:4px">
   <div class="vf-rhead" style="margin-bottom:10px"><h3 data-id="runTitle"></h3><span data-id="runPlan" style="color:var(--vf-body);font-size:13px"></span></div>
+  <div class="vf-tele" data-id="tele"></div>
   <div data-id="steps"></div>
   <p class="vf-note" data-id="runMsg" role="status" style="overflow-wrap:anywhere"></p>
   <div class="vf-runfoot">
@@ -314,7 +392,7 @@ function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUr
   const routeFilters=()=>({sort:$('sort').value,commodity:$('fCommodity').value,maxAge:Number($('fAge').value)||0,minProfit:Math.max(0,Number($('fProfit').value)||0),maxMins:Math.max(0,Number($('fMins').value)||0)});
   const filtersOn=f=>!!(f.commodity||f.maxAge||f.minProfit||f.maxMins);
   let shown=6;
-  function plan(){if(!data)return;const f=formValues(),rf=routeFilters();routes=planRoutes(data,{...planOptions(),...rf},Date.now(),30);for(const r of routes)r.ship=f.ship;store.set('form',f);store.set('list',rf);shown=6;drawRoutes();drawAdvisor();if(view==='ships')drawShips();try{onPlan?.({form:f,code:encodeShare(f),link:shareLink(f),routes});}catch{}}
+  function plan(){if(!data)return;const f=formValues(),rf=routeFilters();routes=planRoutes(data,{...planOptions(),...rf},Date.now(),30);for(const r of routes)r.ship=f.ship;store.set('form',f);store.set('list',rf);shown=6;picked=0;drawRoutes();drawAdvisor();if(view==='ships')drawShips();try{onPlan?.({form:f,code:encodeShare(f),link:shareLink(f),routes});}catch{}}
   function fillDrives(keep){const size=Number($('dsize').value)||2,list=(ref?.drives||[]).filter(d=>d.size===size);
     $('drive').innerHTML='<option value="">Stock or not sure (estimate)</option>'+list.map(d=>`<option value="${esc(d.name)}">${esc(d.name)} · ${esc(d.grade)} · ${esc(d.speed)} Mm/s</option>`).join('');
     if(keep&&list.some(d=>d.name===keep))$('drive').value=keep;}
@@ -349,9 +427,33 @@ function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUr
     $('shipRows').innerHTML=rows.map(r=>{const s=r.ship,me=s.name===o.ship;return `<tr${me?' style="background:#161F31"':''}><td style="font-weight:600;white-space:normal">${esc(s.name)}${me?' <span class="vf-chip">Yours</span>':''}</td><td class="vf-r">${fmt(s.scu)} SCU</td><td class="vf-r">${esc(s.box)} SCU</td><td class="vf-r">${Math.round(r.mins)} min</td><td class="vf-r" style="color:var(--vf-amber);font-weight:600">${fmt(r.pph)}</td><td class="vf-r">${s.price?fmt(s.price):'—'}</td><td style="white-space:normal">${s.at?esc(s.at):'<span style="color:var(--vf-mute)">Pledge only or not reported</span>'}</td><td class="vf-r">${me?'':r.payback===null?'—':hours(r.payback)}</td></tr>`;}).join('')||'<tr><td colspan="8" style="color:var(--vf-body)">No ship has a profitable route with these settings.</td></tr>';
   }
   const pc=v=>(Math.round(v*1000)/10)+'%';
+  // ----- visuals -----
+  let picked=0;const maps=new Map();
+  function posFor(system){if(!gm||!data)return null;if(!maps.has(system))maps.set(system,systemMap(gm,[...new Set(data.terminals.filter(t=>t.system===system).map(t=>t.body))]));return maps.get(system);}
+  function drawBoard(){
+    const start=term[Number($('start').value)],pos=start&&posFor(start.system),r=routes[picked];
+    if(!r||!pos||!pos[start.body]){$('board').hidden=true;return;}
+    $('board').hidden=false;$('wheelFrom').textContent=start.name;$('wheel').innerHTML=wheelSvg(pos,start,routes,picked);
+    const m=mapSvg(pos,start,r);$('map').innerHTML=m.svg;$('mapTitle').textContent=(picked?'Route '+(picked+1):'Top pick')+' · '+r.legs.map(l=>l.c).join(' then ')+' · '+fmt(perHour(r))+' aUEC / h';
+    $('mapStops').innerHTML=r.legs.map(l=>`<li>Buy <b>${esc(l.c)}</b> at ${esc(l.from.name)} <span style="color:var(--vf-mute)">${esc(l.from.body)}</span></li><li>Sell <b>${esc(l.c)}</b> at ${esc(l.to.name)} <span style="color:var(--vf-mute)">${esc(l.to.body)}</span></li>`).join('');
+    $('mapNote').hidden=!m.missing.length;$('mapNote').textContent=m.missing.length?'Not on this map (another system): '+m.missing.join(', ')+'.':'';
+  }
+  $('wheel').addEventListener('click',e=>{const g=e.target.closest('[data-pick]');if(!g)return;picked=Number(g.dataset.pick)||0;drawBoard();});
+  function vizFor(r,i){
+    const f=formValues(),cap=Math.max(1,Number(f.cap)||1),box=planOptions().box||16,blocks=Math.ceil(cap/box),few=blocks<=66;
+    return `<details class="vf-viz"${i?'':' open'}><summary>Hold, containers and money flow</summary><div class="vf-vizbody">${r.legs.map((l,k)=>{const lp=loadPlan(l.q,box,l.sell-l.buy),full=l.q/box,color=LEG_COLORS[k%2];
+      return `<div class="vf-vleg"><span class="vf-lab">Trade ${k+1} · ${esc(l.c)} · ${fmt(l.q)} of ${fmt(cap)} SCU · ${Math.round(l.q/cap*100)}% of the hold</span>
+${few?`<div class="vf-hold" role="img" aria-label="${Math.round(l.q/cap*100)} percent of the hold filled">${Array.from({length:blocks},(_,b)=>`<i style="${b<Math.floor(full)?'background:'+color:b<full?'background:'+color+';opacity:.45':''}"></i>`).join('')}</div>`:`<div class="vf-bar" role="img" aria-label="${Math.round(l.q/cap*100)} percent of the hold filled"><i style="width:${l.q/cap*100}%;background:${color}"></i></div>`}
+<div class="vf-bar" role="img" aria-label="Buy ${fmt(l.buy)}, sell ${fmt(l.sell)} per SCU"><i style="width:${l.buy/l.sell*100}%;background:var(--vf-line2)"></i><i style="flex:1;background:${color}"></i></div>
+<div class="vf-split"><span>Buy ${fmt(l.buy)}</span><span style="color:var(--vf-amber)">+${fmt(l.sell-l.buy)} / SCU</span><span>Sell ${fmt(l.sell)}</span></div>
+<p class="vf-note" style="font-size:13px"><b style="color:var(--vf-text)">Fewest containers:</b> ${lp.list.map(([size,n])=>n+' × '+size+' SCU').join(', ')} · ${lp.moves} to move.${lp.skip?` Leaving the ${lp.skip.moves} small boxes behind saves ${lp.skip.moves} moves and gives up ${fmt(lp.skip.cost)} aUEC.`:''}</p></div>`;}).join('')}
+<p class="vf-note" style="font-size:13px">Each block is one ${box} SCU container, the largest your ship takes. Load the cargo you sell last deepest in the hold. The terminal decides which container sizes it hands you.</p>
+<span class="vf-lab">Your wallet through the run</span>${moneySvg(r)}</div></details>`;
+  }
   function drawRoutes(){
     const rf=routeFilters();$('routesNote').textContent=routes.length+' route'+(routes.length===1?'':'s')+' · sorted by '+SORTS[rf.sort][0].toLowerCase()+(rf.sort==='rate'?', marked down for stale prices':'')+(filtersOn(rf)?' · filtered':'');
     $('fClear').hidden=!filtersOn(rf);$('more').hidden=routes.length<=shown;
+    if(picked>=routes.length)picked=0;drawBoard();
     if(!routes.length){$('routes').innerHTML='<div class="vf-card" style="color:var(--vf-body)">'+(filtersOn(rf)?'No route passes these filters. Clear them, or loosen the one that is too tight.':'No profitable route fits these settings. Try a bigger budget, turning off safe mode, or allowing other systems.')+'</div>';return;}
     $('routes').innerHTML=routes.slice(0,shown).map((r,i)=>`<article class="vf-card vf-route${i?'':' vf-best'}">
 <div class="vf-rhead"><h4>${i?'':'<span style="color:var(--vf-accent)">Top pick · </span>'}${esc(r.legs.map(l=>l.c).join(' then '))}</h4><span><b class="vf-num" style="font-size:22px;color:var(--vf-amber)">${fmt(perHour(r))}</b> <span style="color:var(--vf-mute)">aUEC / h</span></span></div>
@@ -362,12 +464,14 @@ ${r.legs.map(l=>`<div class="vf-leg vf-first"><span class="vf-tag">BUY</span><sp
 ${r.legs.map(l=>`<tr><td>${esc(l.c)} <span style="color:var(--vf-mute)">${fmt(l.q)} SCU</span></td><td class="vf-r">${fmt(l.cost)} <span style="color:var(--vf-mute)">${fmt(l.q)} × ${fmt(l.buy)}</span></td><td class="vf-r">${fmt(l.q*l.sell)} <span style="color:var(--vf-mute)">${fmt(l.q)} × ${fmt(l.sell)}</span></td><td class="vf-r" style="color:var(--vf-amber)">${fmt(l.profit)}</td></tr>`).join('')}
 <tr class="vf-total"><td>Whole run</td><td class="vf-r">${fmt(r.spend)}</td><td class="vf-r">${fmt(r.revenue)}</td><td class="vf-r" style="color:var(--vf-amber)">${fmt(r.profit)}</td></tr></tbody></table></div>
 <p class="vf-note" style="font-size:13px">You need <b style="color:var(--vf-text)">${fmt(r.capital)} aUEC</b> in your wallet to start${r.legs.length>1&&r.capital<r.spend?': the first sale pays for part of the second trade':''}.</p>
-<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button class="vf-btn${i?'':' vf-pri'}" type="button" data-start="${i}">Start run</button><button class="vf-btn" type="button" data-share="${i}">Copy plan link</button><span class="vf-note" data-msg="${i}" role="status" style="overflow-wrap:anywhere"></span></div></article>`).join('');
+${vizFor(r,i)}
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button class="vf-btn${i?'':' vf-pri'}" type="button" data-start="${i}">Start run</button><button class="vf-btn" type="button" data-map="${i}">Show on map</button><button class="vf-btn" type="button" data-share="${i}">Copy plan link</button><span class="vf-note" data-msg="${i}" role="status" style="overflow-wrap:anywhere"></span></div></article>`).join('');
   }
-  $('routes').addEventListener('click',e=>{const sh=e.target.closest('[data-share]');
+  $('routes').addEventListener('click',e=>{const mp=e.target.closest('[data-map]');if(mp){picked=Number(mp.dataset.map)||0;drawBoard();if(!$('board').hidden)$('board').scrollIntoView({behavior:'smooth',block:'start'});return;}
+    const sh=e.target.closest('[data-share]');
     if(sh){const msg=root.querySelector('[data-msg="'+sh.dataset.share+'"]');copy(shareLink(formValues()),t=>{msg.textContent=t;},'Link copied. It opens the planner with your ship, start and budget.');return;}
     const b=e.target.closest('[data-start]');if(!b)return;const r=routes[Number(b.dataset.start)];if(!r)return;
-    run={ship:r.ship,planned:r.profit,spend:r.spend,revenue:r.revenue,capital:r.capital,mins:r.mins,form:cleanForm(formValues()),started:Date.now(),steps:r.legs.flatMap(l=>[{k:'buy',c:l.c,q:l.q,p:l.buy,at:l.from.name,tid:l.from.id,done:false,actual:''},{k:'sell',c:l.c,q:l.q,p:l.sell,at:l.to.name,tid:l.to.id,done:false,actual:''}])};
+    run={ship:r.ship,planned:r.profit,spend:r.spend,revenue:r.revenue,capital:r.capital,mins:r.mins,box:planOptions().box||16,form:cleanForm(formValues()),started:Date.now(),steps:r.legs.flatMap(l=>[{k:'buy',c:l.c,q:l.q,p:l.buy,at:l.from.name,tid:l.from.id,done:false,actual:''},{k:'sell',c:l.c,q:l.q,p:l.sell,at:l.to.name,tid:l.to.id,done:false,actual:''}])};
     store.set('run',run);show('run');});
   $('form').addEventListener('submit',e=>{e.preventDefault();plan();});
   $('tools').addEventListener('change',plan);
@@ -380,10 +484,23 @@ ${r.legs.map(l=>`<tr><td>${esc(l.c)} <span style="color:var(--vf-mute)">${fmt(l.
     $('runEmpty').hidden=!!run;$('runBox').hidden=!run;if(!run)return;
     $('runTitle').textContent=run.ship+' run';$('runPlan').textContent=(run.spend?'Planned: spend '+fmt(run.spend)+' · receive '+fmt(run.revenue)+' · profit ':'Planned profit ')+fmt(run.planned)+' aUEC'+(run.capital?' · needs '+fmt(run.capital)+' to start':'');
     $('steps').innerHTML=run.steps.map((s,i)=>`<div class="vf-step${s.done?' vf-done':''}"><input type="checkbox" id="${storageKey}-s${i}" data-i="${i}" ${s.done?'checked':''}>
-<label class="vf-what" for="${storageKey}-s${i}"><span class="vf-tag${s.k==='sell'?' vf-sell':''}">${s.k.toUpperCase()}</span> <b style="font-weight:600">${fmt(s.q)} SCU ${esc(s.c)}</b> at ${esc(s.at)} <span style="color:var(--vf-mute)">· plan ${fmt(s.p)}/SCU = ${fmt(s.q*s.p)}</span></label>
+<label class="vf-what" for="${storageKey}-s${i}"><span class="vf-tag${s.k==='sell'?' vf-sell':''}">${s.k.toUpperCase()}</span> <b style="font-weight:600">${fmt(s.q)} SCU ${esc(s.c)}</b> at ${esc(s.at)} <span style="color:var(--vf-mute)">· plan ${fmt(s.p)}/SCU = ${fmt(s.q*s.p)}${s.k==='buy'?' · '+containers(s.q,run.box||16).map(([size,n])=>n+' × '+size).join(', ')+' SCU boxes':''}</span></label>
 <label class="vf-act">Actual /SCU <input class="vf-fld" type="number" min="0" inputmode="numeric" data-p="${i}" value="${esc(s.actual)}" placeholder="${esc(s.p)}"></label></div>`).join('');
-    $('runActual').textContent=fmt(runActual(run));runMoney();crewShare();
+    $('runActual').textContent=fmt(runActual(run));runMoney();crewShare();drawTele();
   }
+  // Run telemetry: where the run stands, from the ticked steps, the prices entered and the clock.
+  function drawTele(){
+    if(!run||view!=='run')return;const st=run.steps,next=st.find(x=>!x.done),elapsed=Math.max(0,(Date.now()-(run.started||Date.now()))/60000),actual=runActual(run);
+    const aboard=st.filter((x,i)=>x.k==='buy'&&x.done&&!st[i+1]?.done),hold=aboard.reduce((a,x)=>a+x.q*stepPrice(x),0),sold=st.some(x=>x.k==='sell'&&x.done),pace=sold&&elapsed>=1?actual/elapsed*60:0,plannedPace=run.mins?run.planned/run.mins*60:0;
+    const t=(label,value,note,bar)=>`<div class="vf-ttile"><span class="vf-lab">${label}</span><b class="vf-num">${value}</b>${bar===undefined?'':`<div class="vf-bar"><i style="width:${Math.max(0,Math.min(100,bar))}%;background:var(--vf-amber)"></i></div>`}<span class="vf-note" style="font-size:12px">${note}</span></div>`;
+    $('tele').innerHTML=`<div class="vf-stages" role="img" aria-label="${st.filter(x=>x.done).length} of ${st.length} steps done">${st.map(x=>`<span class="${x.done?'vf-on':x===next?'vf-now':''}">${x.k==='buy'?'Buy':'Sell'} ${esc(x.c)}</span>`).join('')}</div>
+<div class="vf-tgrid">${t('Clock',Math.round(elapsed)+' min',run.mins?'of about '+Math.round(run.mins)+' planned':'since you started',run.mins?elapsed/run.mins*100:undefined)}
+${t('Wallet so far',(actual>0?'+':'')+fmt(actual),'ends at +'+fmt(run.planned)+' if the plan holds',run.planned?actual/run.planned*100:undefined)}
+${t('In the hold',hold?fmt(hold):'Empty',hold?'aUEC of '+esc(aboard.map(x=>x.c).join(', '))+' aboard, at what you paid':'nothing bought and unsold')}
+${t('Pace',pace?fmt(pace):'—',pace?'aUEC per hour so far · plan '+fmt(plannedPace):'shows after your first sale · plan '+fmt(plannedPace)+' / h')}
+${t('Next',next?(next.k==='buy'?'Buy ':'Sell ')+esc(next.c):'Done',next?'at '+esc(next.at):'every step is ticked')}</div>`;
+  }
+  setInterval(drawTele,30000);
   function runMoney(){if(!run)return;const done=run.steps.filter(s=>s.done),sum=k=>done.filter(s=>s.k===k).reduce((a,s)=>a+s.q*stepPrice(s),0);$('runSpent').textContent='Spent '+fmt(sum('buy'))+' · received '+fmt(sum('sell'));}
   function crewShare(){if(!run)return;const n=Math.max(1,Math.floor(Number($('crew').value)||1));$('crewEach').textContent=n>1?'Each of '+n+': '+fmt(run.planned/n)+' planned · '+fmt(runActual(run)/n)+' so far':'';}
   $('crew').addEventListener('input',crewShare);
@@ -392,7 +509,7 @@ ${r.legs.map(l=>`<tr><td>${esc(l.c)} <span style="color:var(--vf-mute)">${fmt(l.
   $('shareRun').addEventListener('click',()=>{if(run)copy(shareLink(run.form||formValues()),runSay,'Link copied. It opens the planner with your ship, start and budget.');});
   $('steps').addEventListener('change',e=>{const t=e.target;if(!run)return;
     if(t.dataset.i){run.steps[Number(t.dataset.i)].done=t.checked;store.set('run',run);drawRun();}
-    else if(t.dataset.p){run.steps[Number(t.dataset.p)].actual=t.value;store.set('run',run);$('runActual').textContent=fmt(runActual(run));runMoney();crewShare();}});
+    else if(t.dataset.p){run.steps[Number(t.dataset.p)].actual=t.value;store.set('run',run);$('runActual').textContent=fmt(runActual(run));runMoney();crewShare();drawTele();}});
   const endRun=()=>{run=null;store.set('run',null);drawRun();};
   $('abandon').addEventListener('click',endRun);
   $('finish').addEventListener('click',()=>{if(!run)return;for(const s of run.steps)s.done=true;
@@ -474,7 +591,7 @@ ${r.legs.map(l=>`<tr><td>${esc(l.c)} <span style="color:var(--vf-mute)">${fmt(l.
     if(incoming){incoming=null;}
     if(data)plan();
   }
-  function useDistances(d){if(!d?.gm||typeof d.gm!=='object'||Object.keys(d.gm).length<50)return;gm=d.gm;$('timeNote').firstChild.textContent='Quantum travel uses UEX distances and your drive\'s speed; take-off, landing and loading are estimates.';if(data)plan();}
+  function useDistances(d){if(!d?.gm||typeof d.gm!=='object'||Object.keys(d.gm).length<50)return;gm=d.gm;maps.clear();$('timeNote').firstChild.textContent='Quantum travel uses UEX distances and your drive\'s speed; take-off, landing and loading are estimates.';if(data)plan();}
   const optional=(url,use)=>fetch(url,{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(d=>{if(d)use(d);}).catch(()=>{});
   function problem(text){$('chip').innerHTML='<span class="vf-dot" style="background:var(--vf-red)"></span>No prices';const p=$('problem');p.textContent=text;p.hidden=false;$('routes').innerHTML='';}
   let loading=false;

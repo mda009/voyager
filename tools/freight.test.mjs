@@ -236,3 +236,43 @@ test('the page shows cost and profit per run, the filters and the player market'
   const sw=await readFile(new URL('../site/viewer/sw.js',import.meta.url),'utf8'),index=await readFile(new URL('../site/viewer/index.html',import.meta.url),'utf8');
   assert.match(sw,/voyager-companion-v58/);assert.match(index,/freight\.js\?v=3\.4\.3/);assert.match(index,/freight\.css\?v=3\.4\.3/);
 });
+
+// ---------- visuals and the Voyager Operations tab ----------
+test('the system map places bodies by their distances and pulls gateways in to the edge',async()=>{
+  const e=await engine(),gm={},set=(a,b,d)=>{gm[e.pairKey(a,b)]=d;};
+  // four bodies on a 30-40-50 layout, and a far gateway
+  const P={A:[0,0],B:[30,0],C:[0,40],D:[30,40],'Far Gateway (X system)':[400,20]},names=Object.keys(P);
+  for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++)set(names[i],names[j],Math.hypot(P[names[i]][0]-P[names[j]][0],P[names[i]][1]-P[names[j]][1]));
+  const pos=e.systemMap(gm,names),d=(a,b)=>Math.hypot(pos[a][0]-pos[b][0],pos[a][1]-pos[b][1]);
+  assert.ok(Math.abs(d('A','B')/d('A','C')-30/40)<0.08,'ratios between the inner bodies hold');assert.ok(Math.abs(d('A','D')/d('A','C')-50/40)<0.08);
+  for(const n of names)assert.ok(Math.hypot(...pos[n])<=1.13,n+' is on the map');
+  assert.ok(Math.hypot(...pos['Far Gateway (X system)'])>1.05,'the gateway sits at the edge');
+  assert.equal(JSON.stringify(e.systemMap(gm,names)),JSON.stringify(pos),'the same input gives the same map');
+  assert.equal(e.systemMap(null,names),null);assert.equal(e.systemMap(gm,['A','B']),null);assert.equal(e.systemMap({},names),null);
+});
+test('the map, the wagon wheel and the money chart draw a route without letting markup through',async()=>{
+  const e=await engine(),data=buildFreight([...PRICES,price(1,'<i>x</i>"',10,0),price(3,'<i>x</i>"',0,900)],TERMINALS,NOW),start=data.terminals.find(t=>t.id===1);
+  const routes=e.planRoutes(data,{start:1,cap:100,budget:1e6,legs:2,load:'auto',sameSystem:true,safe:true},NOW,30);assert.ok(routes.length>1);
+  const pos={ArcCorp:[-0.5,0.2],Hurston:[0.6,-0.4]};
+  const m=e.mapSvg(pos,start,routes[0]);assert.match(m.svg,/^<svg viewBox="0 0 520 350" role="img"/);assert.match(m.svg,/<path d="M/);assert.equal(m.missing.length,0);
+  assert.equal(e.mapSvg(null,start,routes[0]).svg,'');assert.deepEqual([...e.mapSvg({ArcCorp:[0,0]},start,routes[0]).missing],['Hurston']);
+  const w=e.wheelSvg(pos,start,routes,0);assert.equal((w.match(/data-pick="/g)||[]).length,Math.min(12,routes.length));assert.match(w,/aria-label="Wagon wheel of/);
+  assert.match(e.wheelSvg(null,start,routes,0),/Local/,'with no map every spoke is a local one');assert.equal(e.wheelSvg(pos,start,[],0),'');
+  const c=e.moneySvg(routes[0]);assert.match(c,/role="img" aria-label="Wallet through the run: minus /);assert.equal((c.match(/<rect /g)||[]).length,routes[0].legs.length*2);
+  for(const r of routes)for(const svg of [e.mapSvg(pos,start,r).svg,e.moneySvg(r),e.wheelSvg(pos,start,routes,0)])assert.ok(!/<i>|<script/i.test(svg),'commodity names are escaped');
+});
+test('containers are the fewest standard boxes the ship can carry',async()=>{
+  const e=await engine(),j=v=>JSON.stringify(v);
+  assert.equal(j(e.containers(696,32)),'[[32,21],[24,1]]');assert.equal(j(e.containers(168,32)),'[[32,5],[8,1]]');assert.equal(j(e.containers(46,8)),'[[8,5],[4,1],[2,1]]');
+  assert.equal(j(e.containers(7,32)),'[[4,1],[2,1],[1,1]]');assert.equal(j(e.containers(0,32)),'[]');assert.equal(j(e.containers(5,1)),'[[1,5]]');
+  for(const [q,box] of [[696,32],[123,16],[77,2],[1,32]])assert.equal(e.containers(q,box).reduce((a,[s,n])=>a+s*n,0),q,'every SCU is in a box');
+  const lp=e.loadPlan(79,32,100);assert.equal(lp.moves,6);assert.equal(j(lp.skip),j({moves:3,scu:7,cost:700}),'2 × 32 + 8, then 4 + 2 + 1: the three small boxes can be left');
+  assert.equal(e.loadPlan(696,32,410).skip,null);assert.equal(e.loadPlan(7,32,10).skip,null,'a load that is only small boxes has nothing to skip');
+});
+test('Voyager Operations is a tab in the bar and Freight sits under it',async()=>{
+  const js=await readFile(new URL('../site/viewer/companion.js',import.meta.url),'utf8'),index=await readFile(new URL('../site/viewer/index.html',import.meta.url),'utf8');
+  assert.match(js,/\['ops','Voyager Operations',/);assert.match(js,/BAR=\['home','live','crew','community','ops','more'\]/);assert.match(js,/freight:'ops'/);assert.ok(!/freight:'more'/.test(js));
+  assert.match(js,/go\(PARENT\[tab\]\|\|'more'\)/,'the back button returns to the page\'s own parent');
+  assert.match(index,/<section id="ops" data-tab="ops"/);assert.match(index,/id="ops-list"/);
+  const page=await readFile(new URL('../voyager-freight.js',import.meta.url),'utf8');for(const id of ['board','wheel','map','mapStops','tele'])assert.ok(page.includes('data-id="'+id+'"'),id);
+});

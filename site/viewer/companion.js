@@ -15,6 +15,7 @@ let feed=null,crew=null,crewAt=0,crewVer=0,crewLoading=null,selected=null;
 // ---------- tabs ----------
 // 2.20.51: five tabs by what you are doing. Live (while watching), My card (you), Goals (the community goal and giveaway goals),
 // Community (squadrons, leaderboards, winners, medals) and Guide. Old links (#medals, #winners, #boards) still land in the right place.
+// Voyager Operations (a sixth tab in the bar) holds the Star Citizen tools: Freight is a page under it, as Goals is under More.
 // 2.22.0 app shell: five tabs in the bar — Home, Live, My card, Community, More. Goals, SC Intel, Commands and Guide are pages
 // under More (the bar keeps More lit and a back pill appears). Old links (#goal, #intel, #medals, …) still land in the right place.
 const TABS=[
@@ -22,6 +23,7 @@ const TABS=[
  ['live','Live','M5 12a7 7 0 0 1 14 0 M2 12a10 10 0 0 1 20 0 M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M12 14v7'],
  ['crew','My card','M3 5h18v14H3z M7 10a2 2 0 1 0 4 0a2 2 0 0 0-4 0 M6 16c.6-1.6 1.8-2.4 3-2.4s2.4.8 3 2.4 M14 9h4 M14 13h4'],
  ['community','Community','M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0z M4 21c0-3.3 3.6-6 8-6s8 2.7 8 6 M19 8a3 3 0 1 0 0-6 M5 8a3 3 0 1 1 0-6'],
+ ['ops','Voyager Operations','M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5','Operations'],
  ['more','More','M5 12h.01 M12 12h.01 M19 12h.01'],
  ['notify','Notifications','M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7 M10 20a2 2 0 0 0 4 0'],
  ['goal','Goals','M12 3l2.6 5.4 6 .8-4.3 4.2 1 5.9-5.3-2.8-5.3 2.8 1-5.9L3.4 9.2l6-.8z'],
@@ -29,9 +31,9 @@ const TABS=[
  ['freight','Freight','M3 7h11v9H3z M14 10h4l3 3v3h-7z M7 18.5a1.5 1.5 0 1 0 0-3a1.5 1.5 0 0 0 0 3z M17.5 18.5a1.5 1.5 0 1 0 0-3a1.5 1.5 0 0 0 0 3z'],
  ['commands','Commands','M4 6h16v12H4z M7 10l3 2-3 2 M12 14h5'],
  ['guide','Guide','M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z M20 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z']];
-const BAR=['home','live','crew','community','more'],PARENT={notify:'more',goal:'more',intel:'more',freight:'more',commands:'more',guide:'more'};
+const BAR=['home','live','crew','community','ops','more'],PARENT={notify:'more',goal:'more',intel:'more',freight:'ops',commands:'more',guide:'more'};
 const SUB_TEXT={notify:'Alerts when the stream goes live, the Dreadnought appears, a giveaway opens or you win',goal:'The community goal, giveaway goals and standings',intel:'Star Citizen news, patch notes, live events, ships in the store and deals',freight:'Star Citizen hauling: best trade routes for your ship, a run checklist and a trade log',commands:'Every chat command and what it does',guide:'How Voyager works, and the member manual'};
-const TAB_ALIAS={showawards:'community',mvp:'community',quiz:'community',medals:'community',winners:'community',boards:'community',leaderboards:'community',squad:'community',season:'goal',goals:'goal',dread:'live',giveaways:'live',missions:'live',arena:'live',ranks:'crew',find:'crew',program:'guide',manual:'guide',command:'commands',cmd:'commands',cmds:'commands',news:'intel',sales:'intel',ships:'intel',store:'intel',deals:'intel',events:'intel',sc:'intel',haul:'freight',hauling:'freight',cargo:'freight',trade:'freight',routes:'freight',card:'crew',me:'crew'};
+const TAB_ALIAS={showawards:'community',mvp:'community',quiz:'community',medals:'community',winners:'community',boards:'community',leaderboards:'community',squad:'community',season:'goal',goals:'goal',dread:'live',giveaways:'live',missions:'live',arena:'live',ranks:'crew',find:'crew',program:'guide',manual:'guide',command:'commands',cmd:'commands',cmds:'commands',news:'intel',sales:'intel',ships:'intel',store:'intel',deals:'intel',events:'intel',sc:'intel',operations:'ops',voyageroperations:'ops',haul:'freight',hauling:'freight',cargo:'freight',trade:'freight',routes:'freight',card:'crew',me:'crew'};
 const resolveTab=h=>TABS.some(([t])=>t===h)?h:TAB_ALIAS[h]||(document.getElementById(h)?.dataset?.tab)||null;
 let pendingCard='';{const m=location.hash.match(/^#card\/(.+)$/);if(m){try{pendingCard=decodeURIComponent(m[1]).toLowerCase();}catch{}}}
 let tab=pendingCard?'crew':(resolveTab(location.hash.slice(1))||'home'),wanted=tab; // a link to #crew waits for the feed before it can open that tab
@@ -47,26 +49,27 @@ function sigs(){const f=feed||{};const j=v=>JSON.stringify(v??null);return {
 let seen={};try{seen=JSON.parse(store.get('voyager-seen')||'{}')||{};}catch{}
 const fresh1=k=>{const s=sigs()[k];return !!feed&&s!==undefined&&seen[k]!==undefined&&seen[k]!==s;};
 function markSeen(t){if(!feed)return;const s=sigs();let ch=false;for(const k of Object.keys(s))if(k===t||seen[k]===undefined){if(seen[k]!==s[k]){seen[k]=s[k];ch=true;}}if(ch)store.set('voyager-seen',JSON.stringify(seen));}
-const hasNew=t=>t==='more'?Object.keys(PARENT).some(k=>available(k)&&fresh1(k)):fresh1(t);
+const hasNew=t=>BAR.includes(t)&&Object.values(PARENT).includes(t)?Object.keys(PARENT).some(k=>PARENT[k]===t&&available(k)&&fresh1(k)):fresh1(t);
 function icon(path){const i=svg('svg',{viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'});i.append(svg('path',{d:path}));return i;}
 function renderTabs(){
  const bar=$('tabbar');bar.textContent='';bar.setAttribute('role','tablist');
  const ok=TABS.filter(([t])=>available(t)).map(([t])=>t);if(wanted&&ok.includes(wanted)){tab=wanted;if(feed)wanted=null;}if(!ok.includes(tab))tab=ok.includes('home')?'home':ok[0]||'home';
  const lit=PARENT[tab]||tab,busy=feed&&(feed.live?.onAir||['lobby','battle'].includes(feed.dreadnought?.phase)||!!feed.prospect||!!feed.bounty||!!feed.battleship||!!feed.raffle);
  markSeen(tab);
- for(const [t,label,path] of TABS.filter(([t])=>BAR.includes(t)&&ok.includes(t))){
+ for(const [t,label,path,short] of TABS.filter(([t])=>BAR.includes(t)&&ok.includes(t))){
   const b=el('button');b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(t===lit));b.setAttribute('aria-controls',sectionsOf(t)[0]?.id||'');
-  b.append(icon(path),el('span','',label));if(t!==lit&&((t==='live'&&busy)||hasNew(t)))b.append(el('i','pip'));
+  if(short){b.setAttribute('aria-label',label);b.append(icon(path),el('span','tab-full',label),el('span','tab-short',short));}else b.append(icon(path),el('span','',label));if(t!==lit&&((t==='live'&&busy)||hasNew(t)))b.append(el('i','pip'));
   b.onclick=()=>go(t);bar.append(b);
  }
  for(const s of document.querySelectorAll('section[data-tab]'))s.classList.toggle('off',s.dataset.tab!==tab);
- const sub=$('subhead');sub.hidden=!PARENT[tab];if(PARENT[tab])$('sub-title').textContent=TABS.find(([t])=>t===tab)[1];
+ const sub=$('subhead');sub.hidden=!PARENT[tab];if(PARENT[tab]){$('sub-title').textContent=TABS.find(([t])=>t===tab)[1];const bk=$('sub-back'),up=TABS.find(([t])=>t===PARENT[tab])[1];bk.setAttribute('aria-label','Back to '+up);const sp=bk.querySelector('span');if(sp)sp.textContent=up;}
  renderMore();
 }
 function renderMore(){
  const box=$('more-list');if(!box)return;box.textContent='';
  const item=(path,title,subText,fn,dot)=>{const b=el('button');b.type='button';const t=el('div');const h=el('b','',title);if(dot)h.append(el('i'));t.append(h,el('small','',subText));b.append(icon(path),t,el('span','go','›'));b.onclick=fn;box.append(b);};
  for(const [t,label,path] of TABS.filter(([t])=>PARENT[t]==='more'&&available(t)))item(path,label,SUB_TEXT[t]||'',()=>go(t),fresh1(t));
+ const ops=$('ops-list');if(ops){ops.textContent='';for(const [t,label,path] of TABS.filter(([t])=>PARENT[t]==='ops'&&available(t))){const b=el('button');b.type='button';const d=el('div');d.append(el('b','',label),el('small','',SUB_TEXT[t]||''));b.append(icon(path),d,el('span','go','›'));b.onclick=()=>go(t);ops.append(b);}}
  box.append(el('div','more-h','The app'));
  item('M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7 M12 3v13 M7 8l5-5 5 5','Share Voyager','Send the companion to a friend',()=>share({title:'Voyager · Stream companion',text:'Giveaways, the Dreadnought, membership cards and medals, live from the stream.',url:location.origin+location.pathname}));
  if(!EMBED&&!standalone())item('M12 3v12 M7 10l5 5 5-5 M5 21h14','Install the app','Add Voyager to your home screen',()=>installFlow());
@@ -77,11 +80,11 @@ function go(t,push=true){
  if(t===tab&&push){window.scrollTo({top:0,behavior:'smooth'});return;}
  scrollAt[tab]=window.scrollY;const order=TABS.map(x=>x[0]),from=order.indexOf(tab),to=order.indexOf(t);
  tab=t;wanted=null;if(push)history.pushState(null,'','#'+t);renderTabs();if(t==='crew')loadCrew();
- const dx=PARENT[t]?'18px':t==='more'&&PARENT[order[from]]?'-18px':to>=from?'14px':'-14px';
+ const dx=PARENT[t]?'18px':t===PARENT[order[from]]?'-18px':to>=from?'14px':'-14px';
  for(const s of sectionsOf(t)){s.style.setProperty('--dx',dx);s.classList.remove('tab-in');void s.offsetWidth;s.classList.add('tab-in');}
  window.scrollTo({top:PARENT[t]?0:scrollAt[t]||0});
 }
-$('sub-back').onclick=()=>go('more');
+$('sub-back').onclick=()=>go(PARENT[tab]||'more');
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);const c=h.match(/^card\/(.+)$/);if(c){try{pendingCard=decodeURIComponent(c[1]).toLowerCase();}catch{}go('crew',false);loadCrew(true);return;}
  const t=resolveTab(h);if(!t)return;if(t!==tab)go(t,false);if(h!==t){const sec=document.getElementById(h);if(sec)setTimeout(()=>sec.scrollIntoView({behavior:'smooth',block:'start'}),60);}});
 // ---------- small app helpers: toast, share, standalone ----------

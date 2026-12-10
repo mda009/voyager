@@ -49,6 +49,37 @@
 .vf .vf-tools label.vf-chk{flex-direction:row;align-items:center;gap:10px}
 .vf .vf-money{font-size:13px}.vf .vf-money th{padding-top:0}.vf .vf-money td{padding:7px 12px 7px 0}.vf .vf-money td:last-child,.vf .vf-money th:last-child{padding-right:0}
 .vf .vf-money .vf-total td{font-weight:600;border-top:1px solid var(--vf-line2)}
+/* visuals: the route board (wagon wheel and map), and each route's hold, containers and money flow */
+.vf svg{display:block;width:100%;height:auto}
+.vf svg text{font-family:inherit}
+.vf figure{margin:0;min-width:0;display:flex;flex-direction:column;gap:10px}
+.vf .vf-board{display:flex;flex-direction:column;gap:14px}
+.vf .vf-boardgrid{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.vf .vf-boardgrid figure:first-child{flex:1 1 280px;max-width:420px}
+.vf .vf-boardgrid figure:last-child{flex:3 1 320px}
+.vf .vf-stops{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;color:var(--vf-body);font-size:13px}
+.vf .vf-stops b{color:var(--vf-text);font-weight:600}
+.vf .vf-viz{border-top:1px solid var(--vf-line);padding-top:10px}
+.vf .vf-viz summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:600;color:var(--vf-text)}
+.vf .vf-viz summary::before{content:'';width:8px;height:8px;border-right:2px solid var(--vf-accent);border-bottom:2px solid var(--vf-accent);transform:rotate(-45deg);flex:none}
+.vf .vf-viz[open] summary::before{transform:rotate(45deg)}
+.vf .vf-viz summary::-webkit-details-marker{display:none}
+.vf .vf-vizbody{display:flex;flex-direction:column;gap:14px;padding-top:6px}
+.vf .vf-vleg{display:flex;flex-direction:column;gap:8px}
+.vf .vf-hold{display:grid;grid-template-columns:repeat(auto-fill,minmax(16px,1fr));gap:3px;padding:8px;border:1px solid var(--vf-line2);border-radius:14px 14px 6px 6px;max-width:520px}
+.vf .vf-hold i{aspect-ratio:1;border-radius:3px;background:var(--vf-line)}
+.vf .vf-bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--vf-line);max-width:520px}
+.vf .vf-bar i{display:block;height:100%}
+.vf .vf-split{display:flex;justify-content:space-between;gap:8px;max-width:520px;font-size:12px;color:var(--vf-mute)}
+/* run telemetry */
+.vf .vf-tele{display:flex;flex-direction:column;gap:10px;margin-bottom:6px}
+.vf .vf-stages{display:flex;gap:3px}
+.vf .vf-stages span{flex:1 1 0;min-width:0;min-height:36px;display:flex;align-items:center;justify-content:center;padding:0 6px;border-radius:8px;border:1px solid var(--vf-line2);color:var(--vf-mute);font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vf .vf-stages .vf-on{background:var(--vf-green);border-color:var(--vf-green);color:var(--vf-ink)}
+.vf .vf-stages .vf-now{border-color:var(--vf-amber);color:var(--vf-amber)}
+.vf .vf-tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.vf .vf-ttile{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--vf-line);border-radius:12px;background:var(--vf-bg);min-width:0}
+.vf .vf-ttile b{font-size:20px;line-height:1.1;overflow-wrap:anywhere}
 /* run mode */
 .vf .vf-step{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;min-height:56px;padding:10px 0;border-top:1px solid var(--vf-line)}
 .vf .vf-step input[type=checkbox]{width:22px;height:22px;accent-color:var(--vf-green);flex:none}
