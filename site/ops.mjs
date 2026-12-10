@@ -106,7 +106,11 @@ export const ACTIVITIES={
   strike:{name:'Tactical Strike Group',roles:['Lead','Pilot','Assault','Assault','Assault','Engineer','Medic'],yields:['MG Scrip']},
   favor:{name:'Wikelo favour runs',roles:['Lead','Runner','Runner'],yields:['Wikelo Favor']},
   mining:{name:'Mining run',roles:['Lead','Laser','Laser','Hauler'],yields:['Carinite','Carinite (Pure)']},
-  bounty:{name:'Bounty and ace pilots',roles:['Lead','Pilot','Pilot','Gunner'],yields:['Ace Interceptor Helmet']}};
+  bounty:{name:'Bounty and ace pilots',roles:['Lead','Pilot','Pilot','Gunner'],yields:['Ace Interceptor Helmet']},
+  olp:{name:'OLP and Hathor loot run',roles:['Lead','Pilot','Ground team','Ground team','Ground team','Engineer'],yields:[]},
+  recomb:{name:'Recombinant run',roles:['Lead','Pilot','Ground team','Ground team','Medic'],yields:[]}};
+// Items a crew may log as loot without an admin: everything the activities bring back, plus the usual Wikelo hand-ins.
+export const LOOT_ITEMS=[...new Set([...Object.values(ACTIVITIES).flatMap(a=>a.yields),'Irradiated Kopion Horn','Polaris Bit','ASD Secure Drive','Government Cartography Agency Medal (Pristine)','UEE 6th Platoon Medal (Pristine)','Vanduul Plating','Vanduul Metal','Yormandi Eye','Large Artifact Fragment (Pristine)','Recombinant','Quantainium','aUEC'])].sort();
 export function buildActivity(body,now=Date.now()){
   const type=String(body?.type||''),a=ACTIVITIES[type];if(!a)return {error:'Choose one of the listed activities.'};
   const start=Number(body?.start)||now;if(start<now-10*60000||start>now+OPS_AHEAD_MS)return {error:'Pick a start time within the next week.'};
@@ -115,20 +119,26 @@ export function buildActivity(body,now=Date.now()){
 // ---------- the org: admins and officers, the goal and what members hold (KV 'ops-org') ----------
 // The org admin is whoever holds the admin key (the Worker secret OPS_ADMIN_KEY, or the Voyager Flight key when that is
 // not set). The admin can make members officers; an officer is remembered by their browser's id.
-export const emptyOrg=()=>({officers:[],requests:[],goal:null,stock:{},scale:{...DEFAULT_SCALE}});
+export const emptyOrg=()=>({officers:[],requests:[],goals:[],stock:{},fleet:[],bank:[],scale:{...DEFAULT_SCALE}});
+// An org saved before 3.8.0 had one goal; it becomes the first of the list.
+export function loadOrg(raw){const o={...emptyOrg(),...(raw||{})};if(o.goal){if(!o.goals.length)o.goals=[{id:'g1',...o.goal}];}delete o.goal;return o;}
+export const GOALS_MAX=6,FLEET_PER_MEMBER=12,BANK_KEEP=200,BANK_KINDS=['Deposit','Withdrawal','Purchase','Correction'];
+const goalItems=org=>new Set((org.goals||[]).flatMap(g=>g.recipe.map(r=>r[0])));
+const bankAdd=(org,kind,amount,by,now)=>{const balance=(org.bank[org.bank.length-1]?.balance||0)+amount;org.bank=[...org.bank,{at:now,by,kind,amount,balance}].slice(-BANK_KEEP);};
 export const DEFAULT_SCALE={Lead:1.5,Pilot:1.25,Gunship:1.25,'Extraction pilot':1.25};
 const weightOf=(scale,role)=>{const w=Number(scale?.[role]);return w>=0.5&&w<=3?w:1;};
 const cleanScale=raw=>{const out={};for(const [k,v] of Object.entries(raw&&typeof raw==='object'?raw:{}).slice(0,24)){const role=clean(k,24),w=Math.round(Number(v)*4)/4;if(role&&w>=0.5&&w<=3)out[role]=w;}return out;};
 export function publicOrg(org,now=Date.now()){
   const stock={};for(const [item,rows] of Object.entries(org.stock||{}))stock[item]=rows.filter(r=>r.n>0).map(r=>({name:r.name,n:r.n}));
-  return {goal:org.goal,stock,scale:org.scale||{...DEFAULT_SCALE},officers:(org.officers||[]).map(o=>o.name)};
+  const fleet={};for(const f of org.fleet||[])(fleet[f.ship]||(fleet[f.ship]=[])).push(f.name);
+  return {goals:org.goals||[],stock,fleet,scale:org.scale||{...DEFAULT_SCALE},officers:(org.officers||[]).map(o=>o.name)};
 }
 // One change to the org. who = {name, dev, admin (key holder or officer), keyAdmin (key holder)}. body.name is always the
 // member's own card name, so a goal's name is body.title and another member is body.target.
 export function applyOrg(org,action,body,who,now=Date.now()){
   const no=(error,status=400)=>({error,status}),next=structuredClone(org),ok=()=>({org:next});
   if(action==='hold'){ // a member records how many of a goal item they are holding
-    const item=String(body?.item||'');if(!next.goal?.recipe.some(r=>r[0]===item))return no('That item is not in the org goal.');
+    const item=String(body?.item||'');if(!goalItems(next).has(item))return no('That item is not in an org goal.');
     const n=int(body?.n,0,9999),rows=(next.stock[item]||[]).filter(r=>r.dev!==who.dev&&!same(r.name,who.name));if(n>0)rows.push({name:who.name,dev:who.dev,n,at:now});
     if(rows.length>60)return no('Too many members are listed for that item.',409);next.stock[item]=rows;return ok();
   }
@@ -136,13 +146,27 @@ export function applyOrg(org,action,body,who,now=Date.now()){
     if(next.officers.some(o=>o.dev===who.dev))return no('You are already an officer.',409);
     next.requests=[...next.requests.filter(r=>r.dev!==who.dev&&now-r.at<7*86400000),{name:who.name,dev:who.dev,at:now}].slice(-20);return ok();
   }
+  if(action==='fleet-add'||action==='fleet-remove'){ // a member lists the ships they own; names come from the Freight ship list
+    const ship=String(body?.ship||''),mine=f=>f.dev===who.dev||same(f.name,who.name);
+    if(action==='fleet-remove'){next.fleet=next.fleet.filter(f=>!(mine(f)&&f.ship===ship));return ok();}
+    if(!(body?.known||[]).includes(ship))return no('Choose a ship from the list.');if(next.fleet.some(f=>mine(f)&&f.ship===ship))return no('That ship is already on your list.',409);
+    if(next.fleet.filter(mine).length>=FLEET_PER_MEMBER)return no('You can list up to '+FLEET_PER_MEMBER+' ships.',409);if(next.fleet.length>=600)return no('The fleet list is full.',409);
+    next.fleet=[...next.fleet,{name:who.name,dev:who.dev,ship,at:now}];return ok();
+  }
+  if(action==='bank'){
+    if(!who.admin)return no('Only org leadership can record a bank transaction.',403);const kind=BANK_KINDS.includes(body?.kind)?body.kind:'',raw=int(body?.amount,-1e11,1e11),amount=kind==='Correction'?raw:kind==='Deposit'?Math.abs(raw):-Math.abs(raw);
+    if(!kind||!amount)return no('Choose what it was and enter an amount.');bankAdd(next,kind,amount,who.name,now);return ok();
+  }
   if(action==='goal'||action==='goal-clear'||action==='scale'){
     if(!who.admin)return no('Only an org admin or officer can do that.',403);
-    if(action==='goal-clear'){next.goal=null;next.stock={};return ok();}
+    const prune=()=>{const keep=goalItems(next);for(const item of Object.keys(next.stock))if(!keep.has(item))delete next.stock[item];};
+    if(action==='goal-clear'){next.goals=next.goals.filter(g=>g.id!==String(body?.id||''));prune();return ok();}
     if(action==='scale'){next.scale={...DEFAULT_SCALE,...cleanScale(body?.scale)};return ok();}
     const name=clean(body?.title,48),recipe=[];for(const row of Array.isArray(body?.recipe)?body.recipe.slice(0,16):[]){const item=clean(row?.[0],60),n=int(row?.[1],1,9999);if(item&&!recipe.some(r=>r[0]===item))recipe.push([item,n]);}
     if(!name||!recipe.length)return no('A goal needs a name and at least one item.');
-    next.goal={name,recipe,by:who.name,at:now};for(const item of Object.keys(next.stock))if(!recipe.some(r=>r[0]===item))delete next.stock[item];return ok();
+    const id=String(body?.id||''),at=next.goals.findIndex(g=>g.id===id),goal={id:at>=0?id:'g'+now.toString(36),name,recipe,by:who.name,at:now};
+    if(at>=0)next.goals[at]=goal;else{if(next.goals.length>=GOALS_MAX)return no('There are already '+GOALS_MAX+' goals. Clear one first.',409);next.goals.push(goal);}
+    prune();return ok();
   }
   if(action==='officer-add'||action==='officer-remove'){
     if(!who.keyAdmin)return no('Only the org admin can choose officers.',403);const name=clean(body?.target,60);
@@ -160,7 +184,7 @@ export const PAY_RULES=['even','role','both'],PAY_KEEP=60;
 export function payRecord(run,now=Date.now()){
   const begin=Math.min(run.start,now),total=Math.max(1,Math.round((now-begin)/60000));
   return {id:run.id,title:run.kind==='activity'?(ACTIVITIES[run.type]?.name||'Activity'):run.legs.map(l=>l.c).join(' then '),kind:run.kind||'run',doneAt:now,mins:total,suggested:run.kind==='activity'?0:Math.max(0,run.actual??run.planned),
-    crew:run.slots.filter(s=>s.name).map(s=>({name:s.name,dev:s.dev,role:s.role,mins:Math.min(total,Math.max(1,Math.round((now-Math.max(begin,s.at||begin))/60000)))})),sheet:null};
+    crew:run.slots.filter(s=>s.name).map(s=>({name:s.name,dev:s.dev,role:s.role,mins:Math.min(total,Math.max(1,Math.round((now-Math.max(begin,s.at||begin))/60000)))})),loot:{},sheet:null};
 }
 // The sums. proceeds less costs (repaid in full first), less the treasury cut, shared by rule; amounts are whole aUEC.
 export function paySheet(record,input,scale){
@@ -178,7 +202,12 @@ export function applyPay(records,org,action,body,who,now=Date.now()){
   if(action==='pay-open'){
     if(!who.admin)return no('Only an org admin or officer can set pay.',403);const built=paySheet(rec,body,org.scale);if(built.error)return no(built.error);
     for(const l of built.sheet.lines){const was=rec.sheet?.lines.find(x=>same(x.name,l.name));if(was&&was.amount===l.amount){l.sent=was.sent;l.state=was.state;}}
-    rec.sheet={...built.sheet,by:who.name,at:now};return out();
+    const delta=built.sheet.treasury-(rec.sheet?.treasury||0);rec.sheet={...built.sheet,by:who.name,at:now};return {...out(),treasury:delta,title:rec.title};
+  }
+  if(action==='loot'){ // what the operation brought back: the crew logs listed items; leadership may name any item
+    const onIt=rec.crew.some(c=>c.dev===who.dev);if(!onIt&&!who.admin)return no('Only the crew of that operation, or org leadership, can log its loot.',403);
+    const loot={};for(const row of Array.isArray(body?.items)?body.items.slice(0,24):[]){const item=clean(row?.[0],60),n=int(row?.[1],0,999999);if(!item||!n)continue;if(!who.admin&&!LOOT_ITEMS.includes(item)&&!(body?.known||[]).includes(item))return no('"'+item+'" is not on the loot list. Ask leadership to add it.');loot[item]=n;}
+    rec.loot=loot;rec.lootBy=who.name;return out();
   }
   if(!rec.sheet)return no('Pay has not been worked out for that operation yet.',409);
   const line=name=>rec.sheet.lines.find(l=>same(l.name,name));
@@ -192,24 +221,52 @@ export function applyPay(records,org,action,body,who,now=Date.now()){
 // What one visitor may see of the pay list: an admin sees every sheet, a member only their own line.
 export function payView(records,who){
   return records.map(r=>{const me=r.crew.find(c=>c.dev===who.dev);if(!who.admin&&!me)return null;
-    const crew=r.crew.map(c=>({name:c.name,role:c.role,mins:c.mins})),base={id:r.id,title:r.title,kind:r.kind,doneAt:r.doneAt,mins:r.mins,suggested:r.suggested};
+    const crew=r.crew.map(c=>({name:c.name,role:c.role,mins:c.mins})),base={id:r.id,title:r.title,kind:r.kind,doneAt:r.doneAt,mins:r.mins,suggested:r.suggested,loot:r.loot||{},lootBy:r.lootBy||''};
     if(who.admin)return {...base,crew,sheet:r.sheet,mine:me?.name||''};
     const l=r.sheet?.lines.find(x=>same(x.name,me.name));return {...base,mine:me.name,sheet:r.sheet?{rule:r.sheet.rule,lines:l?[l]:[]}:null};}).filter(Boolean).sort((a,b)=>b.doneAt-a.doneAt);
 }
 
+// ---------- the roster (KV 'ops-roster'): what each member has done, for ranks and specialisations ----------
+// One row per member: operations finished, minutes on them and how many in each role. Leadership sees every row, a member their own.
+export const SPECIALISATIONS={Medic:'Medic',Hauler:'Hauler',Laser:'Miner',Engineer:'Engineer','Ground team':'Infantry',Assault:'Infantry','Entry team':'CQB Expert',Overwatch:'QRF',Pilot:'Fighter Pilot',Gunship:'Fighter Pilot','Extraction pilot':'Fighter Pilot',Gunner:'Fighter Pilot'};
+export function rosterAdd(roster,record){
+  const next=structuredClone(roster&&typeof roster==='object'?roster:{});
+  for(const c of record.crew){const key=c.name.toLowerCase(),row=next[key]||(next[key]={name:c.name,dev:c.dev,ops:0,mins:0,roles:{},last:0});row.name=c.name;row.dev=c.dev;row.ops++;row.mins+=c.mins;row.roles[c.role]=(row.roles[c.role]||0)+1;row.last=record.doneAt;}
+  const keys=Object.keys(next);if(keys.length>500)for(const k of keys.sort((a,b)=>next[a].last-next[b].last).slice(0,keys.length-500))delete next[k];
+  return next;
+}
+export function rosterView(roster,who){
+  const rows=Object.values(roster||{}).filter(r=>who.admin||r.dev===who.dev).map(r=>{const spec={};for(const [role,n] of Object.entries(r.roles)){const s=SPECIALISATIONS[role];if(s)spec[s]=(spec[s]||0)+n;}return {name:r.name,ops:r.ops,mins:r.mins,roles:r.roles,spec,last:r.last};});
+  return rows.sort((a,b)=>b.ops-a.ops||a.name.localeCompare(b.name)).slice(0,200);
+}
+// ---------- Discord: one line in the org's channel when something happens (optional) ----------
+// Off unless the Worker secret DISCORD_WEBHOOK holds a Discord webhook address. Nobody is pinged and nothing is read back.
+const plain=t=>String(t).replace(/[`*_~|@#<>\\]/g,'').slice(0,160);
+export function discordLine(action,result,body,who,site){
+  const run=result.runs?.find(r=>r.id===result.id),link=site?' '+site+'/#ops':'';
+  if(action==='post'&&run)return '**New run:** '+plain(run.legs.map(l=>l.c).join(' then '))+' with '+plain(who.name)+' · '+(run.slots.length-1)+' crew slots open.'+link;
+  if(action==='activity'&&run)return '**New operation:** '+plain(ACTIVITIES[run.type]?.name||'Operation')+', led by '+plain(who.name)+' · '+(run.slots.length-1)+' crew slots open.'+link;
+  if(action==='finish'&&result.record)return '**Finished:** '+plain(result.record.title)+' · '+result.record.crew.length+' on it for '+result.record.mins+' min.'+link;
+  if(action==='goal'&&result.org)return '**Org goal set:** '+plain(clean(body?.title,48))+'. Log what you hold on the board.'+link;
+  return '';
+}
+export async function discordSend(env,text,fetcher=fetch){
+  const url=String(env.DISCORD_WEBHOOK||'');if(!text||!/^https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(url))return false;
+  try{const r=await fetcher(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({content:text.slice(0,600),allowed_mentions:{parse:[]}}),signal:AbortSignal.timeout(4000)});return !!r.ok;}catch{return false;}
+}
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 async function sha(text){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(b=>b.toString(16).padStart(2,'0')).join('');}
 // Which key was given. Hashes are compared, so the comparison time says nothing about the key.
 export async function isAdminKey(key,env){
   const k=String(key||''),real=env.OPS_ADMIN_KEY||env.FLIGHT_KEY||'';if(k.length<16||k.length>200||real.length<16)return false;return await sha(k)===await sha(real);
 }
-const ORG_ACTIONS=['hold','officer-request','goal','goal-clear','scale','officer-add','officer-remove'],PAY_ACTIONS=['pay-open','pay-sent','pay-confirm'];
+const ORG_ACTIONS=['hold','officer-request','goal','goal-clear','scale','officer-add','officer-remove','fleet-add','fleet-remove','bank'],PAY_ACTIONS=['pay-open','pay-sent','pay-confirm','loot'];
 // GET /api/ops: the board, the goal and what members hold. POST /api/ops: {action, name, device, key?, …} then the board again,
 // with `me` (am I an admin, my pay) for the visitor who asked.
-export async function opsApi(req,env,now=Date.now()){
+export async function opsApi(req,env,now=Date.now(),fetcher=fetch){
   if(!env.PUSH)return json({message:'The operations board is not set up on this site.'},503);
-  const stored=await env.PUSH.get('ops','json'),runs=liveRuns(stored,now),ledger=await env.PUSH.get('ops-ledger','json'),org={...emptyOrg(),...(await env.PUSH.get('ops-org','json')||{})};
-  const board=(list,led,o)=>({now,runs:list.map(publicRun).sort((a,b)=>(a.state==='done')-(b.state==='done')||a.start-b.start),ledger:publicLedger(led,now),org:publicOrg(o,now),activities:ACTIVITIES});
+  const stored=await env.PUSH.get('ops','json'),runs=liveRuns(stored,now),ledger=await env.PUSH.get('ops-ledger','json'),org=loadOrg(await env.PUSH.get('ops-org','json'));
+  const board=(list,led,o)=>({now,runs:list.map(publicRun).sort((a,b)=>(a.state==='done')-(b.state==='done')||a.start-b.start),ledger:publicLedger(led,now),org:publicOrg(o,now),activities:ACTIVITIES,lootItems:LOOT_ITEMS,bankKinds:BANK_KINDS});
   if(req.method==='GET')return json(board(runs,ledger,org));
   if(req.method!=='POST')return json({message:'Not found.'},404);
   let body=null;try{const text=await req.text();if(text.length>4000)return json({message:'Too large.'},413);body=JSON.parse(text);}catch{return json({message:'Send JSON.'},400);}
@@ -219,17 +276,23 @@ export async function opsApi(req,env,now=Date.now()){
   const keyAdmin=body?.key?await isAdminKey(body.key,env):false;if(body?.key&&!keyAdmin)return json({message:'That admin key is not right.'},403);
   const who={name,dev,net,keyAdmin,admin:keyAdmin||org.officers.some(o=>o.dev===dev)};
   let records=await env.PUSH.get('ops-pay','json');records=Array.isArray(records)?records:[];
-  let nextRuns=runs,nextLedger=ledger,nextOrg=org,id;
+  let nextRuns=runs,nextLedger=ledger,nextOrg=org,id,said='',roster=null;const site=new URL(req.url).origin;
   if(action==='me'){/* nothing to change */}
-  else if(ORG_ACTIONS.includes(action)){const r=applyOrg(org,action,body,who,now);if(r.error)return json({message:r.error},r.status||400);nextOrg=r.org;await env.PUSH.put('ops-org',JSON.stringify(nextOrg));}
-  else if(PAY_ACTIONS.includes(action)){const r=applyPay(records,org,action,body,who,now);if(r.error)return json({message:r.error},r.status||400);records=r.records;await env.PUSH.put('ops-pay',JSON.stringify(records));
-    if(action==='pay-open'&&body?.weights){nextOrg={...org,scale:{...DEFAULT_SCALE,...org.scale,...cleanScale(body.weights)}};await env.PUSH.put('ops-org',JSON.stringify(nextOrg));}}
+  else if(ORG_ACTIONS.includes(action)){if(action==='fleet-add')body.known=((await env.PUSH.get('freight-ships','json'))?.ships||[]).map(x=>x.name);else if(body)delete body.known;
+    const r=applyOrg(org,action,body,who,now);if(!r.error)said=discordLine(action,r,body,who,site);if(r.error)return json({message:r.error},r.status||400);nextOrg=r.org;await env.PUSH.put('ops-org',JSON.stringify(nextOrg));}
+  else if(PAY_ACTIONS.includes(action)){if(body)body.known=[...goalItems(org)];const r=applyPay(records,org,action,body,who,now);if(r.error)return json({message:r.error},r.status||400);records=r.records;await env.PUSH.put('ops-pay',JSON.stringify(records));
+    if(r.treasury){nextOrg=structuredClone(nextOrg);bankAdd(nextOrg,'Treasury cut · '+r.title,r.treasury,who.name,now);await env.PUSH.put('ops-org',JSON.stringify(nextOrg));}
+    if(action==='pay-open'&&body?.weights){nextOrg={...nextOrg,scale:{...DEFAULT_SCALE,...org.scale,...cleanScale(body.weights)}};await env.PUSH.put('ops-org',JSON.stringify(nextOrg));}}
   else{
     const ctx=action==='post'?{freight:await env.PUSH.get('freight','json'),ships:await env.PUSH.get('freight-ships','json')}:{};if(action==='post'||action==='activity')ctx.id=(await sha(dev+':'+now+':'+Math.random())).slice(0,16);
     const r=applyAction(runs,ledger,action,body,who,ctx,now);if(r.error)return json({message:r.error},r.status||400);
     nextRuns=r.runs;id=r.id;await env.PUSH.put('ops',JSON.stringify(nextRuns));if(r.ledger){nextLedger=r.ledger;await env.PUSH.put('ops-ledger',JSON.stringify(nextLedger));}
-    if(r.record){records=[...records.filter(x=>x.id!==r.record.id),r.record].slice(-PAY_KEEP);await env.PUSH.put('ops-pay',JSON.stringify(records));}
+    if(r.record){records=[...records.filter(x=>x.id!==r.record.id),r.record].slice(-PAY_KEEP);await env.PUSH.put('ops-pay',JSON.stringify(records));
+      roster=rosterAdd(await env.PUSH.get('ops-roster','json'),r.record);await env.PUSH.put('ops-roster',JSON.stringify(roster));}
+    said=discordLine(action,r,body,who,site);
   }
-  const me={admin:who.admin,keyAdmin,officer:org.officers.some(o=>o.dev===dev),asked:nextOrg.requests.some(r=>r.dev===dev),pay:payView(records,who),...(keyAdmin?{requests:nextOrg.requests.map(r=>r.name)}:{})};
+  if(said)await discordSend(env,said,fetcher);
+  roster=roster||await env.PUSH.get('ops-roster','json');
+  const me={admin:who.admin,keyAdmin,officer:org.officers.some(o=>o.dev===dev),asked:nextOrg.requests.some(r=>r.dev===dev),pay:payView(records,who),roster:rosterView(roster,who),myShips:nextOrg.fleet.filter(f=>f.dev===dev).map(f=>f.ship),...(who.admin?{bank:nextOrg.bank.slice(-30).reverse()}:{}),...(keyAdmin?{requests:nextOrg.requests.map(r=>r.name)}:{})};
   return json({ok:true,id,...board(nextRuns,nextLedger,nextOrg),me});
 }
