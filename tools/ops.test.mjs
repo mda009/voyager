@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {containers,boxCount,buildRun,publicRun,applyAction,liveRuns,publicLedger,weekOf,opsApi,OPS_OPEN_MS,OPS_DONE_MS,ACTIVITIES,buildActivity,emptyOrg,applyOrg,publicOrg,payRecord,paySheet,applyPay,payView,isAdminKey,loadOrg,rosterAdd,rosterView,discordLine,discordSend,LOOT_ITEMS,historyEntry,orgRecord,cleanEmail,maskEmail,applyLeads,mailSend,COOKIE,inventoryRow,applyInventory,inventoryView} from '../site/ops.mjs';
+import {containers,boxCount,buildRun,publicRun,applyAction,liveRuns,publicLedger,weekOf,opsApi,OPS_OPEN_MS,OPS_DONE_MS,ACTIVITIES,buildActivity,emptyOrg,applyOrg,publicOrg,payRecord,paySheet,applyPay,payView,isAdminKey,loadOrg,rosterAdd,rosterView,discordLine,discordSend,LOOT_ITEMS,historyEntry,orgRecord,cleanEmail,maskEmail,applyLeads,mailSend,COOKIE,inventoryRow,applyInventory,inventoryView,registerRow,applyRegister,registerView} from '../site/ops.mjs';
 
 const NOW=Date.UTC(2026,11,10,9,0,0);
 const FREIGHT={terminals:[{id:1,name:'Shubin SM0-13',system:'Stanton',body:'MicroTech'},{id:2,name:'Seraphim Station',system:'Stanton',body:'Crusader'},{id:3,name:'Port Tressler',system:'Stanton',body:'MicroTech'}],
@@ -305,4 +305,22 @@ test('the component inventory: the admin brings it in, leadership keeps the coun
   assert.equal((await call({action:'inv-add',name:'Bravo',device:B.dev,item:'Mine',qty:1})).status,403);h=await call({action:'inv-add',name:'Alpha',device:A.dev,key:KEY,item:'Aaa New',qty:2,type:'Ordnance'});assert.equal(h.d.me.inventory.rows.length,121);assert.equal(h.d.me.inventory.rows[0].item,'Aaa New');
   h=await call({action:'inv-edit',name:'Alpha',device:A.dev,key:KEY,id:h.d.me.inventory.rows[0].id,item:'Aaa New',qty:9,type:'Ordnance',location:'Ruin'});assert.deepEqual([h.d.me.inventory.rows[0].qty,h.d.me.inventory.rows[0].location],[9,'Ruin']);
   const open=await (await opsApi(new Request('https://voyager.test/api/ops'),env,NOW)).json();assert.ok(!JSON.stringify(open).includes('Part 1'),'the inventory is not on the open board');
+});
+test('the fleet register: leadership records who owns what; members see ships and counts, never owners',async()=>{
+  assert.deepEqual(registerRow({owner:' Bravo <b>',ship:'Perseus',n:'2',seen:'25 Nov 2026',note:'by shape'}),{id:'bravo b|perseus',owner:'Bravo b',ship:'Perseus',n:2,seen:'25 Nov 2026',note:'by shape'});assert.equal(registerRow({owner:'X'}),null);assert.equal(registerRow({ship:'X'}),null);assert.equal(registerRow({owner:'X',ship:'Y'}).n,1);
+  const rows=[{owner:'Alpha',ship:'Perseus'},{owner:'Bravo',ship:'Perseus',n:2},{owner:'Bravo',ship:'Pitbull',n:3},{owner:'Bravo',ship:'Pitbull'},{ship:'nobody'}];
+  assert.equal(applyRegister(null,'reg-import',{rows},OFFICER,NOW).status,403);assert.ok(applyRegister(null,'reg-import',{rows:[{}]},ADMIN,NOW).error);
+  let reg=applyRegister(null,'reg-import',{rows},ADMIN,NOW).reg;assert.deepEqual(reg.rows.map(r=>[r.ship,r.owner,r.n]),[['Perseus','Alpha',1],['Perseus','Bravo',2],['Pitbull','Bravo',4]]);
+  reg=applyRegister(reg,'reg-import',{keep:true,rows:[{owner:'bravo',ship:'Galaxy'},{owner:'Charlie',ship:'Polaris'}]},ADMIN,NOW).reg;assert.deepEqual(reg.rows.map(r=>[r.ship,r.owner]),[['Galaxy','bravo'],['Perseus','Alpha'],['Polaris','Charlie']],'an update replaces only the owners in the file');
+  assert.equal(applyRegister(reg,'reg-add',{owner:'Alpha',ship:'Hermes'},B,NOW).status,403);assert.ok(applyRegister(reg,'reg-add',{owner:'Alpha'},OFFICER,NOW).error);
+  reg=applyRegister(reg,'reg-add',{owner:'Alpha',ship:'Hermes',n:2},OFFICER,NOW).reg;reg=applyRegister(reg,'reg-add',{owner:'alpha',ship:'hermes'},OFFICER,NOW).reg;const h=reg.rows.find(r=>r.ship==='Hermes');assert.equal(h.n,3,'the same ship for the same owner is added up');
+  reg=applyRegister(reg,'reg-set',{id:h.id,n:1},OFFICER,NOW).reg;assert.equal(reg.rows.find(r=>r.ship==='Hermes').n,1);assert.equal(applyRegister(reg,'reg-set',{id:'nope',n:1},OFFICER,NOW).status,404);assert.equal(applyRegister(reg,'reg-remove',{id:h.id},B,NOW).status,403);
+  reg=applyRegister(reg,'reg-remove',{id:h.id},OFFICER,NOW).reg;assert.equal(reg.rows.length,3);
+  const member=registerView(reg,B),lead=registerView(reg,OFFICER);assert.equal(member.rows,undefined);assert.equal(member.owners,3);assert.deepEqual(member.ships.map(x=>[x.ship,x.n,x.owners]),[['Galaxy',1,1],['Perseus',1,1],['Polaris',1,1]]);assert.ok(!JSON.stringify(member).includes('Charlie'));assert.equal(lead.rows.length,3);assert.deepEqual(registerView(null,B),{at:0,ships:[],owners:0});
+  const KEY='k'.repeat(24),kv=new Map([['freight',JSON.stringify(FREIGHT)],['freight-ships',JSON.stringify(SHIPS)]]),env={OPS_ADMIN_KEY:KEY,PUSH:{get:async(k,type)=>{const v=kv.get(k);return v===undefined?null:type==='json'?JSON.parse(v):v;},put:async(k,v)=>{kv.set(k,v);}}};
+  const call=async body=>{const x=await opsApi(new Request('https://voyager.test/api/ops',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),env,NOW);return {status:x.status,d:await x.json()};};
+  const big=Array.from({length:400},(_,i)=>({owner:'Member '+(i%17),ship:'Ship '+i,n:1,seen:'25 Nov 2026'}));
+  assert.equal((await call({action:'reg-import',name:'Bravo',device:B.dev,rows:big})).status,403);let r=await call({action:'reg-import',name:'Alpha',device:A.dev,key:KEY,rows:big});assert.equal(r.status,200,'a whole fleet list fits in one request');assert.equal(r.d.imported,400);assert.equal(r.d.me.register.rows.length,400);
+  r=await call({action:'me',name:'Bravo',device:B.dev});assert.equal(r.d.me.register.ships.length,400);assert.equal(r.d.me.register.rows,undefined);assert.ok(!JSON.stringify(r.d.me.register).includes('Member 3'));
+  const open=await (await opsApi(new Request('https://voyager.test/api/ops'),env,NOW)).json();assert.ok(!JSON.stringify(open).includes('Ship 12'),'the register is not on the open board');
 });
