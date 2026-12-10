@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {containers,boxCount,buildRun,publicRun,applyAction,liveRuns,publicLedger,weekOf,opsApi,OPS_OPEN_MS,OPS_DONE_MS,ACTIVITIES,buildActivity,emptyOrg,applyOrg,publicOrg,payRecord,paySheet,applyPay,payView,isAdminKey,loadOrg,rosterAdd,rosterView,discordLine,discordSend,LOOT_ITEMS,historyEntry,orgRecord} from '../site/ops.mjs';
+import {containers,boxCount,buildRun,publicRun,applyAction,liveRuns,publicLedger,weekOf,opsApi,OPS_OPEN_MS,OPS_DONE_MS,ACTIVITIES,buildActivity,emptyOrg,applyOrg,publicOrg,payRecord,paySheet,applyPay,payView,isAdminKey,loadOrg,rosterAdd,rosterView,discordLine,discordSend,LOOT_ITEMS,historyEntry,orgRecord,cleanEmail,maskEmail,applyLeads,mailSend,COOKIE} from '../site/ops.mjs';
 
 const NOW=Date.UTC(2026,11,10,9,0,0);
 const FREIGHT={terminals:[{id:1,name:'Shubin SM0-13',system:'Stanton',body:'MicroTech'},{id:2,name:'Seraphim Station',system:'Stanton',body:'Crusader'},{id:3,name:'Port Tressler',system:'Stanton',body:'MicroTech'}],
@@ -118,12 +118,6 @@ test('the goal and what members hold: only admins set it, members log only goal 
   let full=o;for(let i=0;i<5;i++)full=applyOrg(full,'goal',{title:'G'+i,recipe:[['x',1]]},ADMIN,NOW+10+i).org;assert.equal(applyOrg(full,'goal',{title:'Seventh',recipe:[['x',1]]},ADMIN,NOW+99).status,409);
   assert.equal(applyOrg(o,'goal-clear',{id:gid},ADMIN,NOW).org.goals.length,0);assert.deepEqual(loadOrg({goal:{name:'Old',recipe:[['a',1]],by:'x',at:1}}).goals.map(g=>g.name),['Old'],'an org saved with one goal keeps it');assert.equal(loadOrg({goal:{name:'Old',recipe:[]}}).goal,undefined);
 });
-test('officers: a member asks, only the key holder decides',()=>{
-  let o=applyOrg(emptyOrg(),'officer-request',{},B,NOW).org;assert.deepEqual(o.requests.map(r=>r.name),['Bravo']);
-  assert.equal(applyOrg(o,'officer-add',{target:'Bravo'},OFFICER,NOW).status,403,'an officer cannot make officers');assert.equal(applyOrg(o,'officer-add',{target:'Charlie'},ADMIN,NOW).status,404,'only someone who asked');
-  o=applyOrg(o,'officer-add',{target:'bravo'},ADMIN,NOW).org;assert.deepEqual(o.officers.map(x=>[x.name,x.dev]),[['Bravo',B.dev]]);assert.equal(o.requests.length,0);assert.deepEqual(publicOrg(o).officers,['Bravo']);
-  assert.equal(applyOrg(o,'officer-request',{},B,NOW).status,409);assert.equal(applyOrg(o,'officer-remove',{target:'Bravo'},ADMIN,NOW).org.officers.length,0);
-});
 test('pay: costs first, then the treasury cut, then shares by rule; whole aUEC and nothing lost',()=>{
   const rec={id:'r1',title:'Hunt',crew:[{name:'Alpha',dev:A.dev,role:'Lead',mins:90},{name:'Bravo',dev:B.dev,role:'Ground team',mins:90},{name:'Charlie',dev:C.dev,role:'Ground team',mins:45}],sheet:null};
   const scale={Lead:1.5},sum=s=>s.lines.reduce((a,l)=>a+l.amount,0)+s.treasury;
@@ -149,15 +143,18 @@ test('pay: admins set and mark, members confirm their own line and see only that
   assert.equal(payView(recs,C).length,0);assert.equal(payView(recs,{...C,admin:true})[0].sheet.lines.length,2);assert.ok(!JSON.stringify(payView(recs,{...C,admin:true})).includes(A.dev));
 });
 test('/api/ops: the admin key, an officer, a goal and a pay sheet over HTTP',async()=>{
-  const KEY='k'.repeat(24),kv=new Map([['freight',JSON.stringify(FREIGHT)],['freight-ships',JSON.stringify(SHIPS)]]),env={OPS_ADMIN_KEY:KEY,FLIGHT_KEY:'f'.repeat(24),PUSH:{get:async(k,type)=>{const v=kv.get(k);return v===undefined?null:type==='json'?JSON.parse(v):v;},put:async(k,v)=>{kv.set(k,v);}}};
-  const call=async(body,now=NOW)=>{const r=await opsApi(new Request('https://x.test/api/ops',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),env,now);return {status:r.status,d:await r.json()};};
+  const KEY='k'.repeat(24),kv=new Map([['freight',JSON.stringify(FREIGHT)],['freight-ships',JSON.stringify(SHIPS)]]),env={OPS_ADMIN_KEY:KEY,FLIGHT_KEY:'f'.repeat(24),OPS_ADMIN_EMAIL:'boss@org.test',RESEND_API_KEY:'re_'+'x'.repeat(20),PUSH:{get:async(k,type)=>{const v=kv.get(k);return v===undefined?null:type==='json'?JSON.parse(v):v;},put:async(k,v)=>{kv.set(k,v);}}};
+  const mail=[],jar={},fetcher=async(url,init)=>{mail.push(JSON.parse(init.body));return {ok:true};};
+  const call=async(body,now=NOW)=>{const r=await opsApi(new Request('https://x.test/api/ops',{method:'POST',headers:{'content-type':'application/json',...(jar[body.device]?{cookie:jar[body.device]}:{})},body:JSON.stringify(body)}),env,now,fetcher);const set=r.headers.get('set-cookie');if(set)jar[body.device]=set.split(';')[0];return {status:r.status,d:await r.json()};};
   const a={name:'Alpha',device:A.dev},b={name:'Bravo',device:B.dev};
   assert.equal(await isAdminKey(KEY,env),true);assert.equal(await isAdminKey('f'.repeat(24),env),false,'with an ops key set, the flight key is not an admin key');assert.equal(await isAdminKey('f'.repeat(24),{FLIGHT_KEY:'f'.repeat(24)}),true);assert.equal(await isAdminKey('short',env),false);assert.equal(await isAdminKey(KEY,{}),false);
   assert.equal((await call({action:'me',...a,key:'wrong'.repeat(5)})).status,403);
-  let r=await call({action:'me',...a,key:KEY});assert.equal(r.d.me.keyAdmin,true);assert.deepEqual(r.d.me.requests,[]);
+  let r=await call({action:'me',...a,key:KEY});assert.equal(r.d.me.keyAdmin,true);assert.deepEqual(r.d.me.leads,[]);
   assert.equal((await call({action:'goal',...b,title:'RAFT',recipe:[['Wikelo Favor',8]]})).status,403);
-  r=await call({action:'officer-request',...b});assert.equal(r.d.me.asked,true);assert.equal(r.d.me.requests,undefined,'who asked is shown to the key holder only');
-  r=await call({action:'officer-add',...a,key:KEY,target:'Bravo'});assert.deepEqual(r.d.org.officers,['Bravo']);
+  assert.equal((await call({action:'officer-request',...b})).status,410,'leadership by device is retired');assert.equal((await call({action:'lead-add',...b,target:'Bravo',email:'bravo@org.test'})).status,403);
+  r=await call({action:'lead-add',...a,key:KEY,target:'Bravo',email:' Bravo@Org.test '});assert.deepEqual(r.d.org.officers,['Bravo']);assert.deepEqual(r.d.me.leads,[{name:'Bravo',email:'bravo@org.test'}]);
+  r=await call({action:'signin-start',...b,email:'bravo@org.test'});assert.equal(r.status,200);assert.equal(mail.length,1);assert.deepEqual(mail[0].to,['bravo@org.test']);const code=mail[0].text.match(/\b(\d{6})\b/)[1];
+  r=await call({action:'signin-check',...b,email:'bravo@org.test',code});assert.equal(r.status,200);assert.equal(r.d.me.signedIn,'lead');assert.equal(r.d.me.email,'b…@org.test');assert.equal(r.d.me.keyAdmin,false);assert.equal(r.d.me.leads,undefined);
   r=await call({action:'goal',...b,title:'RAFT',recipe:[['Wikelo Favor',8]]});assert.equal(r.status,200);assert.equal(r.d.org.goals[0].name,'RAFT');assert.equal(r.d.org.goals[0].by,'Bravo','the goal is signed with the member\'s own name');assert.equal(r.d.me.admin,true);
   r=await call({action:'hold',...a,item:'Wikelo Favor',n:3});assert.deepEqual(r.d.org.stock['Wikelo Favor'],[{name:'Alpha',n:3}]);
   r=await call({action:'activity',...a,type:'favor',start:NOW});const id=r.d.id;assert.equal(r.d.runs[0].kind,'activity');assert.ok(r.d.activities.favor);
@@ -249,4 +246,38 @@ test('/api/ops: only the org admin brings older operations in; repeats are skipp
   r=await call({action:'me',...b});assert.equal(r.d.me.record.ops,2);assert.equal(r.d.me.record.mine,1);assert.equal(r.d.me.record.entries,undefined);assert.ok(!JSON.stringify(r.d).includes('Charlie'));
   const open=await (await opsApi(new Request('https://voyager.test/api/ops'),env,NOW)).json();assert.ok(!JSON.stringify(open).includes('Charlie')&&open.record===undefined);
   const id=JSON.parse(kv.get('ops-history'))[0].id;assert.equal((await call({action:'history-delete',...b,id})).status,403);r=await call({action:'history-delete',...a,id});assert.equal(r.d.me.record.ops,1);
+});
+test('leadership sign-in by email: codes, tries, sessions and who is let in',async()=>{
+  assert.equal(cleanEmail(' Boss@Org.Test '),'boss@org.test');for(const bad of ['','nope','a@b','a b@c.de','<x>@y.zz','a@b.c'+'d'.repeat(120)])assert.equal(cleanEmail(bad),'');assert.equal(maskEmail('boss@org.test'),'b…@org.test');
+  assert.ok(applyLeads(emptyOrg(),'lead-add',{email:'x@y.zz'},NOW).error);assert.ok(applyLeads(emptyOrg(),'lead-add',{target:'X',email:'bad'},NOW).error);let lo=applyLeads(emptyOrg(),'lead-add',{target:'X',email:'x@y.zz'},NOW).org;assert.equal(applyLeads(lo,'lead-add',{target:'X2',email:'X@y.zz'},NOW).status,409);assert.equal(applyLeads(lo,'lead-remove',{email:'x@y.zz'},NOW).org.leads.length,0);assert.ok(!JSON.stringify(publicOrg(lo)).includes('x@y.zz'),'addresses are never on the open board');
+  assert.equal(await mailSend({},'a@b.cc','s','t',async()=>({ok:true})),false);assert.equal(await mailSend({RESEND_API_KEY:'re_x'},'a@b.cc','s','t',async()=>{throw new Error('down');}),false);
+  const kv=new Map([['freight',JSON.stringify(FREIGHT)],['freight-ships',JSON.stringify(SHIPS)]]),ttl={},PUSH={get:async(k,type)=>{const v=kv.get(k);return v===undefined?null:type==='json'?JSON.parse(v):v;},put:async(k,v,o)=>{kv.set(k,v);ttl[k]=o?.expirationTtl;},delete:async k=>{kv.delete(k);}};
+  const env={OPS_ADMIN_EMAIL:'Boss@org.test',RESEND_API_KEY:'re_'+'x'.repeat(20),PUSH},mail=[],jar={};let mailOk=true;const fetcher=async(url,init)=>{mail.push({url,auth:init.headers.authorization,...JSON.parse(init.body)});return {ok:mailOk};};
+  const call=async(body,now=NOW,e=env)=>{const r=await opsApi(new Request('https://x.test/api/ops',{method:'POST',headers:{'content-type':'application/json',...(jar[body.device]?{cookie:'other=1; '+jar[body.device]}:{})},body:JSON.stringify(body)}),e,now,fetcher);const set=r.headers.get('set-cookie');if(set)jar[body.device]=set.split(';')[0];return {status:r.status,d:await r.json(),set};};
+  const a={name:'Alpha',device:A.dev},b={name:'Bravo',device:B.dev},codeOf=()=>mail[mail.length-1].text.match(/\b(\d{6})\b/)[1];
+  assert.equal((await call({action:'signin-start',...a,email:'boss@org.test'},NOW,{PUSH})).status,503,'off until the address and the mail key are set');
+  let r=await call({action:'me',...a});assert.equal(r.d.me.mail,true);assert.equal(r.d.me.signedIn,'');assert.equal(r.d.me.admin,false);
+  assert.equal((await call({action:'signin-start',...a,email:'nope'})).status,400);
+  const stranger=await call({action:'signin-start',...a,email:'stranger@else.test'});assert.equal(stranger.status,200);assert.equal(mail.length,0,'no mail to an address that is not on the list');
+  r=await call({action:'signin-start',...a,email:'BOSS@org.test'});assert.equal(r.status,200);assert.equal(r.d.message,stranger.d.message,'the answer does not give the list away');assert.equal(mail.length,1);
+  assert.equal(mail[0].url,'https://api.resend.com/emails');assert.equal(mail[0].auth,'Bearer '+env.RESEND_API_KEY);assert.deepEqual(mail[0].to,['boss@org.test']);assert.match(mail[0].from,/signin@voyagercommand\.com/);
+  const code=codeOf(),stored=[...kv.entries()].filter(([k])=>k.startsWith('ops-signin:'));assert.equal(stored.length,1);assert.ok(!stored[0][0].includes('boss')&&!stored[0][1].includes(code),'the code and the address are stored hashed');
+  assert.equal((await call({action:'signin-start',...a,email:'boss@org.test'},NOW+5000)).status,429,'one code a minute');
+  const wrong=code==='000000'?'111111':'000000';assert.equal((await call({action:'signin-check',...a,email:'boss@org.test',code:wrong})).status,403);assert.equal((await call({action:'signin-check',...a,email:'stranger@else.test',code})).status,403);
+  assert.equal((await call({action:'signin-check',...a,email:'boss@org.test',code},NOW+11*60000)).status,403,'a code runs out after ten minutes');
+  r=await call({action:'signin-check',...a,email:'boss@org.test',code},NOW+60000);assert.equal(r.status,200);assert.equal(r.d.me.signedIn,'admin');assert.equal(r.d.me.keyAdmin,true);assert.equal(r.d.me.email,'b…@org.test');
+  assert.match(r.set,new RegExp('^'+COOKIE+'=[a-f0-9]{64}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Strict$'));assert.ok(!JSON.stringify(r.d).includes(jar[A.dev].split('=')[1]),'the session is only in the cookie');assert.ok(![...kv.keys()].some(k=>k.includes(jar[A.dev].split('=')[1])),'sessions are stored hashed');
+  assert.equal((await call({action:'signin-check',...b,email:'boss@org.test',code},NOW+70000)).status,403,'a code works once');
+  r=await call({action:'me',...a},NOW+86400000);assert.equal(r.d.me.keyAdmin,true,'the cookie keeps the admin signed in');assert.equal((await call({action:'me',...a},NOW+31*86400000)).d.me.admin,false,'for 30 days');
+  r=await call({action:'lead-add',...a,target:'Bravo',email:'bravo@org.test'});assert.equal(r.status,200);assert.equal((await call({action:'history-import',...a,entries:[{date:'2026-05-24',type:'apex',crew:['Zed']}]})).d.imported,1);
+  // five wrong tries throw the code away
+  await call({action:'signin-start',...b,email:'bravo@org.test'},NOW+2*60000);const bc=codeOf(),bw=bc==='000000'?'111111':'000000';for(let i=0;i<5;i++)assert.equal((await call({action:'signin-check',...b,email:'bravo@org.test',code:bw},NOW+2*60000)).status,403);
+  assert.equal((await call({action:'signin-check',...b,email:'bravo@org.test',code:bc},NOW+2*60000)).status,403);
+  await call({action:'signin-start',...b,email:'bravo@org.test'},NOW+4*60000);r=await call({action:'signin-check',...b,email:'bravo@org.test',code:codeOf()},NOW+4*60000);assert.equal(r.d.me.signedIn,'lead');assert.equal(r.d.me.admin,true);assert.ok(r.d.me.record.entries,'leadership sees who was there');assert.equal(r.d.me.leads,undefined);
+  assert.equal((await call({action:'lead-add',...b,target:'C',email:'c@org.test'})).status,403,'leadership cannot add leadership');
+  await call({action:'lead-remove',...a,email:'bravo@org.test'});r=await call({action:'me',...b});assert.equal(r.d.me.admin,false,'taken off the list, the session stops counting');assert.equal(r.d.me.record.entries,undefined);
+  r=await call({action:'signout',...a});assert.match(r.set,/Max-Age=0/);assert.equal(r.d.me.admin,false);jar[A.dev]=COOKIE+'='+'0'.repeat(64);assert.equal((await call({action:'me',...a})).d.me.admin,false,'a made-up cookie is nobody');
+  mailOk=false;assert.equal((await call({action:'signin-start',...a,email:'boss@org.test'},NOW+3600000*3)).status,502);
+  const open=await (await opsApi(new Request('https://x.test/api/ops'),env,NOW)).json();assert.ok(!JSON.stringify(open).includes('@'),'no address on the open board');
+  let last=0;for(let i=0;i<14;i++)last=(await call({action:'signin-start',name:'Mallory',device:'e'.repeat(32),email:'m'+i+'@else.test'},NOW+7*3600000)).status;assert.equal(last,429,'a network gets a dozen tries a day');
 });

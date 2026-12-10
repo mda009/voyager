@@ -99,6 +99,9 @@ jobs:
           FLIGHT_CREW_KEY: ${{ secrets.VOYAGER_FLIGHT_CREW_KEY }}
           OPS_ADMIN_KEY: ${{ secrets.VOYAGER_OPS_KEY }}
           DISCORD_WEBHOOK: ${{ secrets.VOYAGER_DISCORD_WEBHOOK }}
+          OPS_ADMIN_EMAIL: ${{ secrets.VOYAGER_ADMIN_EMAIL }}
+          RESEND_API_KEY: ${{ secrets.VOYAGER_RESEND_KEY }}
+          OPS_MAIL_FROM: ${{ secrets.VOYAGER_MAIL_FROM }}
         run: |
           put(){ # name, value: the value goes in on standard input and is never printed
             if [ ${#2} -lt 16 ]; then echo "::warning title=Voyager Flight::$1 is shorter than 16 characters and was not set. Use a long random key."; return 0; fi
@@ -121,6 +124,17 @@ jobs:
           if [ -n "$OPS_ADMIN_KEY" ]; then put OPS_ADMIN_KEY "$OPS_ADMIN_KEY"; fi
           # Voyager Operations: a Discord webhook address (optional). New runs, operations, finished runs and goals are posted to that channel.
           if [ -n "$DISCORD_WEBHOOK" ]; then put DISCORD_WEBHOOK "$DISCORD_WEBHOOK"; fi
+          # Voyager Operations: leadership sign-in by email (optional). VOYAGER_ADMIN_EMAIL is the org admin's address, VOYAGER_RESEND_KEY
+          # a Resend API key that sends the sign-in codes, VOYAGER_MAIL_FROM the sender (default: Voyager <signin@voyagercommand.com>).
+          short(){ # name, value: for settings that are not long keys; the value is never printed
+            if printf '%s' "$2" | npx --yes wrangler@4 secret put "$1" >/dev/null 2>secret.log; then echo "::notice title=Voyager Operations::$1 is set."; else
+              echo "::warning title=Voyager Operations::$1 could not be set. The site itself is deployed as usual."; fi
+          }
+          if [ -n "$OPS_ADMIN_EMAIL" ]; then short OPS_ADMIN_EMAIL "$OPS_ADMIN_EMAIL"; fi
+          if [ -n "$RESEND_API_KEY" ]; then put RESEND_API_KEY "$RESEND_API_KEY"; fi
+          if [ -n "$OPS_MAIL_FROM" ]; then short OPS_MAIL_FROM "$OPS_MAIL_FROM"; fi
+          if [ -n "$OPS_ADMIN_EMAIL" ] && [ -n "$RESEND_API_KEY" ]; then echo "::notice title=Voyager Operations::Email sign-in is on."; else
+            echo "::notice title=Voyager Operations::Email sign-in is off. Add the repository secrets VOYAGER_ADMIN_EMAIL and VOYAGER_RESEND_KEY to switch it on."; fi
 
   github-pages:
     needs: target
