@@ -266,6 +266,41 @@ export function orgRecord(history,records,roster,who){
 }
 const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...extra}});
 
+// ---------- the org's ship component inventory (KV 'ops-inventory') ----------
+// Brought in by the org admin from the quartermaster's sheet; leadership keeps the counts. Members with a card see what the
+// org holds (item, type, size, grade, class, count); who holds it, where, and who has claimed one are for leadership.
+export const INV_MAX=400,INV_TYPES=['Cooler','Power plant','Shield generator','Quantum drive','Ordnance','Other'];
+const invKey=r=>[r.item,r.size,r.grade,r.type,r.custodian,r.location].join('|').toLowerCase();
+export function inventoryRow(raw){
+  const item=clean(raw?.item,40);if(!item)return null;const type=INV_TYPES.find(t=>same(t,raw?.type))||'Other',g=String(raw?.grade||'').toUpperCase();
+  const row={item,qty:int(raw?.qty,0,9999),size:int(raw?.size,0,12),grade:/^[A-D]$/.test(g)?g:'',cls:clean(raw?.cls??raw?.class,20),type,custodian:clean(raw?.custodian,40),location:clean(raw?.location,40),note:clean(raw?.note,200)};
+  return {id:invKey(row),...row};
+}
+export function applyInventory(inv,action,body,who,now){
+  const rows=Array.isArray(inv?.rows)?inv.rows:[],no=(error,status=400)=>({error,status}),done=next=>({inv:{rows:next.slice(0,INV_MAX),at:now,by:who.name}});
+  if(action==='inv-import'){
+    if(!who.keyAdmin)return no('Only the org admin can bring in an inventory.',403);const fresh=[];
+    for(const raw of Array.isArray(body?.rows)?body.rows.slice(0,INV_MAX):[]){const r=inventoryRow(raw);if(!r)continue;const dup=fresh.find(x=>x.id===r.id);if(dup)dup.qty=Math.min(9999,dup.qty+r.qty);else fresh.push(r);}
+    if(!fresh.length)return no('There were no inventory rows in that. Paste the whole file.');return done(fresh.sort((a,b)=>a.item.localeCompare(b.item)||a.size-b.size));
+  }
+  if(!who.admin)return no('Only org leadership can change the inventory.',403);const sorted=list=>list.slice().sort((a,b)=>a.item.localeCompare(b.item)||a.size-b.size);
+  if(action==='inv-add'){ // a new line; the same component in the same place with the same custodian is added to the line already there
+    const r=inventoryRow(body);if(!r)return no('Give the component a name.');const k=rows.findIndex(x=>x.id===r.id);
+    if(k>=0){const next=rows.slice();next[k]={...rows[k],qty:Math.min(9999,rows[k].qty+r.qty),note:r.note||rows[k].note};return done(next);}
+    if(rows.length>=INV_MAX)return no('The inventory is full at '+INV_MAX+' lines.',409);return done(sorted([...rows,r]));
+  }
+  const id=String(body?.id||''),i=rows.findIndex(r=>r.id===id);if(i<0)return no('That row is no longer in the inventory.',404);
+  if(action==='inv-edit'){const r=inventoryRow(body);if(!r)return no('Give the component a name.');if(r.id!==id&&rows.some(x=>x.id===r.id))return no('There is already a line for that component in that place. Change that line instead.',409);
+    const next=rows.slice();next[i]=r;return done(sorted(next));}
+  if(action==='inv-remove')return done(rows.filter((r,k)=>k!==i));
+  if(action==='inv-set'){const next=rows.slice();next[i]={...rows[i],qty:int(body?.qty,0,9999)};return done(next);}
+  return no('Not found.',404);
+}
+export function inventoryView(inv,who){
+  const rows=Array.isArray(inv?.rows)?inv.rows:[];
+  return {at:inv?.at||0,rows:rows.map(r=>who.admin?r:{id:r.id,item:r.item,qty:r.qty,size:r.size,grade:r.grade,cls:r.cls,type:r.type})};
+}
+
 // ---------- leadership sign-in by email ----------
 // The org admin's address is the Worker secret OPS_ADMIN_EMAIL; the admin adds leadership addresses (kept in 'ops-org', never
 // shown on the open board). Signing in: a six-digit code is emailed (Resend, secret RESEND_API_KEY), good for ten minutes and
@@ -333,7 +368,7 @@ export async function opsApi(req,env,now=Date.now(),fetcher=fetch){
   const board=(list,led,o)=>({now,runs:list.map(publicRun).sort((a,b)=>(a.state==='done')-(b.state==='done')||a.start-b.start),ledger:publicLedger(led,now),org:publicOrg(o,now),activities:ACTIVITIES,lootItems:LOOT_ITEMS,bankKinds:BANK_KINDS});
   if(req.method==='GET')return json(board(runs,ledger,org));
   if(req.method!=='POST')return json({message:'Not found.'},404);
-  let body=null;try{const text=await req.text();if(text.length>60000)return json({message:'Too large.'},413);body=JSON.parse(text);if(text.length>4000&&body?.action!=='history-import')return json({message:'Too large.'},413);}catch{return json({message:'Send JSON.'},400);}
+  let body=null;try{const text=await req.text();if(text.length>60000)return json({message:'Too large.'},413);body=JSON.parse(text);if(text.length>4000&&body?.action!=='history-import'&&body?.action!=='inv-import')return json({message:'Too large.'},413);}catch{return json({message:'Send JSON.'},400);}
   const name=clean(body?.name,60),dev=String(body?.device||''),action=String(body?.action||'');
   if(!name||!/^[a-f0-9]{16,40}$/.test(dev))return json({message:'Find your card first, then try again.'},400);
   const net=(await sha((req.headers.get('cf-connecting-ip')||'')+':'+new Date(now).toISOString().slice(0,10))).slice(0,16);
@@ -347,8 +382,10 @@ export async function opsApi(req,env,now=Date.now(),fetcher=fetch){
   const keyAdmin=keyOk||role==='admin',who={name,dev,net,keyAdmin,admin:keyAdmin||role==='lead'};
   let records=await env.PUSH.get('ops-pay','json');records=Array.isArray(records)?records:[];
   let history=await env.PUSH.get('ops-history','json');history=Array.isArray(history)?history:[];
+  let inventory=await env.PUSH.get('ops-inventory','json');
   let nextRuns=runs,nextLedger=ledger,nextOrg=org,id,said='',roster=null,imported;const site=new URL(req.url).origin;
   if(action==='me'||action==='signin-check'||action==='signout'){/* nothing more to change */}
+  else if(action.startsWith('inv-')){const r=applyInventory(inventory,action,body,who,now);if(r.error)return json({message:r.error},r.status||400);inventory=r.inv;if(action==='inv-import')imported=inventory.rows.length;await env.PUSH.put('ops-inventory',JSON.stringify(inventory));}
   else if(action==='lead-add'||action==='lead-remove'){
     if(!keyAdmin)return json({message:'Only the org admin can choose leadership.'},403);const r=applyLeads(org,action,body,now);if(r.error)return json({message:r.error},r.status||400);nextOrg=r.org;await env.PUSH.put('ops-org',JSON.stringify(nextOrg));}
   else if(action==='history-import'||action==='history-delete'){
@@ -373,6 +410,6 @@ export async function opsApi(req,env,now=Date.now(),fetcher=fetch){
   }
   if(said)await discordSend(env,said,fetcher);
   roster=roster||await env.PUSH.get('ops-roster','json');
-  const me={admin:who.admin,keyAdmin,officer:role==='lead',signedIn:role,email:role?maskEmail(email):'',mail:mailReady(env),pay:payView(records,who),roster:rosterView(roster,who),record:orgRecord(history,records,roster,who),myShips:nextOrg.fleet.filter(f=>f.dev===dev).map(f=>f.ship),...(who.admin?{bank:nextOrg.bank.slice(-30).reverse()}:{}),...(keyAdmin?{leads:(nextOrg.leads||[]).map(l=>({name:l.name,email:l.email}))}:{})};
+  const me={admin:who.admin,keyAdmin,officer:role==='lead',signedIn:role,email:role?maskEmail(email):'',mail:mailReady(env),pay:payView(records,who),roster:rosterView(roster,who),record:orgRecord(history,records,roster,who),inventory:inventoryView(inventory,who),myShips:nextOrg.fleet.filter(f=>f.dev===dev).map(f=>f.ship),...(who.admin?{bank:nextOrg.bank.slice(-30).reverse()}:{}),...(keyAdmin?{leads:(nextOrg.leads||[]).map(l=>({name:l.name,email:l.email}))}:{})};
   return json({ok:true,id,imported,...board(nextRuns,nextLedger,nextOrg),me},200,cookie?{'set-cookie':cookie}:{});
 }

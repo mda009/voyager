@@ -59,7 +59,7 @@ function mount(root,{apiUrl='api/ops',shipsUrl='',who=()=>null,onNeedCard=null,o
   root.classList.add('vf','vo');
   root.innerHTML=`<p class="vf-warn" data-id="problem" role="alert" hidden></p><p class="vf-note" data-id="msg" role="status" style="font-size:13px;min-height:18px"></p><div data-id="body" style="display:flex;flex-direction:column;gap:16px"></div>`;
   const $=id=>root.querySelector('[data-id="'+id+'"]');
-  let board=null,room=null,busy=false,last='',start=0,loaders=2,escorts=0,meInfo=null,goalEdit=null,payEdit=null,lootEdit=null,shipNames=null,aType='apex',aStart=60,view='board',signStep='',signEmail='';
+  let board=null,room=null,busy=false,last='',start=0,loaders=2,escorts=0,meInfo=null,goalEdit=null,payEdit=null,lootEdit=null,shipNames=null,aType='apex',aStart=60,view='board',signStep='',signEmail='',invEdit=null;
   const keyStore={get(){try{return localStorage.getItem('voyager-ops-key')||'';}catch{return '';}},set(v){try{if(v)localStorage.setItem('voyager-ops-key',v);else localStorage.removeItem('voyager-ops-key');}catch{}}};
   const admin=()=>!!meInfo?.admin,acts=()=>board?.activities||{};
   const say=t=>{$('msg').textContent=t||'';};
@@ -186,6 +186,37 @@ ${meInfo.keyAdmin?`<details class="vf-card vo-admin" data-keep="import"${kept.im
 <textarea class="vf-fld" data-id="importText" rows="6" style="height:auto;padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:12px" placeholder='[{"date":"2026-05-24","type":"apex","crew":["Name"],"loot":{"Item":6}}]' aria-label="Ledger entries to bring in"></textarea>
 <button class="vf-btn vf-pri" type="button" data-act="history-import" style="align-self:flex-start">Bring them in</button></div></details>`:''}`;
   }
+  // ----- the org's ship components: what is held; for leadership also who holds it, where, and claims -----
+  function inventoryCard(m){
+    const inv=meInfo?.inventory;if(!m||!inv)return '';const rows=inv.rows||[],lead=!!meInfo.admin,total=rows.reduce((a,r)=>a+r.qty,0),types=[...new Set(rows.map(r=>r.type))].sort(),sizes=[...new Set(rows.map(r=>r.size))].sort((a,b)=>a-b);
+    const byType={};for(const r of rows)byType[r.type]=(byType[r.type]||0)+r.qty;
+    const importBox=meInfo.keyAdmin?`<details class="vf-card vo-admin" data-keep="invimport"${kept.invimport?' open':''} style="box-shadow:none"><summary>Bring in an inventory</summary><div style="display:flex;flex-direction:column;gap:10px;padding-top:10px"><p class="vf-note" style="font-size:13px">Paste an inventory file: a list of rows, each with an item, a count, size, grade, class and type. This replaces the whole inventory.</p>
+<textarea class="vf-fld" data-id="invText" rows="5" style="height:auto;padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:12px" placeholder='[{"item":"FR-66","qty":2,"size":1,"grade":"A","class":"Military","type":"Shield generator"}]' aria-label="Inventory rows to bring in"></textarea>
+<button class="vf-btn vf-pri" type="button" data-act="inv-import" style="align-self:flex-start">Replace the inventory</button></div></details>`:'';
+    const er=invEdit&&invEdit!=='new'?rows.find(r=>r.id===invEdit):null,f=er||{item:'',qty:1,size:1,grade:'A',cls:'',type:'Cooler',custodian:m.name,location:'',note:''},fld=(label,id,value,extra='',flex='1 1 120px')=>`<label style="display:flex;flex-direction:column;gap:6px;flex:${flex};min-width:0"><span class="vf-lab">${label}</span><input class="vf-fld" data-id="${id}" value="${esc(value)}" ${extra}></label>`;
+    const TYPES=['Cooler','Power plant','Shield generator','Quantum drive','Ordnance','Other'];
+    const form=!lead?'':invEdit&&(er||invEdit==='new')?`<div class="vf-card" data-id="invForm" style="box-shadow:none;display:flex;flex-direction:column;gap:10px"><b style="font-weight:600">${er?'Change '+esc(er.item):'Add a component'}</b><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end">
+${fld('Component','iItem',f.item,'maxlength="40" placeholder="Name"','2 1 180px')}${fld('Held','iQty',f.qty,'type="number" min="0" max="9999" inputmode="numeric"','0 1 90px')}
+<label style="display:flex;flex-direction:column;gap:6px"><span class="vf-lab">Type</span><select class="vf-fld" data-id="iType">${TYPES.map(t=>`<option${t===f.type?' selected':''}>${t}</option>`).join('')}</select></label>
+<label style="display:flex;flex-direction:column;gap:6px"><span class="vf-lab">Size</span><select class="vf-fld" data-id="iSize">${[0,1,2,3,4,5,6].map(z=>`<option value="${z}"${z===f.size?' selected':''}>${z||'None'}</option>`).join('')}</select></label>
+<label style="display:flex;flex-direction:column;gap:6px"><span class="vf-lab">Grade</span><select class="vf-fld" data-id="iGrade">${['','A','B','C','D'].map(g=>`<option value="${g}"${g===f.grade?' selected':''}>${g||'None'}</option>`).join('')}</select></label>
+${fld('Class','iCls',f.cls,'maxlength="20" placeholder="Military, Stealth…" list="vo-inv-cls"')}<datalist id="vo-inv-cls">${['Military','Stealth','Industrial','Civilian','Competition'].map(c=>`<option value="${c}">`).join('')}</datalist></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end">${fld('Custodian','iCust',f.custodian,'maxlength="40"')}${fld('Where it is stored','iLoc',f.location,'maxlength="40" placeholder="Levski, Orbituary…"')}${fld('Notes and claims','iNote',f.note,'maxlength="200"','3 1 220px')}</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px"><button class="vf-btn vf-pri" type="button" data-act="inv-save">${er?'Save changes':'Add to the inventory'}</button><button class="vf-btn" type="button" data-act="inv-cancel">Cancel</button></div></div>`
+      :'<button class="vf-btn" type="button" data-act="inv-new" style="align-self:flex-start">Add a component</button>';
+    if(!rows.length)return `<section class="vf-card" style="display:flex;flex-direction:column;gap:10px"><div class="vf-rhead"><h4>Ship components</h4></div><p class="vf-note" style="font-size:13px">No components are listed yet.${lead?'':' Leadership can add them.'}</p>${form}${importBox}</section>`;
+    return `<section class="vf-card" style="display:flex;flex-direction:column;gap:12px"><div class="vf-rhead"><h4>Ship components</h4><span class="vf-note" style="font-size:13px">${fmt(total)} held across ${rows.length} lines${inv.at?' · updated '+esc(new Date(inv.at).toLocaleDateString([], {day:'numeric',month:'short'})):''}</span></div>
+<div class="vo-turn">${bars(Object.entries(byType).sort((a,b)=>b[1]-a[1]))}</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end"><label style="display:flex;flex-direction:column;gap:6px;flex:1 1 180px"><span class="vf-lab">Find a component</span><input class="vf-fld" type="search" data-id="invFind" placeholder="Name" autocomplete="off"></label>
+<label style="display:flex;flex-direction:column;gap:6px"><span class="vf-lab">Type</span><select class="vf-fld" data-id="invType"><option value="">All types</option>${types.map(t=>`<option>${esc(t)}</option>`).join('')}</select></label>
+<label style="display:flex;flex-direction:column;gap:6px"><span class="vf-lab">Size</span><select class="vf-fld" data-id="invSize"><option value="">All sizes</option>${sizes.map(z=>`<option value="${z}">Size ${z}</option>`).join('')}</select></label>
+<label style="display:flex;flex-direction:column;gap:6px"><span class="vf-lab">Grade</span><select class="vf-fld" data-id="invGrade"><option value="">All grades</option>${['A','B','C','D'].map(g=>`<option>${g}</option>`).join('')}</select></label></div>
+${form}
+<div class="vf-tw" style="max-height:520px;overflow:auto"><table class="vo-inv"><thead><tr><th>Component</th><th>Type</th><th>Size</th><th>Grade</th><th>Class</th><th>Held</th>${lead?'<th>Custodian</th><th>Where</th><th>Notes and claims</th><th></th>':''}</tr></thead><tbody>${rows.map(r=>`<tr data-f="${esc(r.item.toLowerCase())}" data-t="${esc(r.type)}" data-z="${r.size}" data-g="${esc(r.grade)}"${r.qty?'':' style="opacity:.55"'}><td style="font-weight:600">${esc(r.item)}</td><td>${esc(r.type)}</td><td class="vf-num">${r.size||''}</td><td>${esc(r.grade)}</td><td>${esc(r.cls)}</td><td class="vf-num" style="font-weight:700;color:${r.qty?'var(--vf-amber)':'var(--vf-mute)'}">${fmt(r.qty)}</td>${lead?`<td>${esc(r.custodian)}</td><td>${esc(r.location)}</td><td style="white-space:normal;min-width:140px;color:var(--vf-body)">${esc(r.note)}</td><td style="white-space:nowrap"><button class="vf-btn" type="button" data-act="inv-set" data-inv="${esc(r.id)}" data-qty="${Math.max(0,r.qty-1)}" style="min-height:36px;min-width:36px" aria-label="One fewer ${esc(r.item)}"${r.qty?'':' disabled'}>−</button> <button class="vf-btn" type="button" data-act="inv-set" data-inv="${esc(r.id)}" data-qty="${r.qty+1}" style="min-height:36px;min-width:36px" aria-label="One more ${esc(r.item)}">+</button> <button class="vf-btn" type="button" data-act="inv-change" data-inv="${esc(r.id)}" style="min-height:36px" aria-label="Change ${esc(r.item)}">Change</button> <button class="vf-btn" type="button" data-act="inv-remove" data-inv="${esc(r.id)}" style="min-height:36px" aria-label="Remove ${esc(r.item)}">Remove</button></td>`:''}</tr>`).join('')}</tbody></table></div>
+<p class="vf-note" data-id="invNone" hidden>Nothing matches those filters.</p>
+<p class="vf-note">${lead?'A record only: Voyager cannot see anyone\'s in-game inventory. Use − and + when a part is handed out or brought in, Change to correct a line, and Add a component for something new.':'What the org holds for its members. Ask leadership if you need a part.'}</p>${importBox}</section>`;
+  }
+  const invFilter=()=>{const q=($('invFind')?.value||'').trim().toLowerCase(),t=$('invType')?.value||'',z=$('invSize')?.value||'',g=$('invGrade')?.value||'';let shown=0;root.querySelectorAll('.vo-inv tbody tr').forEach(tr=>{const ok=(!q||tr.dataset.f.includes(q))&&(!t||tr.dataset.t===t)&&(!z||tr.dataset.z===z)&&(!g||tr.dataset.g===g);tr.hidden=!ok;if(ok)shown++;});const none=$('invNone');if(none)none.hidden=shown>0;};
   function adminCard(m){
     if(!m)return '';const officers=board.org?.officers||[],mi=meInfo||{},row='display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between';
     const signIn=mi.signedIn?`<div style="${row}"><span>Signed in as <b style="font-weight:600">${esc(mi.email)}</b> <span class="vf-note">${mi.signedIn==='admin'?'org admin':'leadership'}</span></span><button class="vf-btn" type="button" data-act="signout" style="min-height:36px">Sign out</button></div>`
@@ -229,14 +260,14 @@ ${own&&open?`<section class="vf-card" style="display:flex;flex-direction:column;
 ${run.state==='done'?`<section class="vf-card"><h4>Finished</h4><p style="color:var(--vf-body)">${fmt(run.actual??run.planned)} aUEC, ${fmt(share(run))} each.</p></section>`:''}</div></div>`;
   }
   function draw(force){
-    if(!board)return;const sig=JSON.stringify([board.runs,board.ledger,board.org,meInfo,goalEdit,payEdit,lootEdit,!!shipNames,aType,room,view,signStep,!!draft,me()?.name||'']);if(!force&&sig===last)return;
+    if(!board)return;const sig=JSON.stringify([board.runs,board.ledger,board.org,meInfo,goalEdit,payEdit,lootEdit,!!shipNames,aType,room,view,signStep,invEdit,!!draft,me()?.name||'']);if(!force&&sig===last)return;
     if(!force&&root.contains(document.activeElement)&&/^(INPUT|SELECT)$/.test(document.activeElement.tagName)&&document.activeElement.dataset.act!=='step')return; // do not redraw under someone typing
     last=sig;const now=Date.now(),m=me(),run=room&&board.runs.find(r=>r.id===room);
     if(room&&!run){room=null;say('That run is no longer on the board.');}
     if(run){$('body').innerHTML=roomHtml(run,now,m);return;}
     const open=board.runs.filter(r=>r.state==='open'),done=board.runs.filter(r=>r.state==='done'),slots=open.reduce((a,r)=>a+r.slots.filter(s=>!s.name).length,0);
     const switcher=`<div class="vf-views" role="tablist" aria-label="Org views" style="align-self:flex-start"><button type="button" role="tab" data-act="view" data-view="board" aria-selected="${view==='board'}">Operations board</button><button type="button" role="tab" data-act="view" data-view="org" aria-selected="${view==='org'}">Org record</button></div>`;
-    if(view==='org'){$('body').innerHTML=`${switcher}<div class="vf-rhead"><h3>Org record</h3><span class="vf-note" style="font-size:13px">What the org has done and brought back</span></div>${recordHtml(m)}${fleetCard(m)}${rosterCard(m)}${bankCard()}${adminCard(m)}`;return;}
+    if(view==='org'){$('body').innerHTML=`${switcher}<div class="vf-rhead"><h3>Org record</h3><span class="vf-note" style="font-size:13px">What the org has done and brought back</span></div>${recordHtml(m)}${inventoryCard(m)}${fleetCard(m)}${rosterCard(m)}${bankCard()}${adminCard(m)}`;return;}
     $('body').innerHTML=`${switcher}<div class="vf-rhead"><h3>Org operations board</h3><span class="vf-note" style="font-size:13px">${open.length} run${open.length===1?'':'s'} open · ${slots} crew slot${slots===1?'':'s'} free</span></div>
 ${m?'':`<div class="vf-card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span style="color:var(--vf-body)">Find your Voyager card to post a run or join a crew. The board shows your card name.</span>${onNeedCard?'<button class="vf-btn" type="button" data-act="card">Find my card</button>':''}</div>`}
 ${goalsHtml(m)}
@@ -261,6 +292,7 @@ ${payCard(m)}`;
     catch{say('That did not go through. Check your connection and try again.');return false;}finally{busy=false;}
   }
   const kept={};root.addEventListener('toggle',e=>{const k=e.target.dataset?.keep;if(k)kept[k]=e.target.open;},true); // a card the member opened stays open when the page redraws
+  root.addEventListener('input',e=>{if(/^inv(Find|Type|Size|Grade)$/.test(e.target.dataset?.id||''))invFilter();});
   root.addEventListener('change',e=>{const t=e.target;if(t.dataset.id==='dStart')start=Number(t.value)||0;else if(t.dataset.id==='dLoaders')loaders=Number(t.value)||0;else if(t.dataset.id==='dEscorts')escorts=Number(t.value)||0;
     else if(t.dataset.id==='aType')aType=t.value;else if(t.dataset.id==='aStart')aStart=Number(t.value)||0;
     else if(t.dataset.id==='gTpl'&&goalEdit){goalEdit={id:goalEdit.id,tpl:t.value,name:t.value||goalEdit.name,recipe:(TEMPLATES[t.value]||[]).map(r=>[...r])};draw(true);}
@@ -274,6 +306,13 @@ ${payCard(m)}`;
     if(act==='view'){view=b.dataset.view==='org'?'org':'board';say('');draw(true);return;}
     if(act==='history-import'){let entries=null;try{entries=JSON.parse($('importText').value);}catch{}if(!Array.isArray(entries)){say('That is not a list of entries. Paste the whole file.');return;}
       let done=0;for(let i=0;i<entries.length;i+=40){const d=await send('history-import',{entries:entries.slice(i,i+40)});if(!d)break;done+=d.imported||0;}if(done)say(done+' operation'+(done===1?'':'s')+' brought in.');return;}
+    if(act==='inv-import'){let rows=null;try{rows=JSON.parse($('invText').value);}catch{}if(!Array.isArray(rows)){say('That is not a list of rows. Paste the whole file.');return;}const d=await send('inv-import',{rows});if(d)say((d.imported||0)+' inventory lines brought in.');return;}
+    if(act==='inv-new'||act==='inv-change'){invEdit=act==='inv-new'?'new':b.dataset.inv;say('');draw(true);$('invForm')?.scrollIntoView({block:'nearest'});$('iItem')?.focus();return;}
+    if(act==='inv-cancel'){invEdit=null;draw(true);return;}
+    if(act==='inv-save'){const row={item:$('iItem').value,qty:Number($('iQty').value)||0,size:Number($('iSize').value)||0,grade:$('iGrade').value,cls:$('iCls').value,type:$('iType').value,custodian:$('iCust').value,location:$('iLoc').value,note:$('iNote').value};
+      if(!row.item.trim()){say('Give the component a name.');return;}const adding=invEdit==='new';if(await send(adding?'inv-add':'inv-edit',adding?row:{...row,id:invEdit})){invEdit=null;say(adding?'Added to the inventory.':'Line updated.');draw(true);}return;}
+    if(act==='inv-set'){await send('inv-set',{id:b.dataset.inv,qty:Number(b.dataset.qty)});return;}
+    if(act==='inv-remove'){if(await send('inv-remove',{id:b.dataset.inv}))say('Line removed.');return;}
     if(act==='history-delete'){if(await send('history-delete',{id:b.dataset.entry}))say('Entry removed.');return;}
     if(act==='room'){room=id;say('');draw(true);root.scrollIntoView({block:'start'});return;}if(act==='back'){room=null;say('');draw(true);return;}
     if(act==='discard'){draft=null;draw(true);return;}

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {containers,boxCount,buildRun,publicRun,applyAction,liveRuns,publicLedger,weekOf,opsApi,OPS_OPEN_MS,OPS_DONE_MS,ACTIVITIES,buildActivity,emptyOrg,applyOrg,publicOrg,payRecord,paySheet,applyPay,payView,isAdminKey,loadOrg,rosterAdd,rosterView,discordLine,discordSend,LOOT_ITEMS,historyEntry,orgRecord,cleanEmail,maskEmail,applyLeads,mailSend,COOKIE} from '../site/ops.mjs';
+import {containers,boxCount,buildRun,publicRun,applyAction,liveRuns,publicLedger,weekOf,opsApi,OPS_OPEN_MS,OPS_DONE_MS,ACTIVITIES,buildActivity,emptyOrg,applyOrg,publicOrg,payRecord,paySheet,applyPay,payView,isAdminKey,loadOrg,rosterAdd,rosterView,discordLine,discordSend,LOOT_ITEMS,historyEntry,orgRecord,cleanEmail,maskEmail,applyLeads,mailSend,COOKIE,inventoryRow,applyInventory,inventoryView} from '../site/ops.mjs';
 
 const NOW=Date.UTC(2026,11,10,9,0,0);
 const FREIGHT={terminals:[{id:1,name:'Shubin SM0-13',system:'Stanton',body:'MicroTech'},{id:2,name:'Seraphim Station',system:'Stanton',body:'Crusader'},{id:3,name:'Port Tressler',system:'Stanton',body:'MicroTech'}],
@@ -280,4 +280,29 @@ test('leadership sign-in by email: codes, tries, sessions and who is let in',asy
   mailOk=false;assert.equal((await call({action:'signin-start',...a,email:'boss@org.test'},NOW+3600000*3)).status,502);
   const open=await (await opsApi(new Request('https://x.test/api/ops'),env,NOW)).json();assert.ok(!JSON.stringify(open).includes('@'),'no address on the open board');
   let last=0;for(let i=0;i<14;i++)last=(await call({action:'signin-start',name:'Mallory',device:'e'.repeat(32),email:'m'+i+'@else.test'},NOW+7*3600000)).status;assert.equal(last,429,'a network gets a dozen tries a day');
+});
+test('the component inventory: the admin brings it in, leadership keeps the counts, members see what is held but not who holds it',async()=>{
+  const r=inventoryRow({item:' FR-66 <b>',qty:'2',size:1,grade:'a',class:'Military',type:'shield generator',custodian:'MDA',location:'Levski',note:'Orphy x2'});
+  assert.deepEqual([r.item,r.qty,r.size,r.grade,r.cls,r.type,r.custodian,r.location,r.note],['FR-66 b',2,1,'A','Military','Shield generator','MDA','Levski','Orphy x2']);assert.equal(inventoryRow({qty:3}),null);assert.equal(inventoryRow({item:'X',type:'made up',grade:'Z',qty:-4}).type,'Other');assert.equal(inventoryRow({item:'X',grade:'Z',qty:-4}).qty,0);
+  const rows=[{item:'Bolide',qty:1,size:2,grade:'B',type:'Power plant',custodian:'MDA',location:'Levski'},{item:'Bolide',qty:5,size:2,grade:'B',type:'Power plant',custodian:'MDA',location:'Orb'},{item:'Bolide',qty:2,size:2,grade:'B',type:'Power plant',custodian:'MDA',location:'Orb'},{item:'Arctic',qty:4,size:2,grade:'C',type:'Cooler',note:'Atch x1'},{}];
+  assert.equal(applyInventory(null,'inv-import',{rows},OFFICER,NOW).status,403);assert.ok(applyInventory(null,'inv-import',{rows:[{}]},ADMIN,NOW).error);
+  let inv=applyInventory(null,'inv-import',{rows},ADMIN,NOW).inv;assert.deepEqual(inv.rows.map(x=>[x.item,x.location,x.qty]),[['Arctic','',4],['Bolide','Levski',1],['Bolide','Orb',7]],'the same line twice is added together');
+  const id=inv.rows[2].id;assert.equal(applyInventory(inv,'inv-set',{id,qty:6},B,NOW).status,403);assert.equal(applyInventory(inv,'inv-set',{id:'nope',qty:6},OFFICER,NOW).status,404);
+  inv=applyInventory(inv,'inv-set',{id,qty:6},OFFICER,NOW+1).inv;assert.equal(inv.rows[2].qty,6);assert.equal(inv.at,NOW+1);inv=applyInventory(inv,'inv-remove',{id:inv.rows[1].id},OFFICER,NOW).inv;assert.equal(inv.rows.length,2);
+  assert.equal(applyInventory(inv,'inv-add',{item:'Glacier',qty:2},B,NOW).status,403);assert.ok(applyInventory(inv,'inv-add',{item:' ',qty:2},OFFICER,NOW).error);
+  inv=applyInventory(inv,'inv-add',{item:'Glacier',qty:2,size:1,grade:'A',class:'Military',type:'Cooler',custodian:'Bravo',location:'Levski'},OFFICER,NOW).inv;assert.deepEqual(inv.rows.map(x=>x.item),['Arctic','Bolide','Glacier'],'a new line is filed in order');
+  inv=applyInventory(inv,'inv-add',{item:'glacier',qty:3,size:1,grade:'A',class:'Military',type:'Cooler',custodian:'bravo',location:'levski',note:'second haul'},OFFICER,NOW).inv;assert.equal(inv.rows.length,3);assert.deepEqual([inv.rows[2].qty,inv.rows[2].note],[5,'second haul'],'adding the same component in the same place tops the line up');
+  const gid=inv.rows[2].id;assert.equal(applyInventory(inv,'inv-edit',{id:gid,item:'Glacier',qty:1},B,NOW).status,403);assert.equal(applyInventory(inv,'inv-edit',{id:'nope',item:'Glacier'},OFFICER,NOW).status,404);assert.ok(applyInventory(inv,'inv-edit',{id:gid,item:''},OFFICER,NOW).error);
+  assert.equal(applyInventory(inv,'inv-edit',{...inv.rows[0],class:inv.rows[0].cls,id:gid},OFFICER,NOW).status,409,'a change cannot land on another line');
+  inv=applyInventory(inv,'inv-edit',{id:gid,item:'Glacier',qty:4,size:2,grade:'B',class:'Stealth',type:'Cooler',custodian:'Bravo',location:'Orb',note:'moved'},OFFICER,NOW).inv;const gl=inv.rows.find(x=>x.item==='Glacier');assert.deepEqual([gl.qty,gl.size,gl.grade,gl.cls,gl.location,gl.note],[4,2,'B','Stealth','Orb','moved']);assert.notEqual(gl.id,gid);
+  inv=applyInventory(inv,'inv-remove',{id:gl.id},OFFICER,NOW).inv;
+  const member=inventoryView(inv,B);assert.deepEqual(Object.keys(member.rows[0]),['id','item','qty','size','grade','cls','type']);assert.ok(!JSON.stringify(member.rows.map(({id,...x})=>x)).includes('Atch'));assert.equal(inventoryView(inv,OFFICER).rows[0].note,'Atch x1');assert.deepEqual(inventoryView(null,B),{at:0,rows:[]});
+  const KEY='k'.repeat(24),kv=new Map([['freight',JSON.stringify(FREIGHT)],['freight-ships',JSON.stringify(SHIPS)]]),env={OPS_ADMIN_KEY:KEY,PUSH:{get:async(k,type)=>{const v=kv.get(k);return v===undefined?null:type==='json'?JSON.parse(v):v;},put:async(k,v)=>{kv.set(k,v);}}};
+  const call=async body=>{const x=await opsApi(new Request('https://voyager.test/api/ops',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),env,NOW);return {status:x.status,d:await x.json()};};
+  const big=Array.from({length:120},(_,i)=>({item:'Part '+i,qty:1,size:1,grade:'C',type:'Cooler',custodian:'MDA',location:'Levski',note:'held for someone'}));
+  assert.equal((await call({action:'inv-import',name:'Bravo',device:B.dev,rows:big})).status,403);let h=await call({action:'inv-import',name:'Alpha',device:A.dev,key:KEY,rows:big});assert.equal(h.status,200,'a whole sheet fits in one request');assert.equal(h.d.imported,120);assert.equal(h.d.me.inventory.rows[0].custodian,'MDA');
+  h=await call({action:'me',name:'Bravo',device:B.dev});assert.equal(h.d.me.inventory.rows.length,120);assert.equal(h.d.me.inventory.rows[0].custodian,undefined);assert.ok(!JSON.stringify(h.d.me.inventory).includes('held for someone'));
+  assert.equal((await call({action:'inv-add',name:'Bravo',device:B.dev,item:'Mine',qty:1})).status,403);h=await call({action:'inv-add',name:'Alpha',device:A.dev,key:KEY,item:'Aaa New',qty:2,type:'Ordnance'});assert.equal(h.d.me.inventory.rows.length,121);assert.equal(h.d.me.inventory.rows[0].item,'Aaa New');
+  h=await call({action:'inv-edit',name:'Alpha',device:A.dev,key:KEY,id:h.d.me.inventory.rows[0].id,item:'Aaa New',qty:9,type:'Ordnance',location:'Ruin'});assert.deepEqual([h.d.me.inventory.rows[0].qty,h.d.me.inventory.rows[0].location],[9,'Ruin']);
+  const open=await (await opsApi(new Request('https://voyager.test/api/ops'),env,NOW)).json();assert.ok(!JSON.stringify(open).includes('Part 1'),'the inventory is not on the open board');
 });
