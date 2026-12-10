@@ -1,0 +1,17 @@
+/* Voyager Operations: the few styles the org operations board adds to Voyager Freight's (voyager-freight.css). Scoped under .vo. */
+.vo .vo-run{display:flex;flex-direction:column;gap:12px}
+.vo .vo-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.vo .vo-slot{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:60px;padding:10px 12px;border-radius:8px;border:1px solid var(--vf-line2);background:var(--vf-bg);color:var(--vf-text);text-align:left;font:inherit;min-width:0}
+.vo .vo-slot b{font-weight:600;overflow-wrap:anywhere}
+.vo .vo-slot.vo-open{border-style:dashed;border-color:var(--vf-amber)}
+.vo .vo-slot.vo-open b{color:var(--vf-amber)}
+.vo button.vo-slot{cursor:pointer;width:auto;box-shadow:none;letter-spacing:0;text-transform:none}
+.vo button.vo-slot:hover{background:#13253c}
+.vo .vo-boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.vo .vo-box{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:64px;padding:10px;border-radius:8px;border:1px dashed var(--vf-mute);background:var(--vf-bg);color:var(--vf-text);text-align:left;font:inherit;cursor:pointer;width:auto;box-shadow:none;letter-spacing:0;text-transform:none;min-width:0}
+.vo .vo-box b{font:700 18px/1.1 var(--vf-display)}
+.vo .vo-box span{font-size:12px;overflow-wrap:anywhere}
+.vo .vo-box.vo-you{background:var(--vf-amber);border:1px solid var(--vf-amber);color:var(--vf-ink)}
+.vo .vo-box.vo-other{background:var(--vf-accent);border:1px solid var(--vf-accent);color:var(--vf-ink)}
+.vo .vo-box:disabled{cursor:default;opacity:.85}
+.vo label.vf-step{cursor:pointer}

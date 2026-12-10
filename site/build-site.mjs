@@ -24,6 +24,8 @@ export async function buildSite(repo,out){
   await writeFile(join(out,'companion.js'),(await readFile(join(root,'site','viewer','companion.js'),'utf8')).replace(/card-template\.js\?v=[0-9.]+/,'card-template.js?v='+version));
   // Voyager Freight: the hauling planner shared with the Voyager app (voyager-freight.js / .css in the repository root).
   await copyFile(join(root,'voyager-freight.js'),join(out,'freight.js'));await copyFile(join(root,'voyager-freight.css'),join(out,'freight.css'));
+  // Voyager Operations: the org operations board (website only; its server side is site/ops.mjs).
+  await copyFile(join(root,'voyager-ops.js'),join(out,'ops.js'));await copyFile(join(root,'voyager-ops.css'),join(out,'ops.css'));
   // Voyager Mining: the mining planner, also shared with the Voyager app.
   await copyFile(join(root,'voyager-mining.js'),join(out,'mining.js'));await copyFile(join(root,'voyager-mining.css'),join(out,'mining.css'));
   for(const f of ['manifest.webmanifest','sw.js'])await copyFile(join(root,'site','viewer',f),join(out,f));

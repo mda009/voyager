@@ -601,6 +601,9 @@ function tickCalls(){
 }
 setInterval(()=>{try{tickCalls();}catch{}},1000);
 // ---------- viewer requests (2.24.0); 2.30.0: each option once per person per stream ----------
+// Who the visitor is for the operations board: the name on the card they chose, and this browser's id. null until a card is chosen.
+window.voyagerFindCard=()=>{toast('Find your card first');go('crew');setTimeout(()=>$('crew-search')?.focus(),250);};
+window.voyagerWho=()=>{const key=store.get('voyager-me');if(!key)return null;return {name:(crew&&crew.find(m=>m.key===key)?.name)||key,device:deviceId()};};
 function deviceId(){let d=store.get('voyager-device');if(!/^[a-f0-9]{32}$/.test(d||'')){d=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');store.set('voyager-device',d);}return d;}
 let reqBusy=false;
 function renderRequests(){
