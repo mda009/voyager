@@ -31,6 +31,7 @@ import {MvpCorrection} from './mvp-correction.mjs';
 import {scanTierSubs,TIER_REASON} from './tier-sub-correction.mjs';
 import {PointsAudit} from './points-audit.mjs';
 import {StreamAwards} from './awards.mjs';
+import {FlightDesk} from './flight.mjs';
 import {LiveFeed} from './live-feed.mjs';
 import {YoutubeSubs} from './youtube-subs.mjs';
 import {Intel} from './intel.mjs';
@@ -212,7 +213,12 @@ onStats:p=>{try{const m=p?.metrics?.twitch?.subscriptions;if(p?.ok!==false&&m&&m
   // 2.48.0: a Versus battle cannot be called over another game either.
   {const other=otherGameBusy();if(other&&['lobby','cooldown','result'].includes(game.phase)&&/^!versus\b/i.test(chat.text.trim())){const now=Date.now(),last=failures.get(chat.login)||0;if(now-last>4000){game.note(`${chat.name}: Voyager Versus is paused while ${other} is on.`,'system');failures.set(chat.login,now);}return;}}
   if(boss.busy()&&/^!versus\b/i.test(chat.text.trim())){const now=Date.now(),last=failures.get(chat.login)||0;if(now-last>4000){game.note(`${chat.name}: Voyager Versus is paused while the Dreadnought fight is on.`,'system');failures.set(chat.login,now);}return;}
+  // 3.4.1 (asked for): Voyager Versus is one of the hour's games. A new call (not a challenger joining one) is held while
+  // the shared wait after any viewer-called game is running, and a successful one starts that wait for every other game.
+  const freshVersus=/^!versus$/i.test(chat.text.trim())&&game.phase==='lobby'&&!game.caller;
+  if(freshVersus){const left=gameCalls.sharedLeft(Date.now());if(left>0){const now=Date.now(),last=failures.get(chat.login)||0;if(now-last>4000){game.note(`${chat.name}: one game an hour. The next game can be called in ${Math.max(1,Math.ceil(left/60000))} min${gameCalls.last?' ('+gameCalls.last.label+' was called by '+gameCalls.last.name+')':''}.`,'system');failures.set(chat.login,now);}return;}}
   let result;try{result=game.command(chat);}catch{game.paused=true;game.note('Cannot save battle cooldown or stream entries. Check host storage and restart.');return;}
+  if(freshVersus&&result?.ok&&game.phase==='calling'){try{gameCalls.external('versus','Voyager Versus',chat.name);}catch{}}
   // Accepted match transitions are announced by MatchChat; weapon feedback stays on-screen.
   if(!result.ok&&!result.ignored&&result.message&&!result.message.startsWith('Wait a moment')){
     const now=Date.now(),last=failures.get(chat.login)||0;
@@ -244,7 +250,7 @@ publicSite?.setCompanion(()=>{
     dreadnought:{...d,history:boss.history.slice(0,6)},
     ranks:{ladder:rv.ranks,top:rv.members.slice(0,25),promotions:rv.promotions},
     medals:{catalogue:cat,honour:medals.leaderboard(10),recent:medals.state.recent.slice(0,12)},
-    intel:intel.share(),requests:(()=>{const r=requests.share();if(r&&!prospect.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='prospect');if(r&&!battleship.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='battleship');return r;})(),calls:gameCalls.share(),raffle:raffle.share(),prospect:prospect.share(),bounty:bounty.share(),battleship:battleship.share(), // game off: viewers cannot ask for it either
+    intel:intel.share(),requests:(()=>{const r=requests.share();if(r&&!prospect.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='prospect');if(r&&!battleship.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='battleship');return r;})(),calls:gameCalls.share(),awards:awards.share(12),raffle:raffle.share(),prospect:prospect.share(),bounty:bounty.share(),battleship:battleship.share(), // game off: viewers cannot ask for it either
     quiz:(()=>{const b=engage.quizBoard(10);return {all:b.all,stream:b.stream};})()};
 });
 publicSite?.setCrew(()=>cards.crewRows(2000));
@@ -309,6 +315,8 @@ const gameBusy=()=>engage.quizRound()?'Bridge Quiz':boss.active()?boss.settings.
 const awards=await new StreamAwards({dataDir,say:text=>{void runActionResult('Voyager - Medals',{medalSay:text,medalSayPlatform:''});},log:m=>console.log('[awards] '+m),
   grantStatus:id=>ticketGranter.history.find(j=>j.id===id)?.status||'',
   sources:()=>({dreadnought:boss.history,battleship:battleship.history,bounty:bounty.history,prospect:prospect.history,quiz:engage.state.quiz.history,versus:economy.data.rewards,raffle:raffle.history})}).load();
+// 3.4.0 Voyager Flight: the Flight page and the end-of-show flight summary. Reads the website's private flight deck with the flight key.
+const flight=await new FlightDesk({dataDir,siteUrl:()=>publicSite?.view?.().siteUrl||'',log:m=>console.log('[flight] '+m)}).load();
 {const grant=ticketGranter.grant.bind(ticketGranter);ticketGranter.grant=g=>{const job=grant(g);try{awards.noteTickets(g);}catch{}return job;};} // every game grant is noted, per member, for the ticket leaderboard
 // 2.58.0: the website's live board follows the Points Ledger and the game ticket grants as they happen.
 const liveFeed=new LiveFeed({support:()=>moments.events.filter(e=>e.kind==='support'),log:m=>console.log('[live] '+m),tickets:()=>awards.grants.map(g=>{const st=ticketGranter.history.find(j=>j.id===g.id)?.status||'';return {...g,pending:!st,refused:st==='skipped'||st==='failed'};})});
@@ -406,6 +414,21 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/api/sources'&&req.method==='GET'){if(!validToken(req)){response(res,403,{message:'Open the local control panel.'});return;}response(res,200,{origin:'http://127.0.0.1:'+port,sources:sources.list(),...sources.summary()});return;}
     if(url.pathname==='/api/shutdown'&&req.method==='POST'){if(!validToken(req)||!req.headers['content-type']?.startsWith('application/json')){response(res,403,{message:'Open the local control panel.'});return;}response(res,200,{ok:true,message:'Saving and stopping Voyager.'});setImmediate(()=>void stop());return;}
     if(url.pathname==='/api/system'&&req.method==='GET'){if(!validToken(req)){response(res,403,{message:'Open the local control panel.'});return;}let writable=true;try{const probe=join(dataDir,'.write-test');await writeFile(probe,'ok');await unlink(probe);}catch{writable=false;}response(res,200,{version:VERSION,node:process.versions.node,platform:process.platform,dataDir,dataWritable:writable,importedFrom,legacyDataPresent:await hasJson(legacyDataDir)&&legacyDataDir!==dataDir,controlBundled:hasControl});return;}
+    // (awards.share() also feeds the public website's Stream awards list, 3.2.0)
+    // 3.4.0 Voyager Flight. The overlay address is read by the OBS source (only the summary that is playing, never the key).
+    if(url.pathname==='/api/flight/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');response(res,200,flight.overlay());return;}
+    if(url.pathname==='/api/flight'||url.pathname.startsWith('/api/flight/')){
+      if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Flight.'});return;}
+      if(url.pathname==='/api/flight'&&req.method==='GET'){await flight.refresh();response(res,200,flight.view());return;}
+      if(req.method==='POST'&&req.headers['content-type']?.startsWith('application/json')){
+        try{const input=await body(req,8192);
+          if(url.pathname==='/api/flight/settings'){response(res,200,{ok:true,...await flight.configure(input||{})});return;}
+          if(url.pathname==='/api/flight/play'){response(res,200,{ok:true,...await flight.play({preview:input?.preview===true})});return;}
+          if(url.pathname==='/api/flight/stop'){response(res,200,{ok:true,...flight.stop()});return;}
+        }catch(e){response(res,400,{ok:false,message:e.message});return;}
+      }
+      response(res,404,{message:'Not found.'});return;
+    }
     if(url.pathname==='/api/awards/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');response(res,200,awards.overlay());return;} // OBS source: display names and totals
     if(url.pathname.startsWith('/api/awards')){
       if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Stream awards.'});return;}
@@ -416,6 +439,7 @@ const server=http.createServer(async(req,res)=>{
         if(url.pathname==='/api/awards/settings'){response(res,200,{ok:true,...awards.configure(input||{})});return;}
         if(url.pathname==='/api/awards/play'){if(input?.kind==='all')await awards.playAll({preview:input?.preview===true});else await awards.play(String(input?.kind||''),{game:String(input?.game||''),preview:input?.preview===true});response(res,200,{ok:true,...awards.view()});return;}
         if(url.pathname==='/api/awards/stop'){response(res,200,{ok:true,...awards.stop()});return;}
+        if(url.pathname==='/api/awards/hall/remove'){response(res,200,{ok:true,...awards.removeStream(input?.start)});return;} // 3.2.0: take one stream off the website's Stream awards list
         response(res,404,{message:'Not found.'});
       }catch(e){response(res,400,{message:e.message||'That did not work.'});}
       return;
@@ -494,6 +518,8 @@ const server=http.createServer(async(req,res)=>{
       try{const input=await body(req,65536);
         if(url.pathname==='/api/requests/calls'){if(input?.testAnnounce===true){const v=gameCalls.view(),g=v.games.filter(x=>x.enabled&&x.gameOn).slice(0,1);requests.announce({games:g.map(x=>({label:x.label,command:v.settings.chat?x.words[0]:''})),website:v.settings.website,seconds:v.settings.announceSeconds,test:true});response(res,200,{ok:true,calls:v});return;}
           if(input?.clearQueue===true){response(res,200,{ok:true,calls:gameCalls.clearQueue()});return;}
+          /* 3.4.2: the app overrides. Make every game ready now also ends the Versus arena's own recharge. */
+          if(input?.reset===true&&!(typeof input.game==='string'&&input.game)&&game.cooldownUntil>Date.now()){try{game.onCooldown(0);game.cooldownUntil=0;game.note('Arena recharge cleared from Voyager Control. A battle can be called now.','system');}catch{}}
           response(res,200,{ok:true,calls:input?.reset===true?gameCalls.reset(typeof input.game==='string'?input.game:''):gameCalls.configure(input||{})});return;}
         if(url.pathname==='/api/requests/settings'){response(res,200,{ok:true,...requests.configure(input||{})});return;}
         if(url.pathname==='/api/requests/mark'){response(res,200,{ok:true,...requests.mark(String(input?.id||''),String(input?.status||''))});return;}
@@ -774,6 +800,7 @@ let ticks=0,lastStatsAsk=0,lastPointsAsk=0;const timer=setInterval(()=>{
   try{battleship.tick();}catch{}
   try{raffle.tick();}catch{}
   if(ticks%5===2)try{awards.tick();}catch{}
+  if(ticks%5===3)try{flight.tick();}catch{}
   if(ticks%50===7)void liveFeed.tick();if(ticks%50===31)void tierFixAuto().catch(()=>{}); // every 5 s: new ledger lines and ticket grants
   if(ticks%100===33)void requests.poll().catch(()=>{}); // every 10 s
   if(ticks%10===5)void rotation.tick({stageUp:!!stage.mode(...stageState()),connected:bot.status.connected}).catch(()=>{});

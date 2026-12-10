@@ -15,10 +15,10 @@ test('Cooldown overlay follows a real call and keeps the second seat joinable',(
   const f=fixture();
   assert.equal(cooldownView(f.packet()).ready,true);
   f.game.command({login:'pilot_one',text:'!versus',userId:'1'});
-  let view=cooldownView(f.packet());assert.equal(view.value,'45:00');assert.equal(view.ready,false);assert.match(view.hint,/Challenger wanted now/);
-  f.advance(61_000);view=cooldownView(f.packet());assert.equal(view.value,'43:59');
+  let view=cooldownView(f.packet());assert.equal(view.value,'60:00');assert.equal(view.ready,false);assert.match(view.hint,/Challenger wanted now/);
+  f.advance(61_000);view=cooldownView(f.packet());assert.equal(view.value,'58:59');
   assert.equal(f.game.command({login:'pilot_two',text:'!versus',userId:'2'}).ok,true);
-  assert.equal(cooldownView(f.packet()).value,'43:59');
+  assert.equal(cooldownView(f.packet()).value,'58:59');
   f.game.control('cancel');f.game.tick(9);f.advance(CALL_COOLDOWN_MS);
   assert.equal(cooldownView(f.packet()).ready,true);
 });

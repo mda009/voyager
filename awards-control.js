@@ -15,8 +15,12 @@ function table(id,rows,unit){const t=$(id);t.textContent='';const h=el('tr');for
   for(const x of rows){const r=el('tr',x.rank===1?'first':'');r.append(el('td','',String(x.rank)),el('td','',x.name),el('td','n',n(x.value)));t.append(r);}}
 async function play(kind,game){if(busy)return;busy=true;try{const d=await api('/api/awards/play',{kind,game:game||'',preview:$('sample').checked});view={...view,...d};notice(kind==='all'?'The show is running.':'Playing.');}catch(e){notice(e.message,true);}busy=false;render();}
 function button(cls,title,line,none,on){const b=el('button',cls+(none?' none':''));b.type='button';b.append(el('b','',title),el('small','',line));b.onclick=on;return b;}
+function renderHall(){const box=$('hall'),list=view?.hall||[];if(!box)return;box.textContent='';$('hall-pill').textContent=list.length?list.length+' stream'+(list.length===1?'':'s')+' listed':'Nothing yet';$('hall-pill').dataset.state=list.length?'ok':'wait';
+  for(const st of list){const row=el('div','aw-hall'),b=el('button','danger','Remove');b.type='button';row.style.cssText='display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid rgba(151,223,255,.12)';
+    row.append(el('span','',new Date(st.start).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})+' · '+st.awards.map(a=>(a.kind==='game'?a.label:a.title)+': '+(a.rows[0]?.name||'')).join(' · ')),b);
+    b.onclick=async()=>{if(!confirm('Remove this stream from the website list?'))return;try{view={...view,...await api('/api/awards/hall/remove',{start:st.start})};notice('Removed. The website follows within a minute.');render();}catch(e){notice(e.message,true);}};box.append(row);}}
 function render(){
-  if(!view)return;const st=view.standings||{},s=view.settings,show=view.show,sample=$('sample').checked;
+  if(!view)return;try{renderHall();}catch{}const st=view.standings||{},s=view.settings,show=view.show,sample=$('sample').checked;
   const pill=$('state-pill');pill.textContent=show?(show.preview?'Practice: ':'On screen: ')+show.title+(view.queued?.length?' · '+view.queued.length+' to come':''):'Ready';pill.dataset.state=show?'ok':'wait';$('stop').hidden=!show&&!(view.queued||[]).length;
   const w=st.window;$('window-note').textContent=st.error?st.error:w?(w.from==='ledger'?'This stream: since '+time(w.start+5*60000):'No stream found in the Points Ledger: showing the last 8 hours'):'';
   const box=$('buttons');box.textContent='';const p=st.points?.rows||[],t=st.tickets?.rows||[];

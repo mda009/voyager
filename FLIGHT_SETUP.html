@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voyager • Flight setup</title>
+<style>body{margin:0;background:#09111c;color:#dfeafa;font:17px/1.65 'Segoe UI',Arial,sans-serif}main{max-width:900px;margin:48px auto;padding:0 24px 60px}h1{font-size:40px;line-height:1.15}h2{margin-top:36px}h3{margin-top:26px}a{color:#9cd3ff}li{margin:12px 0}code{background:#18293e;padding:3px 5px;border-radius:4px}pre{background:#18293e;padding:14px 16px;border-radius:8px;overflow-x:auto;font:14px/1.5 ui-monospace,Consolas,monospace}aside{border:1px solid #38516f;border-radius:12px;padding:18px 24px;background:#112137}small{color:#aebfd4}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:10px;border-bottom:1px solid #38516f;vertical-align:top}</style>
+<link rel="stylesheet" href="voyager-brand.css"></head><body class="voyager-guide"><main>
+<p>MDA009 / VOYAGER CONTROL</p><h1>Voyager Flight: your Star Citizen flight in Voyager Control, with an end-of-show summary.</h1>
+<p>The <strong>Flight</strong> page in Voyager Control (Games &amp; events › Flight) shows your ship and what it is doing, a flight log, the journey, what the run earned, chapters for the video and an org board. It updates every couple of seconds while you fly, and keeps the last flight when you stop. At the end of the show, <strong>Play flight summary</strong> runs through the flight on stream. <strong>Only you see the Flight page</strong>: since 3.4.0 nothing on the public website shows your flight, and it cannot be read without your flight key.</p>
+<aside><strong>How it works.</strong><p>A small program, the <strong>Flight recorder</strong>, runs on the PC that runs Star Citizen. It reads two things the game itself provides, and only reads them: the <code>Game.log</code> file, and the game's own local telemetry stream when you have turned that on. It sends the flight to your website's private flight deck, and Voyager on the streaming PC reads it from there with the same key. It never touches the game, its memory or its files, and it presses no keys.</p></aside>
+
+<h2>Part 1: switch the flight deck on (once, about 5 minutes)</h2><ol>
+<li>On any PC with this folder and Node.js, open the <strong>Voyager_Flight</strong> folder and start <strong>NEW-FLIGHT-KEY.bat</strong>. It prints two random keys and changes nothing. The first is yours; the second is for your org pilots (skip it if you fly alone). Keep both private.</li>
+<li>On GitHub, open your Voyager repository › <strong>Settings</strong> › <strong>Secrets and variables</strong> › <strong>Actions</strong> › <strong>New repository secret</strong>. Add:
+<table><tr><th>Name</th><th>Value</th></tr><tr><td><code>VOYAGER_FLIGHT_KEY</code></td><td>your own key</td></tr><tr><td><code>VOYAGER_FLIGHT_CREW_KEY</code></td><td>the org pilots' key (optional; must be different from yours)</td></tr></table></li>
+<li>Open <strong>Actions</strong> › <strong>Public website</strong> › <strong>Run workflow</strong>. When it shows a green tick, its summary says "FLIGHT_KEY is set". Nothing appears on the website: the deck is private. Your existing Cloudflare token needs no new permission.</li>
+</ol>
+<p>To switch Flight off again, delete the secret on GitHub and in Cloudflare (Workers › voyager-site › Settings › Variables and Secrets).</p>
+
+<h2>Part 2: the gaming PC (once, about 5 minutes)</h2><ol>
+<li>Install <strong>Node.js 22.4 or newer</strong> from <a href="https://nodejs.org/">nodejs.org</a> on the gaming PC.</li>
+<li>Copy the <strong>Voyager_Flight</strong> folder to the gaming PC. That folder is all it needs.</li>
+<li>Start <strong>START-FLIGHT-RECORDER.bat</strong>. The first time, it creates <code>flight-config.json</code> and stops. Open that file in Notepad and paste your key between the quotes after <code>"key"</code>:
+<pre>{
+  "site": "https://voyagercommand.com",
+  "key": "paste-your-key-here",
+  "role": "streamer",
+  "name": "",
+  "gameLog": "",
+  ...
+}</pre>
+Save it. The recorder finds <code>Game.log</code> by itself in the usual places; if it says it cannot, put the full path in <code>"gameLog"</code>, with doubled backslashes: <code>"D:\\Games\\StarCitizen\\LIVE\\Game.log"</code>.</li>
+<li>Do Part 3 below, then start <strong>DEMO-FLIGHT.bat</strong> and open Voyager Control › Flight on the streaming PC. A two-minute made-up flight plays through it. That proves the key and the website work, without the game.</li>
+<li>From now on, start <strong>START-FLIGHT-RECORDER.bat</strong> before or after the game, and leave its window open while you play. Closing the window stops it.</li>
+</ol>
+
+<h2>Part 3: Voyager Control on the streaming PC (once, a minute)</h2><ol>
+<li>Update Voyager to 3.4.0 or newer, and open <strong>Games &amp; events</strong> › <strong>Flight</strong>.</li>
+<li>Under <strong>Flight key</strong>, paste the same key (your own, the first one) and click <strong>Save key</strong>. The pill turns to <strong>Connected</strong>. The key is saved only on this PC and is never shown again.</li>
+<li>For the end-of-show summary, add one OBS <strong>Browser source</strong>, 1920 × 1080, with the address shown on the Flight page (it is also under OBS sources › Takeovers › Flight summary). It is invisible until you press <strong>Play flight summary</strong>. Tick <strong>Practice run</strong> first to see it with a sample flight.</li>
+</ol>
+
+<h3>Turn on the game's telemetry (recommended)</h3>
+<p>With only <code>Game.log</code> you get where you are, kills, deaths, ship losses and contracts. Speed, altitude, fuel, G-force, take-offs, landings, quantum jumps, distance and earnings come from the game's own telemetry stream, which is off until you turn it on.</p><ol>
+<li>In the game's channel folder (for example <code>…\StarCitizen\LIVE</code>), open <code>user.cfg</code> in Notepad. Create the file if it is not there, and make sure it is not saved as <code>user.cfg.txt</code>.</li>
+<li>Add these two lines, save, and restart the game:
+<pre>grpc.client.server.enabled = 1
+server.game.telemetry.enabled = 1</pre>
+The first is the one 4.10 reads; the second is the one 5.0 reads. Having both is harmless.</li>
+<li>Start <strong>CHECK-FLIGHT-RECORDER.bat</strong> with the game running and your character in the 'verse. After 20 seconds it lists what it could read and sends nothing. "Telemetry frames" above zero means it is on.</li>
+<li>Still zero on 4.10? Some installs only read the switch from Windows. Open a Command Prompt, run <code>setx GRPC_CLIENT_SERVER_ENABLED true</code> once, quit the RSI Launcher completely (the tray icon too), start it again, and check again. If you changed the telemetry port in <code>user.cfg</code>, put the same number in <code>"telemetry": {"port": …}</code> in <code>flight-config.json</code>; the default is 2942.</li>
+</ol>
+<aside><strong>Good to know about telemetry.</strong><p>It is the game's own feature, served only to programs on the same PC (<code>127.0.0.1</code>), but Cloud Imperium has not documented it and it may change or go away in a patch. The recorder keeps working from the log alone if it does. <strong>Do not add <code>grpc.client.server.external</code></strong>: that would offer the stream to other computers on your network. The recorder only ever reads the stream; it has no code for the 5.0 "trigger action" call.</p></aside>
+
+<h2>Org pilots and the org board</h2>
+<p>Give each pilot the <strong>Voyager_Flight</strong> folder and the org pilots' key. In their <code>flight-config.json</code> they set <code>"key"</code> to that key, <code>"role": "crew"</code> and <code>"name"</code> to the name to show. While at least one is flying, the Flight page in Voyager Control shows an <strong>Org board</strong> (pilot, status, ship, where, kills, deaths) and a shared feed of their kills, losses, jumps and landings. Up to 24 pilots; a pilot who stops drops off the board after ten minutes. If the key gets out, make a new one (Part 1) and the old one stops working.</p>
+
+<h2>The flight summary</h2>
+<p>Press <strong>Play flight summary</strong> on the Flight page when you have landed for the night. The OBS source plays a title, then a scene each for <strong>In the air</strong> (flight time, distance, top speed), <strong>The journey</strong> (your stops), <strong>Combat</strong> (kills, deaths, ships lost), <strong>The ledger</strong> (net aUEC) and <strong>Moments</strong> (the session's highlights), then a sign-off: about 50 seconds for a full flight. A scene with nothing to show is left out. "Seconds each scene stays up" changes the pace, and <strong>Stop</strong> ends it at once. It uses the last flight the recorder sent, so it still works after you have closed the game.</p>
+
+<h2>What you see, and what never leaves the gaming PC</h2>
+<p>Everything below is seen only by you in Voyager Control, until you choose to play the summary on stream.</p>
+<table><tr><th>Sent to your private flight deck</th><th>Never sent</th></tr>
+<tr><td>Ship, on foot / flying / landed / in quantum, speed, altitude, heading, G-force, fuel, health</td><td>Your wallet balance. Only changes to it are sent ("+48,500 aUEC"), and only when <code>"earnings"</code> is true.</td></tr>
+<tr><td>The last place you arrived at, and the jurisdiction</td><td>Your exact position. The game does not provide it, and the map shows worlds, not coordinates.</td></tr>
+<tr><td>Kills, deaths, ship losses, contracts accepted and finished, quantum jumps, take-offs and landings</td><td>Other players' names. A kill reads "Killed another pilot" unless you set <code>"names"</code> to true.</td></tr>
+<tr><td>Your name as set in <code>"name"</code> (org pilots: required)</td><td>Raw log lines, chat, your account, anything about the PC.</td></tr></table>
+<p>The three switches are in <code>flight-config.json</code> under <code>"share"</code>: <code>"earnings"</code> (default on), <code>"names"</code> (default off), <code>"vitals"</code> (health; default on).</p>
+
+<h2>Chapters for the video</h2>
+<p>The Chapters card lists the session's moments with times counted from the start of the game session. If the stream was already running when you started the game, type how many minutes into <strong>Minutes the stream ran before the game started</strong>, then <strong>Copy chapters</strong> and paste them into the video description.</p>
+
+<h2>What it cannot do</h2><ul>
+<li><strong>Kills</strong> are only the ones you are part of: since 4.0.2 the game logs only kills and deaths that involve your own character.</li>
+<li><strong>Where you are</strong> is the last station, city or outpost the game logged for you, not a live position. It is private all the same: only your key can read it.</li>
+<li><strong>Quantum jumps</strong> are worked out from speed (anything above 5 km/s), because the game stopped logging them. The destination shows when the log has it.</li>
+<li><strong>Log formats change between patches.</strong> A line the game no longer writes is ignored, never an error; CHECK-FLIGHT-RECORDER.bat shows what is still being read after a patch.</li>
+<li>The summary is played by hand; it is not yet part of "Play the whole show" in Stream awards. Chat predictions and automatic clip saving are not part of this version.</li>
+</ul>
+<p><small>Checked with the project's tests, a local copy of the website and the built-in demo flight. It has not been run against the live game in preparing this version: after setting it up, run CHECK-FLIGHT-RECORDER.bat in the game once and compare the Flight page in Voyager Control with what you see on screen. Voyager is a fan project, not affiliated with Cloud Imperium Games.</small></p>
+<p><a href="Voyager_Flight.html">Flight in Voyager Control</a> · <a href="Voyager_Awards.html">Stream awards</a> · <a href="PUBLISHING.md">Publishing the website</a></p>
+</main></body></html>

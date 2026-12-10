@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070d16">
 <link rel="icon" href="assets/icon.png" type="image/png">
-<link rel="stylesheet" href="freight.css?v=3.1.0">
-<link rel="stylesheet" href="mining.css?v=3.1.0">
+<link rel="stylesheet" href="freight.css?v=3.4.3">
+<link rel="stylesheet" href="mining.css?v=3.4.3">
 <style>
 @font-face{font-family:'Space Grotesk';src:url(assets/SpaceGrotesk-var.woff2) format('woff2');font-weight:500 700;font-display:swap}
 @font-face{font-family:Inter;src:url(assets/Inter-var.woff2) format('woff2');font-weight:400 700;font-display:swap}
@@ -228,12 +228,14 @@ nav.tabbar{display:flex;gap:4px;margin:14px 0 0;overflow-x:auto;scrollbar-width:
 nav.tabbar::-webkit-scrollbar{display:none}
 nav.tabbar button{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:8px;background:transparent;border:1px solid transparent;color:var(--muted);font:700 15px/1 var(--display);letter-spacing:1.2px;text-transform:uppercase;padding:10px 14px;border-radius:10px;cursor:pointer}
 nav.tabbar button svg{width:20px;height:20px;flex:none}
+nav.tabbar .tab-short{display:none}
 nav.tabbar button[aria-selected=true]{color:var(--text);background:#13253c;border-color:var(--line-strong)}
 nav.tabbar button .pip{width:7px;height:7px;border-radius:50%;background:var(--rose);box-shadow:0 0 8px var(--rose)}
 nav.tabbar button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 @media (max-width:760px){
  nav.tabbar{position:fixed;left:0;right:0;bottom:0;margin:0;z-index:30;gap:0;padding:6px max(6px,env(safe-area-inset-left,0px)) max(8px,env(safe-area-inset-bottom,0px));background:#08111dF2;backdrop-filter:blur(12px);border-top:1px solid #1d3048;overflow:visible}
  nav.tabbar button{flex:1 1 0;flex-direction:column;gap:4px;font-size:10.5px;letter-spacing:.6px;padding:6px 2px;border-radius:12px;min-width:0}
+ nav.tabbar .tab-full{display:none}nav.tabbar .tab-short{display:inline}
  nav.tabbar button[aria-selected=true]{background:#13253c}
  .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
  footer{margin-bottom:10px}
@@ -560,6 +562,17 @@ nav.tabbar button .pip{box-shadow:none}
 a{color:var(--accent)}
 :is(button,a,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:760px){nav.tabbar{background:#0B0F17F5;border-top-color:var(--line)}nav.tabbar button{font-size:11px;letter-spacing:0}}
+/* Stream awards (3.2.0): each stream's MVPs and winners */
+.aw-stream{margin-top:12px;padding:16px}
+.aw-stream h3{margin:0 0 12px;font:600 17px/1.2 var(--display)}
+.aw-stream h3 small{font:400 13px/1 var(--body);color:var(--muted);margin-left:8px}
+.aw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.aw-item{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);min-width:0}
+.aw-item.top{border-color:var(--line-strong);background:var(--panel-2)}
+.aw-item .t{display:block;font:500 11px/1.2 var(--body);letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.aw-item .n{display:block;margin-top:6px;font:700 19px/1.15 var(--display);overflow-wrap:anywhere}
+.aw-item .v{display:block;margin-top:4px;font-size:14px;color:var(--amber)}
+.aw-item .o{display:block;margin-top:6px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 /* First visit: three plain steps instead of an empty page */
 .starter{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .starter button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:16px;min-height:112px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);font:400 14px/1.45 var(--body);cursor:pointer}
@@ -666,6 +679,12 @@ a{color:var(--accent)}
   </div>
  </section>
 
+ <!-- Voyager Operations: the Star Citizen tools. Freight is a page under this tab (PARENT in companion.js). -->
+ <section id="ops" data-tab="ops" aria-labelledby="h-ops">
+  <h2 id="h-ops">Voyager Operations</h2><p class="lede">Tools for flying Star Citizen with the crew.</p>
+  <div class="more-list" id="ops-list"></div>
+ </section>
+
  <section id="more" data-tab="more" aria-labelledby="h-more">
   <h2 id="h-more">More</h2>
   <div class="more-list" id="more-list"></div>
@@ -742,6 +761,11 @@ a{color:var(--accent)}
   <div class="grid" id="mission-list"></div>
  </section>
 
+ <section id="showawards" data-tab="community" aria-labelledby="h-showawards" hidden>
+  <h2 id="h-showawards">Stream awards</h2><p class="lede">The MVPs and winners from the end-of-stream show, stream by stream.</p>
+  <div id="showawards-list"></div>
+ </section>
+
  <section id="winners" data-tab="community" aria-labelledby="h-winners" hidden>
   <h2 id="h-winners">Recent winners</h2><p class="lede">Congratulations to everyone who won.</p>
   <div class="card"><ol class="rows" id="winner-list"></ol></div>
@@ -792,7 +816,7 @@ a{color:var(--accent)}
   <h2 id="h-manual">Member manual</h2>
   <div class="card manual">
    <a href="manual.pdf" target="_blank" rel="noopener" class="cover"><img src="assets/manual-cover.jpg" width="360" height="466" alt="Cover of the Voyager member manual" loading="lazy"></a>
-   <div><span class="kind">Official member manual &amp; FAQ · December 2026 (revised 6 Dec)</span>
+   <div><span class="kind">Official member manual &amp; FAQ · December 2026 (revised 10 Dec)</span>
     <p>Everything about Voyager in one place: the tiers, your membership card, naval ranks, all 41 medals, how points and subs work, missions and community goals, every live game and how to call one, Stream awards, this site's live board, giveaways and every chat command.</p>
     <p class="small">31 pages · PDF · about 5.7 MB</p>
     <div class="links"><a class="watch" href="manual.pdf" target="_blank" rel="noopener">Read the manual</a><a href="manual.pdf" download="Voyager-Member-Manual.pdf">Download PDF</a></div>
@@ -817,7 +841,7 @@ a{color:var(--accent)}
  </section>
  <!-- Voyager Freight: hauling route planner for Star Citizen (voyager-freight.js, prices from api/freight) -->
  <section id="freight" data-tab="freight" aria-labelledby="h-freight">
-  <h2 id="h-freight">Freight</h2><p class="lede">Plan a Star Citizen hauling run: the best routes for your ship and budget ranked by profit per hour, a checklist for the run, and a log of what you really earned. Prices from UEX, refreshed every six hours.</p>
+  <h2 id="h-freight">Freight</h2><p class="lede">Plan a Star Citizen hauling run: the best routes for your ship and budget with the total cost and profit of each, filters and sorting, a map and wagon wheel of the best routes, how each load fills your hold, live telemetry for the run, a log of what you really earned, and the offers players have posted on the UEX marketplace. Prices from UEX, refreshed every six hours.</p>
   <div id="freight-root"></div>
  </section>
  <!-- Voyager Mining: what to mine, where, with what fit-out (voyager-mining.js, data from api/mining/*) -->
@@ -838,7 +862,7 @@ a{color:var(--accent)}
   <div class="card" style="margin-top:14px"><span class="kind">New this week · 4 December</span>
    <ul class="rows plain">
     <li><b>Call a raffle.</b> A Raffle button has joined the Call a game buttons on the Live tab, or type !raffle in chat when none is open. Once every 60 minutes.</li>
-    <li><b>Games can be called once an hour.</b> Battleship, Bounty Hunt, Prospect Run, the Dreadnought and the Bridge Quiz each have their own 60-minute timer. Calls made at the same time queue up and play one after another.</li>
+    <li><b>One game an hour.</b> After any game is called (Battleship, Bounty Hunt, Prospect Run, the Dreadnought, the Bridge Quiz, the Raffle or a Voyager Versus battle) the next call opens 60 minutes later. Only one runs at a time, and the buttons here stay closed while a game is running.</li>
     <li><b>The Dreadnought fights in four stages.</b> Fighters from 75% hull, shields and bombers from 50%, and an enraged last stand from 25%.</li>
     <li><b>Quiz rounds and game wins pay giveaway tickets.</b> A Bridge Quiz round is ten questions with a ticket for each first correct answer; winning crews in Battleship, Bounty Hunt and Prospect Run earn tickets, and the MVP earns 50 Voyager points on top.</li>
     <li><b>Voyager Versus battles last up to 2 minutes.</b></li>
@@ -864,9 +888,9 @@ a{color:var(--accent)}
  <footer><p id="updated">Updates every few minutes while the stream tools are running.</p><p><a href="manual.pdf" target="_blank" rel="noopener">Voyager member manual (PDF)</a></p><p>Voyager community site. Giveaway entry happens in stream chat only; this site never asks for passwords or payment.</p></footer>
 </div>
 <script src="fair-draw.js"></script>
-<script src="companion.js?v=3.0.0" defer></script>
-<script src="freight.js?v=3.1.0" defer></script>
-<script src="mining.js?v=3.1.0" defer></script>
+<script src="companion.js?v=3.4.3" defer></script>
+<script src="freight.js?v=3.4.3" defer></script>
+<script src="mining.js?v=3.4.3" defer></script>
 <script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');try{window.VoyagerMining?.mount(document.getElementById('mining-root'),{dataUrl:'api/mining',pricesUrl:'api/freight'});}catch{}window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null});}catch{}});</script>
 <script>
 (()=>{'use strict';
@@ -919,7 +943,7 @@ const COMMANDS=[
   [['!fire B5','!shot B5'],'Shoots that square (a letter for the column, a number for the row). You can also just type the square, like B5. A square that is already shot costs nothing. Cheers ping the sonar and gifted subs call an air strike for the whole crew, but only shots earn tickets.','From the moment the fleet is sighted until it is sunk or time runs out.',['6 seconds','Free','All platforms']]]],
  ['Bounty Hunt','A crew hunt MDA starts or a viewer calls: a wanted ship is hiding and chat closes a search ring on it before it jumps. Every hunter who tracked earns giveaway tickets on a capture, and the MVP a few more.',[
   [['!track','!hunt'],'Joins the hunt, then tightens the search ring each time it counts. Cheers fire a scanner pulse and gifted subs launch wingmen that help the whole crew, but only !track earns tickets.','From the moment the bounty is posted until the target is caught or jumps.',['8 seconds','Free','All platforms']]]],
- ['Call a game','Start a game for the whole stream yourself, in chat or with the Call a game buttons on the Live tab. Each game has its own 60-minute timer (shown on its button), and anyone can call it when the timer reaches zero. A game called while another is running waits in a queue and starts by itself; a raffle runs alongside the games.',[
+ ['Call a game','Start a game for the whole stream yourself, in chat or with the Call a game buttons on the Live tab. Each game has its own 60-minute timer (shown on its button), and only one game can be called an hour, by anyone, Voyager Versus included. Only one runs at a time: the website buttons stay closed while a game is running.',[
   [['!battleship'],'Starts a Battleship battle.','When you fancy sinking a fleet.',['Own 60-minute timer','While live']],
   [['!bountyhunt','!bounty'],'Starts a Bounty Hunt.','When chat is busy enough to track a target.',['Own 60-minute timer','While live']],
   [['!prospect'],'Starts a Prospect Run.','When the crew wants a mining contract.',['Own 60-minute timer','While live']],
@@ -936,7 +960,7 @@ const COMMANDS=[
   [['!sales','!deals','!events'],'Ships buyable in the pledge store, CCU and warbond deals MDA has listed, and events that are on (IAE, Free Fly and more).','Before you spend, or to see what is on.',['30 seconds for everyone']],
   [['!haul','!freight'],'The best safe hauling trade in Stanton right now for a C2 Hercules with 500,000 aUEC, and a link to the Freight planner on this site.','Before a cargo run, or to see what is paying.',['30 seconds for everyone']]]],
  ['Voyager Versus','One-on-one fighter battles in the arena, Twitch chat only. A battle lasts up to 2 minutes, or until one ship is destroyed.',[
-  [['!versus'],'Calls a battle, or answers an open call as the challenger.','When the arena is open: it recharges for 45 minutes after each battle.',['45 min arena recharge','One call + one answer per viewer each stream','Twitch']],
+  [['!versus'],'Calls a battle, or answers an open call as the challenger.','When the arena is open: one game an hour, shared with every other game.',['60 min arena recharge','One call + one answer per viewer each stream','Twitch']],
   [['!ship interceptor','!ship sentinel','!ship phantom'],'Picks your fighter: VX-01 Dart (balanced), VX-02 Bulwark (heavy), VX-03 Wraith (shields).','Any time before your next battle.',['No cooldown','Twitch']],
   [['!fire'],'Laser shot for 14 damage (your guns also fire on their own). Costs 10 energy.','During a battle, as often as energy allows.',['2 seconds','10 energy','Twitch']],
   [['!missile'],'Heavy hit for 32 damage. Costs 35 energy.','When your shot will land: it has the longest recharge.',['10 seconds','35 energy','Twitch']],

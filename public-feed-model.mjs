@@ -309,6 +309,14 @@ export function projectCompanion(raw,settings=DEFAULT_SETTINGS,online=true,crewC
   const s=normalizeSettings(settings),show=s.sections,name=n=>s.showNames?n:initials(n),out={};
   const person=p=>{const n=clean(p?.name,LIMITS.name);return n?{name:name(n),platform:oneOf(p?.platform,Object.keys(PLATFORMS),'')}:null;};
   if(show.live)out.live={onAir:online&&raw.live?.onAir===true};
+  // 3.2.0 Stream awards: the MVPs and winners shown in the end-of-stream show, stream by stream. Display names follow
+  // "Show viewer names" (initials otherwise). Shown with the Recent winners section.
+  if(show.winners&&Array.isArray(raw.awards)){const KIND=['points','tickets','game'],streams=[];
+    for(const e of raw.awards.slice(0,12)){const at=time(e?.start);if(!at)continue;const aw=[];
+      for(const a of list(e.awards).slice(0,12)){const rows=list(a?.rows).slice(0,5).map(r=>{const p=person(r);return p?{...p,value:int(r.value,0,1e9)??0,note:clean(r.note,40)}:null;}).filter(Boolean);if(!rows.length)continue;
+        aw.push({key:clean(a.key,20),kind:oneOf(a.kind,KIND,'game'),title:clean(a.title,40),label:clean(a.label,30),unit:clean(a.unit,20),rows});}
+      if(aw.length)streams.push({at,awards:aw});}
+    if(streams.length)out.awards=streams;}
   // 2.34.0 Raffle: open or drawing, time left, how many are in, and the winners once they have been shown on stream (names only with Show viewer names).
   if(show.live&&online&&raw.raffle&&typeof raw.raffle==='object'){const r=raw.raffle;
     out.raffle={phase:oneOf(r.phase,['intro','open','drawing','result'],'open'),endsAt:time(r.endsAt),count:int(r.count,0,1e5)??0,want:int(r.want,1,5)??1,prize:int(r.prize,0,100)??0,
@@ -370,7 +378,7 @@ export function projectCompanion(raw,settings=DEFAULT_SETTINGS,online=true,crewC
   // 2.24.0 viewer requests: what can be asked for, whether asking is open, and (with names shown) who has asked this stream.
   // 2.42.0 viewer game calls: a button per game, and when the next call is possible.
   if(show.requests&&raw.calls&&typeof raw.calls==='object'){const x=raw.calls,opts=list(x.options).slice(0,8).map(o=>({key:clean(o?.key,20).toLowerCase().replace(/[^a-z0-9]/g,''),label:clean(o?.label,30),command:clean(o?.command,20),readyAt:time(o?.readyAt)})).filter(o=>/^call/.test(o.key)&&o.label);
-    if(opts.length)out.calls={open:x.open===true,queue:list(x.queue).slice(0,8).map(k=>clean(k,20)).filter(k=>opts.some(o=>o.key===k)),cooldownMinutes:int(x.cooldownMinutes,1,720)??45,perGame:x.perGame===true,readyAt:time(x.readyAt),busy:clean(x.busy,40),options:opts,
+    if(opts.length)out.calls={open:x.open===true,queue:list(x.queue).slice(0,8).map(k=>clean(k,20)).filter(k=>opts.some(o=>o.key===k)),cooldownMinutes:int(x.cooldownMinutes,1,720)??45,globalMinutes:int(x.globalMinutes,0,720)??0,globalAt:time(x.globalAt),perGame:x.perGame===true,readyAt:time(x.readyAt),busy:clean(x.busy,40),options:opts,
       last:x.last&&typeof x.last==='object'&&clean(x.last.label,30)?{name:s.showNames?clean(x.last.name,LIMITS.name):'',label:clean(x.last.label,30),at:time(x.last.at)}:null};}
   if(show.requests&&raw.requests&&typeof raw.requests==='object'){const x=raw.requests,opts=list(x.options).slice(0,10).map(o=>({key:clean(o?.key,20).toLowerCase().replace(/[^a-z0-9]/g,''),label:clean(o?.label,30)})).filter(o=>o.key&&o.label);
     if(opts.length)out.requests={open:x.open===true,round:int(x.round,0,1e15)??0,options:opts,

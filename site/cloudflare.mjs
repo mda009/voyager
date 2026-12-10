@@ -50,7 +50,10 @@ export function wranglerConfig(assetsDir='./_site',{pushKv='',feedUrl=''}={}){
   // 2.23.0 notifications: site/worker.mjs answers /api/push/*, reads the public feed once a minute (cron) and sends Web Push.
   // PUSH = the KV namespace with subscriptions and keys; SELF = the Worker calling itself for the next batch of sends.
   return {...base,main:'site/worker.mjs',assets:{directory:assetsDir,binding:'ASSETS'},kv_namespaces:[{binding:'PUSH',id:pushKv}],triggers:{crons:['* * * * *']},
-    services:[{binding:'SELF',service:WORKER_NAME}],vars:{FEED_URL:feedUrl,SUBJECT:'https://voyagercommand.com'}};
+    services:[{binding:'SELF',service:WORKER_NAME}],vars:{FEED_URL:feedUrl,SUBJECT:'https://voyagercommand.com'},
+    // 3.3.0 Voyager Flight: the live flight deck (site/flight-deck.mjs). SQLite-backed, the only kind the free plan allows.
+    // Its keys (FLIGHT_KEY, FLIGHT_CREW_KEY) are Worker secrets, set by the workflow after the deploy; they are never written here.
+    durable_objects:{bindings:[{name:'FLIGHT',class_name:'FlightDeck'}]},migrations:[{tag:'flight-v1',new_sqlite_classes:['FlightDeck']}]};
 }
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){

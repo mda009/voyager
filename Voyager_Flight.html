@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voyager • Flight</title>
+<link rel="icon" href="brand-assets/voyager.png">
+<link rel="stylesheet" href="stream-command.css">
+<link rel="stylesheet" href="voyager-brand.css">
+<link rel="stylesheet" href="settings.css?v=2.18">
+<link rel="stylesheet" href="community.css?v=2.20.48">
+<link rel="stylesheet" href="voyager-glass.css?v=2.21.0"><link rel="stylesheet" href="voyager-next.css?v=3.0.0">
+<link rel="stylesheet" href="voyager-flight.css?v=3.4.0">
+<style>
+/* Flight (3.4.0): your own view of the Star Citizen flight, and the end-of-show flight summary. Private to this app. */
+.fl-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}
+.fl-card{padding:18px 22px;display:flex;flex-direction:column;gap:12px}
+.fl-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fl-frame{position:relative;width:100%;aspect-ratio:16/9;border:1px solid rgba(151,223,255,.18);border-radius:12px;background:radial-gradient(circle at 30% 20%,#1b2d4a,#070c15 70%);overflow:hidden}
+.fl-frame iframe{color-scheme:light;position:absolute;left:0;top:0;width:1920px;height:1080px;max-width:none;border:0;transform-origin:0 0;display:block}
+.fl-url{font:13px ui-monospace,Consolas,monospace;color:#9fd4ff;background:rgba(151,223,255,.08);padding:6px 8px;border-radius:6px;word-break:break-all}
+.fl-key{flex:1 1 260px;height:40px;padding:0 12px;border:1px solid rgba(151,223,255,.18);background:rgba(8,15,24,.55);color:#e6eef7;font:14px ui-monospace,Consolas,monospace;min-width:0}
+.fl-num{width:84px;height:36px;padding:0 10px;border:1px solid rgba(151,223,255,.18);background:rgba(8,15,24,.55);color:#e6eef7;font:14px 'Segoe UI',sans-serif}
+@media(max-width:1100px){.fl-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body class="voyager-console voyager-settings voyager-community">
+<div class="shell">
+<aside class="rail"><a class="brand" href="Voyager_Stream_Deck.html"><img class="logo-voyager" src="brand-assets/voyager.png" alt="Voyager membership program" width="68" height="68"><span>VOYAGER<small>MDA009 · MISSION CONTROL</small></span></a></aside>
+<main>
+<header class="top"><div><span class="eyebrow">GAMES &amp; EVENTS</span><h1>Flight</h1></div><div class="toolbar"><span class="st-note">Your Star Citizen flight. Only you see this page; viewers see the summary when you play it.</span><button type="button" class="primary" id="play">▶ Play flight summary</button><button type="button" id="stop" hidden>Stop</button><a class="button" href="FLIGHT_SETUP.html">Setup guide</a></div></header>
+<p class="st-notice" id="notice" hidden></p>
+<p class="st-notice" id="not-hosted" hidden>Open this page from the Voyager app (or START-VOYAGER-CONTROL.bat).</p>
+
+<div class="fl-grid">
+<section class="card fl-card">
+<div class="card-heading"><div><span class="eyebrow">ON STREAM</span><h2>Flight summary</h2></div><span class="st-pill" id="state-pill" data-state="wait">—</span></div>
+<div class="fl-frame" id="frame"><iframe id="preview" title="Flight summary preview" src="Voyager_Flight_Overlay.html"></iframe></div>
+<label class="fl-row" style="font-size:13px;color:#c9d7e4"><input type="checkbox" id="practice"> Practice run (marked PRACTICE on screen; uses a sample flight if you have not flown yet)</label>
+<p class="st-hint">The end-of-show run through your flight: flight time, distance and top speed, the journey, combat, what the run earned and the session's moments, then a sign-off. A scene with nothing to show is left out. Play it after you land for the night, beside the Stream awards.</p>
+<p class="st-hint">One OBS Browser source, added once, 1920 × 1080, above your game and camera. It is invisible until you press <b>Play flight summary</b>.</p>
+<div class="fl-row"><code class="fl-url" id="overlay-url"></code><button type="button" id="copy-url">Copy</button></div>
+<div class="fl-row"><label for="scene-seconds" style="font-size:13px;color:#c9d7e4">Seconds each scene stays up</label><input class="fl-num" type="number" id="scene-seconds" min="5" max="15" step="1"><button type="button" id="save-settings">Save</button></div>
+</section>
+
+<section class="card fl-card">
+<div class="card-heading"><div><span class="eyebrow">CONNECTION</span><h2>Flight key</h2></div><span class="st-pill" id="key-pill" data-state="wait">—</span></div>
+<p class="st-hint" id="key-note">The recorder on your gaming PC sends the flight to your website's private flight deck, and this page reads it from there with the same key. Paste the first key that <b>NEW-FLIGHT-KEY.bat</b> printed (the one you added to GitHub as VOYAGER_FLIGHT_KEY).</p>
+<div class="fl-row"><label for="key" class="sr-only" style="position:absolute;left:-9999px">Flight key</label><input class="fl-key" type="password" id="key" autocomplete="off" spellcheck="false" placeholder="Paste the flight key"><button type="button" class="primary" id="save-key">Save key</button><button type="button" id="clear-key" hidden>Remove key</button></div>
+<p class="st-hint" id="read-note"></p>
+<p class="st-hint">The key is saved only on this PC and is never shown again or sent anywhere except your website. Since 3.4.0 nothing on the public website shows your flight: without this key nobody can read where you are.</p>
+</section>
+</div>
+
+<!-- The flight itself (voyager-flight.js), read through this PC's Voyager server about every two seconds. -->
+<div id="flight-root"></div>
+</main>
+</div>
+<script src="voyager-flight.js?v=3.4.0"></script>
+<script src="flight-control.js?v=3.4.0"></script>
+<script src="voyager-shell.js?v=3.4.2"></script>
+<script src="voyager-navigation.js"></script>
+</body>
+</html>

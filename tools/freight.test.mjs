@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {buildFreight,freightLooksRight} from '../site/freight-feed.mjs';
-import {freightTick,freightApi} from '../site/worker.mjs';
+import {buildFreight,freightLooksRight,buildMarketplace,marketplaceLooksRight} from '../site/freight-feed.mjs';
+import {freightTick,freightApi,freightMarketTick} from '../site/worker.mjs';
 
 const NOW=Date.UTC(2026,11,9,3,0,0),sec=ms=>Math.floor(ms/1000);
 const terminal=(id,name,system,orbit,live=1)=>({id,name:'Admin - '+name,nickname:name,displayname:name,type:'commodity',is_available_live:live,star_system_name:system,planet_name:orbit.split(' ')[0],orbit_name:orbit});
@@ -160,6 +160,121 @@ test('the Freight panel and the plan link are wired into both pages',async()=>{
   const panel=await read('Voyager_Freight_Panel.html');assert.match(panel,/voyager-freight\.js/);assert.match(panel,/decodeShare/);assert.ok(!/innerHTML/.test(panel),'the panel writes text, never markup');
   const page=await read('Voyager_Freight.html');assert.match(page,/Voyager_Freight_Panel\.html/);assert.match(page,/shareBase/);
   assert.match(await read('site/viewer/index.html'),/decodeShare\(haul\)/);
+});
+
+// ---------- cost and profit per run, filters and sort, the player market ----------
+const engine=async()=>{const ctx={globalThis:null,btoa,atob};ctx.globalThis=ctx;vm.createContext(ctx);vm.runInContext(await readFile(new URL('../voyager-freight.js',import.meta.url),'utf8'),ctx);return ctx.VoyagerFreight.engine;};
+test('every route carries its total cost, revenue, profit, capital and return, and they add up',async()=>{
+  const e=await engine(),data=buildFreight(PRICES,TERMINALS,NOW),opt={start:1,cap:100,budget:1e6,legs:2,load:'auto',sameSystem:true,safe:true};
+  const routes=e.planRoutes(data,opt,NOW);assert.ok(routes.length>0);
+  for(const r of routes){
+    const spend=r.legs.reduce((a,l)=>a+l.q*l.buy,0),revenue=r.legs.reduce((a,l)=>a+l.q*l.sell,0);
+    assert.equal(r.spend,spend);assert.equal(r.revenue,revenue);assert.equal(r.profit,revenue-spend);assert.equal(r.scu,r.legs.reduce((a,l)=>a+l.q,0));
+    assert.ok(r.capital<=spend&&r.capital>=r.legs[0].q*r.legs[0].buy,'capital is what the wallet must hold, never more than the total cost');assert.ok(r.capital<=opt.budget);
+    assert.equal(Math.round(r.roi*1e6),Math.round(r.profit/r.capital*1e6));
+  }
+  const two=routes.find(r=>r.legs.length===2);assert.ok(two,'a two-trade chain exists in the fixture');
+  const [a,b]=two.legs;assert.equal(two.capital,Math.max(a.q*a.buy,a.q*a.buy+b.q*b.buy-a.q*a.sell),'the first sale pays towards the second buy');
+  assert.equal(JSON.stringify(e.money([{q:10,buy:100,sell:150}])),JSON.stringify({spend:1000,revenue:1500,capital:1000,scu:10,roi:0.5}));
+});
+test('routes can be sorted and filtered',async()=>{
+  const e=await engine(),data=buildFreight(PRICES,TERMINALS,NOW),opt={start:1,cap:100,budget:1e6,legs:2,load:'auto',sameSystem:true,safe:true};
+  const sorted=(k,f)=>{const v=e.planRoutes(data,{...opt,sort:k},NOW).map(f);assert.ok(v.length>1,k);for(let i=1;i<v.length;i++)assert.ok(v[i-1]>=v[i],k+' is in order');};
+  sorted('profit',r=>r.profit);sorted('roi',r=>r.roi);sorted('time',r=>-r.mins);sorted('cost',r=>-r.capital);sorted('fresh',r=>-r.age);
+  assert.deepEqual(Object.keys(e.SORTS),['rate','profit','roi','time','cost','fresh']);
+  assert.equal(JSON.stringify(e.planRoutes(data,{...opt,sort:'nonsense'},NOW)),JSON.stringify(e.planRoutes(data,opt,NOW)),'an unknown sort falls back to profit per hour');
+  const copper=e.planRoutes(data,{...opt,commodity:'Copper'},NOW);assert.ok(copper.length>0);assert.ok(copper.every(r=>r.legs[0].c==='Copper'));
+  assert.equal(e.planRoutes(data,{...opt,commodity:'No Such Thing'},NOW).length,0);
+  const all=e.planRoutes(data,opt,NOW),top=Math.max(...all.map(r=>r.profit)),quick=Math.min(...all.map(r=>r.mins));
+  assert.ok(e.planRoutes(data,{...opt,minProfit:top},NOW).every(r=>r.profit>=top));assert.equal(e.planRoutes(data,{...opt,minProfit:top+1},NOW).length,0);
+  assert.ok(e.planRoutes(data,{...opt,maxMins:quick},NOW).every(r=>r.mins<=quick));
+  const withStale=buildFreight(PRICES,TERMINALS,NOW);assert.ok(e.planRoutes(withStale,{...opt,maxAge:1},NOW).length===0,'nothing in the fixture is under an hour old');
+  assert.ok(e.planRoutes(withStale,{...opt,maxAge:12},NOW).every(r=>r.age<=12));
+  assert.deepEqual([...e.tradable(data,NOW)],['Copper','Quartz','Stale Ore']);
+});
+test('the price table sorts and narrows to one system',async()=>{
+  const e=await engine(),data=buildFreight(PRICES,TERMINALS,NOW);
+  const byName=e.priceTable(data,NOW,{sort:'name'}).map(o=>o.c);assert.equal(byName.join('|'),[...byName].sort((a,b)=>a.localeCompare(b)).join('|'));assert.ok(byName.length>=3);
+  const m=e.priceTable(data,NOW,{sort:'margin'}).map(o=>o.margin).filter(v=>v!==null);for(let i=1;i<m.length;i++)assert.ok(m[i-1]>=m[i]);
+  const stanton=e.priceTable(data,NOW,{system:'Stanton'}).find(o=>o.c==='Quartz');assert.equal(stanton.s.sell,1400,'the Pyro price is left out');
+  assert.equal(e.priceTable(data,NOW).find(o=>o.c==='Quartz').s.sell,5000);
+});
+const listing=(id,operation,title,price,extra={})=>({id,operation,title,price,slug:'item-'+id,currency:'UEC',unit:'unit',location:'Area18',id_star_system:68,id_category:22,in_stock:3,user_username:'pilot'+id,date_added:sec(NOW-id*3600000),date_expiration:sec(NOW+86400000),is_sold_out:0,total_views:id*10,description:'call me <script>',user_avatar:'https://example.test/a.png',...extra});
+const LISTINGS=[listing(1,'sell','Erebos quantum drive',336000),listing(2,'buy','WTB Quantainium',0,{id_star_system:64,id_category:99}),listing(3,'sell','Sold drive',5,{is_sold_out:1}),listing(4,'sell','Old drive',5,{date_expiration:sec(NOW-1000)}),
+  listing(5,'sell','Bad link',5,{slug:'../../evil?x=1'}),listing(6,'auction','Odd kind',5),listing(7,'rent','<b>Caterpillar</b> for hire',90000.4,{id_star_system:0}),listing(8,'sell','',5)];
+test('buildMarketplace keeps open listings and only the fields the page shows',()=>{
+  const m=buildMarketplace(LISTINGS,[{id:22,name:'Quantum Drives'}],NOW);
+  assert.deepEqual(m.listings.map(l=>l.id),[1,2,7],'sold out, expired, odd kinds, bad links and untitled listings are dropped; newest first');
+  assert.deepEqual(m.listings[0],{id:1,op:'sell',title:'Erebos quantum drive',price:336000,cur:'UEC',unit:'unit',loc:'Area18',sys:'Stanton',cat:'Quantum Drives',stock:3,user:'pilot1',added:NOW-3600000,views:10,src:'',slug:'item-1'});
+  assert.equal(m.listings[1].sys,'Pyro');assert.equal(m.listings[1].cat,'');assert.equal(m.listings[1].price,0);
+  assert.equal(m.listings[2].price,90000);assert.equal(m.listings[2].sys,'');assert.ok(!/[<>]/.test(JSON.stringify(m)),'angle brackets never reach the page');
+  assert.ok(!JSON.stringify(m).includes('call me')&&!JSON.stringify(m).includes('avatar'),'descriptions and pictures are not copied');
+  assert.equal(marketplaceLooksRight(m),false);assert.equal(marketplaceLooksRight({listings:Array.from({length:20},()=>({}))}),true);assert.deepEqual(buildMarketplace(null,null,NOW).listings,[]);
+});
+test('player listings filter by kind, words, category, system and price, and sort',async()=>{
+  const e=await engine(),L=buildMarketplace([...LISTINGS,listing(9,'sell','Cheap drive',1000),listing(10,'sell','Dear drive',900000,{total_views:1})],[{id:22,name:'Quantum Drives'}],NOW).listings;
+  const ids=o=>e.marketRows(L,o).map(l=>l.id);
+  assert.deepEqual(ids({}),[1,2,7,9,10]);assert.deepEqual(ids({op:'buy'}),[2]);assert.deepEqual(ids({q:'DRIVE'}),[1,9,10]);assert.deepEqual(ids({q:'pilot7'}),[7],'the search also reads the player and the place');
+  assert.deepEqual(ids({sys:'Pyro'}),[2]);assert.deepEqual(ids({cat:'Quantum Drives',op:'sell',max:'400000'}),[1,9]);
+  assert.deepEqual(ids({op:'sell',sort:'low'}),[9,1,10]);assert.deepEqual(ids({op:'sell',sort:'high'}),[10,1,9]);assert.equal(ids({sort:'views'})[0],9);
+  assert.equal(ids({sort:'low'}).at(-1),2,'a listing without a price goes last');
+});
+test('the Worker reads the player market every two hours and serves it',async()=>{
+  const kv=new Map(),env={PUSH:{get:async(k,type)=>{const v=kv.get(k);return v===undefined?null:type==='json'?JSON.parse(v):v;},put:async(k,v)=>{kv.set(k,v);}}};
+  const many=Array.from({length:30},(_,i)=>listing(i+1,'sell','Thing '+i,100+i));let calls=0,fail=false;
+  const fetcher=async url=>{calls++;if(fail)return {ok:false,status:503,json:async()=>({})};return {ok:true,status:200,json:async()=>({status:'ok',data:String(url).includes('categories')?[{id:22,name:'Quantum Drives'}]:many})};};
+  const r=await freightMarketTick(env,fetcher,NOW);assert.equal(r.refreshed,true);assert.equal(calls,2);
+  const saved=JSON.parse(kv.get('freight-market'));assert.equal(saved.listings.length,30);
+  assert.deepEqual(await freightMarketTick(env,fetcher,NOW+3600000),{skipped:'fresh'});
+  fail=true;const bad=await freightMarketTick(env,fetcher,NOW+3*3600000);assert.equal(bad.failed,true);assert.equal(JSON.parse(kv.get('freight-market')).listings.length,30,'the last good copy is kept');
+  const worker=await readFile(new URL('../site/worker.mjs',import.meta.url),'utf8');assert.match(worker,/\/api\/freight\/market/);
+});
+test('the page shows cost and profit per run, the filters and the player market',async()=>{
+  const js=await readFile(new URL('../voyager-freight.js',import.meta.url),'utf8');
+  for(const id of ['sort','fCommodity','fAge','fProfit','fMins','pSystem','pSort','mOp','mQ','mCat','mSys','mMax','mSort'])assert.ok(js.includes('data-id="'+id+'"'),id);
+  assert.match(js,/data-view="market"/);assert.match(js,/Total cost/);assert.match(js,/uexcorp\.space\/marketplace\/item\/info\//);assert.match(js,/rel="noopener noreferrer"/);
+  const sw=await readFile(new URL('../site/viewer/sw.js',import.meta.url),'utf8'),index=await readFile(new URL('../site/viewer/index.html',import.meta.url),'utf8');
+  assert.match(sw,/voyager-companion-v59/);assert.match(index,/freight\.js\?v=3\.4\.3/);assert.match(index,/freight\.css\?v=3\.4\.3/);
+});
+
+// ---------- visuals and the Voyager Operations tab ----------
+test('the system map places bodies by their distances and pulls gateways in to the edge',async()=>{
+  const e=await engine(),gm={},set=(a,b,d)=>{gm[e.pairKey(a,b)]=d;};
+  // four bodies on a 30-40-50 layout, and a far gateway
+  const P={A:[0,0],B:[30,0],C:[0,40],D:[30,40],'Far Gateway (X system)':[400,20]},names=Object.keys(P);
+  for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++)set(names[i],names[j],Math.hypot(P[names[i]][0]-P[names[j]][0],P[names[i]][1]-P[names[j]][1]));
+  const pos=e.systemMap(gm,names),d=(a,b)=>Math.hypot(pos[a][0]-pos[b][0],pos[a][1]-pos[b][1]);
+  assert.ok(Math.abs(d('A','B')/d('A','C')-30/40)<0.08,'ratios between the inner bodies hold');assert.ok(Math.abs(d('A','D')/d('A','C')-50/40)<0.08);
+  for(const n of names)assert.ok(Math.hypot(...pos[n])<=1.13,n+' is on the map');
+  assert.ok(Math.hypot(...pos['Far Gateway (X system)'])>1.05,'the gateway sits at the edge');
+  assert.equal(JSON.stringify(e.systemMap(gm,names)),JSON.stringify(pos),'the same input gives the same map');
+  assert.equal(e.systemMap(null,names),null);assert.equal(e.systemMap(gm,['A','B']),null);assert.equal(e.systemMap({},names),null);
+});
+test('the map, the wagon wheel and the money chart draw a route without letting markup through',async()=>{
+  const e=await engine(),data=buildFreight([...PRICES,price(1,'<i>x</i>"',10,0),price(3,'<i>x</i>"',0,900)],TERMINALS,NOW),start=data.terminals.find(t=>t.id===1);
+  const routes=e.planRoutes(data,{start:1,cap:100,budget:1e6,legs:2,load:'auto',sameSystem:true,safe:true},NOW,30);assert.ok(routes.length>1);
+  const pos={ArcCorp:[-0.5,0.2],Hurston:[0.6,-0.4]};
+  const m=e.mapSvg(pos,start,routes[0]);assert.match(m.svg,/^<svg viewBox="0 0 520 350" role="img"/);assert.match(m.svg,/<path d="M/);assert.equal(m.missing.length,0);
+  assert.equal(e.mapSvg(null,start,routes[0]).svg,'');assert.deepEqual([...e.mapSvg({ArcCorp:[0,0]},start,routes[0]).missing],['Hurston']);
+  const w=e.wheelSvg(pos,start,routes,0);assert.equal((w.match(/data-pick="/g)||[]).length,Math.min(12,routes.length));assert.match(w,/aria-label="Wagon wheel of/);
+  assert.match(e.wheelSvg(null,start,routes,0),/Local/,'with no map every spoke is a local one');assert.equal(e.wheelSvg(pos,start,[],0),'');
+  const c=e.moneySvg(routes[0]);assert.match(c,/role="img" aria-label="Wallet through the run: minus /);assert.equal((c.match(/<rect /g)||[]).length,routes[0].legs.length*2);
+  for(const r of routes)for(const svg of [e.mapSvg(pos,start,r).svg,e.moneySvg(r),e.wheelSvg(pos,start,routes,0)])assert.ok(!/<i>|<script/i.test(svg),'commodity names are escaped');
+});
+test('containers are the fewest standard boxes the ship can carry',async()=>{
+  const e=await engine(),j=v=>JSON.stringify(v);
+  assert.equal(j(e.containers(696,32)),'[[32,21],[24,1]]');assert.equal(j(e.containers(168,32)),'[[32,5],[8,1]]');assert.equal(j(e.containers(46,8)),'[[8,5],[4,1],[2,1]]');
+  assert.equal(j(e.containers(7,32)),'[[4,1],[2,1],[1,1]]');assert.equal(j(e.containers(0,32)),'[]');assert.equal(j(e.containers(5,1)),'[[1,5]]');
+  for(const [q,box] of [[696,32],[123,16],[77,2],[1,32]])assert.equal(e.containers(q,box).reduce((a,[s,n])=>a+s*n,0),q,'every SCU is in a box');
+  const lp=e.loadPlan(79,32,100);assert.equal(lp.moves,6);assert.equal(j(lp.skip),j({moves:3,scu:7,cost:700}),'2 × 32 + 8, then 4 + 2 + 1: the three small boxes can be left');
+  assert.equal(e.loadPlan(696,32,410).skip,null);assert.equal(e.loadPlan(7,32,10).skip,null,'a load that is only small boxes has nothing to skip');
+});
+test('Voyager Operations is a tab in the bar and Freight sits under it',async()=>{
+  const js=await readFile(new URL('../site/viewer/companion.js',import.meta.url),'utf8'),index=await readFile(new URL('../site/viewer/index.html',import.meta.url),'utf8');
+  assert.match(js,/\['ops','Voyager Operations',/);assert.match(js,/BAR=\['home','live','crew','community','ops','more'\]/);assert.match(js,/freight:'ops'/);assert.ok(!/freight:'more'/.test(js));
+  assert.match(js,/go\(PARENT\[tab\]\|\|'more'\)/,'the back button returns to the page\'s own parent');
+  assert.match(index,/<section id="ops" data-tab="ops"/);assert.match(index,/id="ops-list"/);
+  const page=await readFile(new URL('../voyager-freight.js',import.meta.url),'utf8');for(const id of ['board','wheel','map','mapStops','tele'])assert.ok(page.includes('data-id="'+id+'"'),id);
 });
 
 // ---------- Voyager Mining ----------

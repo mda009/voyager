@@ -2,6 +2,136 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.4.2 (10 December 2026)
+
+**"Make every game ready now" also opens the Versus arena.**
+
+Changed
+- The button on Viewer requests › Viewer game calls already cleared the one-game-an-hour wait and every game's own
+  timer. It now ends the Voyager Versus arena's 60-minute recharge as well, so one press from the app really does
+  make everything callable.
+
+## 3.4.1 (10 December 2026)
+
+**One game an hour, Voyager Versus included; one game at a time from the website. The app still overrides.**
+
+Changed
+- **Only one game can be called an hour, by anyone.** The shared wait between any two viewer-called games is now
+  60 minutes (it was 45). An install still on 45 is moved to 60 once; a value you set yourself afterwards is kept
+  (Viewer requests › Call a game).
+- **Voyager Versus is part of that hour.** A fresh `!versus` call is held while the hour from the last called game is
+  running, with a line in the Versus log (like its other refusals), and a Versus battle called in chat starts the hour for every other game. The
+  arena's own recharge is 60 minutes too (it was 45). Answering an open call as the challenger is never held.
+- **From the website only one game can be called at a time.** While a game is running, or a call is waiting to start,
+  website calls are turned away with "One game at a time" instead of joining a queue, and the Call a game buttons
+  stay closed until it is over. Chat keeps its single waiting place.
+- **The app overrides, as before.** Games you start yourself from Voyager Control ignore both timers, and
+  "Make every game ready now" on Viewer requests clears the hour, the Versus hold included.
+- Website help, the member manual and the game-timer note now say 60 minutes.
+
+## 3.4.0 (10 December 2026)
+
+**Voyager Flight is private now, lives in Voyager Control, and has an end-of-show flight summary.**
+
+Changed
+- **Flight is off the public website.** The Flight page, its menu entry and its files are gone from voyagercommand.com,
+  and the flight data can no longer be read without your flight key: where you are flying is not public. The website
+  only relays the flight between your gaming PC and this app.
+- **Flight in Voyager Control** (Games & events › Flight) is where you see it: the ship and what it is doing, the flight
+  log, the journey, the run ledger, chapters and the org board. Paste your flight key once under **Flight key** on
+  that page (the same key as on the gaming PC). It is saved only on this PC and never shown again.
+
+New
+- **Flight summary**, an end-of-show takeover in the family of the Stream awards. One OBS Browser source
+  (`Voyager_Flight_Overlay.html`, 1920 × 1080, transparent, invisible until played) runs through the flight scene by
+  scene: a title, **In the air** (flight time, distance and top speed count up), **The journey** (the stops light up
+  one by one), **Combat** (kills against deaths and ships lost), **The ledger** (net aUEC) and **Moments** (the
+  session's highlights), then a sign-off. A scene with nothing to show is left out.
+- **Play flight summary** on the Flight page starts it; **Practice run** marks it PRACTICE and uses a sample flight if
+  you have not flown yet; **Stop** ends it. "Seconds each scene stays up" (5 to 15, default 8) sets the pace. The
+  source is listed under OBS sources › Takeovers, and `?preview=1` loops a sample for placing it.
+
+Good to know
+- The recorder on the gaming PC is unchanged: the `Voyager_Flight` folder and `flight-config.json` you already have
+  keep working.
+- Org pilots still appear on the org board, in Voyager Control only. Their key lets them send, never read.
+- The summary shows what the recorder shares: other pilots stay unnamed unless you switched names on in the recorder.
+
+## 3.3.0 (10 December 2026)
+
+**Voyager Flight: your Star Citizen flight, live on the website.**
+
+New
+- **Flight page on the website** (More › Flight, `#flight`) and **in Voyager Control** (Games & events › Flight). While you
+  fly it shows the ship and what it is doing (flying, landed, in quantum, on foot), speed, altitude, heading, G-force,
+  fuel and health, and updates about once a second. When you stop, the last flight stays on the page.
+- **Flight log.** Boarding, take-offs, landings, quantum jumps with time and distance, kills, deaths, ship losses,
+  contracts, places and jurisdictions, each with its time in the session.
+- **Journey.** The stations, cities and outposts you arrived at, in order, with a map of the star system (Stanton or
+  Pyro) showing the worlds you visited.
+- **Run ledger.** What the session earned and spent, entry by entry, with the net per hour, and a link to Freight.
+  Your wallet balance is never sent, only the changes to it.
+- **Chapters.** The session's moments as a chapter list for the video description, with a box for how long the stream
+  had been running when the game started, and a Copy button.
+- **Org board.** Org pilots who run the recorder with the org key appear on a board (status, ship, where, kills,
+  deaths) with a shared feed of their kills, losses, jumps and landings. Up to 24 pilots.
+- **The Flight recorder** (`Voyager_Flight` folder) runs on the PC that runs Star Citizen, which can be a different PC
+  from the streaming one. It reads the game's own `Game.log` and, when turned on, the game's own local telemetry
+  stream (4.10 and newer), and sends the flight straight to the website. It only reads: it never touches the game,
+  its memory or its files. It needs Node.js 22.4 or newer and nothing else. `DEMO-FLIGHT.bat` plays a made-up flight
+  to the page, and `CHECK-FLIGHT-RECORDER.bat` shows what it can read without sending anything.
+
+How it works
+- The website gets a live "flight deck" (a Cloudflare Durable Object, free plan). The recorder and every viewer hold
+  one connection to it, so a stream's worth of updates costs a handful of requests.
+- **It is off until you add a key.** Add the repository secret `VOYAGER_FLIGHT_KEY` (and `VOYAGER_FLIGHT_CREW_KEY` for
+  org pilots), run the Public website workflow, and paste the same key on the gaming PC. Until then the Flight page
+  stays out of the website's menu. Steps: `FLIGHT_SETUP.html`.
+- Other pilots are never named on the page unless you switch that on in the recorder's settings.
+
+Good to know
+- The game's telemetry stream is Cloud Imperium's own, but undocumented, and may change in a patch. Without it the
+  recorder still shows places, kills, deaths, ship losses and contracts from the log.
+- Kills are only those involving your own character (all the game has logged since 4.0.2). "Where" is the last place
+  the game logged for you, not a live position.
+- Checked with tests, a local copy of the website and the demo flight; not yet run against the live game. Run
+  CHECK-FLIGHT-RECORDER.bat in the game once after setting it up.
+- Chat predictions and automatic clip saving are not part of this version.
+
+## 3.2.0 (10 December 2026)
+
+**Website: a Stream awards list, so everyone can see each stream's MVPs and winners.**
+
+- **Community › Stream awards** on voyagercommand.com lists the end-of-stream show stream by stream, latest first:
+  Stream MVP, Ticket Champion, and each game's winner (Fleet MVP, Top Gunner, Top Hunter, Top Prospector, Quiz
+  Master, Arena Champion, the raffle's Lucky Winners), with the winning figure and the runners-up.
+- **How it fills.** Every award you play on stream is added under that stream's date as it is shown. Practice runs
+  are never added, and playing an award again replaces it. Up to 12 streams show on the site; 60 are kept.
+- **It starts from this version.** Shows played before 3.2.0 were not recorded, so the list begins with the next
+  show you play.
+- **Control.** Games & events › Stream awards has a new "Stream awards list" card showing what is on the site, with
+  a Remove button per stream in case a show was played by mistake.
+- Names follow the site's "Show viewer names" setting (initials when it is off), and the list is shown with the
+  Recent winners section.
+
+## 3.1.1 (10 December 2026)
+
+**Viewer game calls: each game once every 60 minutes, and only one game every 45 minutes.**
+
+- **Each game keeps its own 60-minute timer** (Battleship, Bounty Hunt, Prospect Run, the Dreadnought, Bridge Quiz,
+  Raffle).
+- **New shared wait: 45 minutes between any two viewer-called games.** After any game is called, no other game can be
+  called for 45 minutes, even if its own timer is at zero. A game is "ready" only when both have run out, and the
+  ready card, the reminders, the on-stream timer and the website buttons all follow that. Chat is told which wait
+  applies ("The next game can be called in 35 minutes").
+- **Only one runs at a time.** The raffle no longer starts beside a running game: like the others it waits and starts
+  when the game has finished. Only one call can be waiting; a second is turned away, because it would start inside
+  the 45 minutes.
+- **Setting.** Games & events › Viewer requests › Viewer game calls › "Minutes before any other game can be called"
+  (45; 0 switches the shared wait off). It is on for existing installs.
+- Games you start yourself from Voyager Control are not held by either timer, as before. Voyager Versus keeps its
+  own 45-minute arena recharge.
+- The website's Call a game text and the member manual (revised 10 Dec) say the same.
 ## 3.1.0 (9 December 2026)
 
 **Voyager Freight: a Star Citizen hauling planner, on the website and in Voyager Control.**

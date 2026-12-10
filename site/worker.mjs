@@ -19,7 +19,11 @@ import {gather,buildReleases,spotlights} from '../Voyager_Versus/local/intel-sou
 // Voyager Mining: ores and where to find them, what they sell for, refineries and mining gear (see the Mining section).
 import {WIKI_COMMODITIES,GEAR_CATEGORIES,reduceWikiPage,finishOres,oresLookRight,buildMarket,marketLooksRight,buildGear,gearLooksRight} from './mining-feed.mjs';
 // Voyager Freight: UEX commodity prices for the Freight planner (see the Freight section below).
-import {buildFreight,freightLooksRight,UEX_PRICES,UEX_TERMINALS,UEX,QD_CATEGORY,STAR_SYSTEMS,buildShips,buildDrives,shipsLookRight,addDistances} from './freight-feed.mjs';
+// Voyager Flight: the live flight deck (a Durable Object) behind the Flight page; see site/flight-deck.mjs.
+import {flightApi} from './flight-deck.mjs';
+export {FlightDeck} from './flight-deck.mjs';
+
+import {buildFreight,freightLooksRight,UEX_PRICES,UEX_TERMINALS,UEX,QD_CATEGORY,STAR_SYSTEMS,buildShips,buildDrives,shipsLookRight,addDistances,buildMarketplace,marketplaceLooksRight} from './freight-feed.mjs';
 
 export const TOPICS={live:'l',dread:'d',giveaway:'g',win:'w'};
 const BATCH=40,MAX_SUBS=5000,STALE_MS=5*60000,LIVE_COOLDOWN_MS=3*3600000,DREAD_COOLDOWN_MS=8*60000;
@@ -205,9 +209,19 @@ export async function freightDistancesTick(env,fetcher=fetch,now=Date.now()){
   await env.PUSH.put('freight-distances-meta',JSON.stringify({tried:now,ok:true,done:{...done,[system]:now},pairs:Object.keys(gm).length}));
   return {refreshed:true,system,pairs:Object.keys(gm).length};
 }
+// The player market: UEX's marketplace listings, read every two hours ('freight-market'). The page only shows them.
+const MARKET_MS=2*3600000;
+export async function freightMarketTick(env,fetcher=fetch,now=Date.now()){
+  const meta=await env.PUSH.get('freight-market-meta','json');if(meta&&now-(meta.tried||0)<(meta.ok===false?FREIGHT_RETRY_MS:MARKET_MS))return {skipped:'fresh'};
+  let built=null,error='';
+  try{const [listings,categories]=await Promise.all([uexList(fetcher,'marketplace_listings'),uexList(fetcher,'categories')]);built=buildMarketplace(listings,categories,now);if(!marketplaceLooksRight(built)){built=null;error='The listings looked incomplete';}}catch(e){error=String(e?.message||e).slice(0,120);}
+  if(!built){await env.PUSH.put('freight-market-meta',JSON.stringify({...(meta||{}),tried:now,ok:false,error}));return {failed:true,error};}
+  await env.PUSH.put('freight-market',JSON.stringify(built));await env.PUSH.put('freight-market-meta',JSON.stringify({at:now,tried:now,ok:true,listings:built.listings.length}));
+  return {refreshed:true,listings:built.listings.length};
+}
 // One job a run, the most urgent first.
 export async function freightJobs(env,fetcher=fetch,now=Date.now()){
-  for(const job of [freightTick,freightShipsTick,freightDistancesTick,miningMarketTick,miningGearTick,miningOresTick]){const r=await job(env,fetcher,now);if(!r.skipped)return r;}
+  for(const job of [freightTick,freightMarketTick,freightShipsTick,freightDistancesTick,miningMarketTick,miningGearTick,miningOresTick]){const r=await job(env,fetcher,now);if(!r.skipped)return r;}
   return {skipped:'fresh'};
 }
 // ---------- Voyager Mining ----------
@@ -248,7 +262,7 @@ export async function miningOresTick(env,fetcher=fetch,now=Date.now()){
 export async function freightApi(env,key='freight'){
   const cors={'access-control-allow-origin':'*'};
   const body=env.PUSH?await env.PUSH.get(key):null;if(!body)return new Response(JSON.stringify({message:'Nothing here yet.'}),{status:404,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...cors}});
-  return new Response(body,{headers:{'content-type':'application/json; charset=utf-8','cache-control':'public, max-age='+(key==='freight'?900:3600),...cors}});
+  return new Response(body,{headers:{'content-type':'application/json; charset=utf-8','cache-control':'public, max-age='+(key==='freight'||key==='freight-market'?900:3600),...cors}});
 }
 
 // ---------- viewer requests (2.24.0) ----------
@@ -271,6 +285,8 @@ export async function requestApi(req,env,url,fetcher=fetch,now=Date.now()){
   if(isCall){
     if(!cl.open||now-(feed.generatedAt||0)>STALE_MS)return json({message:'Games can be called while the stream is live.'},409);
     if(cl.readyAt>now)return json({message:'The next game can be called in '+Math.ceil((cl.readyAt-now)/60000)+' min.'},409);
+    // 3.4.1: one game at a time from the website. While a game runs or a call is waiting, nothing new is accepted.
+    if(cl.busy||(cl.queue||[]).length)return json({message:(cl.busy||'A game')+(cl.busy?' is running':' is about to start')+'. One game at a time: call again when it is over.'},409);
     const opt=cl.options.find(o=>o.key===key);if(opt.readyAt>now)return json({message:opt.label+' can be called again in '+Math.ceil((opt.readyAt-now)/60000)+' min.'},409); // 2.45.0: each game has its own timer
   }else{
     const rq=feed?.requests;if(!rq?.open||now-(feed.generatedAt||0)>STALE_MS)return json({message:'Requests are closed right now — they open while the stream is live.'},409);
@@ -286,6 +302,6 @@ export async function requestApi(req,env,url,fetcher=fetch,now=Date.now()){
   return json({ok:true,id:entry.id,round});
 }
 export default {
-  async fetch(req,env){const url=new URL(req.url);if(url.pathname==='/api/intel'&&req.method==='GET')return intelApi(env).catch(()=>json({message:'Intel is unavailable right now.'},500));const fk={'/api/freight':'freight','/api/freight/ships':'freight-ships','/api/freight/distances':'freight-distances','/api/mining/ores':'mining-ores','/api/mining/market':'mining-market','/api/mining/gear':'mining-gear'}[url.pathname];if(fk&&req.method==='GET')return freightApi(env,fk).catch(()=>json({message:'Prices are unavailable right now.'},500));if(url.pathname==='/api/request'||url.pathname==='/api/requests')return requestApi(req,env,url).catch(()=>json({message:'Requests are unavailable right now.'},500));if(url.pathname.startsWith('/api/push/'))return api(req,env,url).catch(e=>json({message:'Notifications are unavailable right now.'},500));return env.ASSETS.fetch(req);},
+  async fetch(req,env){const url=new URL(req.url);if(url.pathname==='/api/intel'&&req.method==='GET')return intelApi(env).catch(()=>json({message:'Intel is unavailable right now.'},500));const fk={'/api/freight':'freight','/api/freight/ships':'freight-ships','/api/freight/distances':'freight-distances','/api/freight/market':'freight-market','/api/mining/ores':'mining-ores','/api/mining/market':'mining-market','/api/mining/gear':'mining-gear'}[url.pathname];if(fk&&req.method==='GET')return freightApi(env,fk).catch(()=>json({message:'Prices are unavailable right now.'},500));if(url.pathname==='/api/flight'||url.pathname.startsWith('/api/flight/'))return flightApi(req,env).catch(()=>json({message:'Flight is unavailable right now.'},500));if(url.pathname==='/api/request'||url.pathname==='/api/requests')return requestApi(req,env,url).catch(()=>json({message:'Requests are unavailable right now.'},500));if(url.pathname.startsWith('/api/push/'))return api(req,env,url).catch(e=>json({message:'Notifications are unavailable right now.'},500));return env.ASSETS.fetch(req);},
   async scheduled(event,env,ctx){ctx.waitUntil(tick(env).catch(()=>{}));if(new Date().getUTCMinutes()%10===3)ctx.waitUntil(intelTick(env).catch(()=>{}));if(env.PUSH&&new Date().getUTCMinutes()%10===7)ctx.waitUntil(freightJobs(env).catch(()=>{}));}
 };

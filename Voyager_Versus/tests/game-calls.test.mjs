@@ -12,6 +12,7 @@ async function make(over={}){
   let now=1.8e12,running='',live=true;const started=[],said=[],on={battleship:true,bounty:true,prospect:true};
   const starters={};for(const k of ['battleship','bounty','prospect','dreadnought'])starters[k]={on:()=>on[k]!==false,start:by=>{if(over.fail===k)throw new Error('Cooling down: 30 seconds.');started.push([k,by]);running=k;}};
   const c=await new GameCalls({dataDir:await mkdtemp(join(tmpdir(),'voyager-calls-')),starters,busy:()=>running,onAir:()=>live,known:n=>/^aurorafox$/i.test(n)?'AuroraFox':null,say:t=>said.push(t),now:()=>now}).load();
+  if(!over.shared)c.settings.globalMinutes=0; // 3.0.9 added a shared wait between any two calls; the earlier tests are about each game's own timer
   if(!over.stock){c.settings.cooldownMinutes=45;c.settings.remindMinutes=15;} // the tests below were written around 45-minute timers; the 60-minute default has its own test
   return {c,started,said,on,set:v=>{now=v;},add:ms=>{now+=ms;},end:()=>{running='';},live:v=>{live=v;},now:()=>now};
 }
@@ -120,9 +121,10 @@ test('2.48.0 games never start on top of each other: calls made together queue u
   // Four viewers call four games at the same moment.
   assert.deepEqual(c.chat({text:'!battleship',name:'NebulaKnight'}).queued,undefined);assert.deepEqual(t.started.map(x=>x[0]),['battleship']);
   let r=c.chat({text:'!bountyhunt',name:'AuroraFox'});assert.equal(r.ok,true);assert.equal(r.queued,true);assert.equal(r.position,1);
-  r=c.web({id:'w1',key:'callprospect',name:'aurorafox',at:t.now()});assert.equal(r.queued,true);assert.equal(r.position,2);
+  r=c.web({id:'w1',key:'callprospect',name:'aurorafox',at:t.now()});assert.equal(r.ok,false);assert.equal(r.reason,'busy','3.4.1: the website never queues behind a running game');assert.match(r.message,/One game at a time/);
+  r=c.chat({text:'!prospect',name:'AuroraFox'});assert.equal(r.queued,true);assert.equal(r.position,2);
   r=c.chat({text:'!boss',name:'QuasarJo'});assert.equal(r.position,3);assert.deepEqual(t.started.map(x=>x[0]),['battleship'],'only one game is running');
-  await tick();assert.match(t.said[1],/AuroraFox queued Bounty Hunt\. It starts as soon as battleship has finished\./);assert.match(t.said[2],/queued Prospect Run from the website\. It starts after Bounty Hunt \(number 2 in the queue\)/);
+  await tick();assert.match(t.said[1],/AuroraFox queued Bounty Hunt\. It starts as soon as battleship has finished\./);assert.match(t.said[2],/queued Prospect Run\. It starts after Bounty Hunt \(number 2 in the queue\)/);
   // The same game cannot take a second place; a game whose own timer is running does not queue.
   r=c.chat({text:'!bounty',name:'OrbitOtter'});assert.equal(r.reason,'queued');assert.equal(c.chat({text:'!battleship',name:'OrbitOtter'}).reason,'cooldown');
   assert.deepEqual(c.share().queue,['callbounty','callprospect','calldreadnought']);assert.deepEqual(c.strip().queue,['Bounty Hunt','Prospect Run','Dreadnought']);assert.equal(c.view().queue[0].name,'AuroraFox');
@@ -152,7 +154,7 @@ test('2.53.0 each game can be called once every 60 minutes; an install on 45 is 
   t.add(60001);assert.equal(c.chat({text:'!battleship',name:'OrbitOtter'}).ok,true,'after the hour');
   const dir=await mkdtemp(join(tmpdir(),'voyager-calls-hour-'));await writeFile(join(dir,'game-calls.json'),JSON.stringify({schema:1,settings:{cooldownMinutes:45,perGame:true},times:{battleship:1.8e12-40*60000},flags:{rewards2460:true}}));
   let now=1.8e12;const old=await new GameCalls({dataDir:dir,starters:{battleship:{on:()=>true,start(){}}},busy:()=>'',onAir:()=>true,say(){},now:()=>now}).load();
-  assert.equal(old.settings.cooldownMinutes,60);assert.equal(old.cooldownLeft(now,'battleship'),20*60000,'a timer already running ends 15 minutes later');
+  assert.equal(old.settings.cooldownMinutes,60);assert.equal(old.settings.globalMinutes,60,'3.4.1: the shared wait is on for existing installs, and an install on 45 is moved to the hour once');assert.equal(old.cooldownLeft(now,'battleship'),20*60000,'a timer already running ends 15 minutes later');
   await tick();old.configure({cooldownMinutes:45});await old.persist();assert.equal((await new GameCalls({dataDir:dir,starters:{},busy:()=>'',onAir:()=>true,say(){},now:()=>now}).load()).settings.cooldownMinutes,45,'only once: your own later choice is kept');
 });
 
@@ -167,15 +169,16 @@ test('2.53.1 a ready game that nobody calls is announced again every 45 minutes;
   const old=await mk();assert.equal(old.settings.remindMinutes,45);await tick();old.configure({remindMinutes:15});await old.persist();assert.equal((await mk()).settings.remindMinutes,15,'only once');
 });
 
-test('2.56.0 a raffle can be called once an hour from chat or the website; it runs beside the games and is never queued',async()=>{
+test('2.56.0 a raffle can be called once an hour from chat or the website; 3.0.9 it waits its turn like any other game',async()=>{
   let now=1.8e12,running='',open=false;const started=[],said=[],cards=[];
   const starters={battleship:{on:()=>true,start:by=>{started.push(['battleship',by]);running='Battleship';}},raffle:{on:()=>true,running:()=>open,start:()=>{if(open)throw new Error('A raffle is already running.');open=true;started.push(['raffle']);}}};
-  const c=await new GameCalls({dataDir:await mkdtemp(join(tmpdir(),'voyager-calls-raffle-')),starters,busy:()=>running,onAir:()=>true,known:n=>/^orbitotter$/i.test(n)?'OrbitOtter':null,say:t=>said.push(t),now:()=>now}).load();c.onReady=card=>cards.push(card);
+  const c=await new GameCalls({dataDir:await mkdtemp(join(tmpdir(),'voyager-calls-raffle-')),starters,busy:()=>running,onAir:()=>true,known:n=>/^orbitotter$/i.test(n)?'OrbitOtter':null,say:t=>said.push(t),now:()=>now}).load();c.onReady=card=>cards.push(card);c.settings.globalMinutes=0;
   assert.equal(CALL_DEFAULTS.games.raffle,true);assert.deepEqual(c.share().options.map(o=>[o.key,o.label,o.command]).at(-1),['callraffle','Raffle','!raffle']);
   c.tick();assert.ok(cards[0].games.some(g=>g.key==='raffle'&&g.command==='!raffle'),'announced as ready with the other games');
-  // a game is running: a raffle still starts at once, and does not hold the next game up
+  // a game is running: the raffle is queued and starts when the game has finished
   assert.equal(c.chat({text:'!battleship',name:'NebulaKnight'}).ok,true);
-  let r=c.chat({text:'!raffle',name:'AuroraFox'});assert.equal(r.ok,true);assert.equal(r.queued,undefined,'not queued behind Battleship');assert.deepEqual(started,[['battleship','NebulaKnight'],['raffle']]);
+  let r=c.chat({text:'!raffle',name:'AuroraFox'});assert.equal(r.ok,true);assert.equal(r.queued,true,'queued behind Battleship');assert.deepEqual(started,[['battleship','NebulaKnight']]);
+  running='';c.tick();now+=21000;c.tick();assert.deepEqual(started,[['battleship','NebulaKnight'],['raffle']]);
   await tick();assert.match(said.at(-1),/AuroraFox called Raffle! Everyone: type !join for a free ticket\. Raffle can be called again in 60 minutes/);
   // while it is open, !raffle is a ticket (the raffle's own handler), not a call; and it is not offered on a ready card
   assert.equal(c.chat({text:'!raffle',name:'CometCass'}),null);assert.equal(c.chat({text:'!callraffle',name:'CometCass'}),null);
@@ -185,4 +188,32 @@ test('2.56.0 a raffle can be called once an hour from chat or the website; it ru
   cards.length=0;c.told={};now+=61*60000;c.tick();assert.equal(cards.at(-1).games.some(g=>g.key==='raffle'),false,'a raffle that is still open is not announced as ready');
   open=false;c.tick();now+=1000;c.tick();assert.ok(cards.some(k=>k.games.some(g=>g.key==='raffle')));
   c.configure({games:{raffle:false}});assert.equal(c.chat({text:'!callraffle',name:'CometCass'}).reason,'off');assert.equal(c.share().options.some(o=>o.key==='callraffle'),false);
+});
+
+test('3.4.1 only one game can be called an hour, by anyone, and Voyager Versus is part of that hour',async()=>{
+  assert.equal(CALL_DEFAULTS.globalMinutes,60);const t=await make({stock:true,shared:true}),{c}=t;c.configure({announce:false});const min=60000;
+  assert.equal(c.sharedLeft(),0);
+  assert.equal(c.chat({text:'!battleship',name:'NebulaKnight'}).ok,true);await tick();assert.match(t.said.at(-1),/Battleship can be called again in 60 minutes, any other game in 60\./);t.end();
+  // another game inside the hour: refused, with the shared wait named
+  t.add(10*min);let r=c.chat({text:'!bounty',name:'AuroraFox'});assert.equal(r.reason,'cooldown');assert.equal(r.left,50*min);await tick();assert.match(t.said.at(-1),/The next game can be called in 50 minutes \(Battleship was called by NebulaKnight\)/);
+  assert.equal(c.share().options.find(o=>o.key==='callbounty').readyAt,c.last.at+60*min,'the website button counts down the shared wait');assert.equal(c.share().globalMinutes,60);
+  assert.equal(c.sharedLeft(),50*min,'this is what holds a fresh !versus call');
+  t.add(49*min);assert.equal(c.chat({text:'!bounty',name:'AuroraFox'}).reason,'cooldown','59 minutes: still held');
+  t.add(min+1);assert.equal(c.sharedLeft(),0);assert.equal(c.chat({text:'!bounty',name:'AuroraFox'}).ok,true);t.end();
+  // a Versus battle called in chat is noted here, and holds every other game for the hour
+  t.add(61*min);assert.equal(c.sharedLeft(),0);c.external('versus','Voyager Versus','QuasarJo');assert.equal(c.sharedLeft(),60*min);
+  r=c.chat({text:'!prospect',name:'CometCass'});assert.equal(r.reason,'cooldown');await tick();assert.match(t.said.at(-1),/The next game can be called in 60 minutes \(Voyager Versus was called by QuasarJo\)/);
+  r=c.web({id:'w9',key:'callprospect',name:'aurorafox',at:t.now()});assert.equal(r.ok,false);assert.equal(r.reason,'cooldown');
+  const again=await new GameCalls({dataDir:c.dataDir,starters:{},busy:()=>'',onAir:()=>true,say(){},now:t.now}).load();assert.equal(again.sharedLeft(),60*min,'kept over a restart');
+  // only one call can wait: while the streamer's own game runs, the first chat call queues and a second is turned away;
+  // from the website nothing queues at all
+  t.add(61*min);t.c.busy=()=>'The Dreadnought';r=c.web({id:'w10',key:'callbattleship',name:'aurorafox',at:t.now()});assert.equal(r.reason,'busy');assert.match(r.message,/The Dreadnought is running/);assert.equal(c.queue.length,0);
+  r=c.chat({text:'!battleship',name:'OrbitOtter'});assert.equal(r.queued,true);r=c.chat({text:'!prospect',name:'CometCass'});assert.equal(r.reason,'queued-other');assert.equal(c.queue.length,1);
+  r=c.web({id:'w11',key:'callprospect',name:'aurorafox',at:t.now()});assert.equal(r.ok,false,'nor behind a call that is already waiting');
+  // the app overrides: the shared wait can be cleared (Make every game ready now) or switched off (0)
+  c.clearQueue();t.c.busy=()=>'';c.external('versus','Voyager Versus','QuasarJo');assert.equal(c.reset().left,0);assert.equal(c.sharedLeft(),0);
+  c.external('versus','Voyager Versus','QuasarJo');c.configure({globalMinutes:0});assert.equal(c.sharedLeft(),0);t.add(30000);assert.equal(c.chat({text:'!prospect',name:'CometCass'}).ok,true);
+  assert.throws(()=>c.configure({globalMinutes:-1}),/0 to 720/);
+  // with the older single shared timer the hour still holds Versus
+  c.configure({perGame:false,globalMinutes:60});assert.ok(c.sharedLeft()>59*min);
 });

@@ -57,7 +57,7 @@ pages.push(page(`
   <img src="${A}roundel-c.png" class="roundel" alt="Voyager Membership Program emblem">
   <div class="ctitle">MEMBERSHIP PROGRAM</div>
   <div class="csub">OFFICIAL MEMBER MANUAL &amp; FAQ</div>
-  <div class="ced">DECEMBER 2026 EDITION · REVISED 6 DEC</div>
+  <div class="ced">DECEMBER 2026 EDITION · REVISED 10 DEC</div>
   <div class="ctag">EXPLORE. EARN. EXCEL.</div>
   <p class="cintro">A 100% free community program that recognises the people who watch, chat, play, support and help build MDA009's stream and community, on Twitch, YouTube and Kick.</p>
   <div class="cemb">${['blue','silver','gold','platinum'].map(t=>`<div><img src="${A}emb-${t}.png" alt=""><span>${{blue:'Blue Explorer',silver:'Silver Sentinel',gold:'Gold Commander',platinum:'Platinum Vanguard'}[t]}</span></div>`).join('')}</div>
@@ -322,7 +322,7 @@ pages.push(page(`
  </ul></div>
  <div><ul class="compact">
   <li>The winner earns <b>50 Voyager points</b> and a champion celebration on screen.</li>
-  <li>The arena recharges for 45 minutes between battles, and each viewer can call one battle and answer one each stream.</li>
+  <li>The arena recharges for 60 minutes between battles, and each viewer can call one battle and answer one each stream.</li>
   <li>Wins count toward Versus Ace, Hot Streak, missions, the community goal and your squadron.</li>
  </ul></div>
 </div>
@@ -384,14 +384,14 @@ pages.push(page(`
 <div class="two">
  <div><table class="grid"><thead><tr><th>GAME</th><th>CALL IT WITH</th></tr></thead><tbody>${callRows.map(([a,b])=>`<tr><td>${a}</td><td>${cmd(b)}</td></tr>`).join('')}</tbody></table></div>
  <div><ul class="compact">
-  <li>Each game has its own <b>60-minute timer</b>, shown on the website and on the stream's game timer.</li>
+  <li>Each game has its own <b>60-minute timer</b>, and only <b>one game can be called an hour</b>, Voyager Versus included. The timers show on the website.</li>
   <li>A card on stream announces a game when it is ready, and reminds chat every 45 minutes until someone calls it.</li>
   <li>Called too early? That game's countdown shows on stream for 10 seconds.</li>
-  <li>One game at a time: a call made while another game runs is queued and starts when it ends. A raffle runs alongside the games.</li>
+  <li>One game at a time: a chat call made while a game runs waits its turn; website buttons stay closed.</li>
   <li>Calls work while the stream is live, and called games pay tickets as usual.</li>
  </ul></div>
 </div>
-<p class="note">Voyager Versus keeps its own rules: call it with ${cmd('!versus')}, and the arena recharges for 45 minutes between battles.</p>
+<p class="note">Voyager Versus keeps its own rules: call it with ${cmd('!versus')}, and a battle counts as the hour's game.</p>
 <h3 class="mt">Stream awards</h3>
 <p>At the end of a stream MDA can play the <b>Stream awards</b>: animated leaderboards and a winner reveal for the stream just finished.</p>
 <div class="feat" style="grid-template-columns:repeat(3,1fr)">
@@ -466,7 +466,7 @@ ${flow([['wheel','Watch the wheel','Your name and platform appear on stream with
 pages.push(page(`
 <p><b>voyagercommand.com</b> is the Voyager stream companion. Keep it open on your phone while you watch, or add it to your home screen for one-tap access (it opens instantly, even offline, showing the last update).</p>
 <div class="phones">${[['site-live','Live','What is on right now, watch links, tap-to-copy commands, the Dreadnought, giveaways, Versus and missions.'],['site-card-front','My card','Search your name to see your card front: the same card as on stream.'],['site-card-back','My card · back','Turn it over for the real back of your card: your Fleet Record with your stream streak, then the Medals side.'],['site-boards','Community','Squadron war, points and Versus leaderboards, winners and every medal.']].map(([f,t,d])=>`<figure><img src="${A}${f}.jpg" alt="${t}"><figcaption><b>${t}</b>${d}</figcaption></figure>`).join('')}</div>
-<div class="three"><div class="box"><b>Call a game &amp; alerts</b><p>Start a game or a raffle from the Live tab when its 60-minute timer is ready, ask MDA for something else, and switch on notifications for going live, giveaways and the Dreadnought.</p></div><div class="box"><b>SC Intel</b><p>Star Citizen news, patch notes, what is playable now, ships on sale, and a section for the event that is on.</p></div><div class="box"><b>Goals, Community &amp; Guide</b><p>The community goal, squadron war, points, Versus and Bridge Quiz boards, winners with a fair-draw check, every medal and every command.</p></div></div>
+<div class="three"><div class="box"><b>Call a game &amp; alerts</b><p>Start a game or a raffle from the Live tab when its timer is ready, ask MDA for something else, and switch on notifications for going live, giveaways and the Dreadnought.</p></div><div class="box"><b>SC Intel</b><p>Star Citizen news, patch notes, what is playable now, ships on sale, and a section for the event that is on.</p></div><div class="box"><b>Goals, Community &amp; Guide</b><p>The community goal, squadron war, points, Versus and Bridge Quiz boards, winners with a fair-draw check, every medal and every command.</p></div></div>
 <p class="note">The site shows names, tiers, ranks, medals, game results and, unless you are private, hours watched and months subscribed. It never shows account IDs, chat messages or money amounts. Cards update within a couple of minutes of the stream.</p>
 <div class="install"><div class="box"><b>${ic('phone',18)} Add it to your home screen</b><p><b class="in">iPhone or iPad:</b> open voyagercommand.com in Safari, tap Share, then Add to Home Screen.</p><p><b class="in">Android:</b> open it in Chrome, tap the ⋮ menu, then Install app (or Add to Home screen).</p></div><div class="qrbox"><img src="${A}qr-site.svg" alt="QR code for voyagercommand.com"><span><b>Scan to open</b>voyagercommand.com</span></div></div>
 `,{num:18,title:'VOYAGERCOMMAND.COM',sub:'THE STREAM COMPANION • LIVE • MY CARD • GOALS • COMMUNITY • GUIDE'}));
@@ -519,7 +519,7 @@ const faq=[['Is Voyager free?','Yes. Voyager is 100% free and everyone begins as
  ['I won recently. Can I still enter?','Yes, but chat giveaway winners can\'t be drawn again for 30 days. Tier giveaways are not affected.'],['When are mission rewards paid?','Mission, muster, game MVP and goal rewards are paid into your Voyager points after they are earned. Weeks reset Monday at midnight.'],
  ['How do I join a squadron?','Type !squadron red, gold or blue. You can switch once every 30 days.'],['Is Ruby VIP above Platinum?','No. Ruby VIP is adjacent recognition added to the existing core tier.'],['What is Emerald Elite?','Adjacent supporting recognition for trusted members who help run the stream, Discord and associated programs.'],
  ['Do I need to be present for giveaways?','Only Blue Starter Pack and Monthly Bundle Super Saturday draws require live presence.'],['Why didn\'t my card show?','Cards play one at a time, and each viewer can call theirs once a minute. Give it a moment and type !voyager again.'],['Can I choose my callsign?','Yes. !voyager title lists the callsigns you have unlocked; add a medal name to pick one.'],
- ['What is the Bridge Quiz?','A quick Star Citizen or general-knowledge question on stream, alone or in a round of 10. The first correct answer in chat within 60 seconds wins 1 giveaway ticket.'],['Can I start a game myself?','Yes. Each game and the raffle can be called once an hour, in chat (!battleship, !bountyhunt, !prospect, !boss, !quiz, !raffle) or on voyagercommand.com.'],['What is Stream MVP?','An end-of-stream award for the member who earned the most points by taking part that stream. Recognition only: nothing extra is paid.'],['Do squadron scores change my points?','No. Squadrons are for bragging rights; their scores never change anyone\'s points.'],
+ ['What is the Bridge Quiz?','A quick Star Citizen or general-knowledge question on stream, alone or in a round of 10. The first correct answer in chat within 60 seconds wins 1 giveaway ticket.'],['Can I start a game myself?','Yes. Each game and the raffle has a 60-minute timer and one game can be called an hour (Versus included), in chat (!battleship, !bountyhunt, !prospect, !boss, !quiz, !raffle) or on voyagercommand.com.'],['What is Stream MVP?','An end-of-stream award for the member who earned the most points by taking part that stream. Recognition only: nothing extra is paid.'],['Do squadron scores change my points?','No. Squadrons are for bragging rights; their scores never change anyone\'s points.'],
  ['Can Voyager rules change?','Yes; significant changes will be communicated.']];
 const half=Math.ceil(faq.length/2);
 const faqBlock=list=>list.map(([q,a])=>`<div class="faq"><b>${q}</b><p>${a.replace(/(![a-z]+(?: (?:stats|badges|private|public|title|red, gold or blue))?)/g,'<code>$1</code>')}</p></div>`).join('');

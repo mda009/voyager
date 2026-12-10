@@ -11,3 +11,7 @@ wrangler.json
 tools/csharp-check/generated/
 tools/csharp-check/bin/
 tools/csharp-check/obj/
+
+# Voyager Flight: the recorder's own settings (they hold the flight key) and its session file
+Voyager_Flight/flight-config.json
+Voyager_Flight/flight-session.json

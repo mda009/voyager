@@ -66,3 +66,19 @@ test('The show: tickets are tallied per member as games grant them, each segment
   // no ledger on this PC: tickets and games still work, the points board says why
   const bare=await new StreamAwards({dataDir:await mkdtemp(join(tmpdir(),'voyager-awards-b-')),folder:'',now:()=>now,sources:()=>sources}).load();const b=await bare.standings();assert.equal(b.window.from,'clock');assert.equal(b.points.rows.length,0);assert.equal(b.games.versus.rows[0].name,'StarlingVex');await assert.rejects(()=>bare.play('points'),/Points Ledger could not be read/);
 });
+
+test('3.2.0 awards shown on stream are kept per stream and published for the website; practice runs are not',async()=>{
+  const {StreamAwards}=await import('../local/awards.mjs');const {projectCompanion,DEFAULT_SETTINGS}=await import('../../public-feed-model.mjs');const {mkdtemp}=await import('node:fs/promises');const {tmpdir}=await import('node:os');const {join}=await import('node:path');
+  let now=Date.parse('2026-12-10T10:00:00Z');const dir=await mkdtemp(join(tmpdir(),'awards-hall-'));
+  const a=new StreamAwards({dataDir:dir,folder:'',now:()=>now,sources:()=>({raffle:[{id:'r1',at:now-600000,winners:[{name:'NebulaKnight',platform:'twitch',ticket:1234},{name:'AuroraFox',platform:'kick',ticket:4321}]}]})});a.settings.announce=false;
+  a.noteTickets({id:'battleship-1',grants:[{key:'twitch:1',name:'NebulaKnight',tickets:12},{key:'twitch:2',name:'AuroraFox',tickets:10}]});
+  await a.play('tickets',{preview:true});assert.equal(a.hall.length,0,'a practice run is not recorded');
+  await a.play('tickets');assert.equal(a.hall.length,1);assert.deepEqual(a.hall[0].awards.map(x=>[x.key,x.title,x.rows[0].name,x.rows[0].value]),[['tickets','Ticket Champion','NebulaKnight',12]]);
+  now+=60000;await a.play('tickets');assert.equal(a.hall[0].awards.length,1,'showing it again replaces it');
+  const b=await new StreamAwards({dataDir:dir,folder:'',now:()=>now}).load();await new Promise(r=>setTimeout(r,30));
+  const share=a.share();assert.equal(share[0].awards[0].unit,'tickets');
+  const out=projectCompanion({awards:share},{...DEFAULT_SETTINGS,showNames:true},true);assert.equal(out.awards.length,1);assert.equal(out.awards[0].awards[0].rows[0].name,'NebulaKnight');assert.equal(out.awards[0].awards[0].rows[0].value,12);
+  const hidden=projectCompanion({awards:share},{...DEFAULT_SETTINGS,showNames:false},true);assert.notEqual(hidden.awards[0].awards[0].rows[0].name,'NebulaKnight','initials when names are hidden');
+  assert.equal(projectCompanion({awards:share},{...DEFAULT_SETTINGS,showNames:true,sections:{...DEFAULT_SETTINGS.sections,winners:false}},true).awards,undefined);
+  a.removeStream(a.hall[0].start);assert.equal(a.hall.length,0);void b;
+});
