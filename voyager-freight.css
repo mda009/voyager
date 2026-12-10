@@ -1,30 +1,37 @@
 /* Voyager Freight: the hauling planner (route planner, run checklist, trade log, prices). One stylesheet for both homes:
    the website's Freight page and the Freight page in the Voyager app. Everything is scoped under .vf so neither host's own
    styles are touched. */
-.vf{--vf-bg:#0B0F17;--vf-card:#111724;--vf-line:#1C2434;--vf-line2:#263147;--vf-text:#E8EDF5;--vf-body:#B4C0D3;--vf-mute:#8FA0B8;--vf-accent:#6CB6FF;--vf-amber:#FFB454;--vf-green:#3DDC97;--vf-red:#FF8FA3;--vf-ink:#06101F;
- --vf-display:'Space Grotesk',Rajdhani,'Segoe UI',system-ui,sans-serif;color:var(--vf-text);font-size:14px;line-height:1.45;display:flex;flex-direction:column;gap:16px;text-align:left}
+/* 3.5.0 look: the MDA009 / Voyager / The Unprofessionals stream brand (voyager-brand.css): navy ground, royal blue and cyan, silver text,
+   Rajdhani capitals for headings, labels, numbers and buttons. --vf-amber keeps its name but is now the brand cyan (money and highlights);
+   --vf-warn is the amber that still marks ageing prices. The font is loaded under its own name because the app aliases "Rajdhani" to
+   another face; the first url is the website's copy, the second the app's. */
+@font-face{font-family:'Voyager Brand';src:url(assets/Rajdhani-600.ttf) format('truetype'),url(brand-assets/Rajdhani-600.ttf) format('truetype');font-weight:500 600;font-style:normal;font-display:swap}
+@font-face{font-family:'Voyager Brand';src:url(assets/Rajdhani-700.ttf) format('truetype'),url(brand-assets/Rajdhani-700.ttf) format('truetype');font-weight:700;font-style:normal;font-display:swap}
+.vf{--vf-bg:#080f18;--vf-card:#0f1c2c;--vf-line:#22364d;--vf-line2:#365475;--vf-text:#e6eef7;--vf-body:#b9c8d8;--vf-mute:#9ab0c5;--vf-accent:#6f8ff0;--vf-amber:#00d8ff;--vf-warn:#FFB454;--vf-green:#3DDC97;--vf-red:#FF8FA3;--vf-ink:#080f18;
+ --vf-display:'Voyager Brand','Segoe UI',system-ui,sans-serif;color:var(--vf-text);font-size:14px;line-height:1.45;display:flex;flex-direction:column;gap:16px;text-align:left}
 .vf *{box-sizing:border-box}
 .vf [hidden]{display:none!important}
 .vf h3,.vf h4,.vf p{margin:0}
-.vf h3{font:600 18px/1.2 var(--vf-display);color:var(--vf-text);letter-spacing:0;text-transform:none}
-.vf h4{font:600 16px/1.25 var(--vf-display);color:var(--vf-text);letter-spacing:0;text-transform:none}
-.vf .vf-num{font-family:var(--vf-display);font-variant-numeric:tabular-nums}
-.vf .vf-card{background:var(--vf-card);border:1px solid var(--vf-line);border-radius:14px;padding:18px}
-.vf .vf-lab{font:500 12px/1.3 inherit;letter-spacing:1px;text-transform:uppercase;color:var(--vf-mute)}
-.vf .vf-btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--vf-line2);background:var(--vf-bg);color:var(--vf-text);font:600 14px/1 inherit;letter-spacing:0;text-transform:none;cursor:pointer;width:auto;box-shadow:none}
+.vf h3{font:700 23px/1.15 var(--vf-display);color:#f0f7ff;letter-spacing:.03em;text-transform:uppercase}
+.vf h4{font:700 20px/1.2 var(--vf-display);color:#f0f7ff;letter-spacing:.03em;text-transform:uppercase}
+.vf h3,.vf h4{font-family:var(--vf-display)!important;text-transform:uppercase!important;letter-spacing:.03em!important} /* the app's own heading rule would otherwise win */
+.vf .vf-num{font-family:var(--vf-display);font-weight:600;font-variant-numeric:tabular-nums}
+.vf .vf-card{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,0) 42%),var(--vf-card);border:1px solid var(--vf-line);border-top-color:#5283dd;border-radius:18px;padding:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.vf .vf-lab{font:600 13px/1.3 var(--vf-display);letter-spacing:.14em;text-transform:uppercase;color:var(--vf-mute)}
+.vf .vf-btn{min-height:44px;padding:0 16px;border-radius:5px;border:1px solid var(--vf-line2);background:var(--vf-bg);color:var(--vf-text);font:700 16px/1 var(--vf-display);letter-spacing:.04em;text-transform:none;cursor:pointer;width:auto;box-shadow:none}
 .vf .vf-btn:hover{border-color:var(--vf-accent)}
-.vf .vf-btn.vf-pri{background:var(--vf-accent);border-color:var(--vf-accent);color:var(--vf-ink)}
-.vf .vf-fld{height:44px;width:100%;min-width:0;background:var(--vf-bg);color:var(--vf-text);border:1px solid var(--vf-line2);border-radius:10px;padding:0 12px;font:400 14px/1 inherit}
+.vf .vf-btn.vf-pri{background:linear-gradient(115deg,#4169e1,#215589);border-color:#648eee;color:#fff}
+.vf .vf-fld{height:44px;width:100%;min-width:0;background:var(--vf-bg);color:var(--vf-text);border:1px solid var(--vf-line2);border-radius:5px;padding:0 12px;font:400 14px/1 inherit}
 .vf :focus-visible{outline:2px solid var(--vf-accent);outline-offset:2px}
-.vf .vf-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;border:1px solid var(--vf-line2);font-size:12px;color:var(--vf-body);white-space:nowrap}
+.vf .vf-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:3px;border:1px solid var(--vf-line2);font-size:12px;color:var(--vf-body);white-space:nowrap}
 .vf .vf-dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
 .vf .vf-note{color:var(--vf-mute);font-size:12px}
 .vf .vf-warn{padding:12px 16px;border:1px solid #5A4520;background:#241B0C;border-radius:12px;color:#FFD9A0}
 /* header: views and data status */
 .vf .vf-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
 .vf .vf-views{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--vf-line);border-radius:12px;background:var(--vf-card)}
-.vf .vf-views button{min-height:40px;padding:0 14px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--vf-body);font:500 14px/1 inherit;letter-spacing:0;text-transform:none;cursor:pointer;width:auto;box-shadow:none}
-.vf .vf-views button[aria-selected=true]{background:#161F31;border-color:var(--vf-accent);color:#fff}
+.vf .vf-views button{min-height:40px;padding:0 14px;border-radius:5px;border:1px solid transparent;background:transparent;color:var(--vf-body);font:600 16px/1 var(--vf-display);letter-spacing:.04em;text-transform:none;cursor:pointer;width:auto;box-shadow:none}
+.vf .vf-views button[aria-selected=true]{background:linear-gradient(90deg,#254580,#102234);border-color:#4169e1;color:#fff}
 /* planner */
 .vf .vf-plan{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
 .vf .vf-form{flex:1 1 270px;display:flex;flex-direction:column;gap:14px}
@@ -32,16 +39,16 @@
 .vf .vf-form .vf-chk{flex-direction:row;align-items:center;gap:10px;min-height:44px}
 .vf .vf-chk input{width:18px;height:18px;accent-color:var(--vf-accent);flex:none}
 .vf .vf-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:10px}
-.vf a{color:#92d0ff}
+.vf a{color:#97dfff}
 .vf .vf-routes{flex:999 1 400px;min-width:0;display:flex;flex-direction:column;gap:12px}
 .vf .vf-route{display:flex;flex-direction:column;gap:12px}
-.vf .vf-route.vf-best{border-color:var(--vf-accent)}
+.vf .vf-route.vf-best{border-color:#4169e1;border-top-color:var(--vf-amber)}
 .vf .vf-rhead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px}
 .vf .vf-stats{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;color:var(--vf-body);font-size:13px}
 .vf .vf-stats b{color:var(--vf-text);font-weight:600}
 .vf .vf-leg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .vf .vf-leg.vf-first{padding-top:10px;border-top:1px solid var(--vf-line)}
-.vf .vf-tag{font:600 11px/1 inherit;letter-spacing:1px;padding:4px 8px;border-radius:6px;border:1px solid var(--vf-accent);color:var(--vf-accent)}
+.vf .vf-tag{font:700 13px/1 var(--vf-display);letter-spacing:.12em;padding:4px 8px;border-radius:3px;border:1px solid var(--vf-accent);color:var(--vf-accent)}
 .vf .vf-tag.vf-sell{background:var(--vf-amber);border-color:var(--vf-amber);color:var(--vf-ink)}
 /* filters and sort; the money table inside a route */
 .vf .vf-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 12px;align-items:end;padding:14px;border:1px solid var(--vf-line);border-radius:14px;background:var(--vf-card)}
