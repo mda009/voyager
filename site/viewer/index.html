@@ -14,6 +14,7 @@
 <meta name="theme-color" content="#070d16">
 <link rel="icon" href="assets/icon.png" type="image/png">
 <link rel="stylesheet" href="freight.css?v=3.4.3">
+<link rel="stylesheet" href="mining.css?v=3.4.3">
 <style>
 @font-face{font-family:'Space Grotesk';src:url(assets/SpaceGrotesk-var.woff2) format('woff2');font-weight:500 700;font-display:swap}
 @font-face{font-family:Inter;src:url(assets/Inter-var.woff2) format('woff2');font-weight:400 700;font-display:swap}
@@ -843,6 +844,11 @@ a{color:var(--accent)}
   <h2 id="h-freight">Freight</h2><p class="lede">Plan a Star Citizen hauling run: the best routes for your ship and budget with the total cost and profit of each, filters and sorting, a map and wagon wheel of the best routes, how each load fills your hold, live telemetry for the run, a log of what you really earned, and the offers players have posted on the UEX marketplace. Prices from UEX, refreshed every six hours.</p>
   <div id="freight-root"></div>
  </section>
+ <!-- Voyager Mining: what to mine, where, with what fit-out (voyager-mining.js, data from api/mining/*) -->
+ <section id="mining" data-tab="mining" aria-labelledby="h-mining">
+  <h2 id="h-mining">Mining</h2><p class="lede">Plan a Star Citizen mining trip: the most valuable ores for your ship, where each one is found, the laser, modules and gadget to fit for it, and where to refine and sell. Ore locations from the Star Citizen Wiki, prices and gear from UEX, refreshed daily.</p>
+  <div id="mining-root"></div>
+ </section>
  <section id="commands" data-tab="commands" aria-labelledby="h-commands">
   <h2 id="h-commands">Chat commands</h2><p class="lede">Every Voyager command, what it does, when to use it and its limits. Type a command on its own at the start of a message. They work in Twitch, YouTube and Kick chat unless marked; tap a command to copy it.</p>
   <div class="cmd-groups" id="cmd-groups"></div>
@@ -884,7 +890,8 @@ a{color:var(--accent)}
 <script src="fair-draw.js"></script>
 <script src="companion.js?v=3.4.3" defer></script>
 <script src="freight.js?v=3.4.3" defer></script>
-<script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null});}catch{}});</script>
+<script src="mining.js?v=3.4.3" defer></script>
+<script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');try{window.VoyagerMining?.mount(document.getElementById('mining-root'),{dataUrl:'api/mining',pricesUrl:'api/freight'});}catch{}window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null});}catch{}});</script>
 <script>
 (()=>{'use strict';
 // ?embed=1: shown inside another site. Report our height so the host page can size its frame.

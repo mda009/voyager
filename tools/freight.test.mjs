@@ -234,7 +234,7 @@ test('the page shows cost and profit per run, the filters and the player market'
   for(const id of ['sort','fCommodity','fAge','fProfit','fMins','pSystem','pSort','mOp','mQ','mCat','mSys','mMax','mSort'])assert.ok(js.includes('data-id="'+id+'"'),id);
   assert.match(js,/data-view="market"/);assert.match(js,/Total cost/);assert.match(js,/uexcorp\.space\/marketplace\/item\/info\//);assert.match(js,/rel="noopener noreferrer"/);
   const sw=await readFile(new URL('../site/viewer/sw.js',import.meta.url),'utf8'),index=await readFile(new URL('../site/viewer/index.html',import.meta.url),'utf8');
-  assert.match(sw,/voyager-companion-v58/);assert.match(index,/freight\.js\?v=3\.4\.3/);assert.match(index,/freight\.css\?v=3\.4\.3/);
+  assert.match(sw,/voyager-companion-v59/);assert.match(index,/freight\.js\?v=3\.4\.3/);assert.match(index,/freight\.css\?v=3\.4\.3/);
 });
 
 // ---------- visuals and the Voyager Operations tab ----------
@@ -275,4 +275,106 @@ test('Voyager Operations is a tab in the bar and Freight sits under it',async()=
   assert.match(js,/go\(PARENT\[tab\]\|\|'more'\)/,'the back button returns to the page\'s own parent');
   assert.match(index,/<section id="ops" data-tab="ops"/);assert.match(index,/id="ops-list"/);
   const page=await readFile(new URL('../voyager-freight.js',import.meta.url),'utf8');for(const id of ['board','wheel','map','mapStops','tele'])assert.ok(page.includes('data-id="'+id+'"'),id);
+});
+
+// ---------- Voyager Mining ----------
+import {reduceWikiPage,finishOres,oresLookRight,oreName,placeGroup,buildMarket,buildGear} from '../site/mining-feed.mjs';
+import {miningOresTick,miningMarketTick,miningGearTick} from '../site/worker.mjs';
+const wikiLoc=(name,system,type,parent,group,count=6)=>({name,display_name:name,system:system+' System',type,parent_name:parent,entries:[{group_name:group,resource_kind:'mineable',quality_min:245,quality_max:1000,entry_count:count}]});
+const wikiOre=(name,refined,extra,locations)=>({name,kind:'mineable',tier:'rare',instability:0,resistance:0,signature:4000,refined_version:refined?{name:refined}:null,locations,...extra});
+const WIKI_PAGE_1={meta:{last_page:2},data:[
+  wikiOre('Quantainium (Raw)','Quantainium',{tier:'legendary',instability:1000,resistance:0.95,signature:null},[wikiLoc('Aberdeen','Stanton','Moon','Hurston','SpaceShip_Mineables'),wikiLoc('Mining Base #4PI-3YY','Stanton','Asteroid','Stanton','SpaceShip_Mineables',12),wikiLoc('Mining Base #7LI-0OA','Stanton','Asteroid','Stanton','SpaceShip_Mineables',8)]),
+  wikiOre('Copper (Ore)','Copper',{tier:'common',instability:50,resistance:-0.7},[wikiLoc('Aberdeen','Stanton','Moon','Hurston','SpaceShip_Mineables',3),wikiLoc('RMB-KELT','Pyro','Asteroid','Pyro','SpaceShip_Mineables',3)]),
+  {name:'Ace Interceptor Helmet',kind:'item',locations:[]},{name:'Degnous Root',kind:'harvestable',locations:[{name:'Aberdeen',system:'Stanton System',type:'Moon',entries:[{group_name:'Plants',resource_kind:'harvestable',entry_count:2}]}]}]};
+const WIKI_PAGE_2={meta:{last_page:2},data:[
+  wikiOre('Hadanite',null,{tier:null,instability:200},[{...wikiLoc('Aberdeen','Stanton','Moon','Hurston','FPS_Mineables',1),entries:[{group_name:'FPS_Mineables',resource_kind:'mineable',quality_min:201,quality_max:1000,entry_count:1}]}]),
+  wikiOre('Beradom',null,{tier:null},[wikiLoc('Daymar','Stanton','Moon','Crusader','GroundVehicle_Mineables',1)]),
+  wikiOre('Raw Ouratite','Ouratite',{tier:'epic',instability:600,resistance:0.6},[wikiLoc('Yela Belt','Stanton','Asteroid_ValidQT','Crusader','SpaceShip_Mineables')])]};
+
+test('ore names, the Wiki page reducer and the grouped ore file',()=>{
+  for(const [raw,name] of [['Quantainium (Raw)','Quantainium'],['Gold (Ore)','Gold'],['Raw Ouratite','Ouratite'],['Hephaestanite (R)','Hephaestanite'],['Hadanite','Hadanite']])assert.equal(oreName(raw),name);
+  assert.equal(placeGroup('Mining Base #4PI-3YY'),'Mining Base sites');assert.equal(placeGroup('RMB-KELT'),'RMB sites');assert.equal(placeGroup('Aberdeen'),'Aberdeen');
+  const p1=reduceWikiPage(WIKI_PAGE_1);assert.equal(p1.last,2);assert.deepEqual(p1.ores.map(o=>o.name),['Quantainium','Copper'],'only mineables with somewhere to find them');
+  assert.deepEqual(p1.ores[0].locs[0],['Aberdeen','Stanton','Moon','Hurston','ship',245,1000,6]);
+  const done=finishOres([...p1.ores,...reduceWikiPage(WIKI_PAGE_2).ores],NOW);
+  assert.deepEqual(done.ores.map(o=>o.name),['Beradom','Copper','Hadanite','Ouratite','Quantainium']);
+  const place=n=>done.places.findIndex(p=>p.n===n),q=done.ores.find(o=>o.name==='Quantainium');
+  assert.deepEqual(done.places[place('Mining Base sites')],{n:'Mining Base sites',s:'Stanton',t:'Asteroid',p:'Stanton',sites:2});
+  assert.deepEqual(q.ship,[[place('Aberdeen'),245,1000,6,1],[place('Mining Base sites'),245,1000,12,2]],'two sites fold into one place: most entries, sites counted');
+  assert.equal(q.signature,0);assert.equal(q.resistance,0.95);
+  assert.deepEqual(done.ores.find(o=>o.name==='Hadanite').fps,[[place('Aberdeen'),201,1000,1,1]]);assert.equal(done.ores.find(o=>o.name==='Beradom').roc.length,1);
+  assert.equal(done.places[place('Yela Belt')].t,'Asteroid');assert.equal(done.places[place('RMB sites')].s,'Pyro');
+  assert.equal(oresLookRight(done),false,'five ores is not a full list');assert.deepEqual(reduceWikiPage(null),{last:1,ores:[]});
+});
+test('the market file prices ores by name and lists refinery bonuses',()=>{
+  const m=buildMarket([{name:'Quantainium',price_sell:146806,is_available_live:1},{name:'Quantainium (Raw)',price_sell:0,is_raw:1,is_available_live:1},{name:'Hadanite',price_sell:535467,is_raw:1,is_available_live:1},{name:'Jaclium (Ore)',price_sell:900,is_available_live:1},{name:'Old Ore',price_sell:5,is_available_live:0}],
+    [{commodity_name:'Quantainium (Raw)',price_sell:55000,terminal_name:'MIC-L5'},{commodity_name:'Quantainium (Raw)',price_sell:51000,terminal_name:'ARC-L1'}],
+    [{commodity_name:'Quantainium (Raw)',value:3,space_station_name:'ARC-L1 Wide Forest Station',star_system_name:'Stanton',orbit_name:'ArcCorp Lagrange Point 1'},{commodity_name:'Gold (Ore)',value:-4,space_station_name:'ARC-L1 Wide Forest Station',star_system_name:'Stanton'},{commodity_name:'Quantainium (Raw)',value:5,city_name:'Levski',star_system_name:'Nyx',orbit_name:'Delamar'}],
+    [{name:'Dinyx Solventation',rating_yield:3,rating_cost:1,rating_speed:1}],NOW);
+  assert.deepEqual(m.ores.Quantainium,{refined:146806,raw:{price:55000,at:'MIC-L5'}});assert.deepEqual(m.ores.Hadanite,{refined:535467,raw:null});assert.deepEqual(m.ores.Jaclium,{refined:0,raw:{price:900,at:''}});assert.equal(m.ores['Old Ore'],undefined);
+  assert.deepEqual(m.refineries.map(r=>[r.name,r.system,r.bonus]),[['ARC-L1 Wide Forest Station','Stanton',{Quantainium:3,Gold:-4}],['Levski','Nyx',{Quantainium:5}]]);assert.deepEqual(m.methods,[{name:'Dinyx Solventation',yield:3,cost:1,speed:1}]);
+});
+const A=(id_item,attribute_name,value)=>({id_item,attribute_name,value});
+const GEAR_RAW={lasers:{items:[{id:1,name:'Helix I Mining Laser',size:'1'},{id:2,name:'Hofstede-S1 Mining Laser',size:'1'},{id:3,name:'Pitman Mining Laser',size:'1'},{id:4,name:'Helix II Mining Laser',size:'2'},{id:5,name:'No Power Laser',size:'1'}],
+    attrs:[A(1,'Mining Laser Power','780-3900'),A(1,'Resistance','-30'),A(1,'Optimal Charge Window Size','-40'),A(1,'Inert Material Level','-30'),A(1,'Module Slots','2'),A(2,'Mining Laser Power','105-2100'),A(2,'Resistance','-30'),A(2,'Laser Instability','+10'),A(2,'Optimal Charge Window Size','+60'),A(2,'Optimal Charge Window Rate','+20'),A(2,'Module Slots','1'),
+      A(3,'Mining Laser Power','780-3900'),A(3,'Resistance','+25'),A(3,'Instability','+35'),A(3,'Module Slots','2'),A(4,'Mining Laser Power','1479-4930'),A(4,'Resistance','-30'),A(4,'Module Slots','3'),A(5,'Mining Laser Power','')],
+    prices:[{id_item:1,price_buy:55100,terminal_name:'Far',star_system_name:'Stanton',orbit_name:'Hurston'},{id_item:1,price_buy:54000,terminal_name:'Near',star_system_name:'Stanton',orbit_name:'ArcCorp'}]},
+  modules:{items:[{id:10,name:'Focus Module'},{id:11,name:'Surge Module'},{id:12,name:'Rieger Module'}],attrs:[A(10,'Item Type','Passive'),A(10,'Optimal Charge Window Size','+30'),A(10,'Mining Laser Power','85'),A(11,'Item Type','Active'),A(11,'Mining Laser Power','150'),A(11,'Resistance','-15'),A(11,'Uses','7'),A(12,'Item Type','Passive'),A(12,'Mining Laser Power','115'),A(12,'Optimal Charge Window Size','-10')],prices:[{id_item:10,price_buy:6000,terminal_name:'Shop'}]},
+  gadgets:{items:[{id:20,name:'Sabir'},{id:21,name:'BoreMax'}],attrs:[A(20,'Resistance','-50'),A(20,'Optimal Charge Window Size','+50'),A(21,'Laser Instability','-70'),A(21,'Resistance','+10'),A(21,'Cluster Modifier','+30')],prices:[]}};
+test('mining gear: modifiers become numbers, power a range, module power a change',()=>{
+  const g=buildGear(GEAR_RAW);
+  assert.deepEqual(g.lasers.map(l=>l.name),['Helix I','Helix II','Hofstede-S1','Pitman'],'a laser with no power is left out');
+  const helix=g.lasers[0];assert.deepEqual(helix.power,[780,3900]);assert.equal(helix.res,-30);assert.equal(helix.win,-40);assert.equal(helix.inst,null);assert.equal(helix.slots,2);assert.deepEqual(helix.shops.map(s=>s.at),['Near','Far']);
+  assert.equal(g.lasers[3].inst,35,'"Instability" is read when "Laser Instability" is not given');
+  assert.deepEqual(g.modules.map(m=>[m.name,m.active,m.power,m.win]),[['Focus',false,-15,30],['Rieger',false,15,-10],['Surge',true,50,null]]);assert.equal(g.modules[2].uses,7);
+  assert.deepEqual(g.gadgets.map(x=>[x.name,x.res,x.inst,x.cluster]),[['BoreMax',10,-70,30],['Sabir',-50,null,null]]);
+});
+test('the Worker builds the ore file a page a run and the market and gear files in one run each',async()=>{
+  const env=kvEnv(),seen=[];
+  const pad=p=>({...p,data:[...p.data,...Array.from({length:10},(_,i)=>wikiOre('Filler '+p.meta.last_page+i+(p===WIKI_PAGE_2?'b':'a'),null,{},Array.from({length:12},(_,k)=>wikiLoc('Place '+(p===WIKI_PAGE_2?'b':'a')+i+'-'+k,'Stanton','Moon','Hurston','SpaceShip_Mineables'))))]});
+  const fetcher=async url=>{const u=String(url);seen.push(u);const page=Number(decodeURIComponent(u).split('page[number]=')[1]);return page?{ok:true,status:200,json:async()=>pad(page===1?WIKI_PAGE_1:WIKI_PAGE_2)}:{ok:false,status:500};};
+  assert.deepEqual(await miningOresTick(env,fetcher,NOW),{page:1,of:2});assert.equal((await freightApi(env,'mining-ores')).status,404,'nothing is published until the last page is in');
+  const r=await miningOresTick(env,fetcher,NOW+600000);assert.equal(r.refreshed,'mining-ores');assert.equal(r.ores,25);
+  const file=await (await freightApi(env,'mining-ores')).json();assert.ok(file.ores.some(o=>o.name==='Quantainium'));assert.equal(oresLookRight(file),true);
+  assert.deepEqual(await miningOresTick(env,fetcher,NOW+3600000),{skipped:'fresh'});assert.equal(seen.length,2);
+  assert.deepEqual(await miningOresTick(env,fetcher,NOW+25*3600000),{page:1,of:2},'a day later it starts again from page 1');
+  const dead=async()=>({ok:false,status:503});assert.equal((await miningOresTick(env,dead,NOW+25*3600000+600000)).failed,true);
+  assert.deepEqual(await miningOresTick(env,dead,NOW+25*3600000+1200000),{skipped:'fresh'},'a failed page waits an hour');
+  assert.ok((await (await freightApi(env,'mining-ores')).json()).ores.length===25,'the published file is untouched by the failure');
+  // market and gear: one run each from UEX
+  const many=(n,f)=>Array.from({length:n},(_,i)=>f(i)),commodities=many(20,i=>({name:'Ore '+i,price_sell:1000+i,is_available_live:1})),yields=many(6,i=>({commodity_name:'Ore 1 (Raw)',value:i,space_station_name:'Refinery '+i,star_system_name:'Stanton'}));
+  const lasers=many(8,i=>({id:i+1,name:'Laser '+i,size:'1'})),modules=many(10,i=>({id:100+i,name:'Module '+i}));
+  const uex=async url=>{const u=String(url).split('/2.0/')[1];const data=u==='commodities'?commodities:u==='refineries_yields'?yields:u.startsWith('items?id_category=29')?lasers:u.startsWith('items_attributes?id_category=29')?lasers.map(l=>A(l.id,'Mining Laser Power','100-2000')):u.startsWith('items?id_category=30')?modules:[];return {ok:true,status:200,json:async()=>({status:'ok',data})};};
+  assert.deepEqual(await miningMarketTick(env,uex,NOW),{refreshed:'mining-market'});assert.equal(Object.keys((await (await freightApi(env,'mining-market')).json()).ores).length,20);
+  assert.deepEqual(await miningGearTick(env,uex,NOW),{refreshed:'mining-gear'});assert.equal((await (await freightApi(env,'mining-gear')).json()).lasers.length,8);
+  assert.deepEqual(await miningGearTick(env,uex,NOW+3600000),{skipped:'fresh'});
+});
+test('the mining planner: ores for a ship, where to find them, the fit-out and where to refine',async()=>{
+  const ctx={globalThis:null};ctx.globalThis=ctx;vm.createContext(ctx);vm.runInContext(await readFile(new URL('../voyager-mining.js',import.meta.url),'utf8'),ctx);
+  const e=ctx.VoyagerMining.engine,data=finishOres([...reduceWikiPage(WIKI_PAGE_1).ores,...reduceWikiPage(WIKI_PAGE_2).ores],NOW),gear=buildGear(GEAR_RAW);
+  const market={ores:{Quantainium:{refined:146806,raw:{price:55000,at:'MIC-L5'}},Copper:{refined:3700,raw:null},Ouratite:{refined:45451,raw:null},Hadanite:{refined:535467,raw:null}},refineries:[{name:'ARC-L1',system:'Stanton',body:'ArcCorp L1',bonus:{Quantainium:3}},{name:'Levski',system:'Nyx',body:'Delamar',bonus:{Quantainium:5,Copper:1}}],methods:[{name:'Dinyx Solventation',yield:3,cost:1,speed:1}]};
+  const prospector=e.shipById('prospector'),mole=e.shipById('mole'),golem=e.shipById('golem'),roc=e.shipById('roc');
+  assert.deepEqual(e.oreRows(data,market,'ship').map(r=>r.ore.name),['Quantainium','Ouratite','Copper'],'ship ores, most valuable first');
+  assert.deepEqual(e.oreRows(data,market,'fps').map(r=>r.ore.name),['Hadanite']);assert.deepEqual(e.oreRows(data,market,'roc').map(r=>r.ore.name),['Beradom']);
+  assert.deepEqual(e.oreRows(data,market,'ship','Pyro').map(r=>r.ore.name),['Copper']);
+  const q=data.ores.find(o=>o.name==='Quantainium'),copper=data.ores.find(o=>o.name==='Copper');
+  assert.deepEqual(e.placesFor(data,q,'ship').map(r=>[r.place.n,r.sites,r.entries]),[['Mining Base sites',2,12],['Aberdeen',1,6]]);
+  assert.deepEqual(e.oresAt(data,market,data.places.findIndex(p=>p.n==='Aberdeen'),'ship').map(x=>x.ore.name),['Quantainium','Copper']);
+  const best=e.bestPlaces(data,market,'ship');assert.equal(best[0].place.n,'Mining Base sites');assert.equal(best[0].rich,146806);assert.ok(best.find(b=>b.place.n==='Aberdeen').rich<146806);
+  assert.equal(e.difficulty(q).label,'Very hard');assert.equal(e.difficulty(copper).label,'Easy');
+  const hard=e.fitFor(prospector,q,gear);assert.deepEqual(hard.lasers.map(r=>r.laser.name),['Helix I','Hofstede-S1'],"size 1 lasers only, and never another ship's fixed laser");assert.equal(hard.best.name,'Helix I');
+  assert.equal(hard.slots,2);assert.deepEqual(hard.modules.map(m=>m.name),['Focus'],'a module that does not help this ore is left out, even with a slot free');assert.equal(hard.active[0].gear.name,'Surge');assert.equal(hard.gadgets[0].gear.name,'Sabir');assert.equal(hard.cost,54000+6000);
+  assert.equal(e.fitFor(prospector,copper,gear).best.name,'Hofstede-S1','an easy ore favours the wide charge window');
+  assert.deepEqual(e.fitFor(mole,q,gear).lasers.map(r=>r.laser.name),['Helix II']);
+  const fixed=e.fitFor(golem,q,gear);assert.equal(fixed.fixed,true);assert.deepEqual(fixed.lasers.map(r=>r.laser.name),['Pitman']);assert.equal(e.fitFor(roc,q,gear),null);
+  const prices={terminals:[{id:1,name:'Orison',system:'Stanton',body:'Crusader'},{id:2,name:'Area 18',system:'Stanton',body:'ArcCorp'}],prices:[{t:1,c:'Quantainium',buy:0,sell:170000},{t:2,c:'Quantainium',buy:0,sell:160000},{t:2,c:'Copper',buy:0,sell:3800}]};
+  const r=e.refineFor(market,prices,'Quantainium');assert.deepEqual(r.refineries.map(x=>[x.name,x.value]),[['Levski',5],['ARC-L1',3]]);assert.deepEqual(r.sells.map(x=>[x.terminal.name,x.price]),[['Orison',170000],['Area 18',160000]]);assert.equal(r.ore.refined,146806);
+  assert.equal(e.refineFor(market,null,'Hadanite').refineries.length,0);
+});
+test('the website and the app both carry the Mining page',async()=>{
+  const read=f=>readFile(new URL('../'+f,import.meta.url),'utf8');
+  const viewer=await read('site/viewer/index.html');assert.match(viewer,/id="mining" data-tab="mining"/);assert.match(viewer,/mining\.js/);assert.match(viewer,/mining\.css/);
+  assert.match(await read('site/viewer/companion.js'),/\['mining','Mining'/);const sw=await read('site/viewer/sw.js');assert.match(sw,/'mining\.js','mining\.css'/);assert.match(sw,/api\/mining/);
+  assert.match(await read('site/build-site.mjs'),/voyager-mining\.js/);assert.match(await read('voyager-shell.js'),/Voyager_Mining\.html/);
+  const page=await read('Voyager_Mining.html');assert.match(page,/voyager-mining\.js/);assert.match(page,/voyager-freight\.css/);assert.match(page,/voyager-shell\.js/);
 });
