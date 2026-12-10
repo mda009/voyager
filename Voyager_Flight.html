@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voyager • Flight</title>
+<link rel="icon" href="brand-assets/voyager.png">
+<link rel="stylesheet" href="stream-command.css">
+<link rel="stylesheet" href="voyager-brand.css">
+<link rel="stylesheet" href="settings.css?v=2.18">
+<link rel="stylesheet" href="community.css?v=2.20.48">
+<link rel="stylesheet" href="voyager-glass.css?v=2.21.0"><link rel="stylesheet" href="voyager-next.css?v=3.0.0">
+<link rel="stylesheet" href="voyager-flight.css?v=3.3.0">
+</head>
+<body class="voyager-console voyager-settings voyager-community">
+<div class="shell">
+<aside class="rail"><a class="brand" href="Voyager_Stream_Deck.html"><img class="logo-voyager" src="brand-assets/voyager.png" alt="Voyager membership program" width="68" height="68"><span>VOYAGER<small>MDA009 · MISSION CONTROL</small></span></a></aside>
+<main>
+<header class="top"><div><span class="eyebrow">GAMES &amp; EVENTS</span><h1>Flight</h1></div><div class="toolbar"><span class="st-note">Your Star Citizen flight, live on the website: ship, flight log, journey, run ledger, chapters and the org board</span><a class="button" href="FLIGHT_SETUP.html">Setup guide</a><a class="button" href="https://voyagercommand.com/#flight" target="_blank" rel="noopener">Viewers' page ↗</a></div></header>
+<!-- Voyager Flight: the same page viewers see (voyager-flight.js). The flight is read on the gaming PC by the Voyager
+     Flight recorder (the Voyager_Flight folder) and sent straight to the website, so this page needs an internet
+     connection but not Streamer.bot, and nothing on this PC has to be running for viewers to see the flight. -->
+<div id="flight-root"></div>
+<section class="card" style="margin-top:16px;padding:18px 22px;display:flex;flex-direction:column;gap:10px">
+<div class="card-heading"><div><span class="eyebrow">HOW IT GETS HERE</span><h2>The Flight recorder</h2></div></div>
+<p class="st-hint">The recorder runs on the PC that runs Star Citizen. It reads the game's own log and, when you have turned it on, the game's own telemetry, and sends the flight to voyagercommand.com about once a second. It only reads: it never touches the game. Copy the <b>Voyager_Flight</b> folder to the gaming PC and start <b>START-FLIGHT-RECORDER.bat</b>.</p>
+<p class="st-hint">If this page says Flight is not available, the website has no flight key yet. The <a href="FLIGHT_SETUP.html">setup guide</a> takes about ten minutes: make a key, add it to GitHub, run the Public website workflow, paste the same key on the gaming PC.</p>
+</section>
+</main>
+</div>
+<script src="voyager-flight.js?v=3.3.0"></script>
+<script>
+// The flight deck lives on the public website (site/flight-deck.mjs, /api/flight). This page only reads it.
+VoyagerFlight.mount(document.getElementById('flight-root'),{dataUrl:'https://voyagercommand.com/api/flight',freightHref:'Voyager_Freight.html'});
+</script>
+<script src="voyager-shell.js?v=3.3.0"></script>
+<script src="voyager-navigation.js"></script>
+</body>
+</html>

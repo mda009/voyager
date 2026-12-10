@@ -17,6 +17,10 @@
 import {gather,buildReleases,spotlights} from '../Voyager_Versus/local/intel-sources.mjs';
 
 // Voyager Freight: UEX commodity prices for the Freight planner (see the Freight section below).
+// Voyager Flight: the live flight deck (a Durable Object) behind the Flight page; see site/flight-deck.mjs.
+import {flightApi} from './flight-deck.mjs';
+export {FlightDeck} from './flight-deck.mjs';
+
 import {buildFreight,freightLooksRight,UEX_PRICES,UEX_TERMINALS,UEX,QD_CATEGORY,STAR_SYSTEMS,buildShips,buildDrives,shipsLookRight,addDistances} from './freight-feed.mjs';
 
 export const TOPICS={live:'l',dread:'d',giveaway:'g',win:'w'};
@@ -250,6 +254,6 @@ export async function requestApi(req,env,url,fetcher=fetch,now=Date.now()){
   return json({ok:true,id:entry.id,round});
 }
 export default {
-  async fetch(req,env){const url=new URL(req.url);if(url.pathname==='/api/intel'&&req.method==='GET')return intelApi(env).catch(()=>json({message:'Intel is unavailable right now.'},500));const fk={'/api/freight':'freight','/api/freight/ships':'freight-ships','/api/freight/distances':'freight-distances'}[url.pathname];if(fk&&req.method==='GET')return freightApi(env,fk).catch(()=>json({message:'Prices are unavailable right now.'},500));if(url.pathname==='/api/request'||url.pathname==='/api/requests')return requestApi(req,env,url).catch(()=>json({message:'Requests are unavailable right now.'},500));if(url.pathname.startsWith('/api/push/'))return api(req,env,url).catch(e=>json({message:'Notifications are unavailable right now.'},500));return env.ASSETS.fetch(req);},
+  async fetch(req,env){const url=new URL(req.url);if(url.pathname==='/api/intel'&&req.method==='GET')return intelApi(env).catch(()=>json({message:'Intel is unavailable right now.'},500));const fk={'/api/freight':'freight','/api/freight/ships':'freight-ships','/api/freight/distances':'freight-distances'}[url.pathname];if(fk&&req.method==='GET')return freightApi(env,fk).catch(()=>json({message:'Prices are unavailable right now.'},500));if(url.pathname==='/api/flight'||url.pathname.startsWith('/api/flight/'))return flightApi(req,env).catch(()=>json({message:'Flight is unavailable right now.'},500));if(url.pathname==='/api/request'||url.pathname==='/api/requests')return requestApi(req,env,url).catch(()=>json({message:'Requests are unavailable right now.'},500));if(url.pathname.startsWith('/api/push/'))return api(req,env,url).catch(e=>json({message:'Notifications are unavailable right now.'},500));return env.ASSETS.fetch(req);},
   async scheduled(event,env,ctx){ctx.waitUntil(tick(env).catch(()=>{}));if(new Date().getUTCMinutes()%10===3)ctx.waitUntil(intelTick(env).catch(()=>{}));if(env.PUSH&&new Date().getUTCMinutes()%10===7)ctx.waitUntil(freightJobs(env).catch(()=>{}));}
 };

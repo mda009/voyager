@@ -2,6 +2,47 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.3.0 (10 December 2026)
+
+**Voyager Flight: your Star Citizen flight, live on the website.**
+
+New
+- **Flight page on the website** (More › Flight, `#flight`) and **in Voyager Control** (Games & events › Flight). While you
+  fly it shows the ship and what it is doing (flying, landed, in quantum, on foot), speed, altitude, heading, G-force,
+  fuel and health, and updates about once a second. When you stop, the last flight stays on the page.
+- **Flight log.** Boarding, take-offs, landings, quantum jumps with time and distance, kills, deaths, ship losses,
+  contracts, places and jurisdictions, each with its time in the session.
+- **Journey.** The stations, cities and outposts you arrived at, in order, with a map of the star system (Stanton or
+  Pyro) showing the worlds you visited.
+- **Run ledger.** What the session earned and spent, entry by entry, with the net per hour, and a link to Freight.
+  Your wallet balance is never sent, only the changes to it.
+- **Chapters.** The session's moments as a chapter list for the video description, with a box for how long the stream
+  had been running when the game started, and a Copy button.
+- **Org board.** Org pilots who run the recorder with the org key appear on a board (status, ship, where, kills,
+  deaths) with a shared feed of their kills, losses, jumps and landings. Up to 24 pilots.
+- **The Flight recorder** (`Voyager_Flight` folder) runs on the PC that runs Star Citizen, which can be a different PC
+  from the streaming one. It reads the game's own `Game.log` and, when turned on, the game's own local telemetry
+  stream (4.10 and newer), and sends the flight straight to the website. It only reads: it never touches the game,
+  its memory or its files. It needs Node.js 22.4 or newer and nothing else. `DEMO-FLIGHT.bat` plays a made-up flight
+  to the page, and `CHECK-FLIGHT-RECORDER.bat` shows what it can read without sending anything.
+
+How it works
+- The website gets a live "flight deck" (a Cloudflare Durable Object, free plan). The recorder and every viewer hold
+  one connection to it, so a stream's worth of updates costs a handful of requests.
+- **It is off until you add a key.** Add the repository secret `VOYAGER_FLIGHT_KEY` (and `VOYAGER_FLIGHT_CREW_KEY` for
+  org pilots), run the Public website workflow, and paste the same key on the gaming PC. Until then the Flight page
+  stays out of the website's menu. Steps: `FLIGHT_SETUP.html`.
+- Other pilots are never named on the page unless you switch that on in the recorder's settings.
+
+Good to know
+- The game's telemetry stream is Cloud Imperium's own, but undocumented, and may change in a patch. Without it the
+  recorder still shows places, kills, deaths, ship losses and contracts from the log.
+- Kills are only those involving your own character (all the game has logged since 4.0.2). "Where" is the last place
+  the game logged for you, not a live position.
+- Checked with tests, a local copy of the website and the demo flight; not yet run against the live game. Run
+  CHECK-FLIGHT-RECORDER.bat in the game once after setting it up.
+- Chat predictions and automatic clip saving are not part of this version.
+
 ## 3.2.0 (10 December 2026)
 
 **Website: a Stream awards list, so everyone can see each stream's MVPs and winners.**

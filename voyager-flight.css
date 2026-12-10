@@ -1,0 +1,74 @@
+/* Voyager Flight: the live Star Citizen flight page (now, flight log, journey, run ledger, chapters, org board, last
+   flight). One stylesheet for every home of the page; everything is scoped under .vl so the host's own styles are not
+   touched. Colours and type follow Voyager Freight (.vf). */
+.vl{--vl-bg:#0B0F17;--vl-card:#111724;--vl-line:#1C2434;--vl-line2:#263147;--vl-text:#E8EDF5;--vl-body:#B4C0D3;--vl-mute:#8FA0B8;--vl-accent:#6CB6FF;--vl-amber:#FFB454;--vl-green:#3DDC97;--vl-red:#FF8FA3;--vl-ink:#06101F;
+ --vl-display:'Space Grotesk',Rajdhani,'Segoe UI',system-ui,sans-serif;color:var(--vl-text);font-size:14px;line-height:1.45;display:flex;flex-direction:column;gap:16px;text-align:left}
+.vl *{box-sizing:border-box}
+.vl [hidden]{display:none!important}
+.vl h3,.vl h4,.vl p,.vl ul,.vl ol{margin:0;padding:0}
+.vl ul,.vl ol{list-style:none}
+.vl h3{font:600 26px/1.15 var(--vl-display);color:var(--vl-text);letter-spacing:0;text-transform:none}
+.vl h4{font:600 16px/1.25 var(--vl-display);color:var(--vl-text);letter-spacing:0;text-transform:none}
+.vl .vl-num{font-family:var(--vl-display);font-variant-numeric:tabular-nums}
+.vl .vl-card{background:var(--vl-card);border:1px solid var(--vl-line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.vl .vl-lab{font:500 12px/1.3 inherit;letter-spacing:1px;text-transform:uppercase;color:var(--vl-mute)}
+.vl .vl-note{color:var(--vl-mute);font-size:12px}
+.vl .vl-btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--vl-line2);background:var(--vl-bg);color:var(--vl-text);font:600 14px/1 inherit;letter-spacing:0;text-transform:none;cursor:pointer;width:auto;box-shadow:none}
+.vl .vl-btn:hover{border-color:var(--vl-accent)}
+.vl .vl-btn.vl-pri{background:var(--vl-accent);border-color:var(--vl-accent);color:var(--vl-ink)}
+.vl .vl-fld{height:44px;width:88px;background:var(--vl-bg);color:var(--vl-text);border:1px solid var(--vl-line2);border-radius:10px;padding:0 12px;font:400 14px/1 inherit}
+.vl :focus-visible{outline:2px solid var(--vl-accent);outline-offset:2px}
+.vl a{color:var(--vl-accent)}
+/* header */
+.vl .vl-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.vl .vl-chip{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;border:1px solid var(--vl-line2);font:600 13px/1.2 inherit;color:var(--vl-text);white-space:nowrap}
+.vl .vl-dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block;background:var(--vl-mute)}
+.vl .vl-chip[data-tone=live] .vl-dot{background:var(--vl-green)}
+.vl .vl-chip[data-tone=live]{border-color:#1F6B4C}
+/* now */
+.vl .vl-now-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px 20px}
+.vl .vl-now-top>div:first-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.vl .vl-where{color:var(--vl-body);font-size:15px}
+.vl .vl-pills{display:flex;flex-wrap:wrap;gap:6px}
+.vl .vl-pill{padding:4px 10px;border-radius:999px;border:1px solid var(--vl-line2);font-size:12px;color:var(--vl-body);white-space:nowrap}
+.vl .vl-pill[data-on=true]{border-color:var(--vl-accent);color:var(--vl-text);background:#14233A}
+.vl .vl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px}
+.vl .vl-cell{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid var(--vl-line);border-radius:10px;background:var(--vl-bg);min-width:0}
+.vl .vl-cell b{font:600 22px/1.15 var(--vl-display);font-variant-numeric:tabular-nums;color:var(--vl-text);overflow-wrap:anywhere}
+.vl .vl-cell small{color:var(--vl-mute);font-size:12px}
+.vl .vl-bar{height:6px;border-radius:3px;background:var(--vl-line2);overflow:hidden}
+.vl .vl-bar i{display:block;height:100%;width:0;background:var(--vl-accent);border-radius:3px}
+.vl .vl-bar[data-low=true] i{background:var(--vl-amber)}
+/* two columns that stack on a phone */
+.vl .vl-cols{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch}
+.vl .vl-cols>.vl-card{flex:1 1 300px}
+/* lists */
+.vl .vl-log{display:flex;flex-direction:column;max-height:420px;overflow-y:auto}
+.vl .vl-log li{display:grid;grid-template-columns:64px 78px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--vl-line);align-items:baseline}
+.vl .vl-log li:first-child{border-top:0}
+.vl .vl-time{color:var(--vl-mute);font-size:13px;font-variant-numeric:tabular-nums}
+.vl .vl-tag{font:600 12px/1.3 inherit;letter-spacing:.5px;text-transform:uppercase;color:var(--vl-accent)}
+.vl .vl-tag[data-tone=hot]{color:var(--vl-amber)}
+.vl .vl-tag[data-tone=bad]{color:var(--vl-red)}
+.vl .vl-tag[data-tone=good]{color:var(--vl-green)}
+.vl .vl-tag[data-tone=calm]{color:var(--vl-mute)}
+.vl .vl-who{color:var(--vl-text);font-weight:600}
+.vl .vl-map{border:1px solid var(--vl-line);border-radius:10px;background:var(--vl-bg);max-width:340px;width:100%;align-self:center}
+.vl .vl-map svg{display:block;width:100%;height:auto}
+.vl .vl-route li{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--vl-line)}
+.vl .vl-route li:first-child{border-top:0}
+.vl .vl-route li span:nth-child(2){flex:1 1 auto;min-width:0}
+.vl .vl-route li[data-now=true] span:nth-child(2){font-weight:600;color:var(--vl-text)}
+.vl .vl-money{font-variant-numeric:tabular-nums;white-space:nowrap}
+.vl .vl-money[data-sign=plus]{color:var(--vl-green)}
+.vl .vl-money[data-sign=minus]{color:var(--vl-red)}
+.vl .vl-chapters{width:100%;min-height:150px;resize:vertical;background:var(--vl-bg);color:var(--vl-text);border:1px solid var(--vl-line2);border-radius:10px;padding:12px;font:400 13px/1.6 ui-monospace,Consolas,monospace}
+.vl .vl-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.vl .vl-scroll{overflow-x:auto}
+.vl table{border-collapse:collapse;width:100%;min-width:520px;font-size:14px}
+.vl th{font:500 12px/1.3 inherit;letter-spacing:1px;text-transform:uppercase;color:var(--vl-mute);text-align:left;padding:6px 10px 6px 0}
+.vl td{padding:8px 10px 8px 0;border-top:1px solid var(--vl-line);color:var(--vl-body)}
+.vl td:first-child{color:var(--vl-text);font-weight:600}
+.vl .vl-state[data-s=flying],.vl .vl-state[data-s=quantum]{color:var(--vl-accent)}
+.vl .vl-state[data-s=landed],.vl .vl-state[data-s='on foot'],.vl .vl-state[data-s=eva]{color:var(--vl-green)}
+.vl .vl-state[data-s=offline]{color:var(--vl-mute)}
