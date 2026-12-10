@@ -43,6 +43,12 @@
 .vf .vf-leg.vf-first{padding-top:10px;border-top:1px solid var(--vf-line)}
 .vf .vf-tag{font:600 11px/1 inherit;letter-spacing:1px;padding:4px 8px;border-radius:6px;border:1px solid var(--vf-accent);color:var(--vf-accent)}
 .vf .vf-tag.vf-sell{background:var(--vf-amber);border-color:var(--vf-amber);color:var(--vf-ink)}
+/* filters and sort; the money table inside a route */
+.vf .vf-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 12px;align-items:end;padding:14px;border:1px solid var(--vf-line);border-radius:14px;background:var(--vf-card)}
+.vf .vf-tools label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:14px;color:var(--vf-text)}
+.vf .vf-tools label.vf-chk{flex-direction:row;align-items:center;gap:10px}
+.vf .vf-money{font-size:13px}.vf .vf-money th{padding-top:0}.vf .vf-money td{padding:7px 12px 7px 0}.vf .vf-money td:last-child,.vf .vf-money th:last-child{padding-right:0}
+.vf .vf-money .vf-total td{font-weight:600;border-top:1px solid var(--vf-line2)}
 /* run mode */
 .vf .vf-step{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;min-height:56px;padding:10px 0;border-top:1px solid var(--vf-line)}
 .vf .vf-step input[type=checkbox]{width:22px;height:22px;accent-color:var(--vf-green);flex:none}

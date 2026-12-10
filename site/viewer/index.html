@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070d16">
 <link rel="icon" href="assets/icon.png" type="image/png">
-<link rel="stylesheet" href="freight.css?v=3.1.0">
+<link rel="stylesheet" href="freight.css?v=3.3.1">
 <link rel="stylesheet" href="flight.css?v=3.3.0">
 <style>
 @font-face{font-family:'Space Grotesk';src:url(assets/SpaceGrotesk-var.woff2) format('woff2');font-weight:500 700;font-display:swap}
@@ -833,7 +833,7 @@ a{color:var(--accent)}
  </section>
  <!-- Voyager Freight: hauling route planner for Star Citizen (voyager-freight.js, prices from api/freight) -->
  <section id="freight" data-tab="freight" aria-labelledby="h-freight">
-  <h2 id="h-freight">Freight</h2><p class="lede">Plan a Star Citizen hauling run: the best routes for your ship and budget ranked by profit per hour, a checklist for the run, and a log of what you really earned. Prices from UEX, refreshed every six hours.</p>
+  <h2 id="h-freight">Freight</h2><p class="lede">Plan a Star Citizen hauling run: the best routes for your ship and budget with the total cost and profit of each, filters and sorting, a checklist for the run, a log of what you really earned, and the offers players have posted on the UEX marketplace. Prices from UEX, refreshed every six hours.</p>
   <div id="freight-root"></div>
  </section>
  <!-- Voyager Flight: the streamer's Star Citizen flight, live (voyager-flight.js, data from api/flight) -->
@@ -882,7 +882,7 @@ a{color:var(--accent)}
 </div>
 <script src="fair-draw.js"></script>
 <script src="companion.js?v=3.3.0" defer></script>
-<script src="freight.js?v=3.1.0" defer></script>
+<script src="freight.js?v=3.3.1" defer></script>
 <script src="flight.js?v=3.3.0" defer></script>
 <script>document.addEventListener('DOMContentLoaded',()=>{try{window.VoyagerFlight?.mount(document.getElementById('flight-root'),{dataUrl:'api/flight',onAvailable(){const sec=document.getElementById('flight');if(!sec.hidden)return;sec.hidden=false;if(location.hash==='#flight')window.dispatchEvent(new Event('hashchange'));}});}catch{}});</script>
 <script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null});}catch{}});</script>
