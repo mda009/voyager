@@ -15,3 +15,11 @@
 .vo .vo-box.vo-other{background:var(--vf-accent);border:1px solid var(--vf-accent);color:var(--vf-ink)}
 .vo .vo-box:disabled{cursor:default;opacity:.85}
 .vo label.vf-step{cursor:pointer}
+.vo .vo-goalrow{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(60px,1fr) auto auto;gap:10px 14px;align-items:center;padding:10px 0;border-top:1px solid var(--vf-line)}
+.vo .vo-hold{display:flex;align-items:center;gap:8px}.vo .vo-hold input{width:84px}
+.vo .vo-recipe{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px;max-width:560px}
+.vo .vo-pay{display:flex;flex-direction:column;gap:10px;padding-top:12px;border-top:1px solid var(--vf-line)}
+.vo .vo-payline{display:grid;grid-template-columns:minmax(0,1.6fr) auto minmax(110px,auto) auto;gap:8px 14px;align-items:center}
+.vo .vo-admin summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+@media (max-width:640px){.vo .vo-goalrow{grid-template-columns:minmax(0,1fr) auto}.vo .vo-goalrow .vf-bar{grid-column:1/-1;order:3}.vo .vo-hold{grid-column:1/-1;order:4}
+ .vo .vo-payline{grid-template-columns:minmax(0,1fr) auto}.vo .vo-payline>span{grid-column:1/-1}}

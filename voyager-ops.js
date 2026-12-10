@@ -16,7 +16,7 @@ const boxList=(q,box)=>containers(q,box).flatMap(([size,n])=>Array(n).fill(size)
 const crewOf=run=>run.slots.filter(s=>s.name).map(s=>s.name);
 // Even split of the planned (or, once finished, the actual) profit between the crew on the run.
 const share=run=>{const n=crewOf(run).length;return n?Math.round((run.state==='done'&&run.actual!==null?run.actual:run.planned)/n):0;};
-const status=(run,now)=>run.state==='done'?['Finished','done']:run.start<=now?['Flying now','live']:run.start-now<=3600000?['Forming up','soon']:['Planned','later'];
+const status=(run,now)=>run.state==='done'?['Finished','done']:run.start<=now?[run.kind==='activity'?'Under way':'Flying now','live']:run.start-now<=3600000?['Forming up','soon']:['Planned','later'];
 function when(run,now){
   if(run.state==='done')return 'Finished '+Math.max(1,Math.round((now-run.doneAt)/60000))+' min ago';
   const m=Math.round(Math.abs(run.start-now)/60000),t=m<60?m+' min':m<1440?(Math.round(m/6)/10)+' h':Math.round(m/1440)+' days';
@@ -27,16 +27,41 @@ const placedScu=(run,leg)=>{const list=boxList(run.legs[leg].q,run.box);return O
 // What the page sends to post a run planned in Freight. route = a Freight route ({legs:[{c,q,from:{id},to:{id}}], mins}).
 const draftFrom=(route,form)=>({ship:String(form.ship||''),cap:Number(form.cap)||0,box:Number(form.box)||16,mins:Math.round(route.mins||0),legs:route.legs.map(l=>({c:l.c,q:l.q,from:l.from.id,to:l.to.id})),
   show:{title:route.legs.map(l=>l.c).join(' then '),route:routeText(route),planned:route.profit}});
-const engine={containers,boxList,crewOf,share,status,when,routeText,placedScu,draftFrom};
+// ---------- the org goal, activities and pay ----------
+// Recipes to start a goal from. They are what public Wikelo trade lists showed on 10 December 2026 and change with patches:
+// an admin checks them against the game and edits them before saving.
+const TEMPLATES={
+  'RAFT':[['Wikelo Favor',8],['Irradiated Valakkar Fang (Adult)',10],['Irradiated Valakkar Fang (Juvenile)',20],['Irradiated Kopion Horn',5],['Irradiated Valakkar Pearl (Grade AAA)',1]],
+  'Starlancer MAX':[['Wikelo Favor',30],['Ace Interceptor Helmet',10],['Carinite (Pure)',3],['Irradiated Valakkar Pearl (Grade AAA)',3]],
+  'Scorpius':[['Wikelo Favor',15],['Tevarin War Service Marker (Pristine)',1],['DCHS-05 Comp-Board',4]],
+  'Fortune':[['Wikelo Favor',3],['Carinite (Pure)',1]],
+  'Polaris':[['Wikelo Favor',50],['Polaris Bit',15],['DCHS-05 Comp-Board',10],['Carinite',20],['Irradiated Valakkar Fang (Apex)',20],['MG Scrip',20],['Ace Interceptor Helmet',15],['Irradiated Valakkar Pearl (Grade AAA)',15]]};
+const titleOf=(run,acts)=>run.kind==='activity'?(acts?.[run.type]?.name||'Activity'):run.legs.map(l=>l.c).join(' then ');
+// The goal's recipe against what members hold: [{item, need, have, short, holders:[{name,n}]}] and the share complete.
+function goalRows(org){
+  const rows=(org?.goal?.recipe||[]).map(([item,need])=>{const holders=(org.stock?.[item]||[]).slice().sort((a,b)=>b.n-a.n),have=holders.reduce((a,h)=>a+h.n,0);return {item,need,have,short:Math.max(0,need-have),holders};});
+  const need=rows.reduce((a,r)=>a+r.need,0),got=rows.reduce((a,r)=>a+Math.min(r.need,r.have),0);return {rows,pct:need?Math.round(got/need*100):0};
+}
+// Which listed activities bring back something the goal is still short of: [{type, name, items:[{item, short}]}].
+function gapActivities(org,acts){
+  const short=new Map(goalRows(org).rows.filter(r=>r.short>0).map(r=>[r.item,r.short]));
+  return Object.entries(acts||{}).map(([type,a])=>({type,name:a.name,items:a.yields.filter(y=>short.has(y)).map(item=>({item,short:short.get(item)}))})).filter(x=>x.items.length);
+}
+const RULES={even:'Even split',role:'By role',both:'Role and time on the operation'};
+const engine={containers,boxList,crewOf,share,status,when,routeText,placedScu,draftFrom,TEMPLATES,titleOf,goalRows,gapActivities,RULES};
 
 // ---------- page ----------
 // options: apiUrl; who() -> {name, device} or null when the visitor has not chosen their card; onNeedCard() opens the card
 // finder; onPlan() opens the Freight planner; draft (see draftFrom) shows the "post this run" card straight away.
-function mount(root,{apiUrl='api/ops',who=()=>null,onNeedCard=null,onPlan=null,draft=null,pollMs=20000}={}){
+// adminEntry: show the box where the org admin types the admin key. Off unless the page asks for it, so ordinary visitors
+// are never shown a field that asks for a secret.
+function mount(root,{apiUrl='api/ops',who=()=>null,onNeedCard=null,onPlan=null,draft=null,pollMs=20000,adminEntry=false}={}){
   root.classList.add('vf','vo');
   root.innerHTML=`<p class="vf-warn" data-id="problem" role="alert" hidden></p><p class="vf-note" data-id="msg" role="status" style="font-size:13px;min-height:18px"></p><div data-id="body" style="display:flex;flex-direction:column;gap:16px"></div>`;
   const $=id=>root.querySelector('[data-id="'+id+'"]');
-  let board=null,room=null,busy=false,last='',start=0,loaders=2,escorts=0;
+  let board=null,room=null,busy=false,last='',start=0,loaders=2,escorts=0,meInfo=null,goalEdit=null,payEdit=null,aType='apex',aStart=60;
+  const keyStore={get(){try{return localStorage.getItem('voyager-ops-key')||'';}catch{return '';}},set(v){try{if(v)localStorage.setItem('voyager-ops-key',v);else localStorage.removeItem('voyager-ops-key');}catch{}}};
+  const admin=()=>!!meInfo?.admin,acts=()=>board?.activities||{};
   const say=t=>{$('msg').textContent=t||'';};
   const me=()=>{try{return who();}catch{return null;}};
   const mine=(run,m=me())=>!!m&&run.slots.some(s=>same(s.name,m.name));
@@ -49,11 +74,11 @@ function mount(root,{apiUrl='api/ops',who=()=>null,onNeedCard=null,onPlan=null,d
   }
   function runCard(run,now,m){
     const [label,kind]=status(run,now),n=crewOf(run).length,open=run.slots.length-n;
-    return `<article class="vf-card vo-run"><div class="vf-rhead"><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><span class="vf-tag${kind==='live'?' vf-sell':''}" style="align-self:flex-start">${label}</span><h4>${esc(run.legs.map(l=>l.c).join(' then '))}</h4><span style="color:var(--vf-body)">${esc(routeText(run))}</span></div>
-<span style="text-align:right"><b class="vf-num" style="font-size:24px;color:var(--vf-amber)">${fmt(run.state==='done'&&run.actual!==null?run.actual:run.planned)}</b><br><span class="vf-note">aUEC ${run.state==='done'?'earned':'planned'} · about ${run.mins} min</span></span></div>
-<div style="display:flex;flex-wrap:wrap;gap:8px"><span class="vf-chip">${esc(run.ship)} · ${fmt(run.cap)} SCU</span><span class="vf-chip">${esc(when(run,now))}</span><span class="vf-chip">Even split · ${n?fmt(share(run))+' each':'no crew yet'}</span>${open&&run.state==='open'?`<span class="vf-chip" style="border-color:var(--vf-amber);color:var(--vf-amber)">${open} slot${open===1?'':'s'} open</span>`:''}</div>
+    return `<article class="vf-card vo-run"><div class="vf-rhead"><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><span class="vf-tag${kind==='live'?' vf-sell':''}" style="align-self:flex-start">${label}</span><h4>${esc(titleOf(run,acts()))}</h4><span style="color:var(--vf-body)">${run.kind==='activity'?'Brings back: '+esc((acts()[run.type]?.yields||[]).join(', ')):esc(routeText(run))}</span></div>
+${run.kind==='activity'?'':`<span style="text-align:right"><b class="vf-num" style="font-size:24px;color:var(--vf-amber)">${fmt(run.state==='done'&&run.actual!==null?run.actual:run.planned)}</b><br><span class="vf-note">aUEC ${run.state==='done'?'earned':'planned'} · about ${run.mins} min</span></span>`}</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px">${run.kind==='activity'?`<span class="vf-chip">${run.slots.length} crew wanted</span>`:`<span class="vf-chip">${esc(run.ship)} · ${fmt(run.cap)} SCU</span>`}<span class="vf-chip">${esc(when(run,now))}</span>${run.kind==='activity'?'':`<span class="vf-chip">Even split · ${n?fmt(share(run))+' each':'no crew yet'}</span>`}${open&&run.state==='open'?`<span class="vf-chip" style="border-color:var(--vf-amber);color:var(--vf-amber)">${open} slot${open===1?'':'s'} open</span>`:''}</div>
 ${slotsHtml(run,m)}
-<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button class="vf-btn${mine(run,m)?' vf-pri':''}" type="button" data-act="room" data-id-run="${esc(run.id)}">Open run room</button>${mine(run,m)&&!owner(run,m)&&run.state==='open'?`<button class="vf-btn" type="button" data-act="leave" data-id-run="${esc(run.id)}">Leave run</button>`:''}<span class="vf-note">Posted by ${esc(run.by)}</span></div></article>`;
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button class="vf-btn${mine(run,m)?' vf-pri':''}" type="button" data-act="room" data-id-run="${esc(run.id)}">Open run room</button>${mine(run,m)&&!owner(run,m)&&run.state==='open'?`<button class="vf-btn" type="button" data-act="leave" data-id-run="${esc(run.id)}">Leave run</button>`:''}${admin()&&!owner(run,m)&&run.state==='open'?`<button class="vf-btn" type="button" data-act="cancel" data-id-run="${esc(run.id)}">Remove</button>`:''}<span class="vf-note">Posted by ${esc(run.by)}</span></div></article>`;
   }
   function draftCard(m){
     const d=draft.show||{};
@@ -64,13 +89,76 @@ ${slotsHtml(run,m)}
 <p class="vf-note" style="font-size:13px">${esc(draft.ship)} · ${fmt(draft.cap)} SCU. You take the pilot slot${m?' as '+esc(m.name):''}. The board shows your card name, the route and the crew to everyone who opens this page.</p>
 <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="vf-btn vf-pri" type="button" data-act="post">Post run</button><button class="vf-btn" type="button" data-act="discard">Discard</button></div></section>`;
   }
+  const numFld=(attrs,value,ph='')=>`<input class="vf-fld" type="number" inputmode="numeric" min="0" ${attrs} value="${esc(value)}" placeholder="${esc(ph)}">`;
+  function goalCard(m){
+    const org=board.org||{},goal=org.goal;
+    if(goalEdit){const rows=[...goalEdit.recipe,...Array.from({length:Math.max(2,10-goalEdit.recipe.length)},()=>['',''])];
+      return `<section class="vf-card" style="display:flex;flex-direction:column;gap:12px"><div class="vf-rhead"><h4>Set the org goal</h4><span class="vf-note" style="font-size:13px">Recipes change with patches. Check each line against the game before you save.</span></div>
+<div class="vf-tools" style="border:0;padding:0;background:none"><label><span class="vf-lab">Start from</span><select class="vf-fld" data-id="gTpl"><option value="">An empty list</option>${Object.keys(TEMPLATES).map(k=>`<option${k===goalEdit.tpl?' selected':''}>${esc(k)}</option>`).join('')}</select></label>
+<label><span class="vf-lab">Goal name</span><input class="vf-fld" data-id="gName" maxlength="48" value="${esc(goalEdit.name)}" placeholder="e.g. Polaris"></label></div>
+<div class="vo-recipe">${rows.map((r,i)=>`<input class="vf-fld" data-gi="${i}" maxlength="60" value="${esc(r[0])}" placeholder="Item name" aria-label="Item ${i+1}">${numFld(`data-gn="${i}" max="9999" aria-label="How many of item ${i+1}"`,r[1],'Qty')}`).join('')}</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px"><button class="vf-btn vf-pri" type="button" data-act="goal-save">Save goal</button><button class="vf-btn" type="button" data-act="goal-cancel">Cancel</button></div></section>`;}
+    if(!goal)return admin()?`<div class="vf-card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span style="color:var(--vf-body)">No org goal is set. Set one and the board shows what the org holds against it and which operations fill the gaps.</span><button class="vf-btn" type="button" data-act="goal-edit">Set a goal</button></div>`:'';
+    const g=goalRows(org),gaps=gapActivities(org,acts());
+    return `<section class="vf-card" style="display:flex;flex-direction:column;gap:12px"><div class="vf-rhead"><div><span class="vf-lab" style="color:var(--vf-amber)">Org goal</span><h3>${esc(goal.name)}</h3></div><span><b class="vf-num" style="font-size:26px;color:var(--vf-amber)">${g.pct}%</b> <span class="vf-note">of the recipe held</span></span></div>
+<div class="vf-bar" style="max-width:none;height:12px"><i style="width:${g.pct}%;background:var(--vf-amber)"></i></div>
+${g.rows.map(r=>{const mineN=m?(r.holders.find(h=>same(h.name,m.name))?.n||0):0,done=r.have>=r.need;
+      return `<div class="vo-goalrow"><div style="min-width:0"><b style="font-weight:600">${esc(r.item)}</b><br><span class="vf-note">${r.holders.length?r.holders.slice(0,4).map(h=>esc(h.name)+' '+h.n).join(' · ')+(r.holders.length>4?' and '+(r.holders.length-4)+' more':''):'Nobody holds any yet'}</span></div>
+<div class="vf-bar" style="max-width:none"><i style="width:${Math.min(100,r.have/r.need*100)}%;background:${done?'var(--vf-green)':'var(--vf-amber)'}"></i></div><b class="vf-num" style="color:${done?'var(--vf-green)':'var(--vf-text)'};white-space:nowrap">${fmt(Math.min(r.have,r.need))} / ${fmt(r.need)}</b>
+${m?`<label class="vo-hold"><span class="vf-note">I hold</span>${numFld(`data-hold="${esc(r.item)}" max="9999" aria-label="How many ${esc(r.item)} I hold"`,mineN||'','0')}</label>`:''}</div>`;}).join('')}
+${gaps.length?`<div style="display:flex;flex-direction:column;gap:6px"><span class="vf-lab">Operations that fill the gaps</span>${gaps.map(x=>`<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><span style="color:var(--vf-body)"><b style="color:var(--vf-text);font-weight:600">${esc(x.name)}</b> · short of ${x.items.map(i=>fmt(i.short)+' '+esc(i.item)).join(', ')}</span><button class="vf-btn" type="button" data-act="activity-pick" data-type="${esc(x.type)}" style="min-height:36px">Plan one</button></div>`).join('')}</div>`:g.pct>=100?'<p style="color:var(--vf-green)">The org holds the whole recipe. Bring it together and make the trade.</p>':''}
+<p class="vf-note">Set by ${esc(goal.by)}. Counts are what members say they hold; Voyager cannot see inventories. ${m?'Type how many you hold and it saves when you leave the box.':'Find your card to log what you hold.'}</p>
+${admin()?'<div style="display:flex;flex-wrap:wrap;gap:8px"><button class="vf-btn" type="button" data-act="goal-edit">Change goal</button><button class="vf-btn" type="button" data-act="goal-clear">Clear goal</button></div>':''}</section>`;
+  }
+  function activityCard(){
+    return `<section class="vf-card" style="display:flex;flex-direction:column;gap:12px"><div class="vf-rhead"><h4>Plan an operation</h4><span class="vf-note" style="font-size:13px">Hunts, contested zones, strike groups and other org activities. You take the lead slot.</span></div>
+<div class="vf-tools" style="border:0;padding:0;background:none"><label><span class="vf-lab">Operation</span><select class="vf-fld" data-id="aType">${Object.entries(acts()).map(([k,a])=>`<option value="${esc(k)}"${k===aType?' selected':''}>${esc(a.name)} · ${a.roles.length} crew</option>`).join('')}</select></label>
+<label><span class="vf-lab">Start</span><select class="vf-fld" data-id="aStart">${[[0,'Now'],[30,'In 30 minutes'],[60,'In 1 hour'],[120,'In 2 hours'],[360,'In 6 hours'],[1440,'This time tomorrow'],[2880,'In 2 days'],[4320,'In 3 days']].map(([v,t])=>`<option value="${v}"${v===aStart?' selected':''}>${t}</option>`).join('')}</select></label>
+<button class="vf-btn vf-pri" type="button" data-act="activity">Post operation</button></div></section>`;
+  }
+  const payState=l=>!l.sent?['Not sent yet','var(--vf-mute)']:l.state==='ok'?['Received','var(--vf-green)']:l.state==='flag'?['Flagged: not received','var(--vf-red)']:['Sent · waiting for the member','var(--vf-warn)'];
+  function payCard(m){
+    const list=meInfo?.pay||[];if(!list.length)return admin()?'<section class="vf-card"><h4>Pay</h4><p class="vf-note" style="font-size:13px">Finished operations appear here for you to work out pay.</p></section>':'';
+    return `<section class="vf-card" style="display:flex;flex-direction:column;gap:14px"><div class="vf-rhead"><h4>Pay</h4><span class="vf-note" style="font-size:13px">Voyager does not move credits. An admin sends aUEC in the game and marks it here.</span></div>${list.map(r=>{
+      const date=new Date(r.doneAt).toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'}),head=`<div class="vf-rhead"><b style="font-weight:600">${esc(r.title)}</b><span class="vf-note" style="font-size:13px">${esc(date)} · ${r.mins} min</span></div>`;
+      if(payEdit===r.id&&admin()){const sc=board.org?.scale||{},sh=r.sheet,roles=[...new Set(r.crew.map(c=>c.role))];
+        return `<div class="vo-pay">${head}<div class="vf-tools" style="border:0;padding:0;background:none"><label><span class="vf-lab">Proceeds (aUEC)</span>${numFld('data-id="pProceeds"',sh?sh.proceeds:(r.suggested||''),'What the loot sold for')}</label>
+<label><span class="vf-lab">Treasury cut</span><select class="vf-fld" data-id="pCut">${[0,5,10,15,20,25,30].map(v=>`<option value="${v}"${v===(sh?sh.cut:10)?' selected':''}>${v}%</option>`).join('')}</select></label>
+<label><span class="vf-lab">Pay rule</span><select class="vf-fld" data-id="pRule">${Object.entries(RULES).map(([k,t])=>`<option value="${k}"${k===(sh?sh.rule:'both')?' selected':''}>${t}</option>`).join('')}</select></label></div>
+<span class="vf-lab">Role weights (0.5 to 3)</span><div class="vo-recipe">${roles.map(role=>`<span style="align-self:center">${esc(role)}</span><input class="vf-fld" type="number" min="0.5" max="3" step="0.25" data-pw="${esc(role)}" value="${Number(sc[role])||1}" aria-label="Weight for ${esc(role)}">`).join('')}</div>
+<span class="vf-lab">Costs to repay first (aUEC)</span><div class="vo-recipe">${r.crew.map(c=>`<span style="align-self:center">${esc(c.name)} <span class="vf-note">${esc(c.role)} · ${c.mins} min</span></span>${numFld(`data-pc="${esc(c.name)}" aria-label="Costs to repay ${esc(c.name)}"`,sh?.lines.find(l=>same(l.name,c.name))?.cost||'','0')}`).join('')}</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px"><button class="vf-btn vf-pri" type="button" data-act="pay-save" data-rec="${esc(r.id)}">Work out pay</button><button class="vf-btn" type="button" data-act="pay-cancel">Cancel</button></div></div>`;}
+      if(!r.sheet)return `<div class="vo-pay">${head}<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><span class="vf-note" style="font-size:13px">${admin()?r.crew.length+' on the operation. Pay has not been worked out.':'Pay has not been worked out yet.'}</span>${admin()?`<button class="vf-btn" type="button" data-act="pay-edit" data-rec="${esc(r.id)}">Work out pay</button>`:''}</div></div>`;
+      const top=Math.max(1,...r.sheet.lines.map(l=>l.amount));
+      return `<div class="vo-pay">${head}${admin()?`<span class="vf-note" style="font-size:13px">${esc(RULES[r.sheet.rule])} · proceeds ${fmt(r.sheet.proceeds)} · costs repaid ${fmt(r.sheet.costs)} · treasury ${fmt(r.sheet.treasury)} · pool ${fmt(r.sheet.pool)}</span>`:''}
+${r.sheet.lines.map(l=>{const [t,c]=payState(l),you=same(l.name,r.mine);return `<div class="vo-payline"><div style="min-width:0"><b style="font-weight:600${you?';color:var(--vf-amber)':''}">${you?'You':esc(l.name)}</b> <span class="vf-note">${esc(l.role)} × ${l.weight} · ${l.mins} min${l.cost?' · includes '+fmt(l.cost)+' costs':''}</span><div class="vf-bar" style="max-width:none;margin-top:6px"><i style="width:${l.amount/top*100}%;background:${l.sent?'var(--vf-green)':'var(--vf-amber)'}"></i></div></div>
+<b class="vf-num" style="font-size:20px;color:var(--vf-amber);white-space:nowrap">${fmt(l.amount)}</b><span style="color:${c};font-size:13px">${t}</span>
+<span style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">${admin()?`<button class="vf-btn" type="button" data-act="pay-sent" data-rec="${esc(r.id)}" data-name="${esc(l.name)}" data-on="${l.sent?0:1}" aria-pressed="${l.sent}" style="min-height:36px">${l.sent?'Undo sent':'Mark as sent'}</button>`:''}${you&&l.sent&&l.state!=='ok'?`<button class="vf-btn vf-pri" type="button" data-act="pay-confirm" data-rec="${esc(r.id)}" data-state="ok" style="min-height:36px">I received it</button>`:''}${you&&l.sent&&l.state===''?`<button class="vf-btn" type="button" data-act="pay-confirm" data-rec="${esc(r.id)}" data-state="flag" style="min-height:36px">Not received</button>`:''}</span></div>`;}).join('')}
+${admin()?`<button class="vf-btn" type="button" data-act="pay-edit" data-rec="${esc(r.id)}" style="align-self:flex-start;min-height:36px">Change the sums</button>`:''}</div>`;}).join('')}</section>`;
+  }
+  function adminCard(m){
+    if(!m)return '';const key=keyStore.get(),officers=board.org?.officers||[];
+    return `<details class="vf-card vo-admin"><summary>Org admin and officers${meInfo?.keyAdmin?' · you are the admin':meInfo?.officer?' · you are an officer':''}</summary><div style="display:flex;flex-direction:column;gap:12px;padding-top:10px">
+<p class="vf-note" style="font-size:13px">The org admin holds the admin key and chooses officers. Admins and officers set the goal, work out pay, and can remove any run. Officers: ${officers.length?officers.map(esc).join(', '):'none yet'}.</p>
+${meInfo?.keyAdmin?`${(meInfo.requests||[]).length?`<span class="vf-lab">Asked to be an officer</span>${meInfo.requests.map(n=>`<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><b style="font-weight:600">${esc(n)}</b><button class="vf-btn" type="button" data-act="officer-add" data-name="${esc(n)}" style="min-height:36px">Make officer</button></div>`).join('')}`:'<span class="vf-note" style="font-size:13px">Nobody is waiting to be made an officer.</span>'}
+${officers.map(n=>`<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><span>${esc(n)} <span class="vf-note">officer</span></span><button class="vf-btn" type="button" data-act="officer-remove" data-name="${esc(n)}" style="min-height:36px">Remove</button></div>`).join('')}
+<button class="vf-btn" type="button" data-act="key-forget" style="align-self:flex-start">Forget the admin key on this device</button>`
+:`${adminEntry?`<label style="display:flex;flex-direction:column;gap:6px;max-width:420px"><span class="vf-lab">Admin key</span><input class="vf-fld" type="password" data-id="adminKey" autocomplete="off" placeholder="Only the org admin has this"></label>`:''}
+<div style="display:flex;flex-wrap:wrap;gap:8px">${adminEntry?'<button class="vf-btn" type="button" data-act="key-save">Use this key</button>':''}${meInfo?.officer?'':meInfo?.asked?'<span class="vf-note" style="align-self:center;font-size:13px">You have asked to be an officer. The admin decides.</span>':'<button class="vf-btn" type="button" data-act="officer-request">Ask to be an officer</button>'}</div>
+${adminEntry?'<p class="vf-note">The key is kept in this browser only and is sent with your actions on this board.</p>':''}`}</div></details>`;
+  }
   function ledgerCard(){
     const rows=board.ledger?.rows||[],top=Math.max(1,...rows.map(r=>Math.abs(r.share)));
     return `<section class="vf-card" style="display:flex;flex-direction:column;gap:12px"><h4>Org ledger · this week</h4>${rows.length?rows.map((r,i)=>`<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;gap:10px"><b style="font-weight:600">${i+1} · ${esc(r.name)}</b><span class="vf-note" style="font-size:13px">${fmt(r.share)} aUEC · ${r.runs} run${r.runs===1?'':'s'}</span></div><div class="vf-bar"><i style="width:${Math.max(2,Math.abs(r.share)/top*100)}%;background:${i?'var(--vf-accent)':'var(--vf-amber)'}"></i></div></div>`).join(''):'<p class="vf-note" style="font-size:13px">No finished runs yet this week. When a pilot finishes a run, each crew member\'s share is added here.</p>'}
 <p class="vf-note">Shares are an even split of the profit the pilot entered when finishing the run. The week starts on Monday (UTC).</p></section>`;
   }
   function roomHtml(run,now,m){
-    const crew=mine(run,m),own=owner(run,m),open=run.state==='open',[label,kind]=status(run,now);
+    const crew=mine(run,m),own=owner(run,m)||admin(),open=run.state==='open',[label,kind]=status(run,now),activity=run.kind==='activity';
+    if(activity)return `<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="vf-btn" type="button" data-act="back">‹ Operations board</button><span class="vf-tag${kind==='live'?' vf-sell':''}">${label}</span><span class="vf-note" style="font-size:13px">${esc(when(run,now))}</span></div>
+<div class="vf-plan"><section class="vf-card" style="flex:999 1 420px;min-width:0;display:flex;flex-direction:column;gap:12px"><h3>${esc(titleOf(run,acts()))}</h3><p style="color:var(--vf-body)">Brings back: ${esc((acts()[run.type]?.yields||[]).join(', '))}.</p>${slotsHtml(run,m)}
+<p class="vf-note" style="font-size:13px">When it is finished, everyone logs what they are holding on the board, and an org admin works out pay from who was on the operation and for how long.</p>
+${crew&&!owner(run,m)&&open?`<button class="vf-btn" type="button" data-act="leave" data-id-run="${esc(run.id)}" style="align-self:flex-start">Leave operation</button>`:''}</section>
+<div style="flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:16px">${own&&open?`<section class="vf-card" style="display:flex;flex-direction:column;gap:12px"><h4>Finish the operation</h4><p class="vf-note" style="font-size:13px">It moves to the pay list with the crew and the time each was on it.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button class="vf-btn vf-pri" type="button" data-act="finish">Finish</button><button class="vf-btn" type="button" data-act="cancel">Cancel</button></div></section>`:''}${run.state==='done'?'<section class="vf-card"><h4>Finished</h4><p style="color:var(--vf-body)">Pay is worked out by an org admin.</p></section>':''}</div></div>`;
     const legs=run.legs.map((l,k)=>{const list=boxList(l.q,run.box),placed=run.placed[k]||{},done=placedScu(run,k);
       return `<div style="display:flex;flex-direction:column;gap:10px"><div class="vf-rhead"><span class="vf-lab">Trade ${k+1} · ${fmt(l.q)} SCU ${esc(l.c)} at ${esc(l.from.name)}</span><b class="vf-num">${fmt(done)} of ${fmt(l.q)} SCU placed</b></div>
 <div class="vo-boxes">${list.map((size,b)=>{const by=placed[b],you=m&&same(by,m.name),can=open&&crew&&(!by||you||own);
@@ -82,13 +170,13 @@ ${slotsHtml(run,m)}
 <p class="vf-note" style="font-size:13px">${crew?'Select a container when you have placed it. Everyone on the run sees it within a few seconds.':'Join a slot to tick containers and steps. You can watch the run without joining.'} Each trade is split into the fewest containers of up to ${run.box} SCU; the terminal decides the sizes it really hands you.</p>
 ${legs}<h4>Run steps</h4><div>${steps}</div></section>
 <div style="flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:16px"><section class="vf-card" style="display:flex;flex-direction:column;gap:12px"><h4>Crew and shares</h4>${slotsHtml(run,m)}<p class="vf-note" style="font-size:13px">Even split: ${crewOf(run).length?fmt(share(run))+' aUEC each between '+crewOf(run).length:'no crew yet'}.</p>
-${crew&&!own&&open?`<button class="vf-btn" type="button" data-act="leave" data-id-run="${esc(run.id)}">Leave run</button>`:''}</section>
+${crew&&!owner(run,m)&&open?`<button class="vf-btn" type="button" data-act="leave" data-id-run="${esc(run.id)}">Leave run</button>`:''}</section>
 ${own&&open?`<section class="vf-card" style="display:flex;flex-direction:column;gap:12px"><h4>Finish the run</h4><label style="display:flex;flex-direction:column;gap:6px"><span class="vf-lab">Profit you really made (aUEC)</span><input class="vf-fld" data-id="actual" type="number" inputmode="numeric" placeholder="${run.planned}"></label><p class="vf-note" style="font-size:13px">Leave it empty to use the planned profit. Each crew member's share goes on the org ledger.</p>
 <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="vf-btn vf-pri" type="button" data-act="finish">Finish and log</button><button class="vf-btn" type="button" data-act="cancel">Cancel run</button></div></section>`:''}
 ${run.state==='done'?`<section class="vf-card"><h4>Finished</h4><p style="color:var(--vf-body)">${fmt(run.actual??run.planned)} aUEC, ${fmt(share(run))} each.</p></section>`:''}</div></div>`;
   }
   function draw(force){
-    if(!board)return;const sig=JSON.stringify([board.runs,board.ledger,room,!!draft,me()?.name||'']);if(!force&&sig===last)return;
+    if(!board)return;const sig=JSON.stringify([board.runs,board.ledger,board.org,meInfo,goalEdit,payEdit,aType,room,!!draft,me()?.name||'']);if(!force&&sig===last)return;
     if(!force&&root.contains(document.activeElement)&&/^(INPUT|SELECT)$/.test(document.activeElement.tagName)&&document.activeElement.dataset.act!=='step')return; // do not redraw under someone typing
     last=sig;const now=Date.now(),m=me(),run=room&&board.runs.find(r=>r.id===room);
     if(room&&!run){room=null;say('That run is no longer on the board.');}
@@ -96,32 +184,59 @@ ${run.state==='done'?`<section class="vf-card"><h4>Finished</h4><p style="color:
     const open=board.runs.filter(r=>r.state==='open'),done=board.runs.filter(r=>r.state==='done'),slots=open.reduce((a,r)=>a+r.slots.filter(s=>!s.name).length,0);
     $('body').innerHTML=`<div class="vf-rhead"><h3>Org operations board</h3><span class="vf-note" style="font-size:13px">${open.length} run${open.length===1?'':'s'} open · ${slots} crew slot${slots===1?'':'s'} free</span></div>
 ${m?'':`<div class="vf-card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span style="color:var(--vf-body)">Find your Voyager card to post a run or join a crew. The board shows your card name.</span>${onNeedCard?'<button class="vf-btn" type="button" data-act="card">Find my card</button>':''}</div>`}
+${goalCard(m)}
 ${draft?draftCard(m):`<div class="vf-card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span style="color:var(--vf-body)">Plan a route in Freight, then press <b style="color:var(--vf-text)">Post to org</b> on it to put it on this board.</span>${onPlan?'<button class="vf-btn" type="button" data-act="plan">Open Freight</button>':''}</div>`}
 <div class="vf-plan"><div style="flex:999 1 420px;min-width:0;display:flex;flex-direction:column;gap:12px">${open.length?open.map(r=>runCard(r,now,m)).join(''):'<div class="vf-card" style="color:var(--vf-body)">No runs on the board right now. Be the first to post one.</div>'}${done.length?'<span class="vf-lab">Just finished</span>'+done.map(r=>runCard(r,now,m)).join(''):''}</div>
-<div style="flex:1 1 280px;min-width:0">${ledgerCard()}</div></div>`;
+<div style="flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:12px">${m?activityCard():''}${ledgerCard()}</div></div>
+${payCard(m)}${adminCard(m)}`;
   }
   async function load(){
-    try{const r=await fetch(apiUrl,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(!Array.isArray(d?.runs))throw new Error('Unexpected board');board=d;$('problem').hidden=true;draw();}
+    try{const m=me(),key=keyStore.get();
+      // With a card chosen the board is asked for as that member, so it comes back with their pay and whether they are an admin.
+      let r=m?await fetch(apiUrl,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'me',name:m.name,device:m.device,...(key?{key}:{})})}):await fetch(apiUrl,{cache:'no-store'});
+      if(m&&r.status===403&&key){keyStore.set('');say('The admin key saved on this device is no longer right, so it was forgotten.');r=await fetch(apiUrl,{cache:'no-store'});}
+      if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(!Array.isArray(d?.runs))throw new Error('Unexpected board');board=d;meInfo=d.me||null;$('problem').hidden=true;draw();}
     catch{if(!board){const p=$('problem');p.hidden=false;p.textContent='The operations board could not be loaded. Check your connection; it will try again shortly.';}}
   }
   async function send(action,extra={}){
     const m=me();if(!m){say('Find your card first.');onNeedCard?.();return false;}if(busy)return false;busy=true;say('');
-    try{const r=await fetch(apiUrl,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,name:m.name,device:m.device,...extra})}),d=await r.json().catch(()=>({}));
+    try{const r=await fetch(apiUrl,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...extra,action,name:m.name,device:m.device,...(keyStore.get()?{key:keyStore.get()}:{})})}),d=await r.json().catch(()=>({}));
       if(!r.ok){say(d.message||'That did not go through. Try again.');if(r.status===404||r.status===409)load();return false;}
-      board=d;draw(true);return d;}
+      board=d;meInfo=d.me||meInfo;draw(true);return d;}
     catch{say('That did not go through. Check your connection and try again.');return false;}finally{busy=false;}
   }
   root.addEventListener('change',e=>{const t=e.target;if(t.dataset.id==='dStart')start=Number(t.value)||0;else if(t.dataset.id==='dLoaders')loaders=Number(t.value)||0;else if(t.dataset.id==='dEscorts')escorts=Number(t.value)||0;
+    else if(t.dataset.id==='aType')aType=t.value;else if(t.dataset.id==='aStart')aStart=Number(t.value)||0;
+    else if(t.dataset.id==='gTpl'&&goalEdit){goalEdit={tpl:t.value,name:t.value||goalEdit.name,recipe:(TEMPLATES[t.value]||[]).map(r=>[...r])};draw(true);}
+    else if(t.dataset.id==='gName'&&goalEdit)goalEdit.name=t.value;
+    else if(t.dataset.gi!==undefined&&goalEdit){const i=Number(t.dataset.gi);(goalEdit.recipe[i]||(goalEdit.recipe[i]=['','']))[0]=t.value;}
+    else if(t.dataset.gn!==undefined&&goalEdit){const i=Number(t.dataset.gn);(goalEdit.recipe[i]||(goalEdit.recipe[i]=['','']))[1]=t.value;}
+    else if(t.dataset.hold!==undefined)send('hold',{item:t.dataset.hold,n:Number(t.value)||0}).then(ok=>{if(ok)say('Saved what you hold.');});
     else if(t.dataset.act==='step'&&room)send('step',{id:room,step:Number(t.dataset.step),on:t.checked}).then(ok=>{if(!ok)draw(true);});});
   root.addEventListener('click',async e=>{const b=e.target.closest('button[data-act]');if(!b)return;const act=b.dataset.act,id=b.dataset.idRun||room;
     if(act==='card'){onNeedCard?.();return;}if(act==='plan'){onPlan?.();return;}
     if(act==='room'){room=id;say('');draw(true);root.scrollIntoView({block:'start'});return;}if(act==='back'){room=null;say('');draw(true);return;}
     if(act==='discard'){draft=null;draw(true);return;}
     if(act==='post'&&draft){const {show,...body}=draft;const d=await send('post',{...body,start:Date.now()+start*60000,loaders,escorts});if(d){draft=null;room=d.id||null;say('Your run is on the board.');draw(true);}return;}
+    if(act==='activity'){const d=await send('activity',{type:aType,start:Date.now()+aStart*60000});if(d){room=d.id||null;say('Your operation is on the board.');draw(true);}return;}
+    if(act==='activity-pick'){aType=b.dataset.type;draw(true);root.querySelector('[data-id="aType"]')?.scrollIntoView({behavior:'smooth',block:'center'});return;}
+    if(act==='goal-edit'){const g=board.org?.goal;goalEdit={tpl:'',name:g?.name||'',recipe:(g?.recipe||[]).map(r=>[...r])};draw(true);return;}
+    if(act==='goal-cancel'){goalEdit=null;draw(true);return;}
+    if(act==='goal-save'&&goalEdit){const recipe=goalEdit.recipe.filter(r=>r&&String(r[0]).trim()&&Number(r[1])>0).map(r=>[String(r[0]).trim(),Number(r[1])]);if(await send('goal',{title:goalEdit.name,recipe})){goalEdit=null;say('Goal saved.');draw(true);}return;}
+    if(act==='goal-clear'){if(await send('goal-clear'))say('Goal cleared.');return;}
+    if(act==='pay-edit'){payEdit=b.dataset.rec;draw(true);return;}if(act==='pay-cancel'){payEdit=null;draw(true);return;}
+    if(act==='pay-save'){const q=sel=>[...root.querySelectorAll(sel)],weights=Object.fromEntries(q('[data-pw]').map(i=>[i.dataset.pw,Number(i.value)||1])),costs=Object.fromEntries(q('[data-pc]').filter(i=>Number(i.value)>0).map(i=>[i.dataset.pc,Number(i.value)]));
+      if(await send('pay-open',{rec:b.dataset.rec,proceeds:Number($('pProceeds').value)||0,cut:Number($('pCut').value)||0,rule:$('pRule').value,weights,costs})){payEdit=null;say('Pay worked out. Send each amount in the game, then mark it sent.');draw(true);}return;}
+    if(act==='pay-sent'){await send('pay-sent',{rec:b.dataset.rec,target:b.dataset.name,on:b.dataset.on==='1'});return;}
+    if(act==='pay-confirm'){if(await send('pay-confirm',{rec:b.dataset.rec,state:b.dataset.state}))say(b.dataset.state==='ok'?'Thanks. Marked as received.':'Flagged. An admin will see it.');return;}
+    if(act==='key-save'){const v=$('adminKey')?.value||'';if(v.length<16){say('That key is too short.');return;}keyStore.set(v);if(await send('me'))say(meInfo?.keyAdmin?'You are signed in as the org admin on this device.':'');else keyStore.set('');return;}
+    if(act==='key-forget'){keyStore.set('');await send('me');say('The admin key was forgotten on this device.');return;}
+    if(act==='officer-request'){if(await send('officer-request'))say('Asked. The org admin decides.');return;}
+    if(act==='officer-add'||act==='officer-remove'){await send(act,{target:b.dataset.name});return;}
     if(act==='join'){if(await send('join',{id,slot:Number(b.dataset.slot)}))say('You are on the run.');return;}
     if(act==='leave'){if(await send('leave',{id}))say('You have left the run.');return;}
     if(act==='place'){await send('place',{id,leg:Number(b.dataset.leg),box:Number(b.dataset.box),on:b.dataset.on==='1'});return;}
-    if(act==='finish'){const v=root.querySelector('[data-id="actual"]')?.value;if(await send('finish',{id,...(v===''||v===undefined?{}:{actual:Number(v)})}))say('Run finished and logged.');return;}
+    if(act==='finish'){const v=root.querySelector('[data-id="actual"]')?.value,act2=board.runs.find(r=>r.id===id)?.kind==='activity';if(await send('finish',{id,...(act2?{actual:0}:v===''||v===undefined?{}:{actual:Number(v)})}))say('Finished. It is in the pay list for an org admin.');return;}
     if(act==='cancel'){if(await send('cancel',{id})){room=null;say('Run cancelled.');draw(true);}return;}
   });
   load();const timer=setInterval(()=>{if(document.visibilityState==='visible'&&root.offsetParent!==null)load();},pollMs);
