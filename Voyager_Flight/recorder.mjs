@@ -113,9 +113,9 @@ async function main(argv){
 
   const uplink=openUplink({site:cfg.site,key:cfg.key,role:cfg.role,name:cfg.name||'',
     onStatus:s=>{say('Website: '+(s==='replaced'?'another recorder with the same key took over; this one has stopped sending.':s));},
-    onReady:()=>{for(const e of session.events)session.dirty.add(e.id);lastSent='';}});
+    onReady:()=>{for(const e of session.events)session.dirty.add(e.id);lastSent='';hello=true;}});
   stop.push(()=>uplink.close());
-  let lastSent='',lastSentAt=0,savedAt=0,sentEnded=false;
+  let lastSent='',lastSentAt=0,savedAt=0,sentEnded=false,hello=false;
   if(demo){
     say('Demo flight: about two minutes. Open the Flight page on '+cfg.site+' to watch it.');
     const start=Date.now();session.handle='demo';session.begin(start);
@@ -125,10 +125,12 @@ async function main(argv){
   const tick=setInterval(async()=>{
     const now=Date.now(),alive=now-dataAt<(frames?15000:60000);
     if(uplink.ready&&session.startedAt){
-      const st=session.state(now),body=JSON.stringify({...st,at:0});
+      const st={...session.state(alive?now:session.lastAt),idle:!alive},body=JSON.stringify({...st,at:0});
       // Send when something changed, and at least every 5 seconds while the game is running, so the site knows it is live.
-      if(alive&&(body!==lastSent||now-lastSentAt>=5000)||st.ended&&!sentEnded){
-        if(uplink.sendState(st)){lastSent=body;lastSentAt=now;sentEnded=st.ended;}
+      // Once after every (re)connect too, game running or not, so the site has the session before its events arrive;
+      // "idle" tells it the game is not running, so a finished session is never shown as live.
+      if(alive&&(body!==lastSent||now-lastSentAt>=5000)||st.ended&&!sentEnded||hello){
+        if(uplink.sendState(st)){lastSent=body;lastSentAt=now;sentEnded=st.ended;hello=false;}
       }
       if(session.dirty.size&&lastSentAt)uplink.sendEvents(st.sid,session.drainEvents());
     }

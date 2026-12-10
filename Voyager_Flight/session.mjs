@@ -166,16 +166,16 @@ export class FlightSession{
   get id(){return sessionId(this.startedAt);}
   state(at=this.lastAt){
     const n=this.now,t=this.totals;
-    return {sid:this.id,startedAt:this.startedAt,at,ended:this.ended,
+    return {sid:this.id,startedAt:this.startedAt,at,ended:this.ended,idle:false,
       now:{ship:n.ship?.name||'',lastShip:n.lastShip?.name||'',seated:n.seated,role:n.role,loco:n.loco,landed:n.landed,quantum:n.quantum,speed:n.speed,alt:n.alt,heading:n.heading,hFuel:n.hFuel,qFuel:n.qFuel,g:n.g,gMax:n.gMax,boost:n.boost,health:n.health,
         where:n.where?{name:n.where.name,body:n.where.body,system:n.where.system}:null,jurisdiction:n.jurisdiction},
       totals:{...t,distanceM:Math.round(t.distanceM),flightMs:Math.round(t.flightMs),...(this.share.earnings?{}:{earned:0,spent:0})}};
   }
   // Kept in a small file beside the recorder, so restarting it mid-session does not lose the session's totals.
-  save(){return {v:1,id:this.id,startedAt:this.startedAt,lastAt:this.lastAt,totals:this.totals,events:this.events.slice(-MAX_EVENTS),where:this.now.where,jurisdiction:this.now.jurisdiction,lastShip:this.now.lastShip};}
+  save(){return {v:1,id:this.id,startedAt:this.startedAt,lastAt:this.lastAt,ended:this.ended,totals:this.totals,events:this.events.slice(-MAX_EVENTS),where:this.now.where,jurisdiction:this.now.jurisdiction,lastShip:this.now.lastShip};}
   restore(s){
     if(!s||s.v!==1||!s.startedAt)return false;
-    this.startedAt=s.startedAt;this.fixedStart=true;this.lastAt=this.replayUntil=Number(s.lastAt)||s.startedAt;this.totals={...TOTALS(),...s.totals};this.events=Array.isArray(s.events)?s.events:[];this.now.where=s.where||null;this.now.jurisdiction=s.jurisdiction||'';this.now.lastShip=s.lastShip||null;
+    this.startedAt=s.startedAt;this.fixedStart=true;this.lastAt=this.replayUntil=Number(s.lastAt)||s.startedAt;this.ended=s.ended===true;this.totals={...TOTALS(),...s.totals};this.events=Array.isArray(s.events)?s.events:[];this.now.where=s.where||null;this.now.jurisdiction=s.jurisdiction||'';this.now.lastShip=s.lastShip||null;
     for(const e of this.events)this.dirty.add(e.id);return true;
   }
 }

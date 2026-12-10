@@ -124,8 +124,8 @@ function mount(root,{dataUrl='api/flight',freightHref='#freight',onAvailable=()=
     const now=Date.now(),stale=now-lastAt>STALE_MS,st=statusOf(view,stale),n=view?.now,t=view?.totals;
     chip.dataset.tone=st.live?'live':'off';chipText.textContent=st.live?'Live · '+st.label:st.label;
     const has=!!view?.sid&&!!n;empty.hidden=has;body.hidden=!has;if(!has){sub.textContent='';return;}
-    const serverNow=now-skew,sessionMs=(st.live?serverNow:view.at)-view.startedAt;
-    sub.textContent=(view.name?view.name+' · ':'')+'session '+clock(sessionMs)+(st.live?'':' · last seen '+ago(serverNow-view.at));
+    const serverNow=now-skew,seenAt=view.seenAt||view.at,sessionMs=(st.live?serverNow:seenAt)-view.startedAt;
+    sub.textContent=(view.name?view.name+' · ':'')+'session '+clock(sessionMs)+(st.live?'':' · last seen '+ago(serverNow-seenAt));
     nowLab.textContent=st.live?'Ship':'Last flight';
     shipName.textContent=n.ship||(n.lastShip?n.lastShip+' (not aboard)':'No ship');
     where.textContent=[n.where?n.where.name+(n.where.body&&n.where.body!==n.where.name?', '+n.where.body:'')+(n.where.system?' · '+n.where.system:''):'',n.jurisdiction?n.jurisdiction+' jurisdiction':''].filter(Boolean).join(' · ')||'Location not known yet';

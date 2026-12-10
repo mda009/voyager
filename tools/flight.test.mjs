@@ -69,8 +69,8 @@ test('the deck: sessions, events kept once, the org board and its limits',()=>{
 class FakeSocket{constructor(){this.sent=[];this.closed=null;this.attachment=null;}send(d){if(this.closed)throw new Error('closed');this.sent.push(JSON.parse(d));}close(code,reason){this.closed=[code,reason];}serializeAttachment(a){this.attachment=JSON.parse(JSON.stringify(a));}deserializeAttachment(){return this.attachment;}}
 function makeDeck(env=KEYS,saved){
   const sockets=[],stored=new Map(saved?[['deck',saved]]:[]);
-  const ctx={storage:{get:async k=>stored.get(k),put:async(k,v)=>{stored.set(k,JSON.parse(JSON.stringify(v)));}},blockConcurrencyWhile:fn=>fn(),acceptWebSocket:(ws,tags)=>sockets.push({ws,tags}),getWebSockets:tag=>sockets.filter(s=>s.tags.includes(tag)&&!s.ws.closed).map(s=>s.ws)};
-  return {deck:new FlightDeck(ctx,env),sockets,stored};
+  let alarm=null;const ctx={storage:{get:async k=>stored.get(k),put:async(k,v)=>{stored.set(k,JSON.parse(JSON.stringify(v)));},getAlarm:async()=>alarm,setAlarm:async t=>{alarm=t;}},alarmAt:()=>alarm,blockConcurrencyWhile:fn=>fn(),acceptWebSocket:(ws,tags)=>sockets.push({ws,tags}),getWebSockets:tag=>sockets.filter(s=>s.tags.includes(tag)&&!s.ws.closed).map(s=>s.ws)};
+  return {deck:new FlightDeck(ctx,env),sockets,stored,ctx};
 }
 // Stands in for the runtime's WebSocketPair and for a 101 answer, which Node's Response does not allow.
 async function connect(deck,sockets,path){
@@ -108,6 +108,22 @@ test('the flight deck: a recorder says hello and viewers get the view, then tick
   // it wakes up with what it saved
   const woke=makeDeck(KEYS,stored.get('deck'));await new Promise(r=>setTimeout(r,0)); // the runtime holds requests until the saved deck is loaded
   assert.equal((await (await woke.deck.fetch(new Request('https://voyagercommand.com/api/flight'))).json()).name,'MDA009');
+});
+test('the flight deck: events outlive a cut connection, and a finished session sent by an idle recorder is not live',async()=>{
+  const {deck,sockets,stored,ctx}=makeDeck();
+  const rec=(await connect(deck,sockets,'/api/flight/source')).ws;await say(deck,rec,{t:'hello',key:KEYS.FLIGHT_KEY,name:''});
+  const started=Date.now()-22*3600000,quitAt=started+7200000;
+  await say(deck,rec,{t:'state',s:{...state({startedAt:started,ended:false},{alt:null,heading:null,hFuel:null,health:null}),idle:true,at:quitAt}});
+  let view=await (await deck.fetch(new Request('https://voyagercommand.com/api/flight'))).json();
+  assert.equal(view.live,false,'the game is not running');assert.equal(view.seenAt,quitAt);assert.ok(view.at>quitAt);assert.equal(stored.get('deck').pilots.streamer.at,quitAt,'last seen is when the game last wrote something');
+  assert.deepEqual([view.now.alt,view.now.heading,view.now.hFuel,view.now.health],[null,null,null,null],'unknown stays unknown, never 0');
+  await say(deck,rec,{t:'events',sid:'stest1',events:[event('place',started+60000,'At Port Tressler, microTech',{place:'Port Tressler',body:'microTech',system:'Stanton'}),event('session',quitAt,'Left the game')]});
+  assert.equal(stored.get('deck').pilots.streamer.events.length,0,'not written yet');assert.ok(ctx.alarmAt()>Date.now(),'a save is booked for a few seconds on');
+  await deck.alarm();assert.equal(stored.get('deck').pilots.streamer.events.length,2);
+  // the window is closed without a goodbye: what it sent is kept, and a deck that wakes later still has it
+  await say(deck,rec,{t:'events',sid:'stest1',events:[event('kill',quitAt-5,'Took down a hostile',{npc:true})]});await deck.webSocketError(rec);
+  const woke=makeDeck(KEYS,stored.get('deck'));await new Promise(r=>setTimeout(r,0));
+  view=await (await woke.deck.fetch(new Request('https://voyagercommand.com/api/flight'))).json();assert.deepEqual(view.events.map(e=>e.type),['place','kill','session']);assert.equal(view.name,'Pilot');
 });
 test('the flight deck: crew pilots join with the crew key only; without a key the site says Flight is off',async()=>{
   const {deck,sockets}=makeDeck();

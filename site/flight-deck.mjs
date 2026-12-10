@@ -14,14 +14,15 @@
    types come from a fixed list. The pure functions are exported for the tests (tools/flight.test.mjs). */
 
 export const LIMITS={name:40,text:160,place:60,ship:60,events:400,eventsPerMessage:40,viewEvents:80,route:40,ledger:60,chapters:60,crew:24,crewFeed:60,messageBytes:16000,viewers:3000};
-export const LIVE_MS=20000,CREW_SHOW_MS=10*60000,CREW_KEEP_MS=6*3600000,MIN_STATE_GAP_MS=400,SAVE_EVERY_MS=30000;
+export const LIVE_MS=20000,CREW_SHOW_MS=10*60000,CREW_KEEP_MS=6*3600000,MIN_STATE_GAP_MS=400,SAVE_EVERY_MS=30000,SAVE_SOON_MS=5000;
 const EVENT_TYPES=new Set(['session','board','takeoff','landing','jump','kill','shipkill','death','downed','respawn','shiplost','place','zone','contract','money']);
 // What makes the chapter list and the crew's shared feed: the moments worth jumping to.
 const CHAPTER_TYPES=new Set(['board','jump','kill','shipkill','death','shiplost','contract']),CREW_FEED_TYPES=new Set(['kill','shipkill','death','downed','shiplost','jump','landing','contract']);
 const TOTAL_KEYS=['flightMs','distanceM','topSpeed','maxG','takeoffs','landings','jumps','kills','npcKills','shipKills','deaths','shipsLost','contractsDone','contractsFailed','earned','spent'];
 
 const text=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
-const num=(v,min,max,digits=0)=>{const n=Number(v);if(!Number.isFinite(n))return null;const f=10**digits;return Math.min(max,Math.max(min,Math.round(n*f)/f));};
+// A number within limits, or null. Nothing (null, '', a missing field) stays nothing: it is never turned into 0.
+const num=(v,min,max,digits=0)=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);if(!Number.isFinite(n))return null;const f=10**digits;return Math.min(max,Math.max(min,Math.round(n*f)/f));};
 const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*',...headers}});
 async function sha(value){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(value))))].map(b=>b.toString(16).padStart(2,'0')).join('');}
 // Which key was given: 'streamer', 'crew' or ''. Hashes are compared, so the comparison time says nothing about the key.
@@ -40,7 +41,8 @@ export function cleanState(raw,now=Date.now()){
   const startedAt=num(s.startedAt,0,now+60000);if(!startedAt||now-startedAt>7*86400000)return null;
   const where=n.where&&typeof n.where==='object'?{name:text(n.where.name,LIMITS.place),body:text(n.where.body,LIMITS.place),system:text(n.where.system,24)}:null;
   const totals={};for(const k of TOTAL_KEYS)totals[k]=num(t[k],0,k==='maxG'?99:1e13,k==='maxG'?1:0)??0;
-  return {sid,startedAt,ended:s.ended===true,
+  // idle: the recorder is connected but the game is not running (it is sending a finished or interrupted session).
+  return {sid,startedAt,ended:s.ended===true,idle:s.idle===true,lastAt:num(s.at,startedAt,now)??now,
     now:{ship:text(n.ship,LIMITS.ship),lastShip:text(n.lastShip,LIMITS.ship),seated:n.seated===true,role:text(n.role,12),loco:text(n.loco,12),landed:n.landed===true?true:n.landed===false?false:null,quantum:n.quantum===true,
       speed:num(n.speed,0,4e8)??0,alt:num(n.alt,0,1e9),heading:num(n.heading,0,360),hFuel:num(n.hFuel,0,1,2),qFuel:num(n.qFuel,0,1,2),g:num(n.g,0,99,1)??0,gMax:num(n.gMax,0,99,1),boost:n.boost===true,health:num(n.health,0,100),
       where:where?.name?where:null,jurisdiction:text(n.jurisdiction,LIMITS.place)},
@@ -79,7 +81,7 @@ export function joinDeck(deck,role,name,now=Date.now()){
 export function applyState(deck,id,state,now=Date.now()){
   const p=deck.pilots[id];if(!p||!state)return false;
   const fresh=p.sid!==state.sid;if(fresh)p.events=[];
-  Object.assign(p,{sid:state.sid,startedAt:state.startedAt,ended:state.ended,now:state.now,totals:state.totals,at:now});
+  Object.assign(p,{sid:state.sid,startedAt:state.startedAt,ended:state.ended,idle:state.idle,now:state.now,totals:state.totals,at:state.idle?state.lastAt:now}); // an idle recorder's "last seen" is when the game last wrote something
   return fresh;
 }
 export function applyEvents(deck,id,sid,events){
@@ -92,12 +94,13 @@ export function applyEvents(deck,id,sid,events){
 export function pruneDeck(deck,now=Date.now()){for(const p of Object.values(deck.pilots))if(p.id!=='streamer'&&now-p.at>CREW_KEEP_MS)delete deck.pilots[p.id];return deck;}
 
 // ---------- what viewers get ----------
-const isLive=(p,now)=>!!p?.now&&!p.ended&&now-p.at<LIVE_MS;
+const isLive=(p,now)=>!!p?.now&&!p.ended&&!p.idle&&now-p.at<LIVE_MS;
 const statusOf=(p,now)=>!isLive(p,now)?'offline':p.now.quantum?'quantum':p.now.seated?(p.now.landed?'landed':'flying'):p.now.loco==='EVA'?'eva':'on foot';
 // The small part that changes every second.
 export function tickView(deck,now=Date.now()){
   const p=deck.pilots.streamer;
-  return {at:now,live:isLive(p,now),sid:p?.sid||'',ended:!!p?.ended,now:p?.now||null,totals:p?.totals||null,
+  // at: the server's clock now. seenAt: when the pilot's recorder last had something from the game.
+  return {at:now,seenAt:p?.at||0,live:isLive(p,now),sid:p?.sid||'',ended:!!p?.ended,now:p?.now||null,totals:p?.totals||null,
     crew:Object.values(deck.pilots).filter(c=>c.id!=='streamer'&&c.now&&now-c.at<CREW_SHOW_MS).sort((a,b)=>a.name.toLowerCase()<b.name.toLowerCase()?-1:1).slice(0,LIMITS.crew)
       .map(c=>({name:c.name,status:statusOf(c,now),ship:c.now.ship||c.now.lastShip||'',where:c.now.where?.name||'',speed:c.now.speed,kills:(c.totals?.kills||0)+(c.totals?.npcKills||0)+(c.totals?.shipKills||0),deaths:c.totals?.deaths||0}))};
 }
@@ -130,6 +133,10 @@ export class FlightDeck{
     for(const ws of this.sockets('viewer'))this.send(ws,message);
   }
   async save(now,force=false){if(!this.dirty||(!force&&now-this.savedAt<SAVE_EVERY_MS))return;this.dirty=false;this.savedAt=now;await this.state.storage.put('deck',pruneDeck(this.deck,now));}
+  // Events are saved a few seconds after they arrive (one write for a burst), by an alarm, so they survive this object
+  // being put to sleep even when the recorder's connection is cut without a goodbye.
+  async saveSoon(now){if(!this.dirty)return;if(now-this.savedAt>=SAVE_SOON_MS)return this.save(now,true);try{if(!(await this.state.storage.getAlarm()))await this.state.storage.setAlarm(now+SAVE_SOON_MS);}catch{}}
+  async alarm(){await this.save(Date.now(),true);}
 
   async fetch(req){
     const url=new URL(req.url),now=Date.now(),path=url.pathname.replace(/\/+$/,'');
@@ -175,14 +182,14 @@ export class FlightDeck{
       this.broadcast(now);await this.save(now,fresh||state.ended);
     }else if(m.t==='events'){
       const p=this.deck.pilots[who.id];
-      if(applyEvents(this.deck,who.id,text(m.sid,24),cleanEvents(m.events,p.startedAt,now))){this.dirty=true;this.fullDue=true;this.broadcast(now);}
+      if(applyEvents(this.deck,who.id,text(m.sid,24),cleanEvents(m.events,p.startedAt,now))){this.dirty=true;this.fullDue=true;this.broadcast(now);await this.saveSoon(now);}
     }
   }
   async webSocketClose(ws){
     const who=ws.deserializeAttachment()||{};
     if(who.id){await this.save(Date.now(),true);}
   }
-  async webSocketError(){/* the socket is gone; nothing to tidy */}
+  async webSocketError(){await this.save(Date.now(),true);} // a cut connection: keep what it had sent
 }
 
 // The Worker's side: every /api/flight request goes to the one deck.
