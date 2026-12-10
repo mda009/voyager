@@ -72,3 +72,22 @@ export function addDistances(map,rowsRaw){
   for(const r of Array.isArray(rowsRaw)?rowsRaw:[]){const a=text(r?.orbit_origin_name,60),b=text(r?.orbit_destination_name,60),gm=num(r?.distance);if(!a||!b||a===b||!(gm>0)||gm>5000)continue;out[pairKey(a,b)]=Math.round(gm*10)/10;}
   return out;
 }
+
+// ---------- the player market ----------
+// Listings players have posted on UEX's marketplace (GET marketplace_listings; categories gives the category names).
+// Kept: what is on offer, the price, where, who posted it and the listing's address on UEX. Left out: descriptions, photos
+// and avatars, sold-out and expired listings. Voyager only shows these; the trade itself happens on UEX between players.
+export const MARKET_SYSTEMS={68:'Stanton',64:'Pyro',55:'Nyx'},MARKET_OPS=['sell','buy','rent','trade'];
+export function buildMarketplace(listingsRaw,categoriesRaw,now=Date.now()){
+  const cats=new Map((Array.isArray(categoriesRaw)?categoriesRaw:[]).map(c=>[c?.id,text(c?.name,40)]));
+  const listings=[];
+  for(const l of Array.isArray(listingsRaw)?listingsRaw:[]){
+    if(!l||l.is_sold_out===1||!MARKET_OPS.includes(l.operation))continue;const title=text(l.title,90),slug=String(l.slug||'');if(!title||!/^[A-Za-z0-9-]{3,160}$/.test(slug))continue;
+    const expires=Number(l.date_expiration)*1000;if(expires>0&&expires<now)continue;
+    const price=Math.round(Number(l.price));
+    listings.push({id:int(l.id),op:l.operation,title,price:Number.isFinite(price)&&price>0?price:0,cur:text(l.currency,8)||'UEC',unit:text(l.unit,12)||'unit',loc:text(l.location,60),sys:MARKET_SYSTEMS[l.id_star_system]||'',cat:cats.get(l.id_category)||'',
+      stock:int(l.in_stock),user:text(l.user_username||l.user_name,40),added:int(l.date_added)*1000,views:int(l.total_views),src:text(l.source,16),slug});
+  }
+  return {updated_at:new Date(now).toISOString().replace(/\.\d+Z$/,'Z'),listings:listings.sort((a,b)=>b.added-a.added)};
+}
+export const marketplaceLooksRight=m=>Array.isArray(m?.listings)&&m.listings.length>=20;

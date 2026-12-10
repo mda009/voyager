@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070d16">
 <link rel="icon" href="assets/icon.png" type="image/png">
-<link rel="stylesheet" href="freight.css?v=3.1.0">
+<link rel="stylesheet" href="freight.css?v=3.4.3">
 <style>
 @font-face{font-family:'Space Grotesk';src:url(assets/SpaceGrotesk-var.woff2) format('woff2');font-weight:500 700;font-display:swap}
 @font-face{font-family:Inter;src:url(assets/Inter-var.woff2) format('woff2');font-weight:400 700;font-display:swap}
@@ -227,12 +227,14 @@ nav.tabbar{display:flex;gap:4px;margin:14px 0 0;overflow-x:auto;scrollbar-width:
 nav.tabbar::-webkit-scrollbar{display:none}
 nav.tabbar button{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:8px;background:transparent;border:1px solid transparent;color:var(--muted);font:700 15px/1 var(--display);letter-spacing:1.2px;text-transform:uppercase;padding:10px 14px;border-radius:10px;cursor:pointer}
 nav.tabbar button svg{width:20px;height:20px;flex:none}
+nav.tabbar .tab-short{display:none}
 nav.tabbar button[aria-selected=true]{color:var(--text);background:#13253c;border-color:var(--line-strong)}
 nav.tabbar button .pip{width:7px;height:7px;border-radius:50%;background:var(--rose);box-shadow:0 0 8px var(--rose)}
 nav.tabbar button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 @media (max-width:760px){
  nav.tabbar{position:fixed;left:0;right:0;bottom:0;margin:0;z-index:30;gap:0;padding:6px max(6px,env(safe-area-inset-left,0px)) max(8px,env(safe-area-inset-bottom,0px));background:#08111dF2;backdrop-filter:blur(12px);border-top:1px solid #1d3048;overflow:visible}
  nav.tabbar button{flex:1 1 0;flex-direction:column;gap:4px;font-size:10.5px;letter-spacing:.6px;padding:6px 2px;border-radius:12px;min-width:0}
+ nav.tabbar .tab-full{display:none}nav.tabbar .tab-short{display:inline}
  nav.tabbar button[aria-selected=true]{background:#13253c}
  .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
  footer{margin-bottom:10px}
@@ -676,6 +678,12 @@ a{color:var(--accent)}
   </div>
  </section>
 
+ <!-- Voyager Operations: the Star Citizen tools. Freight is a page under this tab (PARENT in companion.js). -->
+ <section id="ops" data-tab="ops" aria-labelledby="h-ops">
+  <h2 id="h-ops">Voyager Operations</h2><p class="lede">Tools for flying Star Citizen with the crew.</p>
+  <div class="more-list" id="ops-list"></div>
+ </section>
+
  <section id="more" data-tab="more" aria-labelledby="h-more">
   <h2 id="h-more">More</h2>
   <div class="more-list" id="more-list"></div>
@@ -832,7 +840,7 @@ a{color:var(--accent)}
  </section>
  <!-- Voyager Freight: hauling route planner for Star Citizen (voyager-freight.js, prices from api/freight) -->
  <section id="freight" data-tab="freight" aria-labelledby="h-freight">
-  <h2 id="h-freight">Freight</h2><p class="lede">Plan a Star Citizen hauling run: the best routes for your ship and budget ranked by profit per hour, a checklist for the run, and a log of what you really earned. Prices from UEX, refreshed every six hours.</p>
+  <h2 id="h-freight">Freight</h2><p class="lede">Plan a Star Citizen hauling run: the best routes for your ship and budget with the total cost and profit of each, filters and sorting, a map and wagon wheel of the best routes, how each load fills your hold, live telemetry for the run, a log of what you really earned, and the offers players have posted on the UEX marketplace. Prices from UEX, refreshed every six hours.</p>
   <div id="freight-root"></div>
  </section>
  <section id="commands" data-tab="commands" aria-labelledby="h-commands">
@@ -874,8 +882,8 @@ a{color:var(--accent)}
  <footer><p id="updated">Updates every few minutes while the stream tools are running.</p><p><a href="manual.pdf" target="_blank" rel="noopener">Voyager member manual (PDF)</a></p><p>Voyager community site. Giveaway entry happens in stream chat only; this site never asks for passwords or payment.</p></footer>
 </div>
 <script src="fair-draw.js"></script>
-<script src="companion.js?v=3.4.1" defer></script>
-<script src="freight.js?v=3.1.0" defer></script>
+<script src="companion.js?v=3.4.3" defer></script>
+<script src="freight.js?v=3.4.3" defer></script>
 <script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null});}catch{}});</script>
 <script>
 (()=>{'use strict';
