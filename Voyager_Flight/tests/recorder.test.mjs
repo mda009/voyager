@@ -212,6 +212,8 @@ test('a restarted recorder carries on: saved totals stay, replayed log lines are
   assert.equal(again.state().now.where.name,'Area18');assert.equal(again.drainEvents().length,first.events.length,'everything is offered to the site again');
   again.log({type:'death',at:T0+9000,victim:'Other',killer:'p',zone:'',weapon:'',damage:'Bullet'});assert.equal(again.totals.kills,2);
   assert.equal(new FlightSession({saved:{v:2}}).startedAt,0);
+  first.log({type:'quit',at:T0+20000});const ended=new FlightSession({saved:JSON.parse(JSON.stringify(first.save()))});
+  assert.equal(ended.state().ended,true,'a finished session is still finished after a restart');assert.equal(ended.state().idle,false);
 });
 
 // ---------- uplink and settings ----------
