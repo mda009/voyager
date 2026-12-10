@@ -239,6 +239,8 @@ export async function requestApi(req,env,url,fetcher=fetch,now=Date.now()){
   if(isCall){
     if(!cl.open||now-(feed.generatedAt||0)>STALE_MS)return json({message:'Games can be called while the stream is live.'},409);
     if(cl.readyAt>now)return json({message:'The next game can be called in '+Math.ceil((cl.readyAt-now)/60000)+' min.'},409);
+    // 3.4.1: one game at a time from the website. While a game runs or a call is waiting, nothing new is accepted.
+    if(cl.busy||(cl.queue||[]).length)return json({message:(cl.busy||'A game')+(cl.busy?' is running':' is about to start')+'. One game at a time: call again when it is over.'},409);
     const opt=cl.options.find(o=>o.key===key);if(opt.readyAt>now)return json({message:opt.label+' can be called again in '+Math.ceil((opt.readyAt-now)/60000)+' min.'},409); // 2.45.0: each game has its own timer
   }else{
     const rq=feed?.requests;if(!rq?.open||now-(feed.generatedAt||0)>STALE_MS)return json({message:'Requests are closed right now — they open while the stream is live.'},409);

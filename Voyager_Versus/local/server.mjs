@@ -213,7 +213,12 @@ onStats:p=>{try{const m=p?.metrics?.twitch?.subscriptions;if(p?.ok!==false&&m&&m
   // 2.48.0: a Versus battle cannot be called over another game either.
   {const other=otherGameBusy();if(other&&['lobby','cooldown','result'].includes(game.phase)&&/^!versus\b/i.test(chat.text.trim())){const now=Date.now(),last=failures.get(chat.login)||0;if(now-last>4000){game.note(`${chat.name}: Voyager Versus is paused while ${other} is on.`,'system');failures.set(chat.login,now);}return;}}
   if(boss.busy()&&/^!versus\b/i.test(chat.text.trim())){const now=Date.now(),last=failures.get(chat.login)||0;if(now-last>4000){game.note(`${chat.name}: Voyager Versus is paused while the Dreadnought fight is on.`,'system');failures.set(chat.login,now);}return;}
+  // 3.4.1 (asked for): Voyager Versus is one of the hour's games. A new call (not a challenger joining one) is held while
+  // the shared wait after any viewer-called game is running, and a successful one starts that wait for every other game.
+  const freshVersus=/^!versus$/i.test(chat.text.trim())&&game.phase==='lobby'&&!game.caller;
+  if(freshVersus){const left=gameCalls.sharedLeft(Date.now());if(left>0){const now=Date.now(),last=failures.get(chat.login)||0;if(now-last>4000){game.note(`${chat.name}: one game an hour. The next game can be called in ${Math.max(1,Math.ceil(left/60000))} min${gameCalls.last?' ('+gameCalls.last.label+' was called by '+gameCalls.last.name+')':''}.`,'system');failures.set(chat.login,now);}return;}}
   let result;try{result=game.command(chat);}catch{game.paused=true;game.note('Cannot save battle cooldown or stream entries. Check host storage and restart.');return;}
+  if(freshVersus&&result?.ok&&game.phase==='calling'){try{gameCalls.external('versus','Voyager Versus',chat.name);}catch{}}
   // Accepted match transitions are announced by MatchChat; weapon feedback stays on-screen.
   if(!result.ok&&!result.ignored&&result.message&&!result.message.startsWith('Wait a moment')){
     const now=Date.now(),last=failures.get(chat.login)||0;

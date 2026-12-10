@@ -38,7 +38,7 @@ VoyagerFreight.mount(document.getElementById('freight-root'),{dataUrl:SITE+'api/
   onPlan:({code})=>{panelAddress=location.origin+location.pathname.replace(/[^/]*$/,'')+'Voyager_Freight_Panel.html'+(code?'?haul='+code:'');panelUrl.textContent=panelAddress;document.getElementById('preview').src='Voyager_Freight_Panel.html'+(code?'?haul='+code:'');}});
 document.getElementById('copy-url').addEventListener('click',async()=>{const note=document.getElementById('copy-note');try{await navigator.clipboard.writeText(panelAddress);note.textContent='Copied.';}catch{note.textContent='Select the address and copy it.';}});
 </script>
-<script src="voyager-shell.js?v=3.4.0"></script>
+<script src="voyager-shell.js?v=3.4.1"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>

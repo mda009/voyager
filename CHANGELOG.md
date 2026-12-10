@@ -2,6 +2,24 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.4.1 (10 December 2026)
+
+**One game an hour, Voyager Versus included; one game at a time from the website. The app still overrides.**
+
+Changed
+- **Only one game can be called an hour, by anyone.** The shared wait between any two viewer-called games is now
+  60 minutes (it was 45). An install still on 45 is moved to 60 once; a value you set yourself afterwards is kept
+  (Viewer requests › Call a game).
+- **Voyager Versus is part of that hour.** A fresh `!versus` call is held while the hour from the last called game is
+  running, with a line in the Versus log (like its other refusals), and a Versus battle called in chat starts the hour for every other game. The
+  arena's own recharge is 60 minutes too (it was 45). Answering an open call as the challenger is never held.
+- **From the website only one game can be called at a time.** While a game is running, or a call is waiting to start,
+  website calls are turned away with "One game at a time" instead of joining a queue, and the Call a game buttons
+  stay closed until it is over. Chat keeps its single waiting place.
+- **The app overrides, as before.** Games you start yourself from Voyager Control ignore both timers, and
+  "Make every game ready now" on Viewer requests clears the hour, the Versus hold included.
+- Website help, the member manual and the game-timer note now say 60 minutes.
+
 ## 3.4.0 (10 December 2026)
 
 **Voyager Flight is private now, lives in Voyager Control, and has an end-of-show flight summary.**

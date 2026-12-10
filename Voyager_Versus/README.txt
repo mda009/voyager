@@ -1,4 +1,4 @@
-VOYAGER VERSUS v3.4.0 - DATA IN YOUR USER FOLDER
+VOYAGER VERSUS v3.4.1 - DATA IN YOUR USER FOLDER
 
 Live rankings, rewards and entries now save in %APPDATA%\Voyager\data
 (copied automatically from local/data on first start). See CHANGELOG.md in
@@ -34,7 +34,7 @@ Stream setup > Check rewards action.
 
 Pending wins resume automatically after verification. Older history:
 Rewards & repair > Check saved history > Apply eligible credits.
-Winner 50 Voyager points; runner-up 0; 45-minute global cooldown.
+Winner 50 Voyager points; runner-up 0; 60-minute global cooldown, shared with the one-game-an-hour rule.
 One initiator and one challenger entry per viewer per stream.
 Chat updates, ship models and transparent OBS overlays are retained.
 Full setup: dist/START-HERE.html.
