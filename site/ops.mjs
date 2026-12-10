@@ -254,6 +254,27 @@ export async function discordSend(env,text,fetcher=fetch){
   const url=String(env.DISCORD_WEBHOOK||'');if(!text||!/^https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(url))return false;
   try{const r=await fetcher(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({content:text.slice(0,600),allowed_mentions:{parse:[]}}),signal:AbortSignal.timeout(4000)});return !!r.ok;}catch{return false;}
 }
+// ---------- the org record (KV 'ops-history'): operations from before the board, brought in from the Discord ledger ----------
+// Entries are typed in or pasted by the org admin (the key holder), so their text is the admin's own; it is still cleaned.
+// Names of who took part are shown to leadership only. Everyone with a card sees the totals.
+export const HISTORY_KEEP=600;
+export async function historyEntry(raw,now=Date.now()){
+  const at=Number(raw?.at)||Date.parse(String(raw?.date||''));if(!(at>Date.UTC(2020,0,1)&&at<=now+86400000))return null;
+  const type=ACTIVITIES[String(raw?.type||'')]?String(raw.type):'other',title=clean(raw?.title,60)||(ACTIVITIES[type]?.name||'Operation'),crew=[];
+  for(const n of Array.isArray(raw?.crew)?raw.crew.slice(0,30):[]){const name=clean(n,40);if(name&&!crew.some(c=>same(c,name)))crew.push(name);}
+  const loot={};for(const [k,v] of Object.entries(raw?.loot&&typeof raw.loot==='object'?raw.loot:{}).slice(0,16)){const item=clean(k,60),n=int(v,0,999999);if(item&&n)loot[item]=n;}
+  const note=clean(raw?.note,240),id=(await sha([at,type,title,crew.join(','),JSON.stringify(loot)].join('|'))).slice(0,16);
+  return {id,at,type,title,crew,loot,note,src:clean(raw?.src,24)||'import'};
+}
+// Totals over the imported entries and the operations finished on the board. Names appear only for leadership.
+export function orgRecord(history,records,roster,who){
+  const all=[...(history||[]).map(e=>({id:e.id,at:e.at,title:e.title,crew:e.crew,loot:e.loot,note:e.note,src:e.src})),...(records||[]).map(r=>({id:r.id,at:r.doneAt,title:r.title,crew:r.crew.map(c=>c.name),loot:r.loot||{},note:'',src:'board'}))].sort((a,b)=>b.at-a.at);
+  const loot={},byType={},byMonth={},people=new Set(),times={};
+  for(const e of all){byType[e.title]=(byType[e.title]||0)+1;const m=new Date(e.at).toISOString().slice(0,7);byMonth[m]=(byMonth[m]||0)+1;for(const [k,n] of Object.entries(e.loot))loot[k]=(loot[k]||0)+n;for(const c of e.crew){const key=c.toLowerCase();people.add(key);times[key]=times[key]||{name:c,ops:0};times[key].ops++;}}
+  const mine=times[String(who.name||'').toLowerCase()]?.ops||0;
+  return {ops:all.length,people:people.size,loot,byType,byMonth:Object.entries(byMonth).sort(),first:all.length?all[all.length-1].at:0,mine,
+    ...(who.admin?{entries:all.slice(0,300),turnout:Object.values(times).sort((a,b)=>b.ops-a.ops||a.name.localeCompare(b.name)).slice(0,60)}:{})};
+}
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 async function sha(text){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(b=>b.toString(16).padStart(2,'0')).join('');}
 // Which key was given. Hashes are compared, so the comparison time says nothing about the key.
@@ -269,15 +290,23 @@ export async function opsApi(req,env,now=Date.now(),fetcher=fetch){
   const board=(list,led,o)=>({now,runs:list.map(publicRun).sort((a,b)=>(a.state==='done')-(b.state==='done')||a.start-b.start),ledger:publicLedger(led,now),org:publicOrg(o,now),activities:ACTIVITIES,lootItems:LOOT_ITEMS,bankKinds:BANK_KINDS});
   if(req.method==='GET')return json(board(runs,ledger,org));
   if(req.method!=='POST')return json({message:'Not found.'},404);
-  let body=null;try{const text=await req.text();if(text.length>4000)return json({message:'Too large.'},413);body=JSON.parse(text);}catch{return json({message:'Send JSON.'},400);}
+  let body=null;try{const text=await req.text();if(text.length>60000)return json({message:'Too large.'},413);body=JSON.parse(text);if(text.length>4000&&body?.action!=='history-import')return json({message:'Too large.'},413);}catch{return json({message:'Send JSON.'},400);}
   const name=clean(body?.name,60),dev=String(body?.device||''),action=String(body?.action||'');
   if(!name||!/^[a-f0-9]{16,40}$/.test(dev))return json({message:'Find your card first, then try again.'},400);
   const net=(await sha((req.headers.get('cf-connecting-ip')||'')+':'+new Date(now).toISOString().slice(0,10))).slice(0,16);
   const keyAdmin=body?.key?await isAdminKey(body.key,env):false;if(body?.key&&!keyAdmin)return json({message:'That admin key is not right.'},403);
   const who={name,dev,net,keyAdmin,admin:keyAdmin||org.officers.some(o=>o.dev===dev)};
   let records=await env.PUSH.get('ops-pay','json');records=Array.isArray(records)?records:[];
-  let nextRuns=runs,nextLedger=ledger,nextOrg=org,id,said='',roster=null;const site=new URL(req.url).origin;
+  let history=await env.PUSH.get('ops-history','json');history=Array.isArray(history)?history:[];
+  let nextRuns=runs,nextLedger=ledger,nextOrg=org,id,said='',roster=null,imported;const site=new URL(req.url).origin;
   if(action==='me'){/* nothing to change */}
+  else if(action==='history-import'||action==='history-delete'){
+    if(!keyAdmin)return json({message:'Only the org admin can change the org record.'},403);
+    if(action==='history-delete')history=history.filter(e=>e.id!==String(body?.id||''));
+    else{const fresh=[];for(const raw of Array.isArray(body?.entries)?body.entries.slice(0,300):[]){const e=await historyEntry(raw,now);if(e&&!history.some(x=>x.id===e.id)&&!fresh.some(x=>x.id===e.id))fresh.push(e);}
+      if(!fresh.length)return json({message:'Nothing new to bring in. Entries already in the record are skipped.'},400);history=[...history,...fresh].sort((a,b)=>a.at-b.at).slice(-HISTORY_KEEP);imported=fresh.length;}
+    await env.PUSH.put('ops-history',JSON.stringify(history));
+  }
   else if(ORG_ACTIONS.includes(action)){if(action==='fleet-add')body.known=((await env.PUSH.get('freight-ships','json'))?.ships||[]).map(x=>x.name);else if(body)delete body.known;
     const r=applyOrg(org,action,body,who,now);if(!r.error)said=discordLine(action,r,body,who,site);if(r.error)return json({message:r.error},r.status||400);nextOrg=r.org;await env.PUSH.put('ops-org',JSON.stringify(nextOrg));}
   else if(PAY_ACTIONS.includes(action)){if(body)body.known=[...goalItems(org)];const r=applyPay(records,org,action,body,who,now);if(r.error)return json({message:r.error},r.status||400);records=r.records;await env.PUSH.put('ops-pay',JSON.stringify(records));
@@ -293,6 +322,6 @@ export async function opsApi(req,env,now=Date.now(),fetcher=fetch){
   }
   if(said)await discordSend(env,said,fetcher);
   roster=roster||await env.PUSH.get('ops-roster','json');
-  const me={admin:who.admin,keyAdmin,officer:org.officers.some(o=>o.dev===dev),asked:nextOrg.requests.some(r=>r.dev===dev),pay:payView(records,who),roster:rosterView(roster,who),myShips:nextOrg.fleet.filter(f=>f.dev===dev).map(f=>f.ship),...(who.admin?{bank:nextOrg.bank.slice(-30).reverse()}:{}),...(keyAdmin?{requests:nextOrg.requests.map(r=>r.name)}:{})};
-  return json({ok:true,id,...board(nextRuns,nextLedger,nextOrg),me});
+  const me={admin:who.admin,keyAdmin,officer:org.officers.some(o=>o.dev===dev),asked:nextOrg.requests.some(r=>r.dev===dev),pay:payView(records,who),roster:rosterView(roster,who),record:orgRecord(history,records,roster,who),myShips:nextOrg.fleet.filter(f=>f.dev===dev).map(f=>f.ship),...(who.admin?{bank:nextOrg.bank.slice(-30).reverse()}:{}),...(keyAdmin?{requests:nextOrg.requests.map(r=>r.name)}:{})};
+  return json({ok:true,id,imported,...board(nextRuns,nextLedger,nextOrg),me});
 }

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {containers,boxCount,buildRun,publicRun,applyAction,liveRuns,publicLedger,weekOf,opsApi,OPS_OPEN_MS,OPS_DONE_MS,ACTIVITIES,buildActivity,emptyOrg,applyOrg,publicOrg,payRecord,paySheet,applyPay,payView,isAdminKey,loadOrg,rosterAdd,rosterView,discordLine,discordSend,LOOT_ITEMS} from '../site/ops.mjs';
+import {containers,boxCount,buildRun,publicRun,applyAction,liveRuns,publicLedger,weekOf,opsApi,OPS_OPEN_MS,OPS_DONE_MS,ACTIVITIES,buildActivity,emptyOrg,applyOrg,publicOrg,payRecord,paySheet,applyPay,payView,isAdminKey,loadOrg,rosterAdd,rosterView,discordLine,discordSend,LOOT_ITEMS,historyEntry,orgRecord} from '../site/ops.mjs';
 
 const NOW=Date.UTC(2026,11,10,9,0,0);
 const FREIGHT={terminals:[{id:1,name:'Shubin SM0-13',system:'Stanton',body:'MicroTech'},{id:2,name:'Seraphim Station',system:'Stanton',body:'Crusader'},{id:3,name:'Port Tressler',system:'Stanton',body:'MicroTech'}],
@@ -227,4 +227,26 @@ test('/api/ops: loot, the treasury cut in the bank, the roster, the fleet and a 
   r=await call({action:'pay-open',...a,rec:id,proceeds:1000000,cut:20,rule:'even'});assert.equal(r.d.me.bank[0].balance,200000,'changing the sums records only the difference');
   r=await call({action:'fleet-add',...b,ship:'C2 Hercules Starlifter',known:['Fake']});assert.deepEqual(r.d.org.fleet,{'C2 Hercules Starlifter':['Bravo']});assert.deepEqual(r.d.me.myShips,['C2 Hercules Starlifter']);assert.equal((await call({action:'fleet-add',...b,ship:'Fake',known:['Fake']})).status,400);
   assert.equal(posts.length,2,'only new runs, operations, finishes and goals are posted');assert.ok(!kv.get('ops-org').includes('tok')&&!JSON.stringify(r.d).includes('webhooks'));
+});
+test('the org record: older operations are tidied on the way in and added up; names are for leadership only',async()=>{
+  const e=await historyEntry({date:'2026-05-24',type:'apex',crew:['Alpha','alpha',' Bravo ','<b>x</b>'],loot:{'Irradiated Valakkar Fang (Apex)':6,Junk:0,Pearl:'19'},note:'n',src:'Discord ledger'},NOW);
+  assert.equal(e.title,'Apex valakkar hunt');assert.equal(e.crew.length,3);assert.deepEqual(e.loot,{'Irradiated Valakkar Fang (Apex)':6,Pearl:19});assert.equal(e.src,'Discord ledger');assert.ok(!JSON.stringify(e).includes('<'));
+  assert.equal((await historyEntry({date:'2026-05-24',type:'apex',crew:['Alpha','alpha',' Bravo ','<b>x</b>'],loot:{'Irradiated Valakkar Fang (Apex)':6,Pearl:19}},NOW)).id,e.id,'the same entry always gets the same id');
+  assert.equal(await historyEntry({date:'nonsense',type:'apex'},NOW),null);assert.equal(await historyEntry({at:NOW+5*86400000,type:'apex'},NOW),null,'nothing from the future');assert.equal((await historyEntry({at:NOW-1000,type:'made-up',title:'Card run'},NOW)).title,'Card run');
+  const old=await historyEntry({date:'2026-03-02',type:'hangar',crew:['Bravo'],loot:{Pearl:1}},NOW),board=[{id:'r1',doneAt:NOW-5000,title:'Apex valakkar hunt',crew:[{name:'Bravo',dev:B.dev}],loot:{Pearl:2}}];
+  const lead=orgRecord([e,old],board,null,{...A,admin:true}),mine=orgRecord([e,old],board,null,B);
+  assert.equal(lead.ops,3);assert.equal(lead.people,3);assert.equal(lead.loot.Pearl,22);assert.equal(lead.byType['Apex valakkar hunt'],2);assert.deepEqual(lead.byMonth.map(m=>m[0]).slice(0,2),['2026-03','2026-05']);assert.equal(lead.first,old.at);
+  assert.equal(lead.entries[0].src,'board');assert.deepEqual(lead.turnout[0],{name:'Bravo',ops:3});
+  assert.equal(mine.mine,3);assert.equal(mine.entries,undefined);assert.equal(mine.turnout,undefined);assert.ok(!JSON.stringify(mine).includes('Alpha'),'a member sees totals, not who was there');assert.ok(!JSON.stringify(lead).includes(B.dev));
+});
+test('/api/ops: only the org admin brings older operations in; repeats are skipped; the open board never shows them',async()=>{
+  const KEY='k'.repeat(24),kv=new Map([['freight',JSON.stringify(FREIGHT)],['freight-ships',JSON.stringify(SHIPS)]]),env={OPS_ADMIN_KEY:KEY,PUSH:{get:async(k,type)=>{const v=kv.get(k);return v===undefined?null:type==='json'?JSON.parse(v):v;},put:async(k,v)=>{kv.set(k,v);}}};
+  const call=async body=>{const r=await opsApi(new Request('https://voyager.test/api/ops',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),env,NOW,async()=>({ok:true}));return {status:r.status,d:await r.json()};};
+  const a={name:'Alpha',device:A.dev,key:KEY},b={name:'Bravo',device:B.dev},entries=[{date:'2026-05-24T03:41:00Z',type:'apex',crew:['Bravo','Charlie'],loot:{Fang:6}},{date:'2026-07-06',type:'apex',crew:['Charlie'],loot:{Fang:6,Pearl:21}},{date:'bad'}];
+  assert.equal((await call({action:'history-import',...b,entries})).status,403);assert.equal(kv.has('ops-history'),false);
+  let r=await call({action:'history-import',...a,entries});assert.equal(r.status,200);assert.equal(r.d.imported,2);assert.equal(r.d.me.record.ops,2);assert.equal(r.d.me.record.loot.Fang,12);assert.equal(r.d.me.record.entries.length,2);
+  assert.equal((await call({action:'history-import',...a,entries})).status,400,'the same file twice adds nothing');assert.equal(JSON.parse(kv.get('ops-history')).length,2);
+  r=await call({action:'me',...b});assert.equal(r.d.me.record.ops,2);assert.equal(r.d.me.record.mine,1);assert.equal(r.d.me.record.entries,undefined);assert.ok(!JSON.stringify(r.d).includes('Charlie'));
+  const open=await (await opsApi(new Request('https://voyager.test/api/ops'),env,NOW)).json();assert.ok(!JSON.stringify(open).includes('Charlie')&&open.record===undefined);
+  const id=JSON.parse(kv.get('ops-history'))[0].id;assert.equal((await call({action:'history-delete',...b,id})).status,403);r=await call({action:'history-delete',...a,id});assert.equal(r.d.me.record.ops,1);
 });
