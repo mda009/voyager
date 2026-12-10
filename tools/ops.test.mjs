@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {containers,boxCount,buildRun,publicRun,applyAction,liveRuns,publicLedger,weekOf,opsApi,OPS_OPEN_MS,OPS_DONE_MS} from '../site/ops.mjs';
+import {containers,boxCount,buildRun,publicRun,applyAction,liveRuns,publicLedger,weekOf,opsApi,OPS_OPEN_MS,OPS_DONE_MS,ACTIVITIES,buildActivity,emptyOrg,applyOrg,publicOrg,payRecord,paySheet,applyPay,payView,isAdminKey} from '../site/ops.mjs';
 
 const NOW=Date.UTC(2026,11,10,9,0,0);
 const FREIGHT={terminals:[{id:1,name:'Shubin SM0-13',system:'Stanton',body:'MicroTech'},{id:2,name:'Seraphim Station',system:'Stanton',body:'Crusader'},{id:3,name:'Port Tressler',system:'Stanton',body:'MicroTech'}],
@@ -33,7 +33,7 @@ test('containers match the Freight page and count the boxes of a trade',async()=
   assert.equal(JSON.stringify(ops.boxList(168,32)),'[32,32,32,32,32,8]');
 });
 test('post, join, leave: one slot each, the poster is the pilot, limits hold',()=>{
-  let r=post();assert.equal(r.id,'run1');let runs=r.runs;assert.deepEqual(runs[0].slots[0],{role:'Pilot',name:'Alpha',dev:A.dev});assert.equal(runs[0].by,'Alpha');
+  let r=post();assert.equal(r.id,'run1');let runs=r.runs;assert.deepEqual(runs[0].slots[0],{role:'Pilot',name:'Alpha',dev:A.dev,at:NOW});assert.equal(runs[0].by,'Alpha');
   r=applyAction(runs,null,'join',{id:'run1',slot:1},B,{},NOW);runs=r.runs;assert.equal(runs[0].slots[1].name,'Bravo');
   assert.equal(applyAction(runs,null,'join',{id:'run1',slot:1},C,{},NOW).status,409,'a taken slot');
   assert.equal(applyAction(runs,null,'join',{id:'run1',slot:2},B,{},NOW).status,409,'already on the run');
@@ -74,7 +74,7 @@ test('/api/ops: read the board, post and join over HTTP',async()=>{
   const call=(method,body,ip='1.1.1.1')=>opsApi(new Request('https://x.test/api/ops',{method,headers:{'content-type':'application/json','cf-connecting-ip':ip},body:body?JSON.stringify(body):undefined}),env,NOW);
   let r=await call('GET');assert.equal(r.status,200);assert.deepEqual((await r.json()).runs,[]);assert.equal(r.headers.get('cache-control'),'no-store');
   assert.equal((await call('POST',{action:'post',...BODY,name:'',device:A.dev})).status,400);assert.equal((await call('POST',{action:'post',...BODY,name:'Alpha',device:'short'})).status,400);
-  assert.equal((await call('POST',{action:'post',...BODY,name:'Alpha',device:A.dev,pad:'x'.repeat(2100)})).status,413);
+  assert.equal((await call('POST',{action:'post',...BODY,name:'Alpha',device:A.dev,pad:'x'.repeat(4100)})).status,413);
   r=await call('POST',{action:'post',...BODY,name:' Alpha\u0007<b> ',device:A.dev});assert.equal(r.status,200);const d=await r.json();assert.equal(d.runs.length,1);assert.equal(d.runs[0].by,'Alpha b');assert.match(d.id,/^[a-f0-9]{16}$/);
   r=await call('POST',{action:'join',id:d.id,slot:1,name:'Bravo',device:B.dev},'2.2.2.2');assert.equal(r.status,200);assert.equal((await r.json()).runs[0].slots[1].name,'Bravo');
   const stored=JSON.parse(kv.get('ops'));assert.equal(stored[0].dev,A.dev);assert.match(stored[0].net,/^[a-f0-9]{16}$/);assert.ok(!kv.get('ops').includes('1.1.1.1'),'the address is stored only as a daily hash');
@@ -86,4 +86,92 @@ test('the board is wired into the site and Freight can post to it',async()=>{
   assert.match(await read('site/worker.mjs'),/'\/api\/ops'/);assert.match(await read('site/build-site.mjs'),/voyager-ops\.js/);assert.match(await read('site/viewer/sw.js'),/'ops\.js','ops\.css'/);
   assert.match(await read('site/viewer/companion.js'),/window\.voyagerWho=/);assert.match(await read('voyager-freight.js'),/data-post=/);
   const page=await read('voyager-ops.js');assert.match(page,/globalThis\.VoyagerOps=/);
+});
+
+// ---------- activities, the org goal, admins and pay ----------
+const ADMIN={...A,admin:true,keyAdmin:true},OFFICER={...B,admin:true,keyAdmin:false};
+test('an activity is one of the listed kinds with its own crew; it has no load plan',()=>{
+  assert.ok(buildActivity({type:'nope'},NOW).error);assert.ok(buildActivity({type:'apex',start:NOW+9*86400000},NOW).error);
+  let r=applyAction([],null,'activity',{type:'apex',start:NOW+3600000},A,{id:'act1'},NOW);const run=r.runs[0];
+  assert.equal(run.kind,'activity');assert.equal(run.by,'Alpha');assert.deepEqual(run.slots.map(s=>s.role),ACTIVITIES.apex.roles);assert.equal(run.slots[0].name,'Alpha');assert.equal(run.legs.length,0);
+  assert.equal(applyAction([],null,'activity',{type:'<script>'},A,{id:'x'},NOW).status,400);
+  let runs=applyAction(r.runs,null,'join',{id:'act1',slot:3},B,{},NOW+600000).runs;assert.equal(runs[0].slots[3].at,NOW+600000);
+  assert.equal(applyAction(runs,null,'place',{id:'act1',leg:0,box:0,on:true},B,{},NOW).status,400);assert.equal(applyAction(runs,null,'step',{id:'act1',step:0,on:true},B,{},NOW).status,400);
+  assert.equal(publicRun(runs[0]).type,'apex');assert.equal(applyAction(runs,null,'cancel',{id:'act1'},C,{},NOW).status,403);assert.equal(applyAction(runs,null,'cancel',{id:'act1'},{...C,admin:true},{},NOW).runs.length,0,'an admin can remove any run');
+  const done=applyAction(runs,null,'finish',{id:'act1',actual:0},A,{},NOW+3600000+90*60000);
+  assert.equal(JSON.stringify(done.record.crew.map(c=>[c.name,c.role,c.mins])),JSON.stringify([['Alpha','Lead',90],['Bravo','Ground team',90]]),'time counts from the start, not from joining early');assert.equal(done.record.title,'Apex valakkar hunt');assert.equal(done.record.mins,90);
+});
+test('time on an operation runs from when a member joined',()=>{
+  let runs=post().runs;runs=applyAction(runs,null,'join',{id:'run1',slot:1},B,{},NOW+30*60000).runs;
+  const rec=applyAction(runs,null,'finish',{id:'run1'},A,{},NOW+60*60000).record;assert.deepEqual(rec.crew.map(c=>c.mins),[60,30]);assert.equal(rec.suggested,577008);assert.equal(rec.sheet,null);
+});
+test('the goal and what members hold: only admins set it, members log only goal items',()=>{
+  const org=emptyOrg();assert.equal(applyOrg(org,'goal',{title:'RAFT',recipe:[['Wikelo Favor',8]]},A,NOW).status,403);
+  let o=applyOrg(org,'goal',{title:' RAFT <b> ',recipe:[['Wikelo Favor',8],['Wikelo Favor',99],['Fang <i>',10],['',5],['Zero',0]]},OFFICER,NOW).org;
+  assert.deepEqual(o.goal,{name:'RAFT b',recipe:[['Wikelo Favor',8],['Fang i',10],['Zero',1]],by:'Bravo',at:NOW});assert.ok(applyOrg(org,'goal',{title:'',recipe:[['x',1]]},ADMIN,NOW).error);assert.ok(applyOrg(org,'goal',{title:'x',recipe:[]},ADMIN,NOW).error);
+  assert.equal(applyOrg(o,'hold',{item:'Gold',n:5},A,NOW).status,400);
+  o=applyOrg(o,'hold',{item:'Wikelo Favor',n:5},A,NOW).org;o=applyOrg(o,'hold',{item:'Wikelo Favor',n:2},B,NOW).org;o=applyOrg(o,'hold',{item:'Wikelo Favor',n:7},A,NOW).org;
+  assert.deepEqual(publicOrg(o).stock['Wikelo Favor'].map(r=>[r.name,r.n]).sort(),[['Alpha',7],['Bravo',2]]);assert.ok(!JSON.stringify(publicOrg(o)).includes(A.dev));
+  o=applyOrg(o,'hold',{item:'Wikelo Favor',n:0},B,NOW).org;assert.equal(publicOrg(o).stock['Wikelo Favor'].length,1);
+  const changed=applyOrg(o,'goal',{title:'Other',recipe:[['Carinite',3]]},ADMIN,NOW).org;assert.deepEqual(Object.keys(changed.stock),[],'stock of items no longer in the goal is dropped');
+  assert.equal(applyOrg(o,'goal-clear',{},ADMIN,NOW).org.goal,null);
+});
+test('officers: a member asks, only the key holder decides',()=>{
+  let o=applyOrg(emptyOrg(),'officer-request',{},B,NOW).org;assert.deepEqual(o.requests.map(r=>r.name),['Bravo']);
+  assert.equal(applyOrg(o,'officer-add',{target:'Bravo'},OFFICER,NOW).status,403,'an officer cannot make officers');assert.equal(applyOrg(o,'officer-add',{target:'Charlie'},ADMIN,NOW).status,404,'only someone who asked');
+  o=applyOrg(o,'officer-add',{target:'bravo'},ADMIN,NOW).org;assert.deepEqual(o.officers.map(x=>[x.name,x.dev]),[['Bravo',B.dev]]);assert.equal(o.requests.length,0);assert.deepEqual(publicOrg(o).officers,['Bravo']);
+  assert.equal(applyOrg(o,'officer-request',{},B,NOW).status,409);assert.equal(applyOrg(o,'officer-remove',{target:'Bravo'},ADMIN,NOW).org.officers.length,0);
+});
+test('pay: costs first, then the treasury cut, then shares by rule; whole aUEC and nothing lost',()=>{
+  const rec={id:'r1',title:'Hunt',crew:[{name:'Alpha',dev:A.dev,role:'Lead',mins:90},{name:'Bravo',dev:B.dev,role:'Ground team',mins:90},{name:'Charlie',dev:C.dev,role:'Ground team',mins:45}],sheet:null};
+  const scale={Lead:1.5},sum=s=>s.lines.reduce((a,l)=>a+l.amount,0)+s.treasury;
+  const even=paySheet(rec,{proceeds:1000000,cut:10,rule:'even',costs:{Bravo:100000}},scale).sheet;
+  assert.equal(even.pool,810000);assert.deepEqual(even.lines.map(l=>l.amount),[270000,370000,270000]);assert.equal(even.treasury,90000);assert.equal(sum(even),1000000);
+  const role=paySheet(rec,{proceeds:700000,cut:0,rule:'role'},scale).sheet;assert.deepEqual(role.lines.map(l=>l.amount),[300000,200000,200000]);
+  const both=paySheet(rec,{proceeds:1000001,cut:20,rule:'both'},scale).sheet;assert.deepEqual(both.lines.map(l=>l.weight),[1.5,1,1]);
+  assert.ok(both.lines[1].amount===2*both.lines[2].amount||both.lines[1].amount===2*both.lines[2].amount+1,'half the time, half the pay');assert.equal(sum(both),1000001,'rounding stays in the treasury');
+  assert.equal(paySheet(rec,{proceeds:1000,cut:10,rule:'nonsense',weights:{Lead:99,'Ground team':2}},scale).sheet.rule,'both');assert.equal(paySheet(rec,{proceeds:1000,weights:{Lead:99,'Ground team':2}},scale).sheet.lines[0].weight,1.5,'a weight outside 0.5 to 3 is ignored');
+  assert.ok(paySheet(rec,{proceeds:100,costs:{Alpha:500}},scale).error);assert.equal(paySheet(rec,{proceeds:-5,cut:99},scale).sheet.cut,50);
+});
+test('pay: admins set and mark, members confirm their own line and see only that',()=>{
+  const rec={id:'r1',title:'Hunt',kind:'activity',doneAt:NOW,mins:90,suggested:0,crew:[{name:'Alpha',dev:A.dev,role:'Lead',mins:90},{name:'Bravo',dev:B.dev,role:'Medic',mins:90}],sheet:null},org=emptyOrg();
+  assert.equal(applyPay([rec],org,'pay-open',{rec:'r1',proceeds:1000},B,NOW).status,403);assert.equal(applyPay([rec],org,'pay-sent',{rec:'r1',target:'Bravo',on:true},ADMIN,NOW).status,409,'no sheet yet');assert.equal(applyPay([rec],org,'pay-open',{rec:'zz'},ADMIN,NOW).status,404);
+  let recs=applyPay([rec],org,'pay-open',{rec:'r1',proceeds:250000,cut:0,rule:'even'},ADMIN,NOW).records;assert.deepEqual(recs[0].sheet.lines.map(l=>[l.name,l.amount,l.sent]),[['Alpha',125000,false],['Bravo',125000,false]]);
+  assert.equal(applyPay(recs,org,'pay-confirm',{rec:'r1',state:'ok'},B,NOW).status,409,'not sent yet');assert.equal(applyPay(recs,org,'pay-sent',{rec:'r1',target:'Bravo',on:true},B,NOW).status,403);
+  recs=applyPay(recs,org,'pay-sent',{rec:'r1',target:'bravo',on:true},ADMIN,NOW).records;assert.equal(recs[0].sheet.lines[1].sent,true);
+  assert.equal(applyPay(recs,org,'pay-confirm',{rec:'r1',state:'ok'},C,NOW).status,403,'not on the operation');
+  recs=applyPay(recs,org,'pay-confirm',{rec:'r1',state:'flag'},B,NOW).records;assert.equal(recs[0].sheet.lines[1].state,'flag');recs=applyPay(recs,org,'pay-confirm',{rec:'r1',state:'ok'},B,NOW).records;assert.equal(recs[0].sheet.lines[1].state,'ok');
+  const again=applyPay(recs,org,'pay-open',{rec:'r1',proceeds:250000,cut:0,rule:'even'},ADMIN,NOW).records;assert.equal(again[0].sheet.lines[1].state,'ok','the same amount keeps its sent mark');
+  assert.equal(applyPay(recs,org,'pay-open',{rec:'r1',proceeds:300000,cut:0,rule:'even'},ADMIN,NOW).records[0].sheet.lines[1].sent,false,'a changed amount has to be sent again');
+  const mine=payView(recs,B);assert.equal(mine.length,1);assert.deepEqual(mine[0].sheet.lines.map(l=>l.name),['Bravo']);assert.ok(!JSON.stringify(mine).includes('proceeds')&&!JSON.stringify(mine).includes(A.dev));
+  assert.equal(payView(recs,C).length,0);assert.equal(payView(recs,{...C,admin:true})[0].sheet.lines.length,2);assert.ok(!JSON.stringify(payView(recs,{...C,admin:true})).includes(A.dev));
+});
+test('/api/ops: the admin key, an officer, a goal and a pay sheet over HTTP',async()=>{
+  const KEY='k'.repeat(24),kv=new Map([['freight',JSON.stringify(FREIGHT)],['freight-ships',JSON.stringify(SHIPS)]]),env={OPS_ADMIN_KEY:KEY,FLIGHT_KEY:'f'.repeat(24),PUSH:{get:async(k,type)=>{const v=kv.get(k);return v===undefined?null:type==='json'?JSON.parse(v):v;},put:async(k,v)=>{kv.set(k,v);}}};
+  const call=async(body,now=NOW)=>{const r=await opsApi(new Request('https://x.test/api/ops',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),env,now);return {status:r.status,d:await r.json()};};
+  const a={name:'Alpha',device:A.dev},b={name:'Bravo',device:B.dev};
+  assert.equal(await isAdminKey(KEY,env),true);assert.equal(await isAdminKey('f'.repeat(24),env),false,'with an ops key set, the flight key is not an admin key');assert.equal(await isAdminKey('f'.repeat(24),{FLIGHT_KEY:'f'.repeat(24)}),true);assert.equal(await isAdminKey('short',env),false);assert.equal(await isAdminKey(KEY,{}),false);
+  assert.equal((await call({action:'me',...a,key:'wrong'.repeat(5)})).status,403);
+  let r=await call({action:'me',...a,key:KEY});assert.equal(r.d.me.keyAdmin,true);assert.deepEqual(r.d.me.requests,[]);
+  assert.equal((await call({action:'goal',...b,title:'RAFT',recipe:[['Wikelo Favor',8]]})).status,403);
+  r=await call({action:'officer-request',...b});assert.equal(r.d.me.asked,true);assert.equal(r.d.me.requests,undefined,'who asked is shown to the key holder only');
+  r=await call({action:'officer-add',...a,key:KEY,target:'Bravo'});assert.deepEqual(r.d.org.officers,['Bravo']);
+  r=await call({action:'goal',...b,title:'RAFT',recipe:[['Wikelo Favor',8]]});assert.equal(r.status,200);assert.equal(r.d.org.goal.name,'RAFT');assert.equal(r.d.org.goal.by,'Bravo','the goal is signed with the member\'s own name');assert.equal(r.d.me.admin,true);
+  r=await call({action:'hold',...a,item:'Wikelo Favor',n:3});assert.deepEqual(r.d.org.stock['Wikelo Favor'],[{name:'Alpha',n:3}]);
+  r=await call({action:'activity',...a,type:'favor',start:NOW});const id=r.d.id;assert.equal(r.d.runs[0].kind,'activity');assert.ok(r.d.activities.favor);
+  await call({action:'join',...b,id,slot:1},NOW+60000);r=await call({action:'finish',...a,id,actual:0},NOW+30*60000);assert.equal(r.d.me.pay.length,1);assert.equal(r.d.me.pay[0].sheet,null);
+  r=await call({action:'pay-open',...b,rec:id,proceeds:90000,cut:10,rule:'role',weights:{Lead:2}});assert.equal(r.status,200);const lines=r.d.me.pay[0].sheet.lines;assert.deepEqual(lines.map(l=>[l.name,l.amount]),[['Alpha',54000],['Bravo',27000]]);assert.equal(r.d.org.scale.Lead,2,'the weights become the org scale');
+  assert.equal((await call({action:'pay-sent',...b,rec:id,target:'Alpha',on:true})).status,200);r=await call({action:'pay-confirm',...a,rec:id,state:'ok'});assert.equal(r.d.me.pay[0].sheet.lines.length,1);assert.equal(r.d.me.pay[0].sheet.lines[0].state,'ok');
+  const get=await (await opsApi(new Request('https://x.test/api/ops'),env,NOW)).json();assert.equal(get.me,undefined);assert.ok(!JSON.stringify(get).includes('54000'),'pay is never in the public board');
+  for(const k of ['ops','ops-org','ops-pay'])assert.ok(!kv.get(k).includes(KEY),'the key is never stored');
+});
+test('the page has the goal, activity, pay and admin panels, and the workflow can set the admin key',async()=>{
+  const read=f=>readFile(new URL('../'+f,import.meta.url),'utf8'),page=await read('voyager-ops.js');
+  for(const t of ['function goalCard','function activityCard','function payCard','function adminCard','adminEntry=false'])assert.ok(page.includes(t),t);
+  assert.match(page,/JSON\.stringify\(\{\.\.\.extra,action,name:m\.name,device:m\.device/,'nothing an action adds can replace who the member is');assert.match(await read('site/viewer/index.html'),/adminEntry:new URLSearchParams\(location\.search\)\.has\('admin'\)/);
+  const c={globalThis:null};c.globalThis=c;vm.createContext(c);vm.runInContext(page,c);const e=c.VoyagerOps.engine;
+  const org={goal:{name:'RAFT',recipe:[['Wikelo Favor',8],['Irradiated Valakkar Pearl (Grade AAA)',1]]},stock:{'Wikelo Favor':[{name:'A',n:3},{name:'B',n:9}]}};
+  const g=e.goalRows(org);assert.equal(g.pct,89);assert.equal(JSON.stringify(g.rows.map(r=>[r.have,r.short])),'[[12,0],[0,1]]');
+  assert.equal(JSON.stringify(e.gapActivities(org,ACTIVITIES).map(x=>x.type)),'["apex"]');assert.equal(e.titleOf({kind:'activity',type:'apex'},ACTIVITIES),'Apex valakkar hunt');
+  assert.match(await read('.github/workflows/public-site.yml'),/OPS_ADMIN_KEY: \$\{\{ secrets\.VOYAGER_OPS_KEY \}\}/);
 });
