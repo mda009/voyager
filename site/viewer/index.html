@@ -14,7 +14,7 @@
 <meta name="theme-color" content="#070d16">
 <link rel="icon" href="assets/icon.png" type="image/png">
 <link rel="stylesheet" href="freight.css?v=3.5.1">
-<link rel="stylesheet" href="mining.css?v=3.5.0">
+<link rel="stylesheet" href="mining.css?v=3.5.2">
 <link rel="stylesheet" href="ops.css?v=3.5.1">
 <style>
 @font-face{font-family:'Space Grotesk';src:url(assets/SpaceGrotesk-var.woff2) format('woff2');font-weight:500 700;font-display:swap}
@@ -892,7 +892,7 @@ a{color:var(--accent)}
 <script src="fair-draw.js"></script>
 <script src="companion.js?v=3.5.1" defer></script>
 <script src="freight.js?v=3.5.1" defer></script>
-<script src="mining.js?v=3.5.0" defer></script>
+<script src="mining.js?v=3.5.2" defer></script>
 <script src="ops.js?v=3.5.1" defer></script>
 <script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');try{window.VoyagerMining?.mount(document.getElementById('mining-root'),{dataUrl:'api/mining',pricesUrl:'api/freight'});}catch{}const needCard=()=>window.voyagerFindCard?.();let ops=null;try{ops=window.VoyagerOps?.mount(document.getElementById('ops-root'),{apiUrl:'api/ops',who:()=>window.voyagerWho?.()||null,onNeedCard:needCard,onPlan:()=>{location.hash='#freight';}});}catch{}window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null,onPost:ops?(route,form)=>{ops.setDraft(window.VoyagerOps.engine.draftFrom(route,form));location.hash='#ops';setTimeout(()=>document.getElementById('ops-root')?.scrollIntoView({behavior:'smooth',block:'start'}),120);}:null});}catch{}});</script>
 <script>
