@@ -30,9 +30,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 </div>
 <script>globalThis.VOYAGER_TEXTURE_SIZE=new URLSearchParams(location.search).get('quality')==='low'?1024:2048;</script>
 <script type="module">
-import {createSector} from './bounty-3d.js?v=3.3.0';
+import {createSector} from './bounty-3d.js?v=3.4.0';
 (()=>{'use strict';
-const BUILD='3.3.0'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
+const BUILD='3.4.0'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
 const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d'),q=new URLSearchParams(location.search),preview=q.has('preview'),stageIn=q.get('stage')==='1',backdrop=q.get('backdrop')!=='0',W=1920,H=1080;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let aside=false,S=null,offset=0,phase='',huntId='',seen=0,resultAt=0,feedKey='',leadKey='';

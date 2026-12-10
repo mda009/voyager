@@ -1,19 +1,20 @@
-/* Voyager Flight: the live Star Citizen flight deck behind the website's Flight page (3.3.0).
+/* Voyager Flight: the flight deck on the website's Worker (3.3.0; private since 3.4.0).
 
-   Who talks to it
+   It is a relay between two of the streamer's own PCs, and nothing on the public website shows it:
      · The Voyager Flight recorder on a gaming PC (Voyager_Flight/recorder.mjs) opens one WebSocket to
        /api/flight/source, says hello with a key, then sends its session state about once a second and events as they
        happen. Key FLIGHT_KEY is the streamer's own recorder; FLIGHT_CREW_KEY is shared with org pilots for the org board.
-     · Viewers' browsers open a WebSocket to /api/flight/live and are only ever sent to. GET /api/flight is the same
-       view as JSON, for browsers that cannot hold a socket open and for the Voyager app.
+     · The Voyager app on the streaming PC reads GET /api/flight with the streamer's key (Authorization: Bearer …) for
+       the Flight page in Voyager Control and the end-of-show flight summary. Without that key every read is refused:
+       where the streamer is flying is never public.
 
-   Why a Durable Object: one place holds the live state, so every viewer sees the same second, and a socket costs one
-   request however long it stays open (the free plan counts requests, not messages sent). Nothing here calls out.
+   Why a Durable Object: one place holds the live state between the two PCs, and a recorder's socket costs one request
+   however long it stays open. Nothing here calls out.
 
    Nothing from a recorder is trusted beyond its key: every string is cleaned and cut, every number is checked, event
    types come from a fixed list. The pure functions are exported for the tests (tools/flight.test.mjs). */
 
-export const LIMITS={name:40,text:160,place:60,ship:60,events:400,eventsPerMessage:40,viewEvents:80,route:40,ledger:60,chapters:60,crew:24,crewFeed:60,messageBytes:16000,viewers:3000};
+export const LIMITS={name:40,text:160,place:60,ship:60,events:400,eventsPerMessage:40,viewEvents:80,route:40,ledger:60,chapters:60,crew:24,crewFeed:60,messageBytes:16000};
 export const LIVE_MS=20000,CREW_SHOW_MS=10*60000,CREW_KEEP_MS=6*3600000,MIN_STATE_GAP_MS=400,SAVE_EVERY_MS=30000,SAVE_SOON_MS=5000;
 const EVENT_TYPES=new Set(['session','board','takeoff','landing','jump','kill','shipkill','death','downed','respawn','shiplost','place','zone','contract','money']);
 // What makes the chapter list and the crew's shared feed: the moments worth jumping to.
@@ -23,7 +24,7 @@ const TOTAL_KEYS=['flightMs','distanceM','topSpeed','maxG','takeoffs','landings'
 const text=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 // A number within limits, or null. Nothing (null, '', a missing field) stays nothing: it is never turned into 0.
 const num=(v,min,max,digits=0)=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);if(!Number.isFinite(n))return null;const f=10**digits;return Math.min(max,Math.max(min,Math.round(n*f)/f));};
-const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*',...headers}});
+const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers}});
 async function sha(value){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(value))))].map(b=>b.toString(16).padStart(2,'0')).join('');}
 // Which key was given: 'streamer', 'crew' or ''. Hashes are compared, so the comparison time says nothing about the key.
 export async function roleForKey(key,env){
@@ -93,7 +94,7 @@ export function applyEvents(deck,id,sid,events){
 }
 export function pruneDeck(deck,now=Date.now()){for(const p of Object.values(deck.pilots))if(p.id!=='streamer'&&now-p.at>CREW_KEEP_MS)delete deck.pilots[p.id];return deck;}
 
-// ---------- what viewers get ----------
+// ---------- what the Voyager app gets ----------
 const isLive=(p,now)=>!!p?.now&&!p.ended&&!p.idle&&now-p.at<LIVE_MS;
 const statusOf=(p,now)=>!isLive(p,now)?'offline':p.now.quantum?'quantum':p.now.seated?(p.now.landed?'landed':'flying'):p.now.loco==='EVA'?'eva':'on foot';
 // The small part that changes every second.
@@ -120,18 +121,11 @@ export function fullView(deck,now=Date.now()){
 // ---------- the Durable Object ----------
 export class FlightDeck{
   constructor(state,env){
-    this.state=state;this.env=env;this.deck=emptyDeck();this.savedAt=0;this.dirty=false;this.lastFull=0;this.lastTick=0;this.fullDue=false;
+    this.state=state;this.env=env;this.deck=emptyDeck();this.savedAt=0;this.dirty=false;
     state.blockConcurrencyWhile(async()=>{const saved=await state.storage.get('deck');if(saved?.v===1&&saved.pilots)this.deck=pruneDeck(saved);});
   }
   sockets(tag){return this.state.getWebSockets(tag);}
   send(ws,data){try{ws.send(typeof data==='string'?data:JSON.stringify(data));}catch{}}
-  broadcast(now){
-    // A full view when a list changed (at most one a second), otherwise the small tick (at most one a second).
-    const full=this.fullDue&&now-this.lastFull>=1000;if(!full&&now-this.lastTick<1000)return;
-    const message=JSON.stringify(full?{t:'view',view:fullView(this.deck,now)}:{t:'tick',tick:tickView(this.deck,now)});
-    if(full){this.fullDue=false;this.lastFull=now;}this.lastTick=now;
-    for(const ws of this.sockets('viewer'))this.send(ws,message);
-  }
   async save(now,force=false){if(!this.dirty||(!force&&now-this.savedAt<SAVE_EVERY_MS))return;this.dirty=false;this.savedAt=now;await this.state.storage.put('deck',pruneDeck(this.deck,now));}
   // Events are saved a few seconds after they arrive (one write for a burst), by an alarm, so they survive this object
   // being put to sleep even when the recorder's connection is cut without a goodbye.
@@ -140,25 +134,25 @@ export class FlightDeck{
 
   async fetch(req){
     const url=new URL(req.url),now=Date.now(),path=url.pathname.replace(/\/+$/,'');
-    if(req.method==='OPTIONS')return new Response(null,{status:204,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'GET','access-control-max-age':'86400'}});
-    // Without a key no recorder can ever connect, so the site says so and the Flight page stays out of the menu.
+    // Without a key no recorder can ever connect and nobody may read: the site says Flight is off.
     if(!this.env.FLIGHT_KEY)return json({message:'Flight is not set up on this site: add the VOYAGER_FLIGHT_KEY secret and run the Public website workflow.'},503);
-    if(path==='/api/flight'&&req.method==='GET')return json(fullView(this.deck,now),200,{'cache-control':'public, max-age=2'});
-    if(path!=='/api/flight/live'&&path!=='/api/flight/source')return json({message:'Not found.'},404);
+    if(path==='/api/flight'&&req.method==='GET'){
+      // Private: only the streamer's own key reads the deck (the Voyager app sends it). A crew key cannot.
+      const given=/^Bearer (.+)$/.exec(req.headers.get('authorization')||'')?.[1]||'';
+      if(await roleForKey(given,this.env)!=='streamer')return json({message:'This needs the flight key.'},401,{'www-authenticate':'Bearer'});
+      return json(fullView(this.deck,now));
+    }
+    if(path!=='/api/flight/source')return json({message:'Not found.'},404);
     if((req.headers.get('upgrade')||'').toLowerCase()!=='websocket')return json({message:'Open this address as a WebSocket.'},426);
-    const source=path==='/api/flight/source';
-    if(!source&&this.sockets('viewer').length>=LIMITS.viewers)return json({message:'The flight deck is full right now.'},503);
-    const pair=new WebSocketPair(),client=pair[0],server=pair[1];
     // A recorder that connected but never said hello is hung up on when the next one arrives.
-    if(source)for(const ws of this.sockets('source')){const a=ws.deserializeAttachment();if(a?.role==='pending'&&now-a.at>15000){try{ws.close(1008,'No hello.');}catch{}}}
-    this.state.acceptWebSocket(server,[source?'source':'viewer']);
-    server.serializeAttachment(source?{role:'pending',at:now}:{role:'viewer'});
-    if(!source)this.send(server,{t:'view',view:fullView(this.deck,now)});
+    for(const ws of this.sockets('source')){const a=ws.deserializeAttachment();if(a?.role==='pending'&&now-a.at>15000){try{ws.close(1008,'No hello.');}catch{}}}
+    const pair=new WebSocketPair(),client=pair[0],server=pair[1];
+    this.state.acceptWebSocket(server,['source']);
+    server.serializeAttachment({role:'pending',at:now});
     return new Response(null,{status:101,webSocket:client});
   }
   async webSocketMessage(ws,message){
     const now=Date.now(),who=ws.deserializeAttachment()||{};
-    if(who.role==='viewer'){try{ws.close(1008,'Viewers only listen.');}catch{}return;}
     if(typeof message!=='string'||message.length>LIMITS.messageBytes){try{ws.close(1009,'Too large.');}catch{}return;}
     let m=null;try{m=JSON.parse(message);}catch{}
     if(!m||typeof m!=='object'){try{ws.close(1007,'Send JSON.');}catch{}return;}
@@ -176,13 +170,12 @@ export class FlightDeck{
     if(m.t==='state'){
       if(now-(who.last||0)<MIN_STATE_GAP_MS)return;
       const state=cleanState(m.s,now);if(!state)return;
-      const wasLive=isLive(this.deck.pilots[who.id],now),fresh=applyState(this.deck,who.id,state,now);
+      const fresh=applyState(this.deck,who.id,state,now);
       ws.serializeAttachment({...who,last:now});this.dirty=true;
-      if(fresh||state.ended||!wasLive)this.fullDue=true;
-      this.broadcast(now);await this.save(now,fresh||state.ended);
+      await this.save(now,fresh||state.ended);
     }else if(m.t==='events'){
       const p=this.deck.pilots[who.id];
-      if(applyEvents(this.deck,who.id,text(m.sid,24),cleanEvents(m.events,p.startedAt,now))){this.dirty=true;this.fullDue=true;this.broadcast(now);await this.saveSoon(now);}
+      if(applyEvents(this.deck,who.id,text(m.sid,24),cleanEvents(m.events,p.startedAt,now))){this.dirty=true;await this.saveSoon(now);}
     }
   }
   async webSocketClose(ws){

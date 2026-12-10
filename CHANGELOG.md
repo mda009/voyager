@@ -2,6 +2,34 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.4.0 (10 December 2026)
+
+**Voyager Flight is private now, lives in Voyager Control, and has an end-of-show flight summary.**
+
+Changed
+- **Flight is off the public website.** The Flight page, its menu entry and its files are gone from voyagercommand.com,
+  and the flight data can no longer be read without your flight key: where you are flying is not public. The website
+  only relays the flight between your gaming PC and this app.
+- **Flight in Voyager Control** (Games & events › Flight) is where you see it: the ship and what it is doing, the flight
+  log, the journey, the run ledger, chapters and the org board. Paste your flight key once under **Flight key** on
+  that page (the same key as on the gaming PC). It is saved only on this PC and never shown again.
+
+New
+- **Flight summary**, an end-of-show takeover in the family of the Stream awards. One OBS Browser source
+  (`Voyager_Flight_Overlay.html`, 1920 × 1080, transparent, invisible until played) runs through the flight scene by
+  scene: a title, **In the air** (flight time, distance and top speed count up), **The journey** (the stops light up
+  one by one), **Combat** (kills against deaths and ships lost), **The ledger** (net aUEC) and **Moments** (the
+  session's highlights), then a sign-off. A scene with nothing to show is left out.
+- **Play flight summary** on the Flight page starts it; **Practice run** marks it PRACTICE and uses a sample flight if
+  you have not flown yet; **Stop** ends it. "Seconds each scene stays up" (5 to 15, default 8) sets the pace. The
+  source is listed under OBS sources › Takeovers, and `?preview=1` loops a sample for placing it.
+
+Good to know
+- The recorder on the gaming PC is unchanged: the `Voyager_Flight` folder and `flight-config.json` you already have
+  keep working.
+- Org pilots still appear on the org board, in Voyager Control only. Their key lets them send, never read.
+- The summary shows what the recorder shares: other pilots stay unnamed unless you switched names on in the recorder.
+
 ## 3.3.0 (10 December 2026)
 
 **Voyager Flight: your Star Citizen flight, live on the website.**
