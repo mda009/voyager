@@ -1,15 +1,14 @@
-/* Voyager Flight: the live Star Citizen flight page. What the streamer's ship is doing now, the flight log, the journey,
-   the run ledger, chapters for the video, the org board, and the last flight when nobody is flying.
+/* Voyager Flight: the Star Citizen flight page in Voyager Control. What the ship is doing now, the flight log, the
+   journey, the run ledger, chapters for the video, the org board, and the last flight when nobody is flying.
 
-   One script for every home of the page (the website's Flight page first). Use: VoyagerFlight.mount(element,{dataUrl}).
-   The data comes from the site Worker's flight deck (site/flight-deck.mjs): GET dataUrl for everything once, then a
-   WebSocket at dataUrl + '/live' that the server sends to about once a second. A browser that cannot hold the socket
-   open falls back to asking again every 10 seconds. The page only listens: it never sends anything about the viewer.
+   Use: VoyagerFlight.mount(element,{load}). load() is the host page's own way of getting the flight (in Voyager Control
+   it asks the local Voyager server, which reads the flight deck with the flight key). It is asked about every two
+   seconds while the page is on screen. Since 3.4.0 the flight is private: this page is not part of the public website.
 
-   Everything shown is text the recorder sent and the Worker cleaned; it is still only ever put on the page as text. */
+   Everything shown is text the recorder sent and the site cleaned; it is still only ever put on the page as text. */
 (()=>{'use strict';
 const fmt=n=>Math.round(Number(n)||0).toLocaleString('en-US');
-const STALE_MS=25000,POLL_MS=10000,KEY='voyager-flight-offset';
+const STALE_MS=25000,KEY='voyager-flight-offset';
 
 // ---------- engine (no DOM) ----------
 // 3723000 -> "1:02:03"
@@ -55,15 +54,15 @@ const SVG='http://www.w3.org/2000/svg',svg=(tag,attrs={},text)=>{const n=documen
 function cell(label,sub){const b=el('b',{text:'—'}),s=el('small',{text:sub||''}),bar=el('i'),wrap=el('div',{class:'vl-bar',hidden:true},bar),box=el('div',{class:'vl-cell'},el('span',{class:'vl-lab',text:label}),b,wrap,s);
   return {box,set(value,note,fraction){b.textContent=value;if(note!==undefined)s.textContent=note;if(fraction===undefined||fraction===null){wrap.hidden=true;}else{wrap.hidden=false;bar.style.width=Math.round(Math.min(1,Math.max(0,fraction))*100)+'%';wrap.dataset.low=String(fraction<.2);}}};}
 
-// onAvailable(): called once, the first time the site answers with a flight deck (a site without one stays quiet).
-function mount(root,{dataUrl='api/flight',freightHref='#freight',onAvailable=()=>{}}={}){
+// load(): async, returns the flight view (or null when there is none to show); a rejection's message is shown as the status.
+function mount(root,{load:fetchView,pollMs=2000,freightHref='Voyager_Freight.html'}={}){
   if(!root)return null;
   const store={get(){try{return Number(localStorage.getItem(KEY))||0;}catch{return 0;}},set(v){try{localStorage.setItem(KEY,String(v));}catch{}}};
-  let view=null,lastAt=0,skew=0,ws=null,wsFails=0,pollTimer=null,visible=false,closed=false,available=false;
+  let view=null,lastAt=0,skew=0,visible=false,closed=false,busy=false,problem='';
   // skeleton
   const chip=el('span',{class:'vl-chip','data-tone':'off'},el('span',{class:'vl-dot'})),chipText=el('span',{text:'Loading'});chip.append(chipText);
   const sub=el('span',{class:'vl-note'}),head=el('div',{class:'vl-head',role:'status','aria-live':'polite'},chip,sub);
-  const empty=el('p',{class:'vl-card',hidden:true,text:'No flight yet. This page fills in while the streamer is flying in Star Citizen: the ship, where it is, the flight log, the journey and what the run earned.'});
+  const empty=el('p',{class:'vl-card',hidden:true,text:'No flight yet. This page fills in while you fly in Star Citizen with the Flight recorder running: the ship, where it is, the flight log, the journey and what the run earned.'});
   const shipName=el('h3',{text:'—'}),where=el('p',{class:'vl-where'}),pills=el('div',{class:'vl-pills'});
   const PILLS=[['flying','Flying'],['landed','Landed'],['quantum','Quantum'],['boost','Boost']].map(([k,label])=>{const p=el('span',{class:'vl-pill','data-on':'false',text:label});pills.append(p);return [k,p];});
   const g={speed:cell('Speed','m/s'),alt:cell('Altitude',''),heading:cell('Heading',''),g:cell('G-force',''),hfuel:cell('Hydrogen fuel',''),qfuel:cell('Quantum fuel',''),health:cell('Health','')};
@@ -123,16 +122,18 @@ function mount(root,{dataUrl='api/flight',freightHref='#freight',onAvailable=()=
   function drawNow(){
     const now=Date.now(),stale=now-lastAt>STALE_MS,st=statusOf(view,stale),n=view?.now,t=view?.totals;
     chip.dataset.tone=st.live?'live':'off';chipText.textContent=st.live?'Live · '+st.label:st.label;
-    const has=!!view?.sid&&!!n;empty.hidden=has;body.hidden=!has;if(!has){sub.textContent='';return;}
+    const has=!!view?.sid&&!!n;empty.hidden=has;body.hidden=!has;
+    if(problem){chip.dataset.tone='off';chipText.textContent=has?st.label:'Not connected';sub.textContent=problem;if(!has)return;}
+    if(!has){sub.textContent='';return;}
     const serverNow=now-skew,seenAt=view.seenAt||view.at,sessionMs=(st.live?serverNow:seenAt)-view.startedAt;
-    sub.textContent=(view.name?view.name+' · ':'')+'session '+clock(sessionMs)+(st.live?'':' · last seen '+ago(serverNow-seenAt));
+    if(!problem)sub.textContent=(view.name?view.name+' · ':'')+'session '+clock(sessionMs)+(st.live?'':' · last seen '+ago(serverNow-seenAt));
     nowLab.textContent=st.live?'Ship':'Last flight';
     shipName.textContent=n.ship||(n.lastShip?n.lastShip+' (not aboard)':'No ship');
     where.textContent=[n.where?n.where.name+(n.where.body&&n.where.body!==n.where.name?', '+n.where.body:'')+(n.where.system?' · '+n.where.system:''):'',n.jurisdiction?n.jurisdiction+' jurisdiction':''].filter(Boolean).join(' · ')||'Location not known yet';
     const on={flying:st.key==='flying',landed:st.key==='landed',quantum:st.key==='quantum',boost:st.live&&n.boost};for(const [k,p] of PILLS)p.dataset.on=String(!!on[k]);
     gauges.hidden=!st.live;pills.hidden=!st.live;
     if(st.live){
-      g.speed.set(n.seated?fmt(n.speed):'—');g.alt.set(n.alt==null?'—':n.alt>=10000?fmt(n.alt/1000)+' km':fmt(n.alt)+' m');g.heading.set(n.heading==null?'—':n.heading+'°');
+      g.speed.set(n.seated?(n.speed>=100000?fmt(n.speed/1000):fmt(n.speed)):'—',n.speed>=100000?'km/s':'m/s');g.alt.set(n.alt==null?'—':n.alt>=10000?fmt(n.alt/1000)+' km':fmt(n.alt)+' m');g.heading.set(n.heading==null?'—':n.heading+'°');
       g.g.set(n.seated?n.g.toFixed(1)+' G':'—',n.gMax?'limit '+n.gMax.toFixed(1)+' G':'',n.seated&&n.gMax?n.g/n.gMax:undefined);
       g.hfuel.set(n.hFuel==null?'—':Math.round(n.hFuel*100)+'%','',n.hFuel);g.qfuel.set(n.qFuel==null?'—':Math.round(n.qFuel*100)+'%','',n.qFuel);g.health.set(n.health==null?'—':n.health+'%','',n.health==null?undefined:n.health/100);
     }
@@ -143,41 +144,27 @@ function mount(root,{dataUrl='api/flight',freightHref='#freight',onAvailable=()=
       l.earned.set(fmt(t.earned),'aUEC');l.spent.set(fmt(t.spent),'aUEC');l.hour.set(steady&&(t.earned||t.spent)?money(net/hours):'—',steady?'session average':'after 15 minutes');
     }
   }
-  function take(next,full){
+  function take(next){
     if(!next||typeof next!=='object')return;
     lastAt=Date.now();if(Number(next.at))skew=lastAt-next.at;
-    view=full?next:{...(view||{}),...next};
-    if(full)drawLists();
-    drawNow();
+    const lists=JSON.stringify([next.events,next.route,next.ledger,next.chapters,next.crew,next.crewFeed,next.sid])!==JSON.stringify([view?.events,view?.route,view?.ledger,view?.chapters,view?.crew,view?.crewFeed,view?.sid]);
+    view=next;if(lists)drawLists();drawNow();
   }
   async function load(){
-    try{const r=await fetch(dataUrl,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(d?.v!==1)throw new Error('Unexpected answer');
-      if(!available){available=true;try{onAvailable();}catch{}}take(d,true);if(visible)connect();}
-    catch{if(!view){chipText.textContent='Flight is not available right now';chip.dataset.tone='off';empty.hidden=false;}}
+    if(busy||closed||typeof fetchView!=='function')return;busy=true;
+    try{const d=await fetchView();problem='';if(d)take(d);else{view=null;drawNow();}}
+    catch(e){problem=String(e?.message||'The flight could not be read.').slice(0,200);drawNow();}
+    finally{busy=false;}
   }
-  function liveUrl(){const u=new URL(dataUrl.replace(/\/+$/,'')+'/live',location.href);u.protocol=u.protocol==='https:'?'wss:':'ws:';return u.href;}
-  function connect(){
-    if(closed||!visible||!available||ws||!('WebSocket' in window))return;
-    if(wsFails>=3){if(!pollTimer)pollTimer=setInterval(()=>{if(visible)load();},POLL_MS);return;} // this browser cannot hold the socket: ask again instead
-    let sock;try{sock=new WebSocket(liveUrl());}catch{wsFails++;return;}
-    ws=sock;let got=false;
-    sock.onmessage=ev=>{let m=null;try{m=JSON.parse(ev.data);}catch{}if(!m)return;got=true;wsFails=0;if(m.t==='view')take(m.view,true);else if(m.t==='tick'){const crewChanged=JSON.stringify(m.tick.crew)!==JSON.stringify(view?.crew);take(m.tick,false);if(crewChanged&&view)drawLists();}};
-    sock.onclose=()=>{if(ws===sock)ws=null;if(!got)wsFails++;if(!closed&&visible)setTimeout(connect,got?3000:6000);};
-    sock.onerror=()=>{};
-  }
-  function setVisible(v){
-    visible=v&&document.visibilityState!=='hidden';
-    if(visible){if(!view||Date.now()-lastAt>STALE_MS)load();connect();}
-    else if(ws){const sock=ws;ws=null;try{sock.close();}catch{}} // nobody is looking: hang up, and come back when they are
-  }
+  function setVisible(v){visible=v&&document.visibilityState!=='hidden';if(visible)load();}
   offset.addEventListener('input',()=>{store.set(Math.max(0,Number(offset.value)||0));if(view)chapters.value=chapterLines(view,offset.value).join('\n');});
   copy.addEventListener('click',async()=>{let ok=false;try{await navigator.clipboard.writeText(chapters.value);ok=true;}catch{try{chapters.select();ok=document.execCommand('copy');}catch{}}copy.textContent=ok?'Copied':'Select the text and copy it';setTimeout(()=>{copy.textContent='Copy chapters';},2500);});
-  const timer=setInterval(()=>{if(visible&&view)drawNow();},1000);
+  const timer=setInterval(()=>{if(visible&&view)drawNow();},1000),poll=setInterval(()=>{if(visible)load();},Math.max(1000,pollMs));
   let seen=true;
   if('IntersectionObserver' in window){seen=false;new IntersectionObserver(es=>{seen=es.some(e=>e.isIntersecting);setVisible(seen);}).observe(root);}
   document.addEventListener('visibilitychange',()=>setVisible(seen));
-  if(seen)setVisible(true);else load(); // asked once even while off screen, so a site with a flight deck can show the page
-  return {reload:load,close(){closed=true;clearInterval(timer);if(pollTimer)clearInterval(pollTimer);try{ws?.close();}catch{}}};
+  if(seen)setVisible(true);
+  return {reload:load,close(){closed=true;clearInterval(timer);clearInterval(poll);}};
 }
 globalThis.VoyagerFlight={mount,engine};
 })();

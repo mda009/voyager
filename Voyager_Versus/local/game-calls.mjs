@@ -23,8 +23,8 @@ export const CALL_GAMES=[
 // 2.45.0: perGame = every game has its own timer (off = one timer shared by all games, as in 2.42.0);
 // announce = an on-screen card (the viewer request overlay) when a game becomes ready to call.
 // 3.0.9 (asked for): globalMinutes = after ANY viewer-called game, no game can be called for this long (0 = off).
-// So each game has its own 60-minute timer AND only one game can be called every 45 minutes.
-export const CALL_DEFAULTS={enabled:true,cooldownMinutes:60,globalMinutes:45,onlyLive:true,chat:true,website:true,perGame:true,announce:true,announceSeconds:10,remindMinutes:45,games:{battleship:true,bounty:true,prospect:true,dreadnought:true,quiz:true,raffle:true}};
+// 3.4.1 (asked for): one game an hour. The shared wait is 60 minutes and Voyager Versus is part of it (see external()).
+export const CALL_DEFAULTS={enabled:true,cooldownMinutes:60,globalMinutes:60,onlyLive:true,chat:true,website:true,perGame:true,announce:true,announceSeconds:10,remindMinutes:45,games:{battleship:true,bounty:true,prospect:true,dreadnought:true,quiz:true,raffle:true}};
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const GAP_MS=20000; // after a game ends, before the next may start or a card may show
 const mins=ms=>{const m=Math.ceil(ms/60000);return m+' minute'+(m===1?'':'s');};
@@ -53,6 +53,8 @@ export class GameCalls{
     if(!this.flags.hour2530){if(this.settings.cooldownMinutes===45)this.settings.cooldownMinutes=60;this.flags.hour2530=true;void this.persist();}
     // 2.53.1 (asked for), once: a game that is ready and has not been called is announced again every 45 minutes (it was 15).
     if(!this.flags.remind2531){if(this.settings.remindMinutes===15)this.settings.remindMinutes=45;this.flags.remind2531=true;void this.persist();}
+    // 3.4.1 (asked for), once: the shared wait between any two viewer-called games goes from 45 minutes to 60.
+    if(!this.flags.hour3410){this.flags.hour3410=true;if(this.settings.globalMinutes===45)this.settings.globalMinutes=60;void this.persist();}
     for(const g of CALL_GAMES){const at=Number(raw.times?.[g.key])||(this.history.find(h=>h.key===g.key)?.at)||0;if(at>0)this.times[g.key]=at;}}catch{}return this;}
   async persist(){try{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,JSON.stringify({schema:1,settings:this.settings,last:this.last,flags:this.flags,times:this.times,history:this.history.slice(0,100)},null,1));await rename(tmp,this.file);}catch{}}
   configure(raw={}){this.settings=normalizeCallSettings({...this.settings,...raw,games:{...this.settings.games,...(raw.games||{})}});void this.persist();return this.view();}
@@ -60,6 +62,10 @@ export class GameCalls{
   clearQueue(){this.queue=[];return this.view();}
   reset(key){if(key&&this.settings.perGame)delete this.times[key];else{this.last=null;this.times={};}void this.persist();return this.view();}
   // When a game can next be called. With its own timer that is the set time (60 minutes) after IT was last called; with the shared timer, after ANY game was.
+  // 3.4.1: a viewer call made outside this module (Voyager Versus, called with !versus) counts as the hour's game too.
+  external(key,label,name){const now=this.now();this.last={at:now,key,label:clean(label,40),name:clean(name,60)||'A viewer',source:'chat'};this.times[key]=now;this.busyAt=now;void this.persist();this.log('viewer call noted: '+label+' by '+this.last.name);}
+  // How long until any viewer may call a game again (0 = now).
+  sharedLeft(now=this.now()){return this.settings.enabled?Math.max(0,this.readyAt()-now):0;}
   // 3.0.9: and never sooner than globalMinutes after the last viewer-called game of any kind.
   globalAt(){const gl=this.settings.perGame?this.settings.globalMinutes*60000:0;return gl>0&&this.last?this.last.at+gl:0;}
   readyAt(key){const cd=this.settings.cooldownMinutes*60000;if(this.settings.perGame&&key)return Math.max(this.times[key]?this.times[key]+cd:0,this.globalAt());if(this.settings.perGame)return this.globalAt();return this.last?this.last.at+cd:0;}
@@ -79,6 +85,9 @@ export class GameCalls{
     // 2.48.0: games never start on top of each other. A call made while something is running, or while other calls are
     // waiting, joins a queue (one place per game) and starts by itself when its turn comes.
     const running=this.busy(),settling=now-(this.busyAt||0)<GAP_MS;
+    // 3.4.1 (asked for): from the website only one game can be called at a time. While a game is running, or a call is
+    // already waiting, a website call is turned away instead of joining the queue.
+    if(source==='website'&&left0<=0&&(running||this.queue.length||settling))return {ok:false,reason:'busy',message:(running||this.queue[0]?.label||'A game')+(running?' is running':this.queue.length?' is about to start':' has just finished')+'. One game at a time: call again when it is over.'};
     if(!g.free&&left0<=0&&(running||this.queue.length||settling)){this.queue.push({key:g.key,label:g.label,name:who,source,at:now,tries:0});const pos=this.queue.length;this.log('game queued: '+who+' → '+g.label+' (#'+pos+')');
       const line='⏳ '+who+' queued '+g.label+(source==='website'?' from the website':'')+'. It starts '+(pos===1?'as soon as '+(running||'the last game')+' has finished.':'after '+this.queue.slice(0,pos-1).map(q=>q.label).join(', ')+' (number '+pos+' in the queue).');
       Promise.resolve().then(()=>this.say(line)).catch(()=>{});return {ok:true,queued:true,position:pos,game:g};}

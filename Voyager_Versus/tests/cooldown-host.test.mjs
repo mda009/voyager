@@ -10,7 +10,7 @@ import {cooldownView} from '../dist/cooldown-state.mjs';
 test('OBS reloads and host restarts retain the same saved cooldown without writes',async()=>{
   const dir=await mkdtemp(join(tmpdir(),'voyager-cooldown-')),port=18747,base=`http://127.0.0.1:${port}`;
   const deadline=Date.now()+900_000;
-  const economy=JSON.stringify({cooldownUntil:deadline,cooldownMs:2_700_000,rewards:[],availability:null});
+  const economy=JSON.stringify({cooldownUntil:deadline,cooldownMs:3_600_000,rewards:[],availability:null});
   await writeFile(join(dir,'economy.json'),economy);
   let child;
   async function start(){

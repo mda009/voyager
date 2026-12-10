@@ -11,7 +11,7 @@ name: Public website
 on:
   push:
     branches: [main, master]
-    paths: ['site/**', 'brand-assets/**', 'Voyager_Versus/local/intel-sources.mjs', 'voyager-freight.js', 'voyager-freight.css', 'voyager-flight.js', 'voyager-flight.css', '.github/workflows/public-site.yml']
+    paths: ['site/**', 'brand-assets/**', 'Voyager_Versus/local/intel-sources.mjs', 'voyager-freight.js', 'voyager-freight.css', '.github/workflows/public-site.yml']
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -89,7 +89,7 @@ jobs:
 
       # Voyager Flight (3.3.0): the recorder keys are Worker secrets, set here from the repository secrets
       # VOYAGER_FLIGHT_KEY (your own recorder) and VOYAGER_FLIGHT_CREW_KEY (shared with org pilots, optional).
-      # Without the first one the Flight page stays out of the site's menu. See FLIGHT_SETUP.html.
+      # Without the first one Flight is off. Flight is private: nothing on the website shows it (3.4.0). See FLIGHT_SETUP.html.
       - name: Set the Voyager Flight keys
         if: steps.kv.outputs.id != ''
         env:
@@ -106,7 +106,7 @@ jobs:
           if [ -n "$FLIGHT_KEY" ]; then
             put FLIGHT_KEY "$FLIGHT_KEY"
           else
-            echo "::notice title=Voyager Flight::Off. Add the repository secret VOYAGER_FLIGHT_KEY to switch the Flight page on."
+            echo "::notice title=Voyager Flight::Off. Add the repository secret VOYAGER_FLIGHT_KEY to switch Flight on."
           fi
           if [ -n "$FLIGHT_CREW_KEY" ]; then
             if [ "$FLIGHT_CREW_KEY" = "$FLIGHT_KEY" ]; then

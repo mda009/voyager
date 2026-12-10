@@ -234,5 +234,5 @@ test('the page shows cost and profit per run, the filters and the player market'
   for(const id of ['sort','fCommodity','fAge','fProfit','fMins','pSystem','pSort','mOp','mQ','mCat','mSys','mMax','mSort'])assert.ok(js.includes('data-id="'+id+'"'),id);
   assert.match(js,/data-view="market"/);assert.match(js,/Total cost/);assert.match(js,/uexcorp\.space\/marketplace\/item\/info\//);assert.match(js,/rel="noopener noreferrer"/);
   const sw=await readFile(new URL('../site/viewer/sw.js',import.meta.url),'utf8'),index=await readFile(new URL('../site/viewer/index.html',import.meta.url),'utf8');
-  assert.match(sw,/voyager-companion-v56/);assert.match(index,/freight\.js\?v=3\.3\.1/);assert.match(index,/freight\.css\?v=3\.3\.1/);
+  assert.match(sw,/voyager-companion-v58/);assert.match(index,/freight\.js\?v=3\.4\.3/);assert.match(index,/freight\.css\?v=3\.4\.3/);
 });

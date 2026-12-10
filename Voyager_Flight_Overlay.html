@@ -1,0 +1,166 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voyager • OBS Flight Summary</title><link rel="icon" href="brand-assets/voyager.png">
+<style>
+/* Voyager flight summary (3.4.0): an OBS browser source, 1920 × 1080, transparent. Invisible until the summary is
+   started from Voyager Control › Flight. The end-of-show run through the Star Citizen flight, in the same family as
+   the Stream awards show:
+     title sting → In the air (flight time, distance, top speed count up) → The journey (the stops light up one by one)
+     → Combat (kills against deaths and ships lost) → The ledger (net aUEC counts up) → Moments (the session's
+     highlights slide in) → sign-off.
+   A scene with nothing to show is left out by the server, so a quiet flight is simply a shorter summary.
+   Everything is driven by the time since the summary started, so a refresh mid-show picks up where it was.
+   ?preview=1 loops a sample (for placing the source). */
+@font-face{font-family:Rajdhani;src:url(brand-assets/Rajdhani-700.ttf);font-weight:700}@font-face{font-family:Rajdhani;src:url(brand-assets/Rajdhani-600.ttf);font-weight:600}
+:root{--gold:#ffd56a;--cyan:#8fdcff;--red:#ff8fa3;--green:#72f0d0;--ink:#eef4fb;--mute:#9fb4c8;--d:Rajdhani,'Segoe UI',sans-serif;--t:Inter,'Segoe UI',Arial,sans-serif}
+html,body{margin:0;background:transparent;height:100%;overflow:hidden;font-family:var(--t);color:var(--ink)}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;opacity:0;transition:opacity .9s ease}
+#stage.on{opacity:1}
+#veil{position:absolute;inset:0;background:radial-gradient(ellipse 75% 70% at 50% 46%,rgba(8,16,30,.86),rgba(4,8,16,.94) 70%,rgba(2,4,9,.97))}
+#stars{position:absolute;inset:0;background-image:radial-gradient(1.5px 1.5px at 12% 18%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 78% 12%,#cfe9ff 50%,transparent 51%),radial-gradient(2px 2px at 64% 82%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 22% 74%,#cfe9ff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 90% 58%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 42% 30%,#fff 50%,transparent 51%),radial-gradient(2px 2px at 6% 48%,#cfe9ff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 55% 8%,#fff 50%,transparent 51%);opacity:.5;animation:drift 60s linear infinite alternate}
+@keyframes drift{to{transform:translate(-26px,14px)}}
+#tag{position:absolute;right:40px;top:36px;padding:8px 18px;font:700 22px/1 var(--d);letter-spacing:5px;color:#1a1204;background:var(--gold);clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+.eyebrow{font:700 26px/1 var(--d);letter-spacing:10px;color:var(--cyan);text-transform:uppercase}
+.scene{position:absolute;inset:0;opacity:0;transition:opacity .6s ease;pointer-events:none}
+.scene.on{opacity:1}
+.head{position:absolute;left:0;right:0;top:92px;text-align:center}
+.head h2{margin:14px 0 0;font:700 92px/1 var(--d);letter-spacing:8px;text-transform:uppercase;color:#fff;text-shadow:0 0 40px rgba(143,220,255,.45);transform:translateY(22px);opacity:0;transition:transform .7s cubic-bezier(.2,1.2,.3,1),opacity .5s}
+.head .eyebrow{opacity:0;transition:opacity .6s}
+.scene.t1 .head h2{transform:none;opacity:1}.scene.t1 .head .eyebrow{opacity:1}
+.line{position:absolute;left:0;right:0;top:860px;text-align:center;font:600 34px/1.2 var(--d);letter-spacing:3px;color:var(--mute);opacity:0;transform:translateY(14px);transition:opacity .7s,transform .7s}
+.scene.t3 .line{opacity:1;transform:none}
+/* title and sign-off */
+#title .mid,#signoff .mid{position:absolute;left:0;right:0;top:330px;text-align:center}
+#title h1,#signoff h1{margin:18px 0 0;font:700 168px/1 var(--d);letter-spacing:12px;text-transform:uppercase;background:linear-gradient(100deg,var(--cyan) 0%,#fff 38%,var(--gold) 62%,#fff 100%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 3.6s linear infinite;transform:scale(1.5);opacity:0;filter:blur(14px);transition:transform .8s cubic-bezier(.2,1.4,.3,1),opacity .5s,filter .6s}
+@keyframes sheen{to{background-position:-260% 0}}
+#title.t1 h1,#signoff.t1 h1{transform:none;opacity:1;filter:none}
+#signoff h1{text-transform:none;font-size:220px}
+#title p,#signoff p{margin:26px 0 0;font:600 40px/1.25 var(--d);letter-spacing:4px;color:var(--ink);opacity:0;transform:translateY(14px);transition:opacity .7s .2s,transform .7s .2s}
+#title.t2 p,#signoff.t2 p{opacity:1;transform:none}
+#title .eyebrow,#signoff .eyebrow{opacity:0;transition:opacity .6s}#title.t1 .eyebrow,#signoff.t1 .eyebrow{opacity:1}
+/* three big numbers */
+.trio{position:absolute;left:130px;right:130px;top:400px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px}
+.stat{padding:44px 20px 40px;text-align:center;border:1px solid rgba(143,220,255,.34);background:linear-gradient(180deg,rgba(143,220,255,.13),rgba(8,14,26,.9) 72%);clip-path:polygon(26px 0,100% 0,calc(100% - 26px) 100%,0 100%);opacity:0;transform:translateY(60px);transition:opacity .5s,transform .7s cubic-bezier(.2,1.2,.3,1)}
+.stat.in{opacity:1;transform:none}
+.stat b{display:block;font:700 124px/1 var(--d);color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat b small{font:600 46px/1 var(--d);color:var(--mute);margin-left:10px;letter-spacing:2px}
+.stat span{display:block;margin-top:16px;font:700 28px/1 var(--d);letter-spacing:8px;color:var(--cyan);text-transform:uppercase}
+.stat.gold b{color:var(--gold)}.stat.bad b{color:var(--red)}.stat.bad span{color:var(--red)}
+.duo{grid-template-columns:1.25fr 1fr 1fr}
+/* the journey */
+#stops{position:absolute;left:140px;right:140px;top:470px;display:flex;justify-content:space-between;align-items:flex-start}
+#track{position:absolute;left:200px;right:200px;top:497px;height:4px;background:rgba(143,220,255,.2)}
+#track i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--gold));transition:width .9s ease}
+.stop{position:relative;flex:1 1 0;min-width:0;text-align:center;opacity:.25;transition:opacity .5s}
+.stop.in{opacity:1}
+.stop .dot{width:30px;height:30px;margin:12px auto 0;border-radius:50%;border:4px solid var(--cyan);background:#07101d;box-sizing:border-box;transition:background .4s,box-shadow .4s,transform .5s cubic-bezier(.2,1.6,.3,1)}
+.stop.in .dot{background:var(--cyan);box-shadow:0 0 26px rgba(143,220,255,.9);transform:scale(1.2)}
+.stop.last.in .dot{border-color:var(--gold);background:var(--gold);box-shadow:0 0 30px rgba(255,213,106,.95)}
+.stop b{display:block;margin-top:30px;font:700 42px/1.1 var(--d);letter-spacing:1px;color:#fff;overflow-wrap:anywhere;padding:0 8px}
+.stop small{display:block;margin-top:8px;font:600 26px/1 var(--d);letter-spacing:3px;color:var(--mute);text-transform:uppercase}
+.stop.gap b{color:var(--mute);font-size:34px}
+/* the ledger */
+#net{position:absolute;left:0;right:0;top:400px;text-align:center;font:700 200px/1 var(--d);color:var(--gold);font-variant-numeric:tabular-nums;text-shadow:0 0 54px rgba(255,213,106,.5);opacity:0;transform:scale(.6);transition:opacity .4s,transform .8s cubic-bezier(.15,1.6,.3,1)}
+#net.in{opacity:1;transform:none}#net.loss{color:var(--red);text-shadow:0 0 54px rgba(255,143,163,.45)}
+#net small{font:600 64px/1 var(--d);color:var(--ink);margin-left:20px;letter-spacing:6px}
+/* moments */
+#rows{position:absolute;left:50%;top:360px;width:1360px;margin-left:-680px;display:flex;flex-direction:column;gap:16px}
+.row{display:grid;grid-template-columns:150px 210px 1fr;align-items:center;gap:20px;min-height:96px;padding:0 34px 0 30px;border:1px solid rgba(143,220,255,.36);background:linear-gradient(90deg,rgba(143,220,255,.15),rgba(8,14,26,.92) 70%);clip-path:polygon(18px 0,100% 0,calc(100% - 18px) 100%,0 100%);opacity:0;transform:translateX(160px);transition:opacity .5s,transform .7s cubic-bezier(.2,1.2,.3,1)}
+.row.in{opacity:1;transform:none}
+.row .tm{font:700 40px/1 var(--d);color:var(--mute);font-variant-numeric:tabular-nums}
+.row .tg{font:700 28px/1 var(--d);letter-spacing:5px;text-transform:uppercase;color:var(--cyan)}
+.row .tg.hot{color:var(--gold)}.row .tg.bad{color:var(--red)}.row .tg.good{color:var(--green)}
+.row .tx{font:700 40px/1.1 var(--d);letter-spacing:1px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style></head><body>
+<div id="stage" aria-hidden="true">
+ <div id="veil"></div><div id="stars"></div>
+ <div id="tag" hidden>PRACTICE</div>
+ <div class="scene" id="title"><div class="mid"><div class="eyebrow">End of show · Flight report</div><h1>Tonight's flight</h1><p id="title-sub"></p></div></div>
+ <div class="scene" id="air"><div class="head"><div class="eyebrow">Flight report</div><h2>In the air</h2></div>
+  <div class="trio"><div class="stat"><b id="air-time">0m</b><span>Flight time</span></div><div class="stat"><b id="air-dist">0</b><span>Distance flown</span></div><div class="stat gold"><b id="air-top">0<small>m/s</small></b><span>Top speed</span></div></div>
+  <div class="line" id="air-line"></div></div>
+ <div class="scene" id="journey"><div class="head"><div class="eyebrow">Flight report</div><h2>The journey</h2></div><div id="track"><i></i></div><div id="stops"></div><div class="line" id="journey-line"></div></div>
+ <div class="scene" id="combat"><div class="head"><div class="eyebrow">Flight report</div><h2>Combat</h2></div>
+  <div class="trio duo"><div class="stat gold"><b id="c-kills">0</b><span>Kills</span></div><div class="stat bad"><b id="c-deaths">0</b><span>Deaths</span></div><div class="stat bad"><b id="c-lost">0</b><span>Ships lost</span></div></div>
+  <div class="line" id="combat-line"></div></div>
+ <div class="scene" id="ledger"><div class="head"><div class="eyebrow">Flight report</div><h2>The ledger</h2></div><div id="net"><span id="net-n">0</span><small>aUEC</small></div><div class="line" id="ledger-line"></div></div>
+ <div class="scene" id="moments"><div class="head"><div class="eyebrow">Flight report</div><h2>Moments</h2></div><div id="rows"></div></div>
+ <div class="scene" id="signoff"><div class="mid"><div class="eyebrow">Flight report complete</div><h1>o7</h1><p>See you in the 'verse.</p></div></div>
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),stage=$('stage'),W=1920,H=1080;
+function fit(){const s=Math.min(innerWidth/W,innerHeight/H);stage.style.transform='translate('+((innerWidth-W*s)/2)+'px,'+((innerHeight-H*s)/2)+'px) scale('+s+')';}addEventListener('resize',fit);fit();
+const fmt=n=>Math.round(n).toLocaleString('en-US'),ease=u=>1-Math.pow(1-Math.max(0,Math.min(1,u)),3),plural=(n,one,many)=>fmt(n)+' '+(n===1?one:many||one+'s');
+const span=ms=>{const m=Math.max(0,Math.round(ms/60000));return m>=60?Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m':m+'m';};
+// A distance as [number, unit], so the number can count up.
+const dist=m=>m>=1e9?[m/1e9,'Gm',m>=1e10?0:1]:m>=1e6?[m/1e6,'Mm',m>=1e7?0:1]:m>=1000?[m/1000,'km',0]:[m,'m',0];
+const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
+const TAGS={kill:['Kill','hot'],shipkill:['Ship kill','hot'],death:['Death','bad'],shiplost:['Ship lost','bad'],contract:['Contract','good'],jump:['Quantum','']};
+let show=null,offset=0,built='',sceneNow='';
+const SCENES=['title','air','journey','combat','ledger','moments','signoff'];
+// Sets the number part of a stat without touching its unit.
+function number(node,text,unit){node.textContent=text;if(unit){const s=el('small','',unit);node.append(s);}}
+
+// ---------- building a scene (once, when it comes up) ----------
+function build(s){
+  for(const id of SCENES)$(id).className='scene';
+  if(s.kind==='title')$('title-sub').textContent=[s.ship,span(s.sessionMs)+' in the \'verse',s.name].filter(Boolean).join(' · ');
+  if(s.kind==='air')$('air-line').textContent=[s.maxG?'Peak '+s.maxG.toFixed(1)+' G':'',s.jumps?plural(s.jumps,'quantum jump'):'',s.landings?plural(s.landings,'landing'):''].filter(Boolean).join(' · ');
+  if(s.kind==='journey'){
+    const box=$('stops');box.textContent='';
+    s.stops.forEach((st,i)=>{
+      if(i===1&&s.skipped){const g=el('div','stop gap');g.append(el('div','dot'),el('b','','+ '+s.skipped+' more'));box.append(g);}
+      const d=el('div','stop'+(i===s.stops.length-1?' last':''));d.append(el('div','dot'),el('b','',st.name));if(st.body&&st.body!==st.name)d.append(el('small','',st.body));box.append(d);});
+    $('journey-line').textContent=plural(s.total,'stop')+(s.jumps?' · '+plural(s.jumps,'quantum jump'):'');
+  }
+  if(s.kind==='combat')$('combat-line').textContent=[plural(s.kills,'pilot'),plural(s.npcKills,'hostile'),plural(s.shipKills,'ship')+' destroyed'].join(' · ');
+  if(s.kind==='ledger'){$('net').className=s.net<0?'loss':'';$('ledger-line').textContent=['Earned '+fmt(s.earned),'Spent '+fmt(s.spent),s.contractsDone?plural(s.contractsDone,'contract')+' completed':''].filter(Boolean).join(' · ');}
+  if(s.kind==='moments'){const box=$('rows');box.textContent='';for(const m of s.moments){const [tag,tone]=TAGS[m.type]||['Moment',''],r=el('div','row');r.append(el('div','tm',m.time),el('div','tg '+tone,tag),el('div','tx',m.text));box.append(r);}}
+  sceneNow=s.kind+':'+s.at;
+}
+// ---------- playing it: everything follows u, the seconds since this scene came up ----------
+function play(s,u){
+  const node=$(s.kind),left=s.ms/1000-u;
+  node.classList.toggle('on',left>.55);node.classList.toggle('t1',u>.25);node.classList.toggle('t2',u>1.1);node.classList.toggle('t3',u>2.6);
+  const k=ease((u-.9)/2.2);
+  if(s.kind==='air'){
+    [...node.querySelectorAll('.stat')].forEach((x,i)=>x.classList.toggle('in',u>.6+i*.35));
+    $('air-time').textContent=span(s.flightMs*k);const [v,unit,dp]=dist(s.distanceM);number($('air-dist'),(v*k).toFixed(dp),unit);number($('air-top'),fmt(s.topSpeed*k),'m/s');
+  }
+  if(s.kind==='journey'){
+    const stops=[...$('stops').children],each=Math.min(1.1,Math.max(.5,(s.ms/1000-3.2)/Math.max(1,stops.length))),lit=Math.max(0,Math.min(stops.length,Math.floor((u-.9)/each)+1));
+    stops.forEach((x,i)=>x.classList.toggle('in',u>.9&&i<lit));$('track').firstElementChild.style.width=(u>.9&&stops.length>1?Math.min(100,(lit-1)/(stops.length-1)*100):0)+'%';
+  }
+  if(s.kind==='combat'){
+    [...node.querySelectorAll('.stat')].forEach((x,i)=>x.classList.toggle('in',u>.6+i*.35));
+    $('c-kills').textContent=fmt((s.kills+s.npcKills+s.shipKills)*k);$('c-deaths').textContent=fmt(s.deaths*k);$('c-lost').textContent=fmt(s.shipsLost*k);
+  }
+  if(s.kind==='ledger'){$('net').classList.toggle('in',u>.7);$('net-n').textContent=(s.net<0?'−':'+')+fmt(Math.abs(s.net)*ease((u-.9)/2.6));}
+  if(s.kind==='moments')[...$('rows').children].forEach((x,i)=>x.classList.toggle('in',u>.8+i*.7));
+}
+// A sample for placing the source in OBS (?preview=1): built here, so it needs nothing from Voyager.
+function sample(){
+  const scenes=[{kind:'title',ship:'Drake Cutlass Black',name:'',sessionMs:134*60000,ms:5000},{kind:'air',flightMs:92*60000,distanceM:4.2e10,topSpeed:1184,maxG:9.6,jumps:7,landings:5,ms:8000},
+    {kind:'journey',stops:[{name:'Area18',body:'ArcCorp'},{name:'Baijini Point',body:'ArcCorp'},{name:'Everus Harbor',body:'Hurston'},{name:'Lorville',body:'Hurston'}],skipped:0,total:4,jumps:7,ms:8000},
+    {kind:'combat',kills:1,npcKills:9,shipKills:2,deaths:1,shipsLost:1,ms:8000},{kind:'ledger',earned:486500,spent:62000,net:424500,contractsDone:3,contractsFailed:0,ms:8000},
+    {kind:'moments',moments:[{type:'shiplost',time:'0:48:05',text:'Lost the Drake Cutlass Black (destroyed)'},{type:'shipkill',time:'1:12:33',text:'Destroyed an Aegis Gladius'},{type:'kill',time:'1:51:02',text:'Killed another pilot'},{type:'contract',time:'2:09:47',text:'Contract complete: Clear the bunker'}],ms:8000},{kind:'signoff',ms:5000}];
+  let at=0;for(const s of scenes){s.at=at;at+=s.ms;}const now=Date.now();return {id:'sample-'+now,preview:true,sample:true,startedAt:now+400,endsAt:now+400+at,scenes};
+}
+function frame(){
+  requestAnimationFrame(frame);
+  if(q.get('preview')&&(!show||Date.now()>show.endsAt+1500))show=sample();
+  const now=Date.now()+offset,s=show;
+  if(!s||now>s.endsAt+1200){stage.classList.remove('on');if(built){built='';sceneNow='';for(const id of SCENES)$(id).className='scene';}return;}
+  const t=now-s.startedAt;if(t<0)return;
+  if(built!==s.id){built=s.id;sceneNow='';$('tag').hidden=!s.preview;$('tag').textContent=s.sample?'PRACTICE · SAMPLE FLIGHT':'PRACTICE';}
+  stage.classList.toggle('on',s.endsAt-now>700);
+  const scene=s.scenes.find(x=>t>=x.at&&t<x.at+x.ms);if(!scene)return;
+  if(sceneNow!==scene.kind+':'+scene.at)build(scene);
+  play(scene,(t-scene.at)/1000);
+}
+// The server's clock rules, so the browser's being a little off never cuts a scene short.
+async function poll(){
+  if(q.get('preview'))return;
+  try{const sent=Date.now(),r=await fetch('/api/flight/overlay',{cache:'no-store'});if(r.ok){const d=await r.json();offset=d.serverAt-(sent+Date.now())/2;show=d.show;}}catch{}
+}
+setInterval(poll,700);poll();requestAnimationFrame(frame);
+</script></body></html>

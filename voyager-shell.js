@@ -36,7 +36,7 @@ const DESTINATIONS=[
   tabs:[['Voyager_Prospect.html','Prospect Run']]},
  {id:'freight',label:'Freight',ico:'⛟',group:'Games & events',help:'Voyager_Guide.html',keys:'freight hauling haul cargo trade route routes planner commodity commodities prices uex scu profit auec star citizen run checklist trade log quartz laranite',
   tabs:[['Voyager_Freight.html','Freight']]},
- {id:'flight',label:'Flight',ico:'✈',group:'Games & events',help:'FLIGHT_SETUP.html',keys:'flight star citizen telemetry recorder game log ship speed fuel journey route map run ledger earnings auec chapters org board crew pilots kills deaths quantum jump last flight recap',
+ {id:'flight',label:'Flight',ico:'✈',group:'Games & events',help:'FLIGHT_SETUP.html',keys:'flight star citizen telemetry recorder game log ship speed fuel journey route map run ledger earnings auec chapters org board crew pilots kills deaths quantum jump last flight recap summary end of show overlay flight key private',
   tabs:[['Voyager_Flight.html','Flight']]},
  {id:'doorframe',label:'Doorframe',ico:'▯',group:'Games & events',live:true,help:'Voyager_Guide.html',keys:'doorframe door game clumsy platform boots bonk bones duck hop squeeze obstacle cat coffee table',
   tabs:[['Voyager_Doorframe.html','Doorframe']]},
