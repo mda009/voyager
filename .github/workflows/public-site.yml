@@ -11,7 +11,7 @@ name: Public website
 on:
   push:
     branches: [main, master]
-    paths: ['site/**', 'brand-assets/**', 'Voyager_Versus/local/intel-sources.mjs', 'voyager-freight.js', 'voyager-freight.css', '.github/workflows/public-site.yml']
+    paths: ['site/**', 'brand-assets/**', 'Voyager_Versus/local/intel-sources.mjs', 'voyager-freight.js', 'voyager-freight.css', 'voyager-flight.js', 'voyager-flight.css', '.github/workflows/public-site.yml']
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -85,6 +85,35 @@ jobs:
             # Put Cloudflare's own error message on the run summary (the token is never printed by wrangler).
             node -e "const t=require('fs').readFileSync('deploy.log','utf8').replace(/\x1b\[[0-9;]*m/g,'').split('\n').filter(l=>/error|✘|failed|denied|authenticat|permission|subdomain|account|code: ?\d+/i.test(l)).slice(-12).join('\n')||'See the log';console.log('::error title=Cloudflare deploy failed::'+t.replace(/%/g,'%25').replace(/\r/g,'').replace(/\n/g,'%0A'))"
             exit 1
+          fi
+
+      # Voyager Flight (3.3.0): the recorder keys are Worker secrets, set here from the repository secrets
+      # VOYAGER_FLIGHT_KEY (your own recorder) and VOYAGER_FLIGHT_CREW_KEY (shared with org pilots, optional).
+      # Without the first one the Flight page stays out of the site's menu. See FLIGHT_SETUP.html.
+      - name: Set the Voyager Flight keys
+        if: steps.kv.outputs.id != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          FLIGHT_KEY: ${{ secrets.VOYAGER_FLIGHT_KEY }}
+          FLIGHT_CREW_KEY: ${{ secrets.VOYAGER_FLIGHT_CREW_KEY }}
+        run: |
+          put(){ # name, value: the value goes in on standard input and is never printed
+            if [ ${#2} -lt 16 ]; then echo "::warning title=Voyager Flight::$1 is shorter than 16 characters and was not set. Use a long random key."; return 0; fi
+            if printf '%s' "$2" | npx --yes wrangler@4 secret put "$1" >/dev/null 2>secret.log; then echo "::notice title=Voyager Flight::$1 is set."; else
+              echo "::warning title=Voyager Flight::$1 could not be set. The site itself is deployed as usual."; fi
+          }
+          if [ -n "$FLIGHT_KEY" ]; then
+            put FLIGHT_KEY "$FLIGHT_KEY"
+          else
+            echo "::notice title=Voyager Flight::Off. Add the repository secret VOYAGER_FLIGHT_KEY to switch the Flight page on."
+          fi
+          if [ -n "$FLIGHT_CREW_KEY" ]; then
+            if [ "$FLIGHT_CREW_KEY" = "$FLIGHT_KEY" ]; then
+              echo "::warning title=Voyager Flight::The crew key is the same as your own key and was not set. Give org pilots a different one."
+            else
+              put FLIGHT_CREW_KEY "$FLIGHT_CREW_KEY"
+            fi
           fi
 
   github-pages:

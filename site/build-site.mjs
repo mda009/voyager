@@ -24,6 +24,8 @@ export async function buildSite(repo,out){
   await writeFile(join(out,'companion.js'),(await readFile(join(root,'site','viewer','companion.js'),'utf8')).replace(/card-template\.js\?v=[0-9.]+/,'card-template.js?v='+version));
   // Voyager Freight: the hauling planner shared with the Voyager app (voyager-freight.js / .css in the repository root).
   await copyFile(join(root,'voyager-freight.js'),join(out,'freight.js'));await copyFile(join(root,'voyager-freight.css'),join(out,'freight.css'));
+  // Voyager Flight: the live Star Citizen flight page (voyager-flight.js / .css in the repository root).
+  await copyFile(join(root,'voyager-flight.js'),join(out,'flight.js'));await copyFile(join(root,'voyager-flight.css'),join(out,'flight.css'));
   for(const f of ['manifest.webmanifest','sw.js'])await copyFile(join(root,'site','viewer',f),join(out,f));
   // 2.20.20: the membership card template the stream overlay uses, so My card shows the very same front.
   await copyFile(join(root,'Voyager_Versus','dist','card-template.mjs'),join(out,'card-template.js'));

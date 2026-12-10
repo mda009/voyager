@@ -88,6 +88,19 @@ It never shows viewer, follower or subscriber counts, watch time, revenue, user 
 - With the Voyager app, nothing else is needed; it keeps the website fed in the background.
 - With START-VOYAGER-CONTROL.bat, keep the **Public website** page open in a browser tab or as an OBS dock while you stream.
 
+## Voyager Flight (your Star Citizen flight, live)
+
+The Flight page (More › Flight) needs the website on Cloudflare, as in "Your own domain" below, because it uses a live
+connection that GitHub Pages cannot provide. It is off until you add a key:
+
+1. In the `Voyager_Flight` folder, start `NEW-FLIGHT-KEY.bat`. It prints two random keys.
+2. In your repository on GitHub: **Settings** > **Secrets and variables** > **Actions** > **New repository secret**. Add
+   `VOYAGER_FLIGHT_KEY` (your own key) and, for org pilots, `VOYAGER_FLIGHT_CREW_KEY` (a different key).
+3. **Actions** > **Public website** > **Run workflow**. The run summary says "FLIGHT_KEY is set".
+4. On the gaming PC, put the same key in `Voyager_Flight\flight-config.json` and start `START-FLIGHT-RECORDER.bat`.
+
+Full steps, the game's telemetry switch and what is shared: `FLIGHT_SETUP.html`.
+
 ## Put the site on www.theunprofessionalsgroup.com
 
 Your store runs on Fourthwall, which can't host the Voyager files itself. The site stays on GitHub Pages (free), and you connect it to your domain in two ways. Do part A, part B, or both (recommended).
