@@ -16,7 +16,8 @@
 <link rel="stylesheet" href="freight.css?v=3.5.1">
 <link rel="stylesheet" href="mining.css?v=3.5.2">
 <link rel="stylesheet" href="hangar.css?v=3.5.9">
-<link rel="stylesheet" href="ops.css?v=3.5.9">
+<link rel="stylesheet" href="tools.css?v=3.5.10">
+<link rel="stylesheet" href="ops.css?v=3.5.10">
 <style>
 @font-face{font-family:'Space Grotesk';src:url(assets/SpaceGrotesk-var.woff2) format('woff2');font-weight:500 700;font-display:swap}
 @font-face{font-family:Inter;src:url(assets/Inter-var.woff2) format('woff2');font-weight:400 700;font-display:swap}
@@ -852,6 +853,31 @@ a{color:var(--accent)}
   <h2 id="h-hangar">Hangar</h2><p class="lede">Your own Star Citizen fleet in one place: what each ship is for, and which one to take for the job in front of you. The list stays in this browser unless you choose to share it with the org.</p>
   <div id="hangar-root"></div>
  </section>
+ <!-- Voyager Salvage: voyager-tools.js -->
+ <section id="salvage" data-tab="salvage" aria-labelledby="h-salvage">
+  <h2 id="h-salvage">Salvage</h2><p class="lede">Plan a Star Citizen salvage run: what a full hold is worth today, where recycled material and construction materials sell best, and what you earn an hour at your own pace. Prices from UEX.</p>
+  <div id="salvage-root"></div>
+ </section>
+ <!-- Voyager Route: voyager-tools.js -->
+ <section id="route" data-tab="route" aria-labelledby="h-route">
+  <h2 id="h-route">Route</h2><p class="lede">Plan a quantum trip between any two places, with stops: distance, time in quantum and door to door, jump points, and how another quantum drive would change it.</p>
+  <div id="route-root"></div>
+ </section>
+ <!-- Voyager Loadout: voyager-tools.js -->
+ <section id="loadout" data-tab="loadout" aria-labelledby="h-loadout">
+  <h2 id="h-loadout">Loadout</h2><p class="lede">Keep a build for each of your ships, see which components the org already holds, and ask leadership for a part.</p>
+  <div id="loadout-root"></div>
+ </section>
+ <!-- Voyager Bounty: voyager-tools.js -->
+ <section id="bounty" data-tab="bounty" aria-labelledby="h-bounty">
+  <h2 id="h-bounty">Bounty</h2><p class="lede">Log the bounties you fly and see which contracts and which ships earn you the most an hour.</p>
+  <div id="bounty-root"></div>
+ </section>
+ <!-- Voyager Wikelo: voyager-tools.js -->
+ <section id="wikelo" data-tab="wikelo" aria-labelledby="h-wikelo">
+  <h2 id="h-wikelo">Wikelo</h2><p class="lede">Track what a Wikelo reward asks for: every item, how many you have, and how close you are.</p>
+  <div id="wikelo-root"></div>
+ </section>
  <!-- Voyager Mining: what to mine, where, with what fit-out (voyager-mining.js, data from api/mining/*) -->
  <section id="mining" data-tab="mining" aria-labelledby="h-mining">
   <h2 id="h-mining">Mining</h2><p class="lede">Plan a Star Citizen mining trip: the most valuable ores for your ship, where each one is found, the laser, modules and gadget to fit for it, and where to refine and sell. Ore locations from the Star Citizen Wiki, prices and gear from UEX, refreshed daily.</p>
@@ -900,8 +926,9 @@ a{color:var(--accent)}
 <script src="freight.js?v=3.5.1" defer></script>
 <script src="mining.js?v=3.5.2" defer></script>
 <script src="hangar.js?v=3.5.9" defer></script>
-<script src="ops.js?v=3.5.9" defer></script>
-<script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');try{window.VoyagerMining?.mount(document.getElementById('mining-root'),{dataUrl:'api/mining',pricesUrl:'api/freight'});}catch{}const needCard=()=>window.voyagerFindCard?.();try{window.VoyagerHangar?.mount(document.getElementById('hangar-root'),{shipsUrl:'api/freight/ships',opsUrl:'api/ops',who:()=>window.voyagerWho?.()||null,onNeedCard:needCard,onOpen:tab=>{location.hash='#'+tab;}});}catch{}let ops=null;try{ops=window.VoyagerOps?.mount(document.getElementById('ops-root'),{apiUrl:'api/ops',shipsUrl:'api/freight/ships',adminEntry:new URLSearchParams(location.search).has('admin'),who:()=>window.voyagerWho?.()||null,onNeedCard:needCard,onPlan:()=>{location.hash='#freight';}});}catch{}window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null,onPost:ops?(route,form)=>{ops.setDraft(window.VoyagerOps.engine.draftFrom(route,form));location.hash='#ops';setTimeout(()=>document.getElementById('ops-root')?.scrollIntoView({behavior:'smooth',block:'start'}),120);}:null});}catch{}});</script>
+<script src="tools.js?v=3.5.10" defer></script>
+<script src="ops.js?v=3.5.10" defer></script>
+<script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');try{window.VoyagerMining?.mount(document.getElementById('mining-root'),{dataUrl:'api/mining',pricesUrl:'api/freight'});}catch{}const needCard=()=>window.voyagerFindCard?.();try{window.VoyagerHangar?.mount(document.getElementById('hangar-root'),{shipsUrl:'api/freight/ships',opsUrl:'api/ops',who:()=>window.voyagerWho?.()||null,onNeedCard:needCard,onOpen:tab=>{location.hash='#'+tab;}});}catch{}try{for(const k of ['salvage','route','loadout','bounty','wikelo'])window.VoyagerTools?.mount(k,document.getElementById(k+'-root'),{pricesUrl:'api/freight',shipsUrl:'api/freight/ships',distancesUrl:'api/freight/distances',opsUrl:'api/ops',who:()=>window.voyagerWho?.()||null,onNeedCard:needCard});}catch{}let ops=null;try{ops=window.VoyagerOps?.mount(document.getElementById('ops-root'),{apiUrl:'api/ops',shipsUrl:'api/freight/ships',adminEntry:new URLSearchParams(location.search).has('admin'),who:()=>window.voyagerWho?.()||null,onNeedCard:needCard,onPlan:()=>{location.hash='#freight';}});}catch{}window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null,onPost:ops?(route,form)=>{ops.setDraft(window.VoyagerOps.engine.draftFrom(route,form));location.hash='#ops';setTimeout(()=>document.getElementById('ops-root')?.scrollIntoView({behavior:'smooth',block:'start'}),120);}:null});}catch{}});</script>
 <script>
 (()=>{'use strict';
 // ?embed=1: shown inside another site. Report our height so the host page can size its frame.

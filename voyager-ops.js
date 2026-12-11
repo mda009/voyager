@@ -59,7 +59,7 @@ function mount(root,{apiUrl='api/ops',shipsUrl='',who=()=>null,onNeedCard=null,o
   root.classList.add('vf','vo');
   root.innerHTML=`<p class="vf-warn" data-id="problem" role="alert" hidden></p><p class="vf-note" data-id="msg" role="status" style="font-size:13px;min-height:18px"></p><div data-id="body" style="display:flex;flex-direction:column;gap:16px"></div>`;
   const $=id=>root.querySelector('[data-id="'+id+'"]');
-  let board=null,room=null,busy=false,last='',start=0,loaders=2,escorts=0,meInfo=null,goalEdit=null,payEdit=null,lootEdit=null,shipNames=null,aType='apex',aStart=60,view='board',signStep='',signEmail='',invEdit=null;
+  let board=null,room=null,busy=false,last='',start=0,loaders=2,escorts=0,meInfo=null,goalEdit=null,payEdit=null,lootEdit=null,shipNames=null,aType='apex',aStart=60,view='board',signStep='',signEmail='',invEdit=null,evForm=false,conForm=false;
   const keyStore={get(){try{return localStorage.getItem('voyager-ops-key')||'';}catch{return '';}},set(v){try{if(v)localStorage.setItem('voyager-ops-key',v);else localStorage.removeItem('voyager-ops-key');}catch{}}};
   const admin=()=>!!meInfo?.admin,acts=()=>board?.activities||{};
   const say=t=>{$('msg').textContent=t||'';};
@@ -186,6 +186,63 @@ ${meInfo.keyAdmin?`<details class="vf-card vo-admin" data-keep="import"${kept.im
 <textarea class="vf-fld" data-id="importText" rows="6" style="height:auto;padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:12px" placeholder='[{"date":"2026-05-24","type":"apex","crew":["Name"],"loot":{"Item":6}}]' aria-label="Ledger entries to bring in"></textarea>
 <button class="vf-btn vf-pri" type="button" data-act="history-import" style="align-self:flex-start">Bring them in</button></div></details>`:''}`;
   }
+  // ----- the org calendar: operations scheduled ahead, with roles to take -----
+  const whenText=at=>new Date(at).toLocaleString([], {weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+  function calendarCard(m){
+    const evs=board.events||[],lead=!!meInfo?.admin,acts=board.activities||{};
+    const form=!lead?'':evForm?`<div class="vf-card" style="box-shadow:none;display:flex;flex-direction:column;gap:10px"><b style="font-weight:600">Schedule an operation</b><div class="vf-tools" style="border:0;padding:0;background:none">
+<label><span class="vf-lab">Kind</span><select class="vf-fld" data-id="evType"><option value="">Something else</option>${Object.entries(acts).map(([k,a])=>`<option value="${esc(k)}">${esc(a.name)}</option>`).join('')}</select></label>
+<label style="flex:1 1 200px"><span class="vf-lab">Name (optional for a listed kind)</span><input class="vf-fld" data-id="evTitle" maxlength="60" placeholder="Saturday worm night"></label>
+<label><span class="vf-lab">Starts (your time)</span><input class="vf-fld" data-id="evAt" type="datetime-local"></label></div>
+<label style="display:flex;flex-direction:column;gap:6px"><span class="vf-lab">Roles, separated by commas (leave empty for eight crew places)</span><input class="vf-fld" data-id="evRoles" maxlength="400" placeholder="Lead, Gunship pilot, Gunner, Gunner, Medic"></label>
+<label style="display:flex;flex-direction:column;gap:6px"><span class="vf-lab">Note for the crew</span><input class="vf-fld" data-id="evNote" maxlength="300" placeholder="Where to meet, what to bring"></label>
+<div style="display:flex;flex-wrap:wrap;gap:8px"><button class="vf-btn vf-pri" type="button" data-act="event-add">Put it on the calendar</button><button class="vf-btn" type="button" data-act="event-form">Cancel</button></div></div>`
+      :'<button class="vf-btn" type="button" data-act="event-form" style="align-self:flex-start">Schedule an operation</button>';
+    const one=e=>{const open=e.slots.filter(sl=>!sl.name).length,mine=m?e.slots.findIndex(sl=>sl.name===m.name):-1;
+      return `<div class="vo-ev"><div class="vf-rhead"><div><span class="vf-lab" style="color:var(--vf-amber)">${esc(whenText(e.at))}</span><h4 style="margin-top:2px">${esc(e.title)}</h4></div><span class="vf-note" style="font-size:13px">${e.slots.length-open} of ${e.slots.length} signed up${e.at<Date.now()?' · started':''}</span></div>
+${e.note?`<p class="vf-note" style="font-size:13px">${esc(e.note)}</p>`:''}<div class="vo-slots">${e.slots.map((sl,k)=>`<div class="vo-slot${sl.name?'':' open'}"><span>${esc(sl.role)}</span>${sl.name?`<b>${esc(sl.name)}</b>`:m?`<button class="vf-btn" type="button" data-act="event-join" data-ev="${esc(e.id)}" data-slot="${k}" style="min-height:36px" aria-label="Take the role ${esc(sl.role)} on ${esc(e.title)}">Take it</button>`:'<span class="vf-note">open</span>'}</div>`).join('')}</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px">${mine>=0?`<button class="vf-btn" type="button" data-act="event-leave" data-ev="${esc(e.id)}">Give up my role</button>`:''}${lead?`<button class="vf-btn" type="button" data-act="event-cancel" data-ev="${esc(e.id)}">Cancel this operation</button>`:''}</div></div>`;};
+    if(!evs.length&&!lead)return '';
+    return `<section class="vf-card" style="display:flex;flex-direction:column;gap:12px"><div class="vf-rhead"><h4>Calendar</h4><span class="vf-note" style="font-size:13px">${evs.length?evs.length+' operation'+(evs.length===1?'':'s')+' coming up · times are yours':'Nothing scheduled'}</span></div>${evs.map(one).join('')}${form}</section>`;
+  }
+  // ----- the contract board: paid jobs between members -----
+  const CON_STATE={open:['Open','var(--vf-green,#7fe3b0)'],taken:['Taken','var(--vf-warn)'],done:['Done, awaiting pay','var(--vf-warn)'],sent:['Paid, awaiting confirmation','var(--vf-warn)'],paid:['Paid and confirmed','var(--vf-green,#7fe3b0)'],cancelled:['Cancelled','var(--vf-mute)']};
+  function contractsCard(m){
+    if(!m)return '';const list=meInfo?.contracts;if(!list)return '';const kinds=board.contractKinds||['Other'],lead=!!meInfo.admin,open=list.filter(c=>c.state==='open'),offer=open.reduce((a,c)=>a+c.pay,0);
+    const acts=c=>{const b=(act,label,pri)=>`<button class="vf-btn${pri?' vf-pri':''}" type="button" data-act="${act}" data-con="${esc(c.id)}" style="min-height:36px">${label}</button>`,out=[];
+      if(c.state==='open'&&!c.mine)out.push(b('con-take','Take it',true));if(c.state==='taken'&&c.mine==='taker')out.push(b('con-done','Mark it done',true),b('con-drop','Hand it back'));
+      if(c.state==='done'&&c.mine==='poster')out.push(b('con-sent','I have sent the pay',true));if(c.state==='sent'&&c.mine==='taker')out.push(b('con-confirm','The pay arrived',true));
+      if(['open','taken'].includes(c.state)&&(c.mine==='poster'||lead))out.push(b('con-cancel','Cancel'));return out.join('');};
+    const one=c=>`<div class="vo-con"><div class="vf-rhead"><span class="vf-lab">${esc(c.kind)}</span><span class="vo-st" style="color:${CON_STATE[c.state][1]};border-color:${CON_STATE[c.state][1]}">${CON_STATE[c.state][0]}</span></div><b class="vo-con-t">${esc(c.title)}</b>
+<span class="vf-note" style="font-size:13px">Posted by ${esc(c.by)}${c.mine==='poster'?' (you)':''}${c.when?' · '+esc(c.when):''}${c.taker?' · doing it: '+esc(c.taker)+(c.mine==='taker'?' (you)':''):''}</span>
+<div class="vf-rhead"><b class="vf-num" style="color:var(--vf-amber);font-size:22px">${fmt(c.pay)} aUEC</b><div style="display:flex;flex-wrap:wrap;gap:8px">${acts(c)}</div></div></div>`;
+    const form=conForm?`<div class="vf-card" style="box-shadow:none;display:flex;flex-direction:column;gap:10px"><b style="font-weight:600">Post a contract</b><div class="vf-tools" style="border:0;padding:0;background:none">
+<label><span class="vf-lab">Kind</span><select class="vf-fld" data-id="conKind">${kinds.map(k=>`<option>${esc(k)}</option>`).join('')}</select></label>
+<label style="flex:2 1 240px"><span class="vf-lab">What you need</span><input class="vf-fld" data-id="conTitle" maxlength="80" placeholder="Escort a Hull C from Area18 to Checkmate"></label>
+<label><span class="vf-lab">Pays (aUEC)</span><input class="vf-fld" data-id="conPay" type="number" min="1" inputmode="numeric" placeholder="150000"></label>
+<label><span class="vf-lab">When</span><input class="vf-fld" data-id="conWhen" maxlength="40" placeholder="Tonight, 9 pm"></label></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px"><button class="vf-btn vf-pri" type="button" data-act="con-post">Post to the org</button><button class="vf-btn" type="button" data-act="con-form">Cancel</button></div></div>`
+      :'<button class="vf-btn" type="button" data-act="con-form" style="align-self:flex-start">Post a contract</button>';
+    return `<section class="vf-card" style="display:flex;flex-direction:column;gap:12px"><div class="vf-rhead"><h4>Contracts</h4><span class="vf-note" style="font-size:13px">${open.length?open.length+' open · '+fmt(offer)+' aUEC on offer':'No open contracts'}</span></div>
+${list.length?`<div class="vo-cons">${list.map(one).join('')}</div>`:'<p class="vf-note" style="font-size:13px">Members post paid jobs for each other here: escorts, hauling, refuelling, crafting.</p>'}${form}
+<p class="vf-note">The poster sends the aUEC in game and marks it sent; the member who did the job confirms it arrived. Voyager keeps the record; it cannot move credits.</p></section>`;
+  }
+  // ----- parts requests against the component inventory -----
+  const PART_STATE={new:['Waiting on leadership','var(--vf-warn)'],approved:['Approved, awaiting hand-over','var(--vf-warn)'],handed:['Handed over','var(--vf-green,#7fe3b0)'],declined:['Declined','var(--vf-mute)']};
+  function partsCard(m){
+    const parts=meInfo?.parts,inv=meInfo?.inventory;if(!m||!parts||!inv?.rows?.length)return '';const lead=!!meInfo.admin,stock=inv.rows.filter(r=>r.qty>0),day=at=>new Date(at).toLocaleDateString([], {day:'numeric',month:'short'});
+    const row=p=>`<div class="vo-con"><div class="vf-rhead"><b class="vo-con-t">${esc(p.item)} <span class="vf-note" style="text-transform:none;letter-spacing:0">${esc(p.spec)}</span></b><span class="vo-st" style="color:${PART_STATE[p.state][1]};border-color:${PART_STATE[p.state][1]}">${PART_STATE[p.state][0]}</span></div>
+<span class="vf-note" style="font-size:13px">${esc(p.by)}${p.mine?' (you)':''}${p.ship?' · for '+esc(p.ship):''} · asked ${esc(day(p.at))}${p.why?' · '+esc(p.why):''}${p.decidedBy?' · decided by '+esc(p.decidedBy):''}</span>
+<div style="display:flex;flex-wrap:wrap;gap:8px">${lead&&p.state==='new'?`<button class="vf-btn vf-pri" type="button" data-act="part-approve" data-part="${esc(p.id)}" style="min-height:36px">Approve</button><button class="vf-btn" type="button" data-act="part-decline" data-part="${esc(p.id)}" style="min-height:36px">Decline</button>`:''}${lead&&p.state==='approved'?`<button class="vf-btn vf-pri" type="button" data-act="part-handed" data-part="${esc(p.id)}" style="min-height:36px">Mark handed over</button>`:''}${p.mine&&(p.state==='new'||p.state==='approved')?`<button class="vf-btn" type="button" data-act="part-cancel" data-part="${esc(p.id)}" style="min-height:36px">Withdraw</button>`:''}</div></div>`;
+    return `<section class="vf-card" style="display:flex;flex-direction:column;gap:12px"><div class="vf-rhead"><h4>Parts requests</h4><span class="vf-note" style="font-size:13px">${lead?parts.open.length+' open':parts.waiting?parts.waiting+' waiting across the org':'Ask for a component the org holds'}</span></div>
+${parts.open.length?`<div class="vo-cons">${parts.open.map(row).join('')}</div>`:lead?'<p class="vf-note" style="font-size:13px">No requests are waiting.</p>':''}
+<div class="vf-tools" style="border:0;padding:0;background:none"><label style="flex:2 1 260px"><span class="vf-lab">Component</span><select class="vf-fld" data-id="partInv">${stock.map(r=>`<option value="${esc(r.id)}">${esc(r.item)} · ${esc(r.type)}${r.size?' · size '+r.size:''}${r.grade?' · '+esc(r.grade):''} · ${r.qty} held</option>`).join('')}</select></label>
+<label style="flex:1 1 160px"><span class="vf-lab">For which ship</span><input class="vf-fld" data-id="partShip" maxlength="48" placeholder="Cutlass Black"></label>
+<label style="flex:2 1 220px"><span class="vf-lab">Why you need it</span><input class="vf-fld" data-id="partWhy" maxlength="160" placeholder="Replacing a stock shield"></label>
+<button class="vf-btn vf-pri" type="button" data-act="part-ask">Ask for it</button></div>
+${parts.done.length?`<details class="vo-admin" data-keep="partsdone"${kept.partsdone?' open':''}><summary>${lead?'Handed out and declined':'Your earlier requests'}</summary><div class="vo-cons" style="padding-top:10px">${parts.done.map(row).join('')}</div></details>`:''}
+<p class="vf-note">${lead?'Approving reserves the part. Marking it handed over takes one off the inventory line.':'You can have two requests open at a time. Leadership decides and hands the part over in game.'}</p></section>`;
+  }
   // ----- the fleet register: which ships the org has; for leadership also who owns them -----
   function registerCard(m){
     const reg=meInfo?.register;if(!m||!reg)return '';const lead=!!meInfo.admin,ships=reg.ships||[],rows=reg.rows||[],total=ships.reduce((a,x)=>a+x.n,0),owners=[...new Set(rows.map(r=>r.owner))].sort((a,b)=>a.localeCompare(b));
@@ -280,21 +337,21 @@ ${own&&open?`<section class="vf-card" style="display:flex;flex-direction:column;
 ${run.state==='done'?`<section class="vf-card"><h4>Finished</h4><p style="color:var(--vf-body)">${fmt(run.actual??run.planned)} aUEC, ${fmt(share(run))} each.</p></section>`:''}</div></div>`;
   }
   function draw(force){
-    if(!board)return;const sig=JSON.stringify([board.runs,board.ledger,board.org,meInfo,goalEdit,payEdit,lootEdit,!!shipNames,aType,room,view,signStep,invEdit,!!draft,me()?.name||'']);if(!force&&sig===last)return;
+    if(!board)return;const sig=JSON.stringify([board.runs,board.ledger,board.org,meInfo,goalEdit,payEdit,lootEdit,!!shipNames,aType,room,view,signStep,invEdit,evForm,conForm,board.events,!!draft,me()?.name||'']);if(!force&&sig===last)return;
     if(!force&&root.contains(document.activeElement)&&/^(INPUT|SELECT)$/.test(document.activeElement.tagName)&&document.activeElement.dataset.act!=='step')return; // do not redraw under someone typing
     last=sig;const now=Date.now(),m=me(),run=room&&board.runs.find(r=>r.id===room);
     if(room&&!run){room=null;say('That run is no longer on the board.');}
     if(run){$('body').innerHTML=roomHtml(run,now,m);return;}
     const open=board.runs.filter(r=>r.state==='open'),done=board.runs.filter(r=>r.state==='done'),slots=open.reduce((a,r)=>a+r.slots.filter(s=>!s.name).length,0);
     const switcher=`<div class="vf-views" role="tablist" aria-label="Org views" style="align-self:flex-start"><button type="button" role="tab" data-act="view" data-view="board" aria-selected="${view==='board'}">Operations board</button><button type="button" role="tab" data-act="view" data-view="org" aria-selected="${view==='org'}">Org record</button></div>`;
-    if(view==='org'){$('body').innerHTML=`${switcher}<div class="vf-rhead"><h3>Org record</h3><span class="vf-note" style="font-size:13px">What the org has done and brought back</span></div>${recordHtml(m)}${registerCard(m)}${inventoryCard(m)}${fleetCard(m)}${rosterCard(m)}${bankCard()}${adminCard(m)}`;return;}
+    if(view==='org'){$('body').innerHTML=`${switcher}<div class="vf-rhead"><h3>Org record</h3><span class="vf-note" style="font-size:13px">What the org has done and brought back</span></div>${recordHtml(m)}${registerCard(m)}${inventoryCard(m)}${partsCard(m)}${fleetCard(m)}${rosterCard(m)}${bankCard()}${adminCard(m)}`;return;}
     $('body').innerHTML=`${switcher}<div class="vf-rhead"><h3>Org operations board</h3><span class="vf-note" style="font-size:13px">${open.length} run${open.length===1?'':'s'} open · ${slots} crew slot${slots===1?'':'s'} free</span></div>
 ${m?'':`<div class="vf-card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span style="color:var(--vf-body)">Find your Voyager card to post a run or join a crew. The board shows your card name.</span>${onNeedCard?'<button class="vf-btn" type="button" data-act="card">Find my card</button>':''}</div>`}
 ${goalsHtml(m)}
 ${draft?draftCard(m):`<div class="vf-card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span style="color:var(--vf-body)">Plan a route in Freight, then press <b style="color:var(--vf-text)">Post to org</b> on it to put it on this board.</span>${onPlan?'<button class="vf-btn" type="button" data-act="plan">Open Freight</button>':''}</div>`}
 <div class="vf-plan"><div style="flex:999 1 420px;min-width:0;display:flex;flex-direction:column;gap:12px">${open.length?open.map(r=>runCard(r,now,m)).join(''):'<div class="vf-card" style="color:var(--vf-body)">No runs on the board right now. Be the first to post one.</div>'}${done.length?'<span class="vf-lab">Just finished</span>'+done.map(r=>runCard(r,now,m)).join(''):''}</div>
 <div style="flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:12px">${m?activityCard():''}${ledgerCard()}</div></div>
-${payCard(m)}`;
+${calendarCard(m)}${contractsCard(m)}${payCard(m)}`;
   }
   async function load(){
     try{const m=me(),key=keyStore.get();
@@ -326,6 +383,16 @@ ${payCard(m)}`;
     if(act==='view'){view=b.dataset.view==='org'?'org':'board';say('');draw(true);return;}
     if(act==='history-import'){let entries=null;try{entries=JSON.parse($('importText').value);}catch{}if(!Array.isArray(entries)){say('That is not a list of entries. Paste the whole file.');return;}
       let done=0;for(let i=0;i<entries.length;i+=40){const d=await send('history-import',{entries:entries.slice(i,i+40)});if(!d)break;done+=d.imported||0;}if(done)say(done+' operation'+(done===1?'':'s')+' brought in.');return;}
+    if(act==='event-form'){evForm=!evForm;say('');draw(true);return;}
+    if(act==='event-add'){const v=$('evAt').value,at=v?new Date(v).getTime():NaN;if(!Number.isFinite(at)){say('Pick when it starts.');return;}const roles=($('evRoles').value||'').split(',').map(x=>x.trim()).filter(Boolean);
+      if(await send('event-add',{type:$('evType').value,title:$('evTitle').value,at,roles,note:$('evNote').value})){evForm=false;say('On the calendar.');draw(true);}return;}
+    if(act==='event-join'){if(await send('event-join',{id:b.dataset.ev,slot:Number(b.dataset.slot)}))say('You are signed up.');return;}
+    if(act==='event-leave'||act==='event-cancel'){if(await send(act,{id:b.dataset.ev}))say(act==='event-leave'?'Role given up.':'Operation cancelled.');return;}
+    if(act==='con-form'){conForm=!conForm;say('');draw(true);return;}
+    if(act==='con-post'){if(await send('con-post',{kind:$('conKind').value,title:$('conTitle').value,pay:Number($('conPay').value)||0,when:$('conWhen').value})){conForm=false;say('Contract posted.');draw(true);}return;}
+    if(/^con-(take|drop|done|sent|confirm|cancel)$/.test(act)){if(await send(act,{id:b.dataset.con}))say({'con-take':'It is yours. Mark it done when you finish.','con-done':'Marked done. The poster now sends the pay.','con-sent':'Marked as sent.','con-confirm':'Settled.','con-drop':'Handed back.','con-cancel':'Contract cancelled.'}[act]);return;}
+    if(act==='part-ask'){if(await send('part-ask',{inv:$('partInv').value,ship:$('partShip').value,why:$('partWhy').value}))say('Request sent to leadership.');return;}
+    if(/^part-(approve|decline|handed|cancel)$/.test(act)){if(await send(act,{id:b.dataset.part}))say({'part-approve':'Approved.','part-decline':'Declined.','part-handed':'Handed over; the inventory is updated.','part-cancel':'Request withdrawn.'}[act]);return;}
     if(act==='reg-import'){let rows=null;try{rows=JSON.parse($('regText').value);}catch{}if(!Array.isArray(rows)){say('That is not a list of rows. Paste the whole file.');return;}const d=await send('reg-import',{rows,keep:b.dataset.keep==='1'});if(d)say('The fleet register now has '+(d.imported||0)+' lines.');return;}
     if(act==='reg-add'){const row={owner:$('rOwner').value,ship:$('rShip').value,n:Number($('rN').value)||1};if(!row.owner.trim()||!row.ship.trim()){say('Give the owner and the ship.');return;}if(await send('reg-add',row))say('Added to the fleet register.');return;}
     if(act==='reg-set'){await send('reg-set',{id:b.dataset.reg,n:Number(b.dataset.n)});return;}

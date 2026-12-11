@@ -11,7 +11,7 @@ name: Public website
 on:
   push:
     branches: [main, master]
-    paths: ['site/**', 'brand-assets/**', 'Voyager_Versus/local/intel-sources.mjs', 'voyager-freight.js', 'voyager-freight.css', 'voyager-mining.js', 'voyager-mining.css', 'voyager-hangar.js', 'voyager-hangar.css', 'voyager-ops.js', 'voyager-ops.css', '.github/workflows/public-site.yml']
+    paths: ['site/**', 'brand-assets/**', 'Voyager_Versus/local/intel-sources.mjs', 'voyager-freight.js', 'voyager-freight.css', 'voyager-mining.js', 'voyager-mining.css', 'voyager-hangar.js', 'voyager-hangar.css', 'voyager-tools.js', 'voyager-tools.css', 'voyager-ops.js', 'voyager-ops.css', '.github/workflows/public-site.yml']
   workflow_dispatch:
   workflow_call:
 permissions:
