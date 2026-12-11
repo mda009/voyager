@@ -9,9 +9,9 @@
    run late (?quality=high|medium|low pins it). No third-party art: the textures are Voyager's own or generated here. */
 import * as T from '/vendor/three.module.min.js';
 import {RoomEnvironment} from '/vendor/RoomEnvironment.mjs';
-import {createShip,shipMeshesReady,materialsReady} from '/ship-models.mjs?v=3.5.3';
-import {Pacer,LEVELS,particlePool,noiseNormal} from './battleship-3d.js?v=3.5.3';
-import {CineCam,orbitFrom} from './game-pacer.js?v=3.5.3';
+import {createShip,shipMeshesReady,materialsReady} from '/ship-models.mjs?v=3.5.4';
+import {Pacer,LEVELS,particlePool,noiseNormal} from './battleship-3d.js?v=3.5.4';
+import {CineCam,orbitFrom} from './game-pacer.js?v=3.5.4';
 
 const MAXH=40,MAXW=20,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 // Where things are, from the hunt's own numbers (angle picks the target's hiding place; fix closes the ring onto it).
