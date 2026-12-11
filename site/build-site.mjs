@@ -26,6 +26,8 @@ export async function buildSite(repo,out){
   await copyFile(join(root,'voyager-freight.js'),join(out,'freight.js'));await copyFile(join(root,'voyager-freight.css'),join(out,'freight.css'));
   // Voyager Operations: the org operations board (website only; its server side is site/ops.mjs).
   await copyFile(join(root,'voyager-ops.js'),join(out,'ops.js'));await copyFile(join(root,'voyager-ops.css'),join(out,'ops.css'));
+  // Voyager Hangar: a member's own fleet and which ship to take for a job.
+  await copyFile(join(root,'voyager-hangar.js'),join(out,'hangar.js'));await copyFile(join(root,'voyager-hangar.css'),join(out,'hangar.css'));
   // Voyager Mining: the mining planner, also shared with the Voyager app.
   await copyFile(join(root,'voyager-mining.js'),join(out,'mining.js'));await copyFile(join(root,'voyager-mining.css'),join(out,'mining.css'));
   for(const f of ['manifest.webmanifest','sw.js'])await copyFile(join(root,'site','viewer',f),join(out,f));
