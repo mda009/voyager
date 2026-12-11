@@ -38,7 +38,9 @@ export class LiveFeed{
     this.start=0;this.lastWatch=0;this.members=new Map();this.recent=[];this.file='';this.offset=0;this.tail='';this.ready=false;this.busy=false;this.error='';this.rev=0;this.seenTickets=new Set();this.once=new Set();
   }
   dir(){return typeof this.folder==='function'?this.folder():this.folder;}
-  reset(start){this.start=start;this.members=new Map();this.recent=[];this.seenTickets=new Set();this.once=new Set();this.usedSupport=new Set();this.rev++;}
+  // 3.5.2: an earning that is not in the ledger (tier-credit.mjs: the tier price of a sub by a member whose fast track was skipped). Once per id per stream.
+  extra(id,key,name,amount,source,at){if(!this.start||at<this.start||!id)return false;if(!this.extraSeen)this.extraSeen=new Set();if(this.extraSeen.has(id))return false;this.extraSeen.add(id);this.add(key,name,'p',amount,source,at);this.rev++;return true;}
+  reset(start){this.extraSeen=new Set();this.start=start;this.members=new Map();this.recent=[];this.seenTickets=new Set();this.once=new Set();this.usedSupport=new Set();this.rev++;}
   // True the first time a once-only reward is seen this stream; a repeat of the same win is not counted again.
   first(key,label){const k=onceKey(key,label);if(!k)return true;if(this.once.has(k))return false;this.once.add(k);return true;}
   member(key,name){let m=this.members.get(key);if(!m){m={key,name:clean(name,40)||key,platform:String(key).split(':')[0],points:0,tickets:0,by:new Map(),ev:[]};this.members.set(key,m);}if(name)m.name=clean(name,40)||m.name;return m;}

@@ -28,6 +28,8 @@ import {Sources} from './sources.mjs';
 import {Rotation} from './rotation.mjs';
 import {Payer} from './payer.mjs';
 import {MvpCorrection} from './mvp-correction.mjs';
+import {TierCredit,tierPrice} from './tier-credit.mjs';
+import {ledgerFolder as tierLedgerFolder} from './points-audit.mjs';
 import {scanTierSubs,TIER_REASON} from './tier-sub-correction.mjs';
 import {PointsAudit} from './points-audit.mjs';
 import {StreamAwards} from './awards.mjs';
@@ -314,7 +316,8 @@ const crewName=name=>{const k=String(name||'').toLowerCase();try{return cards.cr
 const otherGameBusy=()=>{try{return engage.quizRound()?'Bridge Quiz':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':battleship.active()?'Battleship':'';}catch{return '';}};
 const gameBusy=()=>engage.quizRound()?'Bridge Quiz':boss.active()?boss.settings.name||'The Dreadnought':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':battleship.active()?'Battleship':['calling','countdown','battle','result'].includes(game.phase)?'A Versus battle':'';
 // 2.57.0: the end-of-stream awards show (Stream MVP by points, ticket champion, each game's winner). Reads only.
-const awards=await new StreamAwards({dataDir,say:text=>{void runActionResult('Voyager - Medals',{medalSay:text,medalSayPlatform:''});},log:m=>console.log('[awards] '+m),
+let tierCredit=null; // 3.5.2, set further down
+const awards=await new StreamAwards({dataDir,tierCredits:()=>tierCredit?.credits(0)||[],say:text=>{void runActionResult('Voyager - Medals',{medalSay:text,medalSayPlatform:''});},log:m=>console.log('[awards] '+m),
   grantStatus:id=>ticketGranter.history.find(j=>j.id===id)?.status||'',
   sources:()=>({dreadnought:boss.history,battleship:battleship.history,bounty:bounty.history,prospect:prospect.history,quiz:engage.state.quiz.history,versus:economy.data.rewards,raffle:raffle.history})}).load();
 // 3.4.0 Voyager Flight: the Flight page and the end-of-show flight summary. Reads the website's private flight deck with the flight key.
@@ -373,6 +376,15 @@ const tierFix=await new MvpCorrection({dataDir,file:'tier-sub-correction.json',r
 // Once the owner has run it once, new cases are corrected by themselves. 3.0.4: two minutes after the sub instead of twenty.
 // In every case in the ledger the tier purchase landed within 7 seconds of the sub credit (or before it), so two minutes is ample.
 let tierFixAt=0,tierFixDue=0;
+// 3.5.2 (asked for): a Tier 2 / Tier 3 sub by a member already in a higher tier skips the fast track. Its tier price is
+// still counted for the member on this stream's boards and added to the tier account (tier-credit.mjs).
+tierCredit=await new TierCredit({dataDir,events:()=>moments.events.filter(e=>e.kind==='support'),folder:tierLedgerFolder,connected:()=>bot.status.connected,
+  call:(op,a)=>{if(!payer)throw new Error('The Points Ledger is not available.');return payer.call(op,a);},log:m=>console.log('[tier-credit] '+m)}).load();
+function tierCreditBoard(){try{if(!liveFeed.ready||!liveFeed.start)return;for(const r of tierCredit.credits(liveFeed.start))liveFeed.extra('tier-'+r.id,r.key,r.name,r.price,'Subscription',r.at);}catch{}}
+function tierCreditAdd(input){const name=String(input?.name||'').trim().toLowerCase().replace(/^@/,''),price=tierPrice(input?.tier);if(!name||!price)throw new Error('Give the member\'s Twitch name and the tier (2 or 3).');
+  const hit=Object.entries(community?.state.members||{}).find(([k,v])=>k.startsWith('twitch:')&&(String(v.login||'').toLowerCase()===name||String(v.name||'').toLowerCase()===name));if(!hit)throw new Error('No Twitch member called '+name+' is on the points list.');
+  const at=Number(input?.at)>0?Number(input.at):Date.now();if(Math.abs(Date.now()-at)>24*3600000)throw new Error('The sub must be from the last 24 hours.');
+  const rec=tierCredit.note({key:hit[0],name:hit[1].name||hit[1].login,price,at,manual:true});if(!rec)throw new Error('That sub is already on the list.');return rec;}
 async function tierFixAuto(){const now=Date.now(),due=tierFixDue&&now>=tierFixDue;if((!due&&now-tierFixAt<10*60000)||!tierFix.last||tierFix.busy||!bot.status.connected||!payer)return;tierFixAt=now;if(due)tierFixDue=0;
   try{const plan=await tierFix.plan();if(!(plan.toTake>0))return;const newest=Math.max(0,...plan.rows.flatMap(r=>(r.events||[]).map(e=>e.at)));if(now-newest<2*60000){tierFixDue=newest+2*60000+5000;return;}
     const r=await tierFix.apply({lifetime:true});console.log('[tier-sub-correction] automatic: took '+r.last.took+' from '+r.last.members+' member(s)');}catch(e){console.log('[tier-sub-correction] automatic: '+(e?.message||'failed'));}}
@@ -575,6 +587,7 @@ const server=http.createServer(async(req,res)=>{
       if(!validToken(req)){response(res,403,{message:'Open the local Missions or Seasons page.'});return;}
       if(url.pathname==='/api/community/points-check'&&req.method==='GET'){response(res,200,{ok:true,...pointsAudit.view()});return;}
       if(url.pathname==='/api/community/mvp-correction'&&req.method==='GET'){try{response(res,200,{ok:true,connected:bot.status.connected,...await mvpFix.plan()});}catch(e){response(res,200,{ok:false,message:e?.message||'Could not read the Points Ledger.',rows:[]});}return;}
+      if(url.pathname==='/api/community/tier-credit'&&req.method==='GET'){response(res,200,{ok:true,connected:bot.status.connected,...tierCredit.view()});return;}
       if(url.pathname==='/api/community/tier-correction'&&req.method==='GET'){try{response(res,200,{ok:true,connected:bot.status.connected,...await tierFix.plan()});}catch(e){response(res,200,{ok:false,message:e?.message||'Could not read the Points Ledger.',rows:[]});}return;}
       if(url.pathname==='/api/community'&&req.method==='GET'){community.roll(Date.now());response(res,200,{...community.view(),sourceAt:sourceSeen.community,autoPay:payer?.view()||null,youtube:youtubeSubs?.view()||null,ticketGrants:ticketGranter.view()});return;}
       if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json')){response(res,405,{message:'Method not allowed.'});return;}
@@ -594,6 +607,7 @@ const server=http.createServer(async(req,res)=>{
         if(url.pathname==='/api/community/points-check/settings'){response(res,200,{ok:true,...pointsAudit.configure(input||{})});return;}
         if(url.pathname==='/api/community/mvp-correction-balances'){response(res,200,{ok:true,adjusted:await correctionOnBalances()});return;}
         if(url.pathname==='/api/community/mvp-correction'){if(!bot.status.connected&&(await mvpFix.plan()).toTake>0)throw new Error('Voyager is not connected to Streamer.bot, so the Points Ledger cannot be reached.');if(input?.confirm!=='REMOVE')throw new Error('Not confirmed.');response(res,200,await mvpFix.apply({lifetime:input?.lifetime!==false}));return;}
+        if(url.pathname==='/api/community/tier-credit'){if(input?.add)tierCreditAdd(input.add);else tierCredit.configure(input||{});await tierCredit.tick();tierCreditBoard();response(res,200,{ok:true,...tierCredit.view()});return;}
         if(url.pathname==='/api/community/tier-correction'){if(!bot.status.connected&&(await tierFix.plan()).toTake>0)throw new Error('Voyager is not connected to Streamer.bot, so the Points Ledger cannot be reached.');if(input?.confirm!=='REMOVE')throw new Error('Not confirmed.');const out=await tierFix.apply({lifetime:input?.lifetime!==false});try{await correctionOnBalances();}catch{}response(res,200,out);return;}
         if(url.pathname==='/api/community/autopay'){response(res,200,{ok:true,autoPay:payer?payer.configure(input||{}):null});return;}
         response(res,404,{message:'Not found.'});
@@ -814,7 +828,7 @@ let ticks=0,lastStatsAsk=0,lastPointsAsk=0;const timer=setInterval(()=>{
   try{raffle.tick();}catch{}
   if(ticks%5===2)try{awards.tick();}catch{}
   if(ticks%5===3)try{flight.tick();}catch{}
-  if(ticks%50===7)void liveFeed.tick();if(ticks%50===31)void tierFixAuto().catch(()=>{}); // every 5 s: new ledger lines and ticket grants
+  if(ticks%50===7)void liveFeed.tick();if(ticks%50===31)void tierFixAuto().catch(()=>{});if(ticks%50===43)void tierCredit.tick().then(tierCreditBoard).catch(()=>{}); // every 5 s: new ledger lines and ticket grants
   if(ticks%100===33)void requests.poll().catch(()=>{}); // every 10 s
   if(ticks%10===5)void rotation.tick({stageUp:!!stage.mode(...stageState()),connected:bot.status.connected}).catch(()=>{});
   if(ticks%20===0)try{moments.tick();}catch{}

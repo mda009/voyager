@@ -2,6 +2,23 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.5.2 (11 December 2026)
+
+**A Tier 2 / Tier 3 sub by a member already in a higher tier now counts: on the boards and in the tier account.**
+
+Fixed
+- A Platinum member who subscribed at Tier 3 (or a Gold or Platinum member at Tier 2) skipped the fast track, so the
+  sub did not demote them. That also meant the 3,000 (1,200) never appeared: nothing for their name on "this stream"
+  and nothing added to the Gold (Silver) account. Seen on 11 Dec: one Gold member's Tier 3 sub showed 3,000+, a
+  Platinum member's showed 305.
+- Voyager now watches its own sub alerts. Two minutes after a Tier 2 / Tier 3 sub it checks the Points Ledger: if the
+  fast track moved the tier price, nothing more happens; if it did not, the tier price is counted once for the member
+  on the live board and the website (and in the Stream MVP count when supporter points are on), and the same amount is
+  added to the Gold / Silver account through the Points Ledger's bucket adjustment.
+- The member's own balance and tier are not touched. Each sub is acted on once, a replayed alert within six hours is
+  ignored, and the record (`tier-credit.json`) survives a restart. If Streamer.bot is not connected the deposit is
+  tried again every five minutes for a day.
+
 ## 3.5.1 (11 December 2026)
 
 **Open Versus now: run Voyager Versus whenever you like, and viewers call it with `!versus`.**

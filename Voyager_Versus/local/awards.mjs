@@ -55,7 +55,7 @@ export function gameWinners(sources={},start=0,end=Infinity){
   return out;
 }
 // Points each member earned in the stream, from the ledger's movements.
-export function pointsBoard(movements,start,{support=false,n=5}={}){
+export function pointsBoard(movements,start,{support=false,n=5,extras=[]}={}){
   // 3.0.6: a Tier 2 / Tier 3 sub counts at its full value for the member who subscribed (they generated those points,
   // even though the tier price goes on to the tier account), and it is counted once: in StreamUP's sub credit when that
   // carries the tier price, otherwise as the fast track's pass-through. Like all supporter points, only with `support`.
@@ -66,11 +66,13 @@ export function pointsBoard(movements,start,{support=false,n=5}={}){
     const g=classify(m.label).group;if(g==='membership'||(g==='events'&&!support)||(g==='unclassified'&&!support))continue;const ok=onceKey(m.key,m.label);if(ok){if(once.has(ok))continue;once.add(ok);}
     const tp=tierPart(m.label,m.delta);let d=m.delta;if(tp){const s=st(m.key);if(s.pass&&s.pass.price===tp&&Math.abs(m.at-s.pass.at)<=HOUR){d-=tp;s.pass=null;}else s.sub={at:m.at,price:tp};}
     put(m,d);}
+  // 3.5.2: a Tier 2 / Tier 3 sub by a member already in a higher tier has no fast track; its tier price is counted from tier-credit.mjs.
+  if(support)for(const x of extras||[])if(x&&x.at>=start&&x.price>0)put({key:x.key,name:x.name},x.price);
   return {rows:top(t,n),players:t.size,total:Math.round(total)};
 }
 
 export class StreamAwards{
-  constructor({dataDir,folder=ledgerFolder,sources=()=>({}),grantStatus=()=>'',now=Date.now,say=()=>{},log=()=>{}}={}){
+  constructor({dataDir,folder=ledgerFolder,sources=()=>({}),grantStatus=()=>'',tierCredits=()=>[],now=Date.now,say=()=>{},log=()=>{}}={}){this.tierCredits=tierCredits;
     this.dataDir=dataDir;this.file=join(dataDir,'stream-awards.json');this.folder=folder;this.sources=sources;this.grantStatus=grantStatus;this.now=now;this.say=say;this.log=log;
     this.settings={...AWARD_DEFAULTS};this.grants=[];this.hall=[];this.show=null;this.queue=[];this.busy=false;this.last=null;this.error='';
   }
@@ -101,7 +103,7 @@ export class StreamAwards{
   // Everything the page needs to show what a segment would say right now.
   async standings(){
     const w=await this.window(),s=this.settings;
-    return {window:{start:w.start,end:w.end,from:w.from},points:w.from==='ledger'?pointsBoard(w.moves,w.start,{support:s.support,n:s.top}):{rows:[],players:0,total:0},tickets:this.ticketsBoard(w.start),games:gameWinners(this.sources()||{},w.start,w.end)};
+    return {window:{start:w.start,end:w.end,from:w.from},points:w.from==='ledger'?pointsBoard(w.moves,w.start,{support:s.support,n:s.top,extras:this.tierCredits()}):{rows:[],players:0,total:0},tickets:this.ticketsBoard(w.start),games:gameWinners(this.sources()||{},w.start,w.end)};
   }
   sample(kind,game){const v=[4120,3380,2740,1990,1520,1180,960,710,540,380],rows=n=>SAMPLE.slice(0,n).map((name,i)=>({rank:i+1,name,platform:['twitch','youtube','kick'][i%3],value:kind==='tickets'?Math.round(v[i]/60):v[i],note:''}));
     if(kind==='game'){const g=AWARD_GAMES.find(x=>x.key===game)||AWARD_GAMES[0];return {played:3,rows:g.key==='raffle'?rows(5).map((r,i)=>({...r,value:10,note:'ticket #'+(4821+i*733)})):rows(3).map((r,i)=>({...r,value:3-i,note:''}))};}
