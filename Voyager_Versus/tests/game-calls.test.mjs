@@ -190,7 +190,7 @@ test('2.56.0 a raffle can be called once an hour from chat or the website; 3.0.9
   c.configure({games:{raffle:false}});assert.equal(c.chat({text:'!callraffle',name:'CometCass'}).reason,'off');assert.equal(c.share().options.some(o=>o.key==='callraffle'),false);
 });
 
-test('3.4.1 only one game can be called an hour, by anyone, and Voyager Versus is part of that hour',async()=>{
+test('3.4.1 only one game can be called an hour, by anyone; a call noted from outside (external) holds the hour too',async()=>{
   assert.equal(CALL_DEFAULTS.globalMinutes,60);const t=await make({stock:true,shared:true}),{c}=t;c.configure({announce:false});const min=60000;
   assert.equal(c.sharedLeft(),0);
   assert.equal(c.chat({text:'!battleship',name:'NebulaKnight'}).ok,true);await tick();assert.match(t.said.at(-1),/Battleship can be called again in 60 minutes, any other game in 60\./);t.end();

@@ -64,7 +64,7 @@ function render(s){
   const waiting=s.queue.length+s.matches.length*2+(caller?1:0);
   $('waiting-count').textContent=`${waiting} pilots waiting`;$('queue-number').textContent=String(waiting).padStart(2,'0');
   $('entry-status').textContent=s.open?(s.cooldownRemaining>0?`NEXT CALL ${clock(s.cooldownRemaining)}`:'CALL READY'):'ENTRIES CLOSED';
-  $('cooldown-status').textContent=s.cooldownRemaining>0?`Next live call in ${clock(s.cooldownRemaining)} · challengers can join an open call now.`:'Live battle call ready · 60-minute global cooldown.';$('toggle-queue').textContent=s.open?'Close entries':'Open entries';
+  $('cooldown-status').textContent=s.cooldownRemaining>0?`Next live call in ${clock(s.cooldownRemaining)} · challengers can join an open call now.`:'Live battle call ready · 45-minute global cooldown.';$('toggle-queue').textContent=s.open?'Close entries':'Open entries';
   $('pause').textContent=s.paused?'▶ Resume arena':'Ⅱ Pause arena';$('cancel').disabled=!['calling','battle','countdown'].includes(s.phase);$('cancel').textContent=calling?'Cancel call':'End battle';
   if(overlay)document.body.classList.toggle('idle-hidden',(params.get('hideIdle')!=='0'&&s.phase==='lobby')||(stageUp&&!stagePage));
   const key=JSON.stringify([caller,s.queue,s.matches,s.invites.map(i=>[i.from.name,i.to]),s.events.at(-1)?.id,s.leaderboard]);

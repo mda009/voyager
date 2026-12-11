@@ -2,6 +2,21 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.5.4 (11 December 2026)
+
+**Voyager Versus is back on its own 45 minutes. The other games stay at one an hour.**
+
+Changed
+- **Versus can be called every 45 minutes again**, as before 3.4.1. It is no longer part of the one-game-an-hour rule:
+  a `!versus` call is not held by the hour after another game, and a Versus battle does not start the hour for the
+  other games.
+- **Battleship, Bounty Hunt, Prospect Run, the Dreadnought, the Bridge Quiz and the Raffle are unchanged**: one of
+  them an hour, by anyone, and one at a time from the website.
+- Still one game at a time: Versus waits while another game is running, and the other games wait while a battle is on.
+- "Open Versus now" still ends the recharge whenever you want a battle sooner. A recharge that is already running
+  when you update keeps its end time; the 45 minutes apply from the next call.
+- Website help, the member manual and the Versus help pages say 45 minutes for Versus again.
+
 ## 3.5.3 (11 December 2026)
 
 **Every Tier 2 / Tier 3 sub counts for the member on the live board and in the end-of-stream show.**

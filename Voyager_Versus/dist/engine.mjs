@@ -1,4 +1,4 @@
-export const CALL_COOLDOWN_MS = 60 * 60 * 1000; // 3.4.1: one game an hour, Versus included (was 45 minutes)
+export const CALL_COOLDOWN_MS = 45 * 60 * 1000; // 3.5.4 (asked for): Versus is back on its own 45 minutes, outside the one-game-an-hour rule
 export const REWARDS = {winner:50, runnerUp:0};
 export const SHIPS = {
   interceptor: {name:'Interceptor', role:'Balanced fighter', hull:100, shield:50, image:'ships/interceptor-3d.png', model:'VX-01', accent:'#68e7ff'},
@@ -92,7 +92,7 @@ export class Arena {
         const first=this.caller;this.#start([first,{...p}]);
         return {ok:true,message:`${p.name} is Pilot 2. Battle starts in ${this.countdownLength} seconds.`};
       }
-      if(!demo&&this.cooldownRemaining()>0)return fail(`Global battle cooldown: ${this.cooldownText()} remaining. A new call opens every 60 minutes.`);
+      if(!demo&&this.cooldownRemaining()>0)return fail(`Global battle cooldown: ${this.cooldownText()} remaining. A new call opens every 45 minutes.`);
       const entry=this.claimEntry(p,'initiator');if(!entry.ok)return entry;
       this.#beginCall(p);return {ok:true,message:'You are Pilot 1. Calling for a challenger — the next viewer to type !versus joins you.'};
     }

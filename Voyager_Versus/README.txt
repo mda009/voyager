@@ -34,7 +34,7 @@ Stream setup > Check rewards action.
 
 Pending wins resume automatically after verification. Older history:
 Rewards & repair > Check saved history > Apply eligible credits.
-Winner 50 Voyager points; runner-up 0; 60-minute global cooldown, shared with the one-game-an-hour rule.
+Winner 50 Voyager points; runner-up 0; 45-minute global cooldown.
 One initiator and one challenger entry per viewer per stream.
 Chat updates, ship models and transparent OBS overlays are retained.
 Full setup: dist/START-HERE.html.

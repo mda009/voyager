@@ -23,7 +23,8 @@ export const CALL_GAMES=[
 // 2.45.0: perGame = every game has its own timer (off = one timer shared by all games, as in 2.42.0);
 // announce = an on-screen card (the viewer request overlay) when a game becomes ready to call.
 // 3.0.9 (asked for): globalMinutes = after ANY viewer-called game, no game can be called for this long (0 = off).
-// 3.4.1 (asked for): one game an hour. The shared wait is 60 minutes and Voyager Versus is part of it (see external()).
+// 3.4.1 (asked for): one game an hour: the shared wait is 60 minutes. 3.5.4: Voyager Versus is NOT part of it (own 45 minutes);
+// external() is kept for any future game called outside this module.
 export const CALL_DEFAULTS={enabled:true,cooldownMinutes:60,globalMinutes:60,onlyLive:true,chat:true,website:true,perGame:true,announce:true,announceSeconds:10,remindMinutes:45,games:{battleship:true,bounty:true,prospect:true,dreadnought:true,quiz:true,raffle:true}};
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const GAP_MS=20000; // after a game ends, before the next may start or a card may show

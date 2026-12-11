@@ -896,7 +896,7 @@ a{color:var(--accent)}
   <div class="card" style="margin-top:14px"><span class="kind">New this week · 4 December</span>
    <ul class="rows plain">
     <li><b>Call a raffle.</b> A Raffle button has joined the Call a game buttons on the Live tab, or type !raffle in chat when none is open. Once every 60 minutes.</li>
-    <li><b>One game an hour.</b> After any game is called (Battleship, Bounty Hunt, Prospect Run, the Dreadnought, the Bridge Quiz, the Raffle or a Voyager Versus battle) the next call opens 60 minutes later. Only one runs at a time, and the buttons here stay closed while a game is running.</li>
+    <li><b>One game an hour.</b> After any game is called (Battleship, Bounty Hunt, Prospect Run, the Dreadnought, the Bridge Quiz or the Raffle) the next call opens 60 minutes later. Voyager Versus has its own 45-minute timer. Only one runs at a time, and the buttons here stay closed while a game is running.</li>
     <li><b>The Dreadnought fights in four stages.</b> Fighters from 75% hull, shields and bombers from 50%, and an enraged last stand from 25%.</li>
     <li><b>Quiz rounds and game wins pay giveaway tickets.</b> A Bridge Quiz round is ten questions with a ticket for each first correct answer; winning crews in Battleship, Bounty Hunt and Prospect Run earn tickets, and the MVP earns 50 Voyager points on top.</li>
     <li><b>Voyager Versus battles last up to 2 minutes.</b></li>
@@ -980,7 +980,7 @@ const COMMANDS=[
   [['!fire B5','!shot B5'],'Shoots that square (a letter for the column, a number for the row). You can also just type the square, like B5. A square that is already shot costs nothing. Cheers ping the sonar and gifted subs call an air strike for the whole crew, but only shots earn tickets.','From the moment the fleet is sighted until it is sunk or time runs out.',['6 seconds','Free','All platforms']]]],
  ['Bounty Hunt','A crew hunt MDA starts or a viewer calls: a wanted ship is hiding and chat closes a search ring on it before it jumps. Every hunter who tracked earns giveaway tickets on a capture, and the MVP a few more.',[
   [['!track','!hunt'],'Joins the hunt, then tightens the search ring each time it counts. Cheers fire a scanner pulse and gifted subs launch wingmen that help the whole crew, but only !track earns tickets.','From the moment the bounty is posted until the target is caught or jumps.',['8 seconds','Free','All platforms']]]],
- ['Call a game','Start a game for the whole stream yourself, in chat or with the Call a game buttons on the Live tab. Each game has its own 60-minute timer (shown on its button), and only one game can be called an hour, by anyone, Voyager Versus included. Only one runs at a time: the website buttons stay closed while a game is running.',[
+ ['Call a game','Start a game for the whole stream yourself, in chat or with the Call a game buttons on the Live tab. Each game has its own 60-minute timer (shown on its button), and only one game can be called an hour, by anyone (Voyager Versus has its own 45-minute timer). Only one runs at a time: the website buttons stay closed while a game is running.',[
   [['!battleship'],'Starts a Battleship battle.','When you fancy sinking a fleet.',['Own 60-minute timer','While live']],
   [['!bountyhunt','!bounty'],'Starts a Bounty Hunt.','When chat is busy enough to track a target.',['Own 60-minute timer','While live']],
   [['!prospect'],'Starts a Prospect Run.','When the crew wants a mining contract.',['Own 60-minute timer','While live']],
@@ -997,7 +997,7 @@ const COMMANDS=[
   [['!sales','!deals','!events'],'Ships buyable in the pledge store, CCU and warbond deals MDA has listed, and events that are on (IAE, Free Fly and more).','Before you spend, or to see what is on.',['30 seconds for everyone']],
   [['!haul','!freight'],'The best safe hauling trade in Stanton right now for a C2 Hercules with 500,000 aUEC, and a link to the Freight planner on this site.','Before a cargo run, or to see what is paying.',['30 seconds for everyone']]]],
  ['Voyager Versus','One-on-one fighter battles in the arena, Twitch chat only. A battle lasts up to 2 minutes, or until one ship is destroyed.',[
-  [['!versus'],'Calls a battle, or answers an open call as the challenger.','When the arena is open: one game an hour, shared with every other game.',['60 min arena recharge','One call + one answer per viewer each stream','Twitch']],
+  [['!versus'],'Calls a battle, or answers an open call as the challenger.','When the arena is open: it recharges for 45 minutes after each battle.',['45 min arena recharge','One call + one answer per viewer each stream','Twitch']],
   [['!ship interceptor','!ship sentinel','!ship phantom'],'Picks your fighter: VX-01 Dart (balanced), VX-02 Bulwark (heavy), VX-03 Wraith (shields).','Any time before your next battle.',['No cooldown','Twitch']],
   [['!fire'],'Laser shot for 14 damage (your guns also fire on their own). Costs 10 energy.','During a battle, as often as energy allows.',['2 seconds','10 energy','Twitch']],
   [['!missile'],'Heavy hit for 32 damage. Costs 35 energy.','When your shot will land: it has the longest recharge.',['10 seconds','35 energy','Twitch']],

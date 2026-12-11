@@ -13,7 +13,7 @@ test('Ship loadouts total 150, cannot switch after entry, and reject prototype n
 test('Timeouts draw when armour is equal; hull destruction records exactly once',()=>{let saves=0;const g=battle();g.onSave=()=>saves++;g.remaining=.01;g.tick(.1);assert.equal(g.result.winner,null);assert.equal(g.snapshot().leaderboard[0].draws,1);assert.equal(saves,1);const h=battle();h.players[1].hull=1;h.players[1].shield=0;h.command(user('alpha','!fire'));advance(h,.5);assert.equal(h.result.winner,0);assert.equal(h.stats.get('alpha').wins,1);advance(h,2);assert.equal(h.stats.get('alpha').wins,1);});
 test('Demo and cancelled battles never enter the leaderboard',()=>{const g=new Arena({training:true});assert.equal(g.control('demo').ok,true);advance(g,14.2);g.finish(0);assert.equal(g.stats.size,0);const h=battle();h.control('cancel');assert.equal(h.stats.size,0);assert.equal(h.result.cancelled,true);});
 test('Host settings reject invalid duration and closed entries reject joins',()=>{const g=new Arena();g.control('settings',{roundLength:'1',autoFire:false});assert.equal(g.roundLength,120);assert.equal(g.autoFire,false);g.control('open');assert.equal(g.command(user('alpha','!versus')).ok,false);});
-test('Cooldown expiry after a battle waits for a new explicit call',()=>{const g=battle();assert.equal(g.command(user('charlie','!join')).ok,false);assert.equal(g.command(user('delta','!duel @charlie')).ok,false);g.command(user('alpha','!leave'));advance(g,8.1);g.now=()=>4700000;g.tick(.1);assert.equal(g.phase,'lobby');assert.equal(g.players.length,0);assert.equal(g.command(user('charlie','!versus')).ok,true);assert.equal(g.phase,'calling');assert.equal(g.command(user('delta','!versus')).ok,true);assert.deepEqual(g.players.map(p=>p.login),['charlie','delta']);});
+test('Cooldown expiry after a battle waits for a new explicit call',()=>{const g=battle();assert.equal(g.command(user('charlie','!join')).ok,false);assert.equal(g.command(user('delta','!duel @charlie')).ok,false);g.command(user('alpha','!leave'));advance(g,8.1);g.now=()=>3700000;g.tick(.1);assert.equal(g.phase,'lobby');assert.equal(g.players.length,0);assert.equal(g.command(user('charlie','!versus')).ok,true);assert.equal(g.phase,'calling');assert.equal(g.command(user('delta','!versus')).ok,true);assert.deepEqual(g.players.map(p=>p.login),['charlie','delta']);});
 test('Spectator spam and simulation cannot control a live active pilot',()=>{const g=battle();assert.equal(g.command(user('alpha','!fire',true)).ok,false);assert.equal(g.players[0].energy,100);for(let i=0;i<100;i++)g.command(user('noise','hello world'));assert.equal(g.profiles.has('noise'),false);});
 test('A full simulated battle completes without corrupting armour or ranks',()=>{const g=new Arena({training:true});g.control('demo');advance(g,100);assert.equal(g.phase,'lobby');assert.equal(g.stats.size,0);assert.ok(g.events.some(e=>e.type==='finish'));});
 
@@ -61,15 +61,15 @@ test('Demo previews the call before its automatic challenger and can be cancelle
 });
 
 
-test('60-minute cooldown (3.4.1; was 45) is global, challenger-exempt and survives cancellation/restart',()=>{
+test('45-minute cooldown is global, challenger-exempt and survives cancellation/restart',()=>{
   let now=1000000,saved=0;const g=new Arena({now:()=>now,onCooldown:until=>saved=until});
-  assert.equal(g.command(user('alpha','!versus')).ok,true);assert.equal(saved,4600000);
-  assert.equal(g.command(user('bravo','!versus')).ok,true);assert.equal(saved,4600000);
-  g.control('cancel');advance(g,8.1);assert.match(g.command(user('charlie','!versus')).message,/60 minutes/);
+  assert.equal(g.command(user('alpha','!versus')).ok,true);assert.equal(saved,3700000);
+  assert.equal(g.command(user('bravo','!versus')).ok,true);assert.equal(saved,3700000);
+  g.control('cancel');advance(g,8.1);assert.match(g.command(user('charlie','!versus')).message,/45 minutes/);
   const h=new Arena({now:()=>now,cooldownUntil:saved});h.control('pause');now+=1800000;
-  assert.equal(h.snapshot().cooldownRemaining,1800);now+=1799999;
+  assert.equal(h.snapshot().cooldownRemaining,900);now+=899999;
   assert.equal(h.snapshot().cooldownRemaining,1);h.control('pause');assert.equal(h.command(user('delta','!versus')).ok,false);
-  now++;assert.equal(h.command(user('echo','!versus')).ok,true);assert.equal(h.cooldownUntil,8200000);
+  now++;assert.equal(h.command(user('echo','!versus')).ok,true);assert.equal(h.cooldownUntil,6400000);
 });
 test('Cancelling a call retains cooldown; training never consumes it',()=>{
   const g=new Arena({now:()=>1000000});g.command(user('alpha','!versus'));g.control('cancel');

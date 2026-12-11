@@ -85,7 +85,7 @@ let publicSite=null,community=null;
 if(hasControl){try{community=await new Community({dataDir}).load();}catch(e){console.warn('Missions and seasons unavailable: '+e.message);}}
 if(hasControl){try{publicSite=await new PublicSite({dataDir,model:await import(pathToFileURL(resolve(controlRoot,'public-feed-model.mjs')).href)}).load();}catch(e){console.warn('Public website feed unavailable: '+e.message);}}
 let saved=[],savedRankings=null;try{saved=JSON.parse(await readFile(resolve(dataDir,'rankings.json'),'utf8'));if(!Array.isArray(saved))throw Error("Invalid rankings format");savedRankings=structuredClone(saved);}catch(e){saved=[];savedRankings=null;if(e.code!=='ENOENT')console.warn('Rankings could not be loaded. Existing file will be retained as rankings-backup.json.');try{await rename(resolve(dataDir,'rankings.json'),resolve(dataDir,'rankings-backup.json'));}catch{}}
-const clients=new Set(),adminToken=randomBytes(32).toString('hex');let saving=Promise.resolve(),storageMessage='',versusOverride=false;
+const clients=new Set(),adminToken=randomBytes(32).toString('hex');let saving=Promise.resolve(),storageMessage='';
 const economy=new EconomyStore(dataDir);
 const entries=new StreamEntries(dataDir);
 const game=new Arena({entryGate:(pilot,role)=>entries.claim(pilot,role),stats:saved,cooldownUntil:economy.data.cooldownUntil,onCooldown:until=>economy.cooldown(until),onRewards:rewards=>economy.enqueue(rewards),onSave:stats=>{const copy=structuredClone(stats);saving=saving.then(async()=>{try{await writeFile(resolve(dataDir,'rankings.tmp'),JSON.stringify(copy,null,2));await rename(resolve(dataDir,'rankings.tmp'),resolve(dataDir,'rankings.json'));savedRankings=copy;pilots.changed();}catch{if(!storageMessage){storageMessage='Rankings could not be saved. Check the game folder is writable.';game.note(storageMessage,'system');}}});}});
@@ -215,14 +215,9 @@ onStats:p=>{try{const m=p?.metrics?.twitch?.subscriptions;if(p?.ok!==false&&m&&m
   // 2.48.0: a Versus battle cannot be called over another game either.
   {const other=otherGameBusy();if(other&&['lobby','cooldown','result'].includes(game.phase)&&/^!versus\b/i.test(chat.text.trim())){const now=Date.now(),last=failures.get(chat.login)||0;if(now-last>4000){game.note(`${chat.name}: Voyager Versus is paused while ${other} is on.`,'system');failures.set(chat.login,now);}return;}}
   if(boss.busy()&&/^!versus\b/i.test(chat.text.trim())){const now=Date.now(),last=failures.get(chat.login)||0;if(now-last>4000){game.note(`${chat.name}: Voyager Versus is paused while the Dreadnought fight is on.`,'system');failures.set(chat.login,now);}return;}
-  // 3.4.1 (asked for): Voyager Versus is one of the hour's games. A new call (not a challenger joining one) is held while
-  // the shared wait after any viewer-called game is running, and a successful one starts that wait for every other game.
-  // 3.5.1 (asked for): "Open Versus now" in the app lets the next call through whatever the hour says (versusOverride).
-  const freshVersus=/^!versus$/i.test(chat.text.trim())&&game.phase==='lobby'&&!game.caller;const overridden=freshVersus&&versusOverride;
-  if(freshVersus&&!overridden){const left=gameCalls.sharedLeft(Date.now());if(left>0){const now=Date.now(),last=failures.get(chat.login)||0;if(now-last>4000){game.note(`${chat.name}: one game an hour. The next game can be called in ${Math.max(1,Math.ceil(left/60000))} min${gameCalls.last?' ('+gameCalls.last.label+' was called by '+gameCalls.last.name+')':''}.`,'system');failures.set(chat.login,now);}return;}}
+  // 3.5.4 (asked for): Voyager Versus is outside the one-game-an-hour rule again. It keeps its own 45-minute recharge,
+  // is not held by the other games' hour and does not start it (3.4.1 had tied the two together).
   let result;try{result=game.command(chat);}catch{game.paused=true;game.note('Cannot save battle cooldown or stream entries. Check host storage and restart.');return;}
-  // A call you opened from the app is yours, like any game you start yourself: it does not start the hour for the other games.
-  if(freshVersus&&result?.ok&&game.phase==='calling'){if(overridden)versusOverride=false;else{try{gameCalls.external('versus','Voyager Versus',chat.name);}catch{}}}
   // Accepted match transitions are announced by MatchChat; weapon feedback stays on-screen.
   if(!result.ok&&!result.ignored&&result.message&&!result.message.startsWith('Wait a moment')){
     const now=Date.now(),last=failures.get(chat.login)||0;
@@ -404,13 +399,13 @@ async function correctionOnBalances(){try{if(!community)return 0;const s=communi
 void correctionOnBalances();
 if(community)community.pointsAdjust=()=>{const out={};for(const fix of [mvpFix,tierFix])for(const [k,r] of Object.entries(fix.done||{}))if(r.lifetime>0)out[k]=(out[k]||0)+r.lifetime;return out;}; // 2.52.0: corrected points are not run points
 if(community)community.onPoints=list=>{try{moments.points(list);}catch{}};medals.onStreak=list=>{try{moments.streaks(list);}catch{}};
-// 3.5.1 (asked for): run Versus at any time. From the app: end the arena recharge, open entries, resume the arena and let
-// the next !versus through even inside the one-game-an-hour wait. Viewers then call it in chat as usual.
+// 3.5.1 (asked for): run Versus at any time. From the app: end the arena recharge, open entries and resume the arena.
+// Viewers then call it in chat as usual (Versus is not part of the one-game-an-hour wait).
 function openArena(){
   if(game.phase!=='lobby'||game.caller)return {ok:false,message:'A Versus call or battle is already on. Viewers can answer it with !versus.'};
   let other='';try{other=otherGameBusy()||(boss.busy()?'the Dreadnought fight':'');}catch{}
   try{if(game.cooldownUntil>Date.now()){game.onCooldown(0);game.cooldownUntil=0;}}catch{return {ok:false,message:'Could not save the arena timer. Check host storage.'};}
-  game.open=true;game.paused=false;versusOverride=true;
+  game.open=true;game.paused=false;
   game.note('Voyager Versus opened from Voyager Control. The next !versus in chat starts a call.','system');
   return {ok:true,message:other?'Versus is open, but '+other+' is running: !versus works as soon as it ends.':'Versus is open. The next !versus in chat starts a call.'};
 }
