@@ -2,6 +2,19 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.5.1 (11 December 2026)
+
+**Open Versus now: run Voyager Versus whenever you like, and viewers call it with `!versus`.**
+
+Added
+- **"Open Versus now"** on the Live page (Voyager Versus buttons) and on the Versus page. One press ends the arena's
+  60-minute recharge, opens entries, resumes the arena if it was paused, and lets the next `!versus` through even
+  inside the one-game-an-hour wait. Viewers then call and answer the battle in chat exactly as before.
+- A battle opened this way is yours, like any game you start from the app: it does not start the hour for the other
+  viewer-called games. The arena's own recharge starts again from that call, and you can press the button again.
+- Still one game at a time: if another game is running, the button says so and `!versus` works as soon as it ends.
+  Each viewer's one call and one answer per stream is unchanged.
+
 ## 3.5.0 (10 December 2026)
 
 **Voyager Freight grows up, and Voyager Mining arrives.**

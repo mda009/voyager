@@ -72,6 +72,7 @@ $('boss-call').onclick=()=>act($('boss-call'),'Call the Dreadnought',()=>api('/a
 $('boss-start').onclick=()=>act($('boss-start'),'Start the fight',()=>api('/api/boss/control',{action:'start'}),'Fight started.');
 $('boss-cancel').onclick=()=>{if(!confirm('Cancel the Dreadnought fight? Nobody is paid.'))return;act($('boss-cancel'),'Cancel the Dreadnought',()=>api('/api/boss/control',{action:'cancel'}),'Cancelled.');};
 $('vs-open').onclick=()=>act($('vs-open'),'Versus entries',()=>api('/api/control',{type:'open'}),()=>'Toggled.');
+$('vs-now').onclick=()=>act($('vs-now'),'Open Versus now',()=>api('/api/control',{type:'open_arena'}),r=>r?.message||'Versus is open.');
 $('vs-pause').onclick=()=>act($('vs-pause'),'Versus pause',()=>api('/api/control',{type:'pause'}),()=>'Toggled.');
 $('vs-clear').onclick=()=>{if(!confirm('Clear the waiting challenger call and queue?'))return;act($('vs-clear'),'Clear the Versus call',()=>api('/api/control',{type:'clear'}),'Cleared.');};
 $('vs-ready').onclick=()=>act($('vs-ready'),'Versus ready alert',()=>api('/api/control',{type:'ready_alert_test'}),'Playing in OBS.');

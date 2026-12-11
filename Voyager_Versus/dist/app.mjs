@@ -105,7 +105,7 @@ for(const btn of document.querySelectorAll('[data-tab]'))btn.addEventListener('c
 const tab=name=>document.querySelector(`[data-tab="${name}"]`).click();
 $('demo').textContent=local?'Open training preview ↗':'▶ Launch training demo';
 $('test-form').closest('.simulator').hidden=local;
-$('demo').onclick=()=>local?window.open('/?demo=1','voyager-training','noopener'):send('demo');$('pause').onclick=()=>send('pause');$('toggle-queue').onclick=()=>send('open');
+$('demo').onclick=()=>local?window.open('/?demo=1','voyager-training','noopener'):send('demo');$('open-arena').onclick=()=>send('open_arena');$('pause').onclick=()=>send('pause');$('toggle-queue').onclick=()=>send('open');
 $('cancel').onclick=()=>send('cancel');$('clear-queue').onclick=()=>send('clear');
 $('sound').onclick=async()=>{try{$('sound').textContent=(await sound.toggle())?'Sound on':'Sound off';}catch{toast('Audio unavailable in this browser.');}};
 if(overlay&&params.get('sound')==='1'){

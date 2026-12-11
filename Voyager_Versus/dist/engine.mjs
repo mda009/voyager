@@ -211,6 +211,7 @@ export class Arena {
   control(type,value) {
     if(type==='pause'){this.paused=!this.paused;return {ok:true};}
     if(type==='open'){this.open=!this.open;return {ok:true};}
+    if(type==='open_arena'){if(this.phase!=='lobby'||this.caller)return {ok:false,message:'A Versus call or battle is already on.'};if(this.cooldownUntil>this.now()){this.onCooldown(0);this.cooldownUntil=0;}this.open=true;this.paused=false;return {ok:true,message:'Versus is open. The next !versus starts a call.'};}
     if(type==='cancel'){if(this.phase==='calling')this.cancelCall();else this.finish(null,'Host cancelled',true);return {ok:true};}
     if(type==='clear'){this.queue=[];this.matches=[];this.invites=[];this.cancelCall('Challenger call cleared by the host.');this.note('Waiting queue cleared.');return {ok:true};}
     if(type==='settings') {
