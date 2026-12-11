@@ -65,3 +65,25 @@ test('3.5.2 the boards: the tier price shows once under the member\'s name on th
   const moves=[{key:'twitch:101',name:'AuroraFox',delta:305,at:T0,label:'StreamUP / TwitchReSub'}],extras=[{key:'twitch:101',name:'AuroraFox',price:3000,at:T0}];
   assert.equal(pointsBoard(moves,T0-MIN,{support:true,extras}).rows[0].value,3305);assert.equal(pointsBoard(moves,T0-MIN,{support:false,extras}).total,0,'supporter points only when that switch is on');
 });
+
+test('3.5.3 the fast track counts once however the ledger recorded it (three shapes seen on 11 Dec)',async()=>{
+  const HOURLY=T0-10*MIN,f=new LiveFeed({folder:()=>''});f.reset(HOURLY);
+  // 1. Unlabelled credit reversed by the labelled purchase (reason fast_track_purchase), then nothing else: one tier price.
+  f.apply('twitch:1','NebulaKnight',280,'',T0,'unclassified');f.apply('twitch:1','NebulaKnight',3000,'',T0+300,'unclassified');f.apply('twitch:1','NebulaKnight',-3000,'Gold Membership Purchase',T0+7000,'fast_track_purchase');
+  assert.equal(f.members.get('twitch:1').points,3280);assert.equal(f.members.get('twitch:1').by.get('p|Stream activity')||0,0);
+  // 2. Credit labelled GOLD FAST TRACK, unlabelled debit, the sub reward a minute later.
+  f.apply('twitch:2','StarlingVex',3000,'GOLD FAST TRACK',T0,'fast_track_credit');f.apply('twitch:2','StarlingVex',-3000,'',T0+4000,'unclassified');f.apply('twitch:2','StarlingVex',280,'',T0+72000,'unclassified');
+  assert.equal(f.members.get('twitch:2').points,3280);
+  // 3. No credit captured: the sub reward, then only the Silver purchase with reason fast_track_purchase.
+  f.apply('twitch:3','QuasarJo',295,'StreamUP / TwitchReSub',T0,'reward');f.apply('twitch:3','QuasarJo',-1200,'Silver Membership Purchase',T0+1000,'fast_track_purchase');
+  assert.equal(f.members.get('twitch:3').points,1495);assert.equal(f.members.get('twitch:3').by.get('p|Subscription'),1495);
+  // Buying a tier with your own points (!upgrade) is spending, not earning.
+  f.apply('twitch:4','IonWake',-1200,'Silver Membership Purchase',T0,'upgrade');assert.equal(f.members.get('twitch:4')?.points||0,0);
+  // The Stream MVP count agrees, and leaves all of it out when supporter points are off.
+  const mv=(key,name,delta,label,reason,at)=>({key,name,delta,label,reason,at});
+  const moves=[mv('twitch:1','NebulaKnight',280,'','unclassified',T0),mv('twitch:1','NebulaKnight',3000,'','unclassified',T0+300),mv('twitch:1','NebulaKnight',-3000,'Gold Membership Purchase','fast_track_purchase',T0+7000),
+    mv('twitch:2','StarlingVex',3000,'GOLD FAST TRACK','fast_track_credit',T0),mv('twitch:2','StarlingVex',-3000,'','unclassified',T0+4000),mv('twitch:2','StarlingVex',280,'','unclassified',T0+72000),
+    mv('twitch:3','QuasarJo',295,'StreamUP / TwitchReSub','reward',T0),mv('twitch:3','QuasarJo',-1200,'Silver Membership Purchase','fast_track_purchase',T0+1000),mv('twitch:4','IonWake',-1200,'Silver Membership Purchase','upgrade',T0)];
+  const on=pointsBoard(moves,HOURLY,{support:true,n:10});assert.deepEqual(on.rows.map(r=>[r.name,r.value]),[['NebulaKnight',3280],['StarlingVex',3280],['QuasarJo',1495]]);
+  assert.equal(pointsBoard(moves,HOURLY,{support:false,n:10}).total,0);
+});

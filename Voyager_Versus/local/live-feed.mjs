@@ -8,7 +8,7 @@
    or Bits: a cheer shows as the Voyager points it earned. Reads only. */
 import {open,readdir,stat} from 'node:fs/promises';
 import {join} from 'node:path';
-import {readMovements,findStreams,classify,ledgerFolder,onceKey,reversedCredits,REVERSAL_MS,tierPart} from './points-audit.mjs';
+import {readMovements,findStreams,classify,ledgerFolder,onceKey,reversedCredits,REVERSAL_MS,tierPart,fastTrackSign} from './points-audit.mjs';
 
 const SUPPORT_SOURCE={sub:'Subscription',resub:'Subscription',gift:'Gifted subs',bits:'Bits'},TIER_PRICES=[3000,1200],MIN=60000,HOUR=60*MIN,GAP=30*MIN,BUCKET=/^mdavoyager(silver|gold|platinum)$/i;
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
@@ -66,7 +66,7 @@ export class LiveFeed{
   movement(o){
     const at=Number(o.happenedAt)||Number(o.at)||0,label=String(o.actionLabel||''),name=String(o.name||o.user?.name||'');if(!o.key||!Number.isFinite(o.delta)||!at)return;
     if(classify(label).group==='watch'){if(this.lastWatch&&at-this.lastWatch>GAP)this.reset(at-5*MIN);if(!this.start)this.reset(at-5*MIN);this.lastWatch=Math.max(this.lastWatch,at);}
-    if(!this.start||at<this.start)return;if(o.delta>=1200&&this.onBig){try{this.onBig(at);}catch{}}this.apply(o.key,name,o.delta,label,at);
+    if(!this.start||at<this.start)return;if(o.delta>=1200&&this.onBig){try{this.onBig(at);}catch{}}this.apply(o.key,name,o.delta,label,at,String(o.reason||''));
   }
   // 3.0.6: what a member GENERATED this stream, which is not always what stayed in their balance. A Tier 2 / Tier 3 sub
   // counts at its full value (the tier price plus the monthly part) even though the tier price goes on to the tier
@@ -74,7 +74,9 @@ export class LiveFeed{
   // track's pass-through (when StreamUP pays only the normal reward), never both. Corrections never reduce it.
   // An unlabelled credit with no alert to go by (after a restart): 250 + 5 per month is a sub, unless it is a round
   // number that could be a cheer.
-  apply(key,name,delta,label,at){
+  apply(key,name,delta,label,at,reason=''){
+    // 3.5.3: the labelled fast-track credit, or the fast-track purchase on its own, is the tier price too (tierPass counts one per fast track).
+    const ft=fastTrackSign(label,reason,delta);if(ft){if(delta<0)this.undo(key,-delta,at);this.tierPass(key,name,ft,at);return;}
     if(delta<0){if(!label.includes('Correction:')&&this.undo(key,-delta,at)&&TIER_PRICES.includes(-delta))this.tierPass(key,name,-delta,at);return;}
     if(!(delta>0))return;let src=sourceOf(label,delta);if(!src||!this.first(key,label))return;if(src==='Stream activity')src=this.named(name,at)||(delta>250&&delta<=850&&(delta-250)%5===0&&delta%50!==0?'Subscription':src);const tp=tierPart(label,delta);let amount=delta;
     if(tp){const m=this.member(key,name);if(m.pass&&m.pass.price===tp&&Math.abs(at-m.pass.at)<=HOUR){amount=delta-tp;m.pass=null;}else m.sub={at,price:tp};}
@@ -91,13 +93,13 @@ export class LiveFeed{
       const i=(m.unl||[]).findIndex(c=>c.amount>1&&Math.abs(c.at-(Number(e.at)||0))<=5*MIN);if(i<0)continue;const c=m.unl[i],have=m.by.get('p|'+from)||0;if(have<c.amount)continue;m.unl.splice(i,1);this.usedSupport.add(e.id);
       if(have-c.amount>0)m.by.set('p|'+from,have-c.amount);else m.by.delete('p|'+from);m.by.set('p|'+src,(m.by.get('p|'+src)||0)+c.amount);
       for(const x of m.ev)if(x[1]==='p'&&x[3]===from&&x[2]===c.amount&&x[0]===c.at)x[3]=src;for(const x of this.recent)if(x[1]===m.name&&x[3]==='p'&&x[5]===from&&x[4]===c.amount&&x[0]===c.at)x[5]=src;this.rev++;}}
-  tierPass(key,name,price,at){const m=this.member(key,name);if(m.sub&&m.sub.price===price&&Math.abs(at-m.sub.at)<=HOUR){m.sub=null;return;}this.add(key,name,'p',price,'Subscription',at);m.pass={at,price};}
+  tierPass(key,name,price,at){const m=this.member(key,name);if(m.lastPass&&m.lastPass.price===price&&Math.abs(at-m.lastPass.at)<=5*MIN)return;m.lastPass={at,price};if(m.sub&&m.sub.price===price&&Math.abs(at-m.sub.at)<=HOUR){m.sub=null;return;}this.add(key,name,'p',price,'Subscription',at);m.pass={at,price};}
   // First reading: the current stream from the ledger. After that: only what has been appended to the newest file.
   async prime(){
     const dir=this.dir();if(!dir)throw new Error('The Points Ledger folder was not found on this PC.');const now=this.now();
     const names=(await readdir(dir)).filter(n=>/^ledger-\d{4}-\d{2}-\d{2}\.jsonl$/.test(n)).sort(),file=names[names.length-1]||'';const size=file?(await stat(join(dir,file))).size:0;
     const moves=await readMovements(dir,now-36*HOUR),st=findStreams(moves).pop();this.members=new Map();this.recent=[];this.once=new Set();this.start=0;this.lastWatch=0;
-    if(st){this.start=st.start-5*MIN;for(const m of moves){if(m.at<this.start)continue;if(classify(m.label).group==='watch')this.lastWatch=Math.max(this.lastWatch,m.at);this.apply(m.key,m.name,m.delta,String(m.label||''),m.at);}}
+    if(st){this.start=st.start-5*MIN;for(const m of moves){if(m.at<this.start)continue;if(classify(m.label).group==='watch')this.lastWatch=Math.max(this.lastWatch,m.at);this.apply(m.key,m.name,m.delta,String(m.label||''),m.at,m.reason||'');}}
     this.file=file;this.offset=size;this.tail='';this.ready=true;this.rev++;
   }
   async follow(){

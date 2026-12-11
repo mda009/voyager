@@ -22,7 +22,7 @@ const sources={
 
 test('Stream MVP: points from taking part this stream; supporter points only if asked; purchases and the tier accounts never',()=>{
   let b=pointsBoard(moves(),T0-5*MIN);assert.deepEqual(b.rows.map(r=>[r.rank,r.name,r.value]),[[1,'NebulaKnight',94],[2,'AuroraFox',24],[3,'OrbitOtter',19]]);assert.equal(b.players,3);assert.equal(b.total,137);
-  b=pointsBoard(moves(),T0-5*MIN,{support:true});assert.deepEqual(b.rows.map(r=>[r.name,r.value]).slice(0,2),[['OrbitOtter',5019],['NebulaKnight',94]],'with supporter points counted the gift bomb leads; the membership fast-track credit still does not count');
+  b=pointsBoard(moves(),T0-5*MIN,{support:true});assert.deepEqual(b.rows.map(r=>[r.name,r.value]).slice(0,2),[['OrbitOtter',6219],['NebulaKnight',94]],'with supporter points counted the gift bomb leads; 3.5.3: the fast-track credit of a Tier 2 sub (1,200) is points the member generated, counted once');
   assert.equal(pointsBoard(moves(),T0-5*MIN,{n:2}).rows.length,2);
 });
 

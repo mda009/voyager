@@ -2,6 +2,20 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.5.3 (11 December 2026)
+
+**Every Tier 2 / Tier 3 sub counts for the member on the live board and in the end-of-stream show.**
+
+Fixed
+- The boards recognised the fast track in one shape only (an unlabelled credit taken straight back). On 11 Dec the
+  ledger recorded it two other ways, and those subs showed only the small sub reward: a credit labelled
+  "GOLD FAST TRACK" (a Tier 3 sub showed 280 instead of 3,280), and no credit at all, only the Silver purchase marked
+  as a fast-track purchase (a Tier 2 resub showed 295 instead of 1,495).
+- All three shapes now count the tier price once for the member, on the live board, the website and the Stream awards
+  (Stream MVP counts subs when "count supporter points" is on). Buying a tier with your own points is still spending,
+  not earning.
+- Balances are not affected: this is only what the boards show as generated this stream.
+
 ## 3.5.2 (11 December 2026)
 
 **A Tier 2 / Tier 3 sub by a member already in a higher tier now counts: on the boards and in the tier account.**

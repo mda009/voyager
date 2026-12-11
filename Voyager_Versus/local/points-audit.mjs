@@ -47,6 +47,11 @@ export function onceKey(key,label){const c=classify(label);return c.group==='voy
 // The member never kept those points, so "points earned" must not count them. Returns the Set of credit movements
 // to leave out. `movements` are in ledger order: {key,delta,label,at}.
 export const REVERSAL_MS=60000;
+// 3.5.3: the fast track does not always show as an unlabelled credit reversed by a debit. Two more shapes seen on 11 Dec:
+// the credit labelled "GOLD FAST TRACK" (reason fast_track_credit), and no credit captured at all, only the tier
+// purchase with reason fast_track_purchase. Either one means a Tier 2 / Tier 3 sub generated the tier price.
+export function fastTrackSign(label,reason,delta){const d=Math.abs(Number(delta));if(d!==3000&&d!==1200)return 0;
+  if(delta>0&&(/FAST TRACK/i.test(label||'')||reason==='fast_track_credit'))return d;if(delta<0&&reason==='fast_track_purchase')return d;return 0;}
 export function reversedCredits(movements){const out=new Set(),open=new Map();
   for(const m of movements){if(!m.delta||(m.delta>0&&m.label))continue;const list=open.get(m.key)||[];   // 3.0.4: the debit may carry a label ("Gold Membership Purchase")
     if(m.delta>0){list.push(m);open.set(m.key,list);}
@@ -70,7 +75,7 @@ export async function readMovements(folder,from){
     for await(const raw of rl){
       if(!raw.includes('"movement"'))continue;let o;try{o=JSON.parse(raw.charCodeAt(0)===0xFEFF?raw.slice(1):raw);}catch{continue;}
       if(o.kind!=='movement'||!o.key||!Number.isFinite(o.delta)||!o.delta)continue;const at=Number(o.happenedAt)||Number(o.at)||0;if(at<from)continue;
-      out.push({key:o.key,name:String(o.name||o.user?.name||o.key).slice(0,60),delta:o.delta,label:String(o.actionLabel||''),at});
+      out.push({key:o.key,name:String(o.name||o.user?.name||o.key).slice(0,60),delta:o.delta,label:String(o.actionLabel||''),reason:String(o.reason||''),at});
     }
   }
   return out.sort((a,b)=>a.at-b.at);
