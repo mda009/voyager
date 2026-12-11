@@ -1,0 +1,39 @@
+// Voyager player tools: the sums that work without a browser, and the site wiring.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {readFile} from 'node:fs/promises';
+const require=createRequire(import.meta.url),{engine}=require('../voyager-tools.js'),{buyers,salvageLoad,leg,trip,bountyStats,progress,SALVAGE_SHIPS,BOUNTY_TIERS}=engine;
+const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
+const T=[{id:1,name:'Area18',system:'Stanton',body:'ArcCorp'},{id:2,name:'Lorville',system:'Stanton',body:'Hurston'},{id:3,name:'Baijini Point',system:'Stanton',body:'ArcCorp'},{id:4,name:'Checkmate',system:'Pyro',body:'Pyro II'},{id:5,name:'Nowhere',system:'Stanton',body:'Unknown'}];
+const DATA={terminals:T,prices:[{t:1,c:'Recycled Material Composite',sell:12000,scu_sell:40,reported_at:new Date().toISOString()},{t:2,c:'Recycled Material Composite',sell:9000},{t:99,c:'Recycled Material Composite',sell:99999},{t:2,c:'Construction Materials',sell:3000},{t:1,c:'Construction Materials',sell:0},{t:1,c:'Gold',sell:7000}]};
+
+test('salvage: the best buyers come first and a hold is priced at them',()=>{
+  const b=buyers(DATA,'Recycled Material Composite');assert.deepEqual(b.map(x=>[x.terminal.name,x.sell]),[['Area18',12000],['Lorville',9000]],'a price at an unknown terminal is ignored');assert.ok(b[0].age<1);assert.equal(b[1].age,null);
+  assert.equal(buyers(DATA,'Construction Materials').length,1,'a zero price is not a buyer');assert.deepEqual(buyers(DATA,'Nothing'),[]);assert.deepEqual(buyers(null,'Gold'),[]);
+  const l=salvageLoad(DATA,12,0.75);assert.deepEqual([l.rmcScu,l.cmScu,l.value],[9,3,9*12000+3*3000]);assert.equal(salvageLoad(DATA,420,1).value,420*12000);assert.equal(salvageLoad({terminals:[],prices:[]},12,1).value,0);
+  assert.deepEqual(SALVAGE_SHIPS.find(s=>s[0]==='Vulture'),['Vulture',12]);
+});
+test('route: legs use the Freight travel sums, with a fixed estimate where no distance is known',()=>{
+  const gm={'ArcCorp|Hurston':30,'ArcCorp|Pyro II':60};
+  assert.deepEqual(leg(T[0],T[0],gm,200),{gm:0,quantum:0,mins:0,est:false});assert.equal(leg(T[0],T[2],gm,200).mins,4,'same orbit');
+  const a=leg(T[0],T[1],gm,200);assert.equal(a.gm,30);assert.ok(Math.abs(a.quantum-(1.5*30*1000/200+20)/60)<1e-9);assert.ok(Math.abs(a.mins-a.quantum-6)<1e-9);assert.equal(a.est,false);
+  const j=leg(T[0],T[3],gm,200);assert.equal(j.jump,true);assert.ok(Math.abs(j.mins-j.quantum-9)<1e-9,'three more minutes through a jump point');
+  assert.deepEqual([leg(T[0],T[4],gm,200).est,leg(T[0],T[4],gm,200).mins],[true,12]);assert.equal(leg(T[1],T[3],gm,200).mins,26);assert.equal(leg(T[0],T[1],gm,0).est,true,'no drive speed: an estimate');
+  assert.ok(leg(T[0],T[1],gm,400).mins<a.mins,'a faster drive is quicker');
+  const t=trip([T[0],T[1],T[0],T[3]],gm,200);assert.equal(t.legs.length,3);assert.equal(t.gm,120);assert.equal(t.jumps,1);assert.equal(t.est,false);assert.ok(Math.abs(t.mins-(2*a.mins+j.mins))<1e-9);assert.equal(trip([T[0]],gm,200).legs.length,0);
+});
+test('bounty: pay per hour by contract and by ship, from the member\'s own log',()=>{
+  const s=bountyStats([{tier:'MRT',pay:30000,mins:6,ship:'Arrow'},{tier:'HRT',pay:90000,mins:12,ship:'Guardian MX'},{tier:'MRT',pay:34000,mins:10,ship:'Arrow'},{tier:'VLRT',pay:5000,mins:0,ship:''}]);
+  assert.deepEqual(s.rows.map(r=>[r.tier,r.n,Math.round(r.perHour)]),[['HRT',1,450000],['MRT',2,240000],['VLRT',1,0]]);assert.equal(s.rows[1].avg,32000);assert.equal(s.total,159000);assert.equal(s.mins,28);
+  assert.deepEqual(s.ships.map(x=>x.ship),['Guardian MX','Arrow']);assert.deepEqual(bountyStats([]),{rows:[],total:0,mins:0,ships:[]});assert.ok(BOUNTY_TIERS.some(t=>t[0]==='ERT'));
+});
+test('wikelo: progress never counts more than a line needs',()=>{
+  assert.deepEqual(progress([{need:6,have:6},{need:12,have:4},{need:3,have:9}]),{need:21,have:13,pct:62,done:2});assert.deepEqual(progress([]),{need:0,have:0,pct:0,done:0});
+});
+test('the five tools are wired into the site and keep what a member enters in the browser',async()=>{
+  const html=await read('site/viewer/index.html'),comp=await read('site/viewer/companion.js'),sw=await read('site/viewer/sw.js'),build=await read('site/build-site.mjs'),src=await read('voyager-tools.js');
+  for(const k of ['salvage','route','loadout','bounties','wikelo']){assert.equal(html.split('id="'+k+'"').length,2,'the tab id is used once on the page');assert.match(html,new RegExp('id="'+k+'-root"'));assert.match(comp,new RegExp("\\['"+k+"','"));assert.match(comp,new RegExp(k+":'ops'"));}
+  assert.match(html,/tools\.js\?v=/);assert.match(html,/VoyagerTools\?\.mount/);assert.match(sw,/'tools\.js','tools\.css'/);assert.match(build,/voyager-tools\.js/);
+  const posts=[...src.matchAll(/action:'([a-z-]+)'/g)].map(m=>m[1]);assert.deepEqual([...new Set(posts)].sort(),['me','part-ask'],'the only things sent are a read of the member\'s own view and a parts request');
+});

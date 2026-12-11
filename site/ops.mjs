@@ -338,6 +338,91 @@ export function registerView(reg,who){
   return {at:reg?.at||0,ships:Object.values(ships).sort((a,b)=>b.n-a.n||a.ship.localeCompare(b.ship)),owners:new Set(rows.map(r=>r.owner.toLowerCase())).size,...(who.admin?{rows}:{})};
 }
 
+// ---------- the org calendar (KV 'ops-events') ----------
+// Leadership schedules an operation ahead of time with named roles; members take a role. Shown on the board like runs are
+// (card names only). Discord gets one post when it is scheduled and one reminder in the hour before it starts.
+export const EVENT_MAX=40,EVENT_SLOTS=24,EVENT_AHEAD_MS=90*86400000,EVENT_KEEP_MS=6*3600000;
+const liveEvents=(events,now)=>(Array.isArray(events)?events:[]).filter(e=>e&&e.at>now-EVENT_KEEP_MS).sort((a,b)=>a.at-b.at);
+export function applyEvents(events,action,body,who,now){
+  const list=liveEvents(events,now),no=(error,status=400)=>({error,status}),id=String(body?.id||''),i=list.findIndex(e=>e.id===id);
+  if(action==='event-add'){
+    if(!who.admin)return no('Only org leadership can schedule an operation.',403);if(list.length>=EVENT_MAX)return no('The calendar is full. Cancel an old operation first.',409);
+    const type=ACTIVITIES[body?.type]?body.type:'',title=clean(body?.title,60)||(type?ACTIVITIES[type].name:''),at=typeof body?.at==='number'?body.at:Date.parse(String(body?.at||''));
+    if(!title)return no('Give the operation a name.');if(!Number.isFinite(at)||at<now-600000||at>now+EVENT_AHEAD_MS)return no('Pick a start time in the next 90 days.');
+    const roles=[];for(const r of Array.isArray(body?.roles)?body.roles.slice(0,EVENT_SLOTS):[]){const role=clean(r,30);if(role)roles.push(role);}
+    if(!roles.length)for(let k=0;k<8;k++)roles.push('Crew');
+    const ev={id:'e'+now.toString(36)+Math.floor(at/60000).toString(36),title,type,at,note:clean(body?.note,300),by:who.name,slots:roles.map(role=>({role,name:'',dev:''})),reminded:false};
+    return {events:[...list,ev].sort((a,b)=>a.at-b.at),event:ev};
+  }
+  if(i<0)return no('That operation is no longer on the calendar.',404);const next=structuredClone(list),ev=next[i];
+  if(action==='event-cancel'){if(!who.admin)return no('Only org leadership can cancel an operation.',403);next.splice(i,1);return {events:next,event:ev};}
+  if(action==='event-leave'){for(const sl of ev.slots)if(sl.dev===who.dev){sl.name='';sl.dev='';}return {events:next};}
+  if(action==='event-join'){const k=int(body?.slot,0,EVENT_SLOTS-1),sl=ev.slots[k];if(!sl)return no('That role is not on this operation.',404);if(sl.dev&&sl.dev!==who.dev)return no('Someone has just taken that role. Pick another.',409);
+    if(ev.at<now-3600000)return no('That operation has already started.',409);for(const o of ev.slots)if(o.dev===who.dev){o.name='';o.dev='';}sl.name=who.name;sl.dev=who.dev;return {events:next};}
+  return no('Not found.',404);
+}
+export const eventsView=(events,now)=>liveEvents(events,now).map(e=>({id:e.id,title:e.title,type:e.type,at:e.at,note:e.note,by:e.by,slots:e.slots.map(sl=>({role:sl.role,name:sl.name}))}));
+const stamp=at=>'<t:'+Math.floor(at/1000)+':F>';
+export const eventLine=(ev,site,word='scheduled')=>{const open=ev.slots.filter(sl=>!sl.name).length;return '**Operation '+word+':** '+ev.title.replace(/[*_~`|>@#]/g,'')+', '+stamp(ev.at)+'. '+(ev.slots.length-open)+' of '+ev.slots.length+' signed up'+(open?', '+open+' role'+(open===1?'':'s')+' open':'')+'.'+(site?' Sign up: '+site+'/#ops':'');};
+// Called from the Worker's clock: one reminder for each operation starting within the hour.
+export async function eventReminders(env,now,fetcher=fetch,site='https://voyagercommand.com'){
+  if(!env.PUSH||!env.DISCORD_WEBHOOK)return 0;const events=await env.PUSH.get('ops-events','json');if(!Array.isArray(events))return 0;let sent=0;
+  for(const ev of events)if(ev&&!ev.reminded&&ev.at>now&&ev.at-now<=3600000){ev.reminded=true;sent++;await discordSend(env,eventLine(ev,site,'starting soon'),fetcher);}
+  if(sent)await env.PUSH.put('ops-events',JSON.stringify(events));return sent;
+}
+
+// ---------- the contract board (KV 'ops-contracts') ----------
+// Members post paid jobs for each other. Pay is tracked the way org pay is: the poster sends the aUEC in game and marks it
+// sent, the member who did the job confirms it arrived. Voyager keeps the record; it cannot move credits.
+export const CONTRACT_KINDS=['Escort','Hauling','Refuel','Crafting','Medical','Other'],CONTRACT_MAX=80,CONTRACT_OPEN_EACH=3,CONTRACT_KEEP_MS=7*86400000;
+const liveContracts=(list,now)=>(Array.isArray(list)?list:[]).filter(c=>c&&(!['paid','cancelled'].includes(c.state)||now-(c.endAt||c.at)<CONTRACT_KEEP_MS));
+export function applyContracts(contracts,action,body,who,now){
+  const list=liveContracts(contracts,now),no=(error,status=400)=>({error,status});
+  if(action==='con-post'){
+    const title=clean(body?.title,80),pay=int(body?.pay,0,999999999),kind=CONTRACT_KINDS.find(k=>same(k,body?.kind))||'Other';if(!title)return no('Say what the job is.');if(!(pay>0))return no('Say what the job pays, in aUEC.');
+    if(list.filter(c=>c.by.dev===who.dev&&['open','taken','done','sent'].includes(c.state)).length>=CONTRACT_OPEN_EACH)return no('You already have '+CONTRACT_OPEN_EACH+' contracts running. Finish or cancel one first.',409);
+    if(list.length>=CONTRACT_MAX)return no('The contract board is full right now.',409);
+    const c={id:'c'+now.toString(36)+who.dev.slice(0,4),kind,title,pay,when:clean(body?.when,40),by:{name:who.name,dev:who.dev},taker:null,state:'open',at:now};return {contracts:[c,...list],contract:c};
+  }
+  const id=String(body?.id||''),i=list.findIndex(c=>c.id===id);if(i<0)return no('That contract is no longer on the board.',404);const next=structuredClone(list),c=next[i],mine=c.by.dev===who.dev,took=c.taker?.dev===who.dev;
+  if(action==='con-take'){if(mine)return no('You cannot take your own contract.',409);if(c.state!=='open')return no('Someone has just taken that contract.',409);c.taker={name:who.name,dev:who.dev};c.state='taken';return {contracts:next};}
+  if(action==='con-drop'){if(!took||c.state!=='taken')return no('Only the member doing an unfinished job can hand it back.',403);c.taker=null;c.state='open';return {contracts:next};}
+  if(action==='con-done'){if(!took||c.state!=='taken')return no('Only the member doing the job can mark it done.',403);c.state='done';c.doneAt=now;return {contracts:next};}
+  if(action==='con-sent'){if(!mine||c.state!=='done')return no('Only the poster can mark a finished job as paid.',403);c.state='sent';return {contracts:next};}
+  if(action==='con-confirm'){if(!took||c.state!=='sent')return no('Only the member who did the job can confirm the pay arrived.',403);c.state='paid';c.endAt=now;return {contracts:next};}
+  if(action==='con-cancel'){if(!(mine||who.admin))return no('Only the poster or leadership can cancel a contract.',403);if(!['open','taken'].includes(c.state))return no('That job is already done. Settle the pay instead.',409);c.state='cancelled';c.endAt=now;return {contracts:next};}
+  return no('Not found.',404);
+}
+export const contractsView=(contracts,who,now)=>liveContracts(contracts,now).map(c=>({id:c.id,kind:c.kind,title:c.title,pay:c.pay,when:c.when,by:c.by.name,taker:c.taker?.name||'',state:c.state,at:c.at,mine:c.by.dev===who.dev?'poster':c.taker?.dev===who.dev?'taker':''}));
+
+// ---------- parts requests against the component inventory (KV 'ops-parts') ----------
+// A member asks for a component the org holds; leadership approves or declines, then marks it handed over, which takes one
+// off the inventory line. Members see their own requests; leadership sees them all.
+export const PARTS_OPEN_EACH=2,PARTS_MAX=200;
+export function applyParts(parts,inv,action,body,who,now){
+  const list=Array.isArray(parts)?parts:[],rows=Array.isArray(inv?.rows)?inv.rows:[],no=(error,status=400)=>({error,status}),open=p=>p.state==='new'||p.state==='approved';
+  if(action==='part-ask'){
+    const row=rows.find(r=>r.id===String(body?.inv||''));if(!row)return no('That component is no longer in the inventory.',404);
+    const held=row.qty-list.filter(p=>p.state==='approved'&&p.inv===row.id).length;if(held<1)return no('The org has none of those free right now.',409);
+    if(list.filter(p=>p.by.dev===who.dev&&open(p)).length>=PARTS_OPEN_EACH)return no('You can have '+PARTS_OPEN_EACH+' requests open at a time.',409);
+    if(list.some(p=>p.by.dev===who.dev&&open(p)&&p.inv===row.id))return no('You have already asked for that one.',409);
+    const p={id:'p'+now.toString(36)+who.dev.slice(0,4),inv:row.id,item:row.item,spec:[row.type,row.size?'size '+row.size:'',row.grade?'grade '+row.grade:''].filter(Boolean).join(' · '),ship:clean(body?.ship,48),why:clean(body?.why,160),by:{name:who.name,dev:who.dev},state:'new',at:now};
+    return {parts:[p,...list].slice(0,PARTS_MAX)};
+  }
+  const id=String(body?.id||''),i=list.findIndex(p=>p.id===id);if(i<0)return no('That request is no longer listed.',404);const next=structuredClone(list),p=next[i];
+  if(action==='part-cancel'){if(p.by.dev!==who.dev||!open(p))return no('Only your own open request can be withdrawn.',403);next.splice(i,1);return {parts:next};}
+  if(!who.admin)return no('Only org leadership can decide a request.',403);
+  if(action==='part-approve'||action==='part-decline'){if(p.state!=='new')return no('That request has already been decided.',409);p.state=action==='part-approve'?'approved':'declined';p.decidedBy=who.name;p.decidedAt=now;return {parts:next};}
+  if(action==='part-handed'){if(p.state!=='approved')return no('Approve the request first.',409);p.state='handed';p.handedAt=now;p.decidedBy=p.decidedBy||who.name;
+    const k=rows.findIndex(r=>r.id===p.inv);if(k<0)return {parts:next};const nextRows=rows.slice();nextRows[k]={...rows[k],qty:Math.max(0,rows[k].qty-1)};return {parts:next,inv:{...inv,rows:nextRows,at:now,by:who.name}};}
+  return no('Not found.',404);
+}
+export function partsView(parts,who){
+  const list=Array.isArray(parts)?parts:[],pub=p=>({id:p.id,inv:p.inv,item:p.item,spec:p.spec,ship:p.ship,why:p.why,by:p.by.name,state:p.state,at:p.at,decidedBy:p.decidedBy||'',handedAt:p.handedAt||0,mine:p.by.dev===who.dev});
+  const open=list.filter(p=>p.state==='new'||p.state==='approved'),done=list.filter(p=>p.state==='handed'||p.state==='declined');
+  return who.admin?{open:open.map(pub),done:done.slice(0,20).map(pub)}:{open:open.filter(p=>p.by.dev===who.dev).map(pub),done:done.filter(p=>p.by.dev===who.dev).slice(0,6).map(pub),waiting:open.length};
+}
+
 // ---------- leadership sign-in by email ----------
 // The org admin's address is the Worker secret OPS_ADMIN_EMAIL; the admin adds leadership addresses (kept in 'ops-org', never
 // shown on the open board). Signing in: a six-digit code is emailed (Resend, secret RESEND_API_KEY), good for ten minutes and
@@ -403,7 +488,7 @@ export async function opsApi(req,env,now=Date.now(),fetcher=fetch){
   if(!env.PUSH)return json({message:'The operations board is not set up on this site.'},503);
   const stored=await env.PUSH.get('ops','json'),runs=liveRuns(stored,now),ledger=await env.PUSH.get('ops-ledger','json'),org=loadOrg(await env.PUSH.get('ops-org','json'));
   const board=(list,led,o)=>({now,runs:list.map(publicRun).sort((a,b)=>(a.state==='done')-(b.state==='done')||a.start-b.start),ledger:publicLedger(led,now),org:publicOrg(o,now),activities:ACTIVITIES,lootItems:LOOT_ITEMS,bankKinds:BANK_KINDS});
-  if(req.method==='GET')return json(board(runs,ledger,org));
+  if(req.method==='GET')return json({...board(runs,ledger,org),events:eventsView(await env.PUSH.get('ops-events','json'),now),contractKinds:CONTRACT_KINDS});
   if(req.method!=='POST')return json({message:'Not found.'},404);
   let body=null;try{const text=await req.text();if(text.length>60000)return json({message:'Too large.'},413);body=JSON.parse(text);if(text.length>4000&&body?.action!=='history-import'&&body?.action!=='inv-import'&&body?.action!=='reg-import'&&body?.action!=='reg-mine')return json({message:'Too large.'},413);}catch{return json({message:'Send JSON.'},400);}
   const name=clean(body?.name,60),dev=String(body?.device||''),action=String(body?.action||'');
@@ -419,9 +504,12 @@ export async function opsApi(req,env,now=Date.now(),fetcher=fetch){
   const keyAdmin=keyOk||role==='admin',who={name,dev,net,keyAdmin,admin:keyAdmin||role==='lead'};
   let records=await env.PUSH.get('ops-pay','json');records=Array.isArray(records)?records:[];
   let history=await env.PUSH.get('ops-history','json');history=Array.isArray(history)?history:[];
-  let inventory=await env.PUSH.get('ops-inventory','json'),register=await env.PUSH.get('ops-fleet-list','json');
+  let inventory=await env.PUSH.get('ops-inventory','json'),register=await env.PUSH.get('ops-fleet-list','json'),events=await env.PUSH.get('ops-events','json'),contracts=await env.PUSH.get('ops-contracts','json'),parts=await env.PUSH.get('ops-parts','json');
   let nextRuns=runs,nextLedger=ledger,nextOrg=org,id,said='',roster=null,imported;const site=new URL(req.url).origin;
   if(action==='me'||action==='signin-check'||action==='signout'){/* nothing more to change */}
+  else if(action.startsWith('event-')){const r=applyEvents(events,action,body,who,now);if(r.error)return json({message:r.error},r.status||400);events=r.events;await env.PUSH.put('ops-events',JSON.stringify(events));if(action==='event-add')said=eventLine(r.event,site);else if(action==='event-cancel')said='**Operation cancelled:** '+r.event.title.replace(/[*_~`|>@#]/g,'')+', '+stamp(r.event.at)+'.';}
+  else if(action.startsWith('con-')){const r=applyContracts(contracts,action,body,who,now);if(r.error)return json({message:r.error},r.status||400);contracts=r.contracts;await env.PUSH.put('ops-contracts',JSON.stringify(contracts));if(action==='con-post')said='**Contract posted:** '+r.contract.kind+', '+r.contract.title.replace(/[*_~`|>@#]/g,'')+'. Pays '+r.contract.pay.toLocaleString('en-US')+' aUEC.'+(site?' Take it: '+site+'/#ops':'');}
+  else if(action.startsWith('part-')){const r=applyParts(parts,inventory,action,body,who,now);if(r.error)return json({message:r.error},r.status||400);parts=r.parts;await env.PUSH.put('ops-parts',JSON.stringify(parts));if(r.inv){inventory=r.inv;await env.PUSH.put('ops-inventory',JSON.stringify(inventory));}}
   else if(action.startsWith('reg-')){const r=applyRegister(register,action,body,who,now);if(r.error)return json({message:r.error},r.status||400);register=r.reg;if(action==='reg-import')imported=register.rows.length;await env.PUSH.put('ops-fleet-list',JSON.stringify(register));}
   else if(action.startsWith('inv-')){const r=applyInventory(inventory,action,body,who,now);if(r.error)return json({message:r.error},r.status||400);inventory=r.inv;if(action==='inv-import')imported=inventory.rows.length;await env.PUSH.put('ops-inventory',JSON.stringify(inventory));}
   else if(action==='lead-add'||action==='lead-remove'){
@@ -448,6 +536,6 @@ export async function opsApi(req,env,now=Date.now(),fetcher=fetch){
   }
   if(said)await discordSend(env,said,fetcher);
   roster=roster||await env.PUSH.get('ops-roster','json');
-  const me={admin:who.admin,keyAdmin,officer:role==='lead',signedIn:role,email:role?maskEmail(email):'',mail:mailReady(env),pay:payView(records,who),roster:rosterView(roster,who),record:orgRecord(history,records,roster,who),inventory:inventoryView(inventory,who),register:registerView(register,who),myRegister:myRegister(register,who),myShips:nextOrg.fleet.filter(f=>f.dev===dev).map(f=>f.ship),...(who.admin?{bank:nextOrg.bank.slice(-30).reverse()}:{}),...(keyAdmin?{leads:(nextOrg.leads||[]).map(l=>({name:l.name,email:l.email}))}:{})};
-  return json({ok:true,id,imported,...board(nextRuns,nextLedger,nextOrg),me},200,cookie?{'set-cookie':cookie}:{});
+  const me={admin:who.admin,keyAdmin,officer:role==='lead',signedIn:role,email:role?maskEmail(email):'',mail:mailReady(env),pay:payView(records,who),roster:rosterView(roster,who),record:orgRecord(history,records,roster,who),inventory:inventoryView(inventory,who),register:registerView(register,who),myRegister:myRegister(register,who),contracts:contractsView(contracts,who,now),parts:partsView(parts,who),myShips:nextOrg.fleet.filter(f=>f.dev===dev).map(f=>f.ship),...(who.admin?{bank:nextOrg.bank.slice(-30).reverse()}:{}),...(keyAdmin?{leads:(nextOrg.leads||[]).map(l=>({name:l.name,email:l.email}))}:{})};
+  return json({ok:true,id,imported,...board(nextRuns,nextLedger,nextOrg),events:eventsView(events,now),contractKinds:CONTRACT_KINDS,me},200,cookie?{'set-cookie':cookie}:{});
 }

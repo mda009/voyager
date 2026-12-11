@@ -1,0 +1,14 @@
+/* Voyager player tools (Salvage, Route, Loadout, Bounty, Wikelo): layout on top of the shared .vf look. */
+.vt label{display:flex;flex-direction:column;gap:6px;min-width:0}
+.vt .vf-fld{width:100%;box-sizing:border-box}
+.vt .vt-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.vt .vt-bars{display:flex;flex-direction:column;gap:10px}
+.vt .vt-bar{display:grid;grid-template-columns:minmax(120px,1.3fr) minmax(0,2fr) auto;gap:10px;align-items:center;font-size:14px;color:var(--vf-text)}
+.vt .vt-bar span{min-width:0;overflow-wrap:anywhere;font-weight:600}.vt .vt-bar small{display:block;font-weight:400;font-size:12px;color:var(--vf-body)}
+.vt .vt-bar b{min-width:72px;text-align:right;font-size:18px}
+.vt .vt-steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;color:var(--vf-body);font-size:14px}
+.vt .vt-stop{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center}
+.vt .vt-tag{font:700 12px var(--vf-display);letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--vf-line2);border-radius:3px;padding:3px 8px;color:var(--vf-mute);white-space:nowrap}
+.vt .vt-tag.ok{color:var(--vf-green,#7fe3b0);border-color:var(--vf-green,#7fe3b0)}
+.vt .vt-need{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--vf-line);border-radius:10px;background:rgba(8,15,24,.55)}
+.vt .vt-need.done{border-color:var(--vf-green,#7fe3b0)}

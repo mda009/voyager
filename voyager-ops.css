@@ -32,3 +32,10 @@
 .vo .vo-months b{color:var(--vf-text);font-size:14px}
 .vo .vo-turn{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 24px}
 .vo textarea.vf-fld{min-height:120px;width:100%}
+.vo .vo-ev,.vo .vo-con{display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px;border:1px solid var(--vf-line);border-radius:10px;background:rgba(8,15,24,.55)}
+.vo .vo-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.vo .vo-slot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:4px 12px;border:1px solid var(--vf-line);border-radius:8px;font-size:14px}
+.vo .vo-slot.open{border-style:dashed}.vo .vo-slot b{font-weight:600;color:var(--vf-text);overflow-wrap:anywhere;text-align:right}
+.vo .vo-cons{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.vo .vo-con-t{font-family:var(--vf-display);font-size:19px;letter-spacing:.02em;text-transform:uppercase;color:var(--vf-text);overflow-wrap:anywhere}
+.vo .vo-st{font:700 12px var(--vf-display);letter-spacing:.12em;text-transform:uppercase;border:1px solid;border-radius:3px;padding:3px 8px;white-space:nowrap}
