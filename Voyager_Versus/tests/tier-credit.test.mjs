@@ -9,12 +9,13 @@ import {pointsBoard} from '../local/awards.mjs';
 
 const T0=Date.parse('2026-12-11T10:35:00Z'),MIN=60000;
 const mv=(key,name,delta,at,label='',extra={})=>JSON.stringify({kind:'movement',key,name,delta,happenedAt:at,at,actionLabel:label,user:{key},...extra});
-async function make({lines=[],connected=true,fail=false}={}){
+async function make({lines=[],connected=true,fail=false,deposit=true}={}){
   const dir=await mkdtemp(join(tmpdir(),'voyager-tier-credit-')),folder=await mkdtemp(join(tmpdir(),'voyager-ledger-'));
   await writeFile(join(folder,'ledger-2026-12-11.jsonl'),lines.join('\n')+'\n');
   let now=T0;const events=[],calls=[],board=[];
   const c=await new TierCredit({dataDir:dir,events:()=>events,folder:()=>folder,connected:()=>connected,now:()=>now,board:r=>board.push(r),
     call:async(op,a)=>{calls.push([op,a]);if(fail)throw new Error('Streamer.bot said no');return op==='admin_preview'?{planId:'p1'}:{ok:true};}}).load();
+  c.deposit=deposit; // 3.5.5: off unless switched on
   return {c,dir,folder,events,calls,board,add:ms=>{now+=ms;},now:()=>now};
 }
 
@@ -36,7 +37,7 @@ test('3.5.2 a Platinum member\'s Tier 3 sub (no fast track): counted for the mem
   await c.tick();t.add(10*MIN);await c.tick();t.events.push({id:8,at:t.now(),kind:'support',sub:'resub',name:'AuroraFox',tier:'tier 3',platform:'twitch',userId:'101'});await c.tick();t.add(3*MIN);await c.tick();
   assert.equal(t.calls.length,2);assert.equal(c.items.length,1);await c.persist();
   const again=await new TierCredit({dataDir:t.dir,events:()=>t.events,folder:()=>t.folder,connected:()=>true,now:t.now,call:async(op)=>{t.calls.push([op]);return {planId:'x'};}}).load();
-  assert.equal(again.items[0].state,'credit');await again.tick();assert.equal(t.calls.length,2,'the record survives a restart');assert.equal(again.view().items[0].account,'Gold');
+  again.deposit=true;assert.equal(again.items[0].state,'credit');await again.tick();assert.equal(t.calls.length,2,'the record survives a restart');assert.equal(again.view().items[0].account,'Gold');
 });
 
 test('3.5.2 when the fast track ran (Gold member), nothing is added: it is already counted and deposited',async()=>{
@@ -86,4 +87,19 @@ test('3.5.3 the fast track counts once however the ledger recorded it (three sha
     mv('twitch:3','QuasarJo',295,'StreamUP / TwitchReSub','reward',T0),mv('twitch:3','QuasarJo',-1200,'Silver Membership Purchase','fast_track_purchase',T0+1000),mv('twitch:4','IonWake',-1200,'Silver Membership Purchase','upgrade',T0)];
   const on=pointsBoard(moves,HOURLY,{support:true,n:10});assert.deepEqual(on.rows.map(r=>[r.name,r.value]),[['NebulaKnight',3280],['StarlingVex',3280],['QuasarJo',1495]]);
   assert.equal(pointsBoard(moves,HOURLY,{support:false,n:10}).total,0);
+});
+
+test('3.5.5 the tier account is not topped up by default; a deposit already made is taken back out once; the board credit stays',async()=>{
+  const t=await make({deposit:false,lines:[mv('twitch:101','AuroraFox',305,T0,'StreamUP / TwitchReSub')]}),{c}=t;
+  t.events.push({id:7,at:T0,kind:'support',sub:'resub',name:'AuroraFox',tier:'tier 3',platform:'twitch',userId:'101'});
+  await c.tick();t.add(3*MIN);await c.tick();assert.equal(c.items[0].state,'credit');assert.equal(t.board.length,1);assert.equal(t.calls.length,0,'no deposit');assert.equal(c.items[0].deposited,0);
+  // A record from 3.5.2 - 3.5.4 that did deposit: saved with the old setting, read by the new version.
+  const dir=await mkdtemp(join(tmpdir(),'voyager-tier-credit-old-'));await writeFile(join(dir,'tier-credit.json'),JSON.stringify({schema:1,enabled:true,deposit:true,items:[{id:'m1',key:'twitch:202',name:'NebulaKnight',price:3000,at:T0,state:'credit',deposited:T0+3*MIN,tries:1,nextAt:0,manual:true,note:''}]}));
+  const calls=[];let now=T0+2*60*MIN,connected=false;const old=await new TierCredit({dataDir:dir,events:()=>[],folder:()=>t.folder,connected:()=>connected,now:()=>now,call:async(op,a)=>{calls.push([op,a]);return op==='admin_preview'?{planId:'p2'}:{ok:true};}}).load();
+  assert.equal(old.deposit,false,'the old setting is not carried over');await old.tick();assert.equal(calls.length,0,'waits for Streamer.bot');
+  connected=true;await old.tick();assert.deepEqual(calls.map(x=>x[0]),['admin_preview','admin_apply']);assert.equal(calls[0][1].adminBucket,'gold');assert.equal(calls[0][1].adminBucketMode,'deduct');assert.equal(calls[0][1].adminBucketAmount,'3000');assert.match(calls[0][1].adminReason,/^Reversal: Tier 3 sub by NebulaKnight/);
+  assert.ok(old.items[0].reversed>0);assert.equal(old.items[0].state,'credit','still counted for the member');assert.deepEqual(old.credits(0).map(x=>x.name),['NebulaKnight']);
+  now+=10*MIN;await old.tick();await old.tick();assert.equal(calls.length,2,'once');await old.persist();
+  const again=await new TierCredit({dataDir:dir,events:()=>[],folder:()=>t.folder,connected:()=>true,now:()=>now,call:async(op)=>{calls.push([op]);return {planId:'x'};}}).load();await again.tick();assert.equal(calls.length,2,'nor after a restart');
+  again.configure({deposit:true});await again.persist();assert.equal((await new TierCredit({dataDir:dir}).load()).deposit,true,'switching it on again later is kept');
 });

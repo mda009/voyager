@@ -2,6 +2,17 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.5.5 (11 December 2026)
+
+**A Tier 2 / Tier 3 sub by a member already in a higher tier no longer adds to the Silver / Gold account.**
+
+Changed (your decision of earlier this evening, reversed)
+- The tier price of such a sub is still counted for the member on the live board, the website and the Stream awards.
+- It is no longer added to the tier account. The one deposit that was made under 3.5.2 – 3.5.4 (3,000 to the Gold
+  account on 11 Dec) is taken back out automatically, once, through the Points Ledger, as soon as this version is
+  running and Streamer.bot is connected.
+- Nobody's own balance is affected either way.
+
 ## 3.5.4 (11 December 2026)
 
 **Voyager Versus is back on its own 45 minutes. The other games stay at one an hour.**

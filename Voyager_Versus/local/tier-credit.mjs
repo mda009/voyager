@@ -10,7 +10,11 @@
              Points Ledger's own bucket adjustment (preview, then apply). The member's balance is never touched.
 
    Each alert is acted on once and the record is kept on disk, so a restart neither loses the board credit nor repeats
-   the deposit. A second alert for the same member and tier within six hours (a replayed alert) is ignored. */
+   the deposit. A second alert for the same member and tier within six hours (a replayed alert) is ignored.
+
+   3.5.5 (owner's decision reversed the same evening): the tier account is NOT topped up. The board credit stays; the
+   deposit is off unless switched on again, and a deposit that was already made is taken back out of the tier
+   account once (bucket adjustment "deduct"), also through the Points Ledger. */
 import {readFile,writeFile,mkdir,rename,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
 
@@ -35,10 +39,10 @@ export class TierCredit{
   // events() → support alerts [{id,at,sub,name,tier,platform,userId,test}]; call(op,args) → Points Ledger; board(rec) adds to the live board.
   constructor({dataDir,events=()=>[],folder=()=>'',call=null,connected=()=>false,board=()=>{},now=Date.now,log=()=>{}}={}){
     this.dataDir=dataDir;this.file=join(dataDir,'tier-credit.json');this.events=events;this.folder=folder;this.call=call;this.connected=connected;this.board=board;this.now=now;this.log=log;
-    this.items=[];this.seen=new Set();this.saving=Promise.resolve();this.busy=false;this.enabled=true;this.deposit=true;
+    this.items=[];this.seen=new Set();this.saving=Promise.resolve();this.busy=false;this.enabled=true;this.deposit=false;
   }
-  async load(){try{const raw=JSON.parse(await readFile(this.file,'utf8'));if(Array.isArray(raw.items))this.items=raw.items.filter(x=>x&&x.key&&TIER_CREDIT[x.price]).slice(-500);if(raw.enabled===false)this.enabled=false;if(raw.deposit===false)this.deposit=false;}catch{}return this;}
-  persist(){const data=JSON.stringify({schema:1,enabled:this.enabled,deposit:this.deposit,items:this.items.filter(x=>this.now()-x.at<KEEP_MS).slice(-500)});this.saving=this.saving.then(async()=>{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,data);await rename(tmp,this.file);}).catch(()=>{});return this.saving;}
+  async load(){try{const raw=JSON.parse(await readFile(this.file,'utf8'));if(Array.isArray(raw.items))this.items=raw.items.filter(x=>x&&x.key&&TIER_CREDIT[x.price]).slice(-500);if(raw.enabled===false)this.enabled=false;this.deposit=raw.off3550===true&&raw.deposit===true;}catch{}return this;} // a deposit setting saved before 3.5.5 is not carried over
+  persist(){const data=JSON.stringify({schema:1,off3550:true,enabled:this.enabled,deposit:this.deposit,items:this.items.filter(x=>this.now()-x.at<KEEP_MS).slice(-500)});this.saving=this.saving.then(async()=>{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,data);await rename(tmp,this.file);}).catch(()=>{});return this.saving;}
   configure(r={}){if(typeof r.enabled==='boolean')this.enabled=r.enabled;if(typeof r.deposit==='boolean')this.deposit=r.deposit;void this.persist();return this.view();}
   // A sub that needs looking at. Returns the record, or null when it is not a Tier 2 / Tier 3 sub or was already noted.
   note({id='',key='',name='',price=0,at=this.now(),manual=false}={}){
@@ -68,8 +72,17 @@ export class TierCredit{
             r.deposited=now;r.note='Counted for the member; '+r.price+' added to the '+t.account+' account.';this.log(r.name+': '+r.price+' added to the '+t.account+' account');}
           catch(e){r.note='Counted for the member. Tier account: '+(e?.message||'failed')+' (tried '+r.tries+'×).';}
           void this.persist();}
+        // 3.5.5: with the deposit off, one that was already made is taken back out of the tier account, once.
+        if(!this.deposit&&r.deposited&&!r.reversed&&this.call&&this.connected()&&now>=(r.undoAt||0)&&now-r.at<KEEP_MS){
+          r.undoAt=now+RETRY_MS;const t=TIER_CREDIT[r.price];
+          try{const p=await this.call('admin_preview',{adminTask:'bucket',adminBucket:t.bucket,adminBucketMode:'deduct',adminBucketAmount:String(r.price),adminReason:'Reversal: '+t.label+' sub by '+r.name+' is not added to the '+t.account+' account (decision reversed)'});
+            if(!p?.planId)throw new Error(p?.error||'No preview returned.');
+            const a=await this.call('admin_apply',{adminPlanId:p.planId,adminConfirm:'APPLY',adminClearConfirm:''});if(a?.ok===false)throw new Error(a.error||'Not applied.');
+            r.reversed=now;r.note='Counted for the member. The '+r.price+' added to the '+t.account+' account was taken back out.';this.log(r.name+': '+r.price+' taken back out of the '+t.account+' account');}
+          catch(e){r.note='Counted for the member. Taking '+r.price+' back out of the '+t.account+' account: '+(e?.message||'failed')+'.';}
+          void this.persist();}
       }
     }finally{this.busy=false;}
   }
-  view(){return {enabled:this.enabled,deposit:this.deposit,items:this.items.slice(-40).reverse().map(x=>({id:x.id,name:x.name,price:x.price,tier:TIER_CREDIT[x.price].label,account:TIER_CREDIT[x.price].account,at:x.at,state:x.state,deposited:x.deposited,manual:x.manual,note:x.note}))};}
+  view(){return {enabled:this.enabled,deposit:this.deposit,items:this.items.slice(-40).reverse().map(x=>({id:x.id,name:x.name,price:x.price,tier:TIER_CREDIT[x.price].label,account:TIER_CREDIT[x.price].account,at:x.at,state:x.state,deposited:x.deposited,reversed:x.reversed||0,manual:x.manual,note:x.note}))};}
 }
