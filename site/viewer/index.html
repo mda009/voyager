@@ -869,9 +869,9 @@ a{color:var(--accent)}
   <div id="loadout-root"></div>
  </section>
  <!-- Voyager Bounty: voyager-tools.js -->
- <section id="bounty" data-tab="bounty" aria-labelledby="h-bounty">
-  <h2 id="h-bounty">Bounty</h2><p class="lede">Log the bounties you fly and see which contracts and which ships earn you the most an hour.</p>
-  <div id="bounty-root"></div>
+ <section id="bounties" data-tab="bounties" aria-labelledby="h-bounties">
+  <h2 id="h-bounties">Bounty</h2><p class="lede">Log the bounties you fly and see which contracts and which ships earn you the most an hour.</p>
+  <div id="bounties-root"></div>
  </section>
  <!-- Voyager Wikelo: voyager-tools.js -->
  <section id="wikelo" data-tab="wikelo" aria-labelledby="h-wikelo">
@@ -928,7 +928,7 @@ a{color:var(--accent)}
 <script src="hangar.js?v=3.5.9" defer></script>
 <script src="tools.js?v=3.5.10" defer></script>
 <script src="ops.js?v=3.5.10" defer></script>
-<script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');try{window.VoyagerMining?.mount(document.getElementById('mining-root'),{dataUrl:'api/mining',pricesUrl:'api/freight'});}catch{}const needCard=()=>window.voyagerFindCard?.();try{window.VoyagerHangar?.mount(document.getElementById('hangar-root'),{shipsUrl:'api/freight/ships',opsUrl:'api/ops',who:()=>window.voyagerWho?.()||null,onNeedCard:needCard,onOpen:tab=>{location.hash='#'+tab;}});}catch{}try{for(const k of ['salvage','route','loadout','bounty','wikelo'])window.VoyagerTools?.mount(k,document.getElementById(k+'-root'),{pricesUrl:'api/freight',shipsUrl:'api/freight/ships',distancesUrl:'api/freight/distances',opsUrl:'api/ops',who:()=>window.voyagerWho?.()||null,onNeedCard:needCard});}catch{}let ops=null;try{ops=window.VoyagerOps?.mount(document.getElementById('ops-root'),{apiUrl:'api/ops',shipsUrl:'api/freight/ships',adminEntry:new URLSearchParams(location.search).has('admin'),who:()=>window.voyagerWho?.()||null,onNeedCard:needCard,onPlan:()=>{location.hash='#freight';}});}catch{}window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null,onPost:ops?(route,form)=>{ops.setDraft(window.VoyagerOps.engine.draftFrom(route,form));location.hash='#ops';setTimeout(()=>document.getElementById('ops-root')?.scrollIntoView({behavior:'smooth',block:'start'}),120);}:null});}catch{}});</script>
+<script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');try{window.VoyagerMining?.mount(document.getElementById('mining-root'),{dataUrl:'api/mining',pricesUrl:'api/freight'});}catch{}const needCard=()=>window.voyagerFindCard?.();try{window.VoyagerHangar?.mount(document.getElementById('hangar-root'),{shipsUrl:'api/freight/ships',opsUrl:'api/ops',who:()=>window.voyagerWho?.()||null,onNeedCard:needCard,onOpen:tab=>{location.hash='#'+tab;}});}catch{}try{for(const [k,id] of [['salvage','salvage'],['route','route'],['loadout','loadout'],['bounty','bounties'],['wikelo','wikelo']])window.VoyagerTools?.mount(k,document.getElementById(id+'-root'),{pricesUrl:'api/freight',shipsUrl:'api/freight/ships',distancesUrl:'api/freight/distances',opsUrl:'api/ops',who:()=>window.voyagerWho?.()||null,onNeedCard:needCard});}catch{}let ops=null;try{ops=window.VoyagerOps?.mount(document.getElementById('ops-root'),{apiUrl:'api/ops',shipsUrl:'api/freight/ships',adminEntry:new URLSearchParams(location.search).has('admin'),who:()=>window.voyagerWho?.()||null,onNeedCard:needCard,onPlan:()=>{location.hash='#freight';}});}catch{}window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null,onPost:ops?(route,form)=>{ops.setDraft(window.VoyagerOps.engine.draftFrom(route,form));location.hash='#ops';setTimeout(()=>document.getElementById('ops-root')?.scrollIntoView({behavior:'smooth',block:'start'}),120);}:null});}catch{}});</script>
 <script>
 (()=>{'use strict';
 // ?embed=1: shown inside another site. Report our height so the host page can size its frame.

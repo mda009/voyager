@@ -33,7 +33,7 @@ test('wikelo: progress never counts more than a line needs',()=>{
 });
 test('the five tools are wired into the site and keep what a member enters in the browser',async()=>{
   const html=await read('site/viewer/index.html'),comp=await read('site/viewer/companion.js'),sw=await read('site/viewer/sw.js'),build=await read('site/build-site.mjs'),src=await read('voyager-tools.js');
-  for(const k of ['salvage','route','loadout','bounty','wikelo']){assert.match(html,new RegExp('id="'+k+'-root"'));assert.match(comp,new RegExp("\\['"+k+"','"));assert.match(comp,new RegExp(k+":'ops'"));}
+  for(const k of ['salvage','route','loadout','bounties','wikelo']){assert.equal(html.split('id="'+k+'"').length,2,'the tab id is used once on the page');assert.match(html,new RegExp('id="'+k+'-root"'));assert.match(comp,new RegExp("\\['"+k+"','"));assert.match(comp,new RegExp(k+":'ops'"));}
   assert.match(html,/tools\.js\?v=/);assert.match(html,/VoyagerTools\?\.mount/);assert.match(sw,/'tools\.js','tools\.css'/);assert.match(build,/voyager-tools\.js/);
   const posts=[...src.matchAll(/action:'([a-z-]+)'/g)].map(m=>m[1]);assert.deepEqual([...new Set(posts)].sort(),['me','part-ask'],'the only things sent are a read of the member\'s own view and a parts request');
 });
