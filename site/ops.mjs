@@ -304,7 +304,8 @@ export function inventoryView(inv,who){
 // ---------- the org's fleet register (KV 'ops-fleet-list') ----------
 // Who owns which ships, kept by leadership (the admin can bring a whole list in at once). Members with a card see which
 // ships the org has and how many; who owns them is for leadership. Separate from the ships members list themselves.
-export const REG_MAX=1500;
+export const REG_MAX=1500,MY_REG_MAX=150;
+export const myRegister=(reg,who)=>(Array.isArray(reg?.rows)?reg.rows:[]).filter(r=>same(r.owner,who.name)).map(r=>({ship:r.ship,n:r.n}));
 export function registerRow(raw){
   const owner=clean(raw?.owner,40),ship=clean(raw?.ship,48);if(!owner||!ship)return null;
   return {id:(owner+'|'+ship).toLowerCase(),owner,ship,n:int(raw?.n??1,1,99),seen:clean(raw?.seen,24),note:clean(raw?.note,120)};
@@ -317,6 +318,11 @@ export function applyRegister(reg,action,body,who,now){
     if(!fresh.length)return no('There were no fleet rows in that. Paste the whole file.');
     // body.keep: add to what is there, replacing only the owners named in the file; otherwise replace everything
     const named=new Set(fresh.map(r=>r.owner.toLowerCase()));return done(body?.keep?[...rows.filter(r=>!named.has(r.owner.toLowerCase())),...fresh]:fresh);
+  }
+  if(action==='reg-mine'){ // a member keeps their own entry from Voyager Hangar: their rows are replaced by this list (empty: taken off)
+    const seen=new Date(now).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}),mine=[];
+    for(const raw of Array.isArray(body?.ships)?body.ships.slice(0,MY_REG_MAX):[]){const r=registerRow({owner:who.name,ship:raw?.ship,n:raw?.n,seen,note:'Listed by the member'});if(!r)continue;const dup=mine.find(x=>x.id===r.id);if(dup)dup.n=Math.min(99,dup.n+r.n);else mine.push(r);}
+    const others=rows.filter(r=>!same(r.owner,who.name));if(others.length+mine.length>REG_MAX)return no('The fleet register is full.',409);return done([...others,...mine]);
   }
   if(!who.admin)return no('Only org leadership can change the fleet register.',403);
   if(action==='reg-add'){const r=registerRow(body);if(!r)return no('Give the owner and the ship.');const k=rows.findIndex(x=>x.id===r.id);
@@ -399,7 +405,7 @@ export async function opsApi(req,env,now=Date.now(),fetcher=fetch){
   const board=(list,led,o)=>({now,runs:list.map(publicRun).sort((a,b)=>(a.state==='done')-(b.state==='done')||a.start-b.start),ledger:publicLedger(led,now),org:publicOrg(o,now),activities:ACTIVITIES,lootItems:LOOT_ITEMS,bankKinds:BANK_KINDS});
   if(req.method==='GET')return json(board(runs,ledger,org));
   if(req.method!=='POST')return json({message:'Not found.'},404);
-  let body=null;try{const text=await req.text();if(text.length>60000)return json({message:'Too large.'},413);body=JSON.parse(text);if(text.length>4000&&body?.action!=='history-import'&&body?.action!=='inv-import'&&body?.action!=='reg-import')return json({message:'Too large.'},413);}catch{return json({message:'Send JSON.'},400);}
+  let body=null;try{const text=await req.text();if(text.length>60000)return json({message:'Too large.'},413);body=JSON.parse(text);if(text.length>4000&&body?.action!=='history-import'&&body?.action!=='inv-import'&&body?.action!=='reg-import'&&body?.action!=='reg-mine')return json({message:'Too large.'},413);}catch{return json({message:'Send JSON.'},400);}
   const name=clean(body?.name,60),dev=String(body?.device||''),action=String(body?.action||'');
   if(!name||!/^[a-f0-9]{16,40}$/.test(dev))return json({message:'Find your card first, then try again.'},400);
   const net=(await sha((req.headers.get('cf-connecting-ip')||'')+':'+new Date(now).toISOString().slice(0,10))).slice(0,16);
@@ -442,6 +448,6 @@ export async function opsApi(req,env,now=Date.now(),fetcher=fetch){
   }
   if(said)await discordSend(env,said,fetcher);
   roster=roster||await env.PUSH.get('ops-roster','json');
-  const me={admin:who.admin,keyAdmin,officer:role==='lead',signedIn:role,email:role?maskEmail(email):'',mail:mailReady(env),pay:payView(records,who),roster:rosterView(roster,who),record:orgRecord(history,records,roster,who),inventory:inventoryView(inventory,who),register:registerView(register,who),myShips:nextOrg.fleet.filter(f=>f.dev===dev).map(f=>f.ship),...(who.admin?{bank:nextOrg.bank.slice(-30).reverse()}:{}),...(keyAdmin?{leads:(nextOrg.leads||[]).map(l=>({name:l.name,email:l.email}))}:{})};
+  const me={admin:who.admin,keyAdmin,officer:role==='lead',signedIn:role,email:role?maskEmail(email):'',mail:mailReady(env),pay:payView(records,who),roster:rosterView(roster,who),record:orgRecord(history,records,roster,who),inventory:inventoryView(inventory,who),register:registerView(register,who),myRegister:myRegister(register,who),myShips:nextOrg.fleet.filter(f=>f.dev===dev).map(f=>f.ship),...(who.admin?{bank:nextOrg.bank.slice(-30).reverse()}:{}),...(keyAdmin?{leads:(nextOrg.leads||[]).map(l=>({name:l.name,email:l.email}))}:{})};
   return json({ok:true,id,imported,...board(nextRuns,nextLedger,nextOrg),me},200,cookie?{'set-cookie':cookie}:{});
 }

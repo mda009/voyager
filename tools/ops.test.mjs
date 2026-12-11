@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {containers,boxCount,buildRun,publicRun,applyAction,liveRuns,publicLedger,weekOf,opsApi,OPS_OPEN_MS,OPS_DONE_MS,ACTIVITIES,buildActivity,emptyOrg,applyOrg,publicOrg,payRecord,paySheet,applyPay,payView,isAdminKey,loadOrg,rosterAdd,rosterView,discordLine,discordSend,LOOT_ITEMS,historyEntry,orgRecord,cleanEmail,maskEmail,applyLeads,mailSend,COOKIE,inventoryRow,applyInventory,inventoryView,registerRow,applyRegister,registerView} from '../site/ops.mjs';
+import {containers,boxCount,buildRun,publicRun,applyAction,liveRuns,publicLedger,weekOf,opsApi,OPS_OPEN_MS,OPS_DONE_MS,ACTIVITIES,buildActivity,emptyOrg,applyOrg,publicOrg,payRecord,paySheet,applyPay,payView,isAdminKey,loadOrg,rosterAdd,rosterView,discordLine,discordSend,LOOT_ITEMS,historyEntry,orgRecord,cleanEmail,maskEmail,applyLeads,mailSend,COOKIE,inventoryRow,applyInventory,inventoryView,registerRow,applyRegister,registerView,myRegister} from '../site/ops.mjs';
 
 const NOW=Date.UTC(2026,11,10,9,0,0);
 const FREIGHT={terminals:[{id:1,name:'Shubin SM0-13',system:'Stanton',body:'MicroTech'},{id:2,name:'Seraphim Station',system:'Stanton',body:'Crusader'},{id:3,name:'Port Tressler',system:'Stanton',body:'MicroTech'}],
@@ -316,11 +316,18 @@ test('the fleet register: leadership records who owns what; members see ships an
   reg=applyRegister(reg,'reg-add',{owner:'Alpha',ship:'Hermes',n:2},OFFICER,NOW).reg;reg=applyRegister(reg,'reg-add',{owner:'alpha',ship:'hermes'},OFFICER,NOW).reg;const h=reg.rows.find(r=>r.ship==='Hermes');assert.equal(h.n,3,'the same ship for the same owner is added up');
   reg=applyRegister(reg,'reg-set',{id:h.id,n:1},OFFICER,NOW).reg;assert.equal(reg.rows.find(r=>r.ship==='Hermes').n,1);assert.equal(applyRegister(reg,'reg-set',{id:'nope',n:1},OFFICER,NOW).status,404);assert.equal(applyRegister(reg,'reg-remove',{id:h.id},B,NOW).status,403);
   reg=applyRegister(reg,'reg-remove',{id:h.id},OFFICER,NOW).reg;assert.equal(reg.rows.length,3);
+  // a member keeps their own entry (from Voyager Hangar): only their rows change, and an empty list takes them off
+  let mineReg=applyRegister(reg,'reg-mine',{ships:[{ship:'Vulture',n:2},{ship:'vulture'},{ship:''},{ship:'Hull C'}]},B,NOW).reg;assert.deepEqual(mineReg.rows.filter(r=>r.owner==='Bravo').map(r=>[r.ship,r.n,r.note]),[['Hull C',1,'Listed by the member'],['Vulture',3,'Listed by the member']]);
+  assert.equal(mineReg.rows.filter(r=>r.owner!=='Bravo').length,2,'the old bravo rows are replaced, everyone else is untouched');assert.match(mineReg.rows.find(r=>r.owner==='Bravo').seen,/^\d{1,2} \w{3} \d{4}$/);
+  assert.deepEqual(myRegister(mineReg,B),[{ship:'Hull C',n:1},{ship:'Vulture',n:3}]);assert.deepEqual(myRegister(mineReg,{name:'Nobody'}),[]);
+  assert.equal(applyRegister(mineReg,'reg-mine',{ships:[]},B,NOW).reg.rows.some(r=>r.owner==='Bravo'),false);assert.equal(applyRegister(mineReg,'reg-mine',{ships:Array.from({length:400},(_,i)=>({ship:'S'+i}))},B,NOW).reg.rows.filter(r=>r.owner==='Bravo').length,150,'150 ships a member at most');
   const member=registerView(reg,B),lead=registerView(reg,OFFICER);assert.equal(member.rows,undefined);assert.equal(member.owners,3);assert.deepEqual(member.ships.map(x=>[x.ship,x.n,x.owners]),[['Galaxy',1,1],['Perseus',1,1],['Polaris',1,1]]);assert.ok(!JSON.stringify(member).includes('Charlie'));assert.equal(lead.rows.length,3);assert.deepEqual(registerView(null,B),{at:0,ships:[],owners:0});
   const KEY='k'.repeat(24),kv=new Map([['freight',JSON.stringify(FREIGHT)],['freight-ships',JSON.stringify(SHIPS)]]),env={OPS_ADMIN_KEY:KEY,PUSH:{get:async(k,type)=>{const v=kv.get(k);return v===undefined?null:type==='json'?JSON.parse(v):v;},put:async(k,v)=>{kv.set(k,v);}}};
   const call=async body=>{const x=await opsApi(new Request('https://voyager.test/api/ops',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),env,NOW);return {status:x.status,d:await x.json()};};
   const big=Array.from({length:400},(_,i)=>({owner:'Member '+(i%17),ship:'Ship '+i,n:1,seen:'25 Nov 2026'}));
   assert.equal((await call({action:'reg-import',name:'Bravo',device:B.dev,rows:big})).status,403);let r=await call({action:'reg-import',name:'Alpha',device:A.dev,key:KEY,rows:big});assert.equal(r.status,200,'a whole fleet list fits in one request');assert.equal(r.d.imported,400);assert.equal(r.d.me.register.rows.length,400);
   r=await call({action:'me',name:'Bravo',device:B.dev});assert.equal(r.d.me.register.ships.length,400);assert.equal(r.d.me.register.rows,undefined);assert.ok(!JSON.stringify(r.d.me.register).includes('Member 3'));
+  r=await call({action:'reg-mine',name:'Bravo',device:B.dev,ships:[{ship:'Perseus',n:1},{ship:'Pitbull',n:4}]});assert.equal(r.status,200);assert.deepEqual(r.d.me.myRegister,[{ship:'Perseus',n:1},{ship:'Pitbull',n:4}]);assert.equal(r.d.me.register.rows,undefined);
+  r=await call({action:'me',name:'Alpha',device:A.dev,key:KEY});assert.equal(r.d.me.register.rows.filter(x=>x.owner==='Bravo').length,2,'leadership sees the member\'s own entry');assert.deepEqual(r.d.me.myRegister,[]);
   const open=await (await opsApi(new Request('https://voyager.test/api/ops'),env,NOW)).json();assert.ok(!JSON.stringify(open).includes('Ship 12'),'the register is not on the open board');
 });

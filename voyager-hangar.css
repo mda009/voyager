@@ -1,0 +1,11 @@
+/* Voyager Hangar: layout on top of the shared .vf look (voyager-freight.css). */
+.vh .vh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.vh .vh-ship{display:flex;flex-direction:column;gap:8px;min-width:0;padding:14px;border:1px solid var(--vf-line);border-radius:10px;background:var(--vf-inset,rgba(8,15,24,.55))}
+.vh .vh-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vh .vh-name{font-family:var(--vf-display);font-size:20px;letter-spacing:.03em;text-transform:uppercase;color:var(--vf-text);overflow-wrap:anywhere}
+.vh .vh-row{display:flex;gap:8px;align-items:flex-end}
+.vh .vh-row label{flex:1 1 auto;min-width:0}
+.vh label{display:flex;flex-direction:column;gap:6px;min-width:0}
+.vh .vh-count{display:flex;gap:6px;flex:none}
+.vh .vh-count .vf-btn{min-width:44px;padding:0}
+.vh .vf-fld{width:100%;box-sizing:border-box}
