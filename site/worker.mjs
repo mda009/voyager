@@ -22,7 +22,7 @@ import {WIKI_COMMODITIES,GEAR_CATEGORIES,reduceWikiPage,finishOres,oresLookRight
 // Voyager Flight: the live flight deck (a Durable Object) behind the Flight page; see site/flight-deck.mjs.
 import {flightApi} from './flight-deck.mjs';
 export {FlightDeck} from './flight-deck.mjs';
-import {opsApi} from './ops.mjs';
+import {opsApi,eventReminders} from './ops.mjs';
 
 import {buildFreight,freightLooksRight,UEX_PRICES,UEX_TERMINALS,UEX,QD_CATEGORY,STAR_SYSTEMS,buildShips,buildDrives,shipsLookRight,addDistances,buildMarketplace,marketplaceLooksRight} from './freight-feed.mjs';
 
@@ -304,5 +304,5 @@ export async function requestApi(req,env,url,fetcher=fetch,now=Date.now()){
 }
 export default {
   async fetch(req,env){const url=new URL(req.url);if(url.pathname==='/api/intel'&&req.method==='GET')return intelApi(env).catch(()=>json({message:'Intel is unavailable right now.'},500));const fk={'/api/freight':'freight','/api/freight/ships':'freight-ships','/api/freight/distances':'freight-distances','/api/freight/market':'freight-market','/api/mining/ores':'mining-ores','/api/mining/market':'mining-market','/api/mining/gear':'mining-gear'}[url.pathname];if(fk&&req.method==='GET')return freightApi(env,fk).catch(()=>json({message:'Prices are unavailable right now.'},500));if(url.pathname==='/api/ops')return opsApi(req,env).catch(()=>json({message:'The operations board is unavailable right now.'},500));if(url.pathname==='/api/flight'||url.pathname.startsWith('/api/flight/'))return flightApi(req,env).catch(()=>json({message:'Flight is unavailable right now.'},500));if(url.pathname==='/api/request'||url.pathname==='/api/requests')return requestApi(req,env,url).catch(()=>json({message:'Requests are unavailable right now.'},500));if(url.pathname.startsWith('/api/push/'))return api(req,env,url).catch(e=>json({message:'Notifications are unavailable right now.'},500));return env.ASSETS.fetch(req);},
-  async scheduled(event,env,ctx){ctx.waitUntil(tick(env).catch(()=>{}));if(new Date().getUTCMinutes()%10===3)ctx.waitUntil(intelTick(env).catch(()=>{}));if(env.PUSH&&new Date().getUTCMinutes()%10===7)ctx.waitUntil(freightJobs(env).catch(()=>{}));}
+  async scheduled(event,env,ctx){ctx.waitUntil(tick(env).catch(()=>{}));if(new Date().getUTCMinutes()%10===3)ctx.waitUntil(intelTick(env).catch(()=>{}));if(env.PUSH&&new Date().getUTCMinutes()%10===7)ctx.waitUntil(freightJobs(env).catch(()=>{}));if(env.PUSH&&new Date().getUTCMinutes()%5===1)ctx.waitUntil(eventReminders(env,Date.now()).catch(()=>{}));}
 };
