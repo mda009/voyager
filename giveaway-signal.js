@@ -38,7 +38,7 @@
   else{const chars=Array.from(name),k=l.n>1?S.decoded(name,u):chars.length;show=chars.map((c,i)=>i<k||c===' '?c:GL[Math.floor((t*30+i*7)%GL.length)]).join('');color=locked?'#c9f0ff':'#ffffff';label=locked?'SIGNAL LOCKED':'DECODING';}
   g.font=font(104,700);const tw=g.measureText(show).width,sc=Math.min(1,820/Math.max(tw,1));g.save();g.translate(cx,cy+36);g.scale(sc,sc);g.shadowColor=C.hot;g.shadowBlur=locked?46:14;text(show,0,0,104,color,'center',700);g.restore();g.shadowBlur=0;
   text(label,cx,cy-122,30,locked||label.startsWith('FINAL')?C.gold:C.cyan,'center',700);
-  text(locked?'WINNER':count.toLocaleString('en-AU')+(count===1?' SIGNAL LEFT':' SIGNALS LEFT'),cx,cy+330,30,locked?C.gold:C.muted,'center',700);
+  text(locked?'STAND BY':count.toLocaleString('en-AU')+(count===1?' SIGNAL LEFT':' SIGNALS LEFT'),cx,cy+330,30,locked?C.gold:C.muted,'center',700);
   if(locked){const d=(u-S.LOCK)*D/1000;if(d<.3){g.fillStyle='rgba(255,255,255,'+(.5*(1-d/.3))+')';g.fillRect(0,0,1920,1080);}g.strokeStyle='rgba(255,194,73,'+Math.max(0,.85-d*.8)+')';g.lineWidth=4;g.beginPath();g.roundRect(cx-450-d*90,cy-95-d*40,900+d*180,190+d*80,10+d*12);g.stroke();}
   g.globalAlpha=1;
  }

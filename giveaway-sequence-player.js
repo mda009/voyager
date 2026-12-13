@@ -2,7 +2,7 @@
  const S=window.VoyagerGiveawaySequence,$=id=>document.getElementById(id),animation=$('animation'),wheel=$('wheel');
  // 3.6.0 (asked for): the draw is shown as the Signal lock. The wheel is still here: add ?draw=wheel to the overlay's address.
  const style=new URLSearchParams(location.search).get('draw')==='wheel'?'wheel':'signal';document.body.dataset.draw=style;
- wheel.src=style==='wheel'?'Voyager_Giveaway_Wheel.html?embedded=1&v=2.1.1':'Voyager_Giveaway_Signal.html?embedded=1&v=3.6.0';
+ wheel.src=style==='wheel'?'Voyager_Giveaway_Wheel.html?embedded=1&v=2.1.1':'Voyager_Giveaway_Signal.html?embedded=1&v=3.6.1';
  const effects=new VoyagerWheelEffects($('wheel-effects'),wheel);
  let state=null,offset=0,volume=.75,muted=false,key='',wheelReady=false,lastRevision=-1,lastStateType='',lastPhase='';
  function postWheel(){if(!state||!wheelReady)return;const normalized=S.wheelState(state);if(normalized)wheel.contentWindow.postMessage({type:'voyager.wheel.preview.v1',state:normalized,offset},'*');}

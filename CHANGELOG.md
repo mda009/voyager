@@ -2,6 +2,15 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.6.1 (13 December 2026)
+
+**Signal lock leaves the winner announcement to the reveal.**
+
+Changed
+- The Signal lock only replaces the wheel's 30 seconds. The countdown, the buildup, the big explosion with the winner's
+  name and the claim countdown timer are the same as before and were not touched.
+- When the signal locks it now says "STAND BY" instead of "WINNER", so the explosion that follows is the announcement.
+
 ## 3.6.0 (13 December 2026)
 
 **The giveaway draw is now the Signal lock. It replaces the wheel.**
