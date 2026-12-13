@@ -22,6 +22,7 @@
   if(r.phase==='lobby'){
    text('THE GRID IS FORMING',70,150,62,C.text,'left',700);text('Type  !race  to line up',960,470,74,C.gold,'center',700);
    text('Race starts in '+mmss(r.phaseEndsAt-now),960,560,44,C.text,'center',700);text('Two free !boost each · cheers and subs slow the leaders · the track has surprises',960,620,28,C.muted,'center',600);
+   if(!r.practice&&r.tickets>0)text(r.tickets+' ticket'+(r.tickets===1?'':'s')+' for racing'+(r.bitsTickets>0?' · +'+r.bitsTickets+' if you cheer':'')+(r.giftTickets>0?' · +'+r.giftTickets+' if you gift subs':'')+(r.winnerTickets>0?' · winner '+(r.tickets+r.winnerTickets):''),960,664,26,C.gold,'center',700);
    const names=r.grid||[];names.slice(-24).forEach((m,i)=>{const col=i%4,row=Math.floor(i/4);text(clip(m.name,400,26,600),180+col*420,720+row*44,26,C.silver,'left',600);});
    if(!names.length)text('Nobody on the grid yet',960,760,30,C.dim,'center',600);return;}
   if(r.phase==='result'&&r.result){const x=r.result,p=x.podium||[];g.fillStyle=C.panel;g.strokeStyle=C.gold;g.lineWidth=3;g.beginPath();g.roundRect(360,230,1200,620,14);g.fill();g.stroke();
@@ -29,7 +30,8 @@
    text('WINNER',960,320,34,C.gold,'center',700);g.shadowColor=C.hot;g.shadowBlur=36;text(clip(p[0]?.name||'',1080,120,700),960,450,120,'#c9f0ff','center',700);g.shadowBlur=0;
    if(p[1])text('2ND   '+clip(p[1].name,460,40,700),660,570,40,C.silver,'center',700);if(p[2])text('3RD   '+clip(p[2].name,460,40,700),1260,570,40,C.silver,'center',700);
    text(x.racers+' racer'+(x.racers===1?'':'s')+'  ·  '+mmss(x.seconds*1000)+'  ·  '+x.hazards+' hazard'+(x.hazards===1?'':'s')+'  ·  '+x.boosts+' boost'+(x.boosts===1?'':'s'),960,680,30,C.muted,'center',600);
-   text(x.practice?'Practice race: no tickets':x.tickets>0?'Every racer earns '+x.tickets+' giveaway ticket'+(x.tickets===1?'':'s')+(x.winnerTickets>0?' · the winner '+x.winnerTickets+' more':''):'',960,750,32,C.gold,'center',700);return;}
+   text(x.practice?'Practice race: no tickets':(x.winnerTotal>0?'Winner '+x.winnerTotal+' giveaway tickets':'')+(x.tickets>0?(x.winnerTotal>0?'  ·  ':'')+'every racer '+x.tickets:''),960,745,32,C.gold,'center',700);
+   if(!x.practice&&(x.bitsTickets>0||x.giftTickets>0))text((x.bitsTickets>0?'+'+x.bitsTickets+' for racers who cheered':'')+(x.bitsTickets>0&&x.giftTickets>0?'  ·  ':'')+(x.giftTickets>0?'+'+x.giftTickets+' for racers who gifted subs':''),960,790,26,C.muted,'center',600);return;}
   // The race
   const lanes=r.lanes||[],x0=470,x1=1730,top=180,lh=Math.min(58,700/Math.max(lanes.length,1)),elapsed=now-r.phaseAt;
   text(mmss(elapsed),960,150,62,C.text,'center',700);text('TO THE VOYAGER GATE',70,150,34,C.text,'left',700);

@@ -75,7 +75,7 @@ export class Stage{
     const r=this.lastGame[kind],now=this.now();
     if(!g){if(r&&r.endsAt>now)r.endsAt=now;return;} // called off (or over): the celebration, if any, starts now
     if(g.phase!=='result'||!g.result||(r&&r.id===g.id))return;const x=g.result,tix=Number(x.mvpTickets)||0;
-    if(kind==='race'){if(x.outcome!=='finished')return;this.lastGame.race={id:g.id,endsAt:Number(g.phaseEndsAt)||now,practice:!!x.practice,mvp:x.winner?{name:x.winner.name,platform:x.winner.platform}:null,points:Number(x.winnerTickets)||0,
+    if(kind==='race'){if(x.outcome!=='finished')return;this.lastGame.race={id:g.id,endsAt:Number(g.phaseEndsAt)||now,practice:!!x.practice,mvp:x.winner?{name:x.winner.name,platform:x.winner.platform}:null,points:Number(x.winnerTotal??x.winnerTickets)||0,
         line:'FIRST ACROSS THE LINE · '+x.racers+' RACER'+(x.racers===1?'':'S'),sub:(x.podium?.[1]?'2nd '+x.podium[1].name+(x.podium[2]?' · 3rd '+x.podium[2].name:'')+' · ':'')+x.hazards+' hazard'+(x.hazards===1?'':'s')+' · '+x.boosts+' boost'+(x.boosts===1?'':'s')+(x.practice?' · practice race, no tickets':'')};return;}
     this.lastGame[kind]=kind==='battleship'
       ?{id:g.id,endsAt:Number(g.phaseEndsAt)||now,practice:!!x.practice,mvp:x.mvp?{name:x.mvp.name,platform:x.mvp.platform}:null,points:tix,line:x.mvp?x.mvp.hits+' HIT'+(x.mvp.hits===1?'':'S')+(x.mvp.sinks?' · '+x.mvp.sinks+' SHIP'+(x.mvp.sinks===1?'':'S')+' SUNK':'')+' · TOP GUNNER':'',
@@ -116,7 +116,7 @@ export class Stage{
     if(mode==='race'){const g=games?.race||null,r=this.lastGame.race,w=!g&&this.gameWindow('race'),phase=g?g.phase:w?'mvp':'idle';
       return {...common,phase,demo:!!(g?.practice||(w&&r?.practice)),splashMs:s.splashSeconds*1000,splashOn:phase==='lobby'||(this.forcedUntil>now&&phase==='idle'),mvpMs:s.mvpSeconds*1000,
         main:{url:'/control/Voyager_Race_Overlay.html?stage=1',label:'SLIPSTREAM RACE · LIVE',accent:'#7de5ff'},splash:{eyebrow:'🏁 THE GRID IS FORMING',title:'SLIPSTREAM RACE',chips:['!RACE','!BOOST']},
-        celebrate:w&&r?.mvp?{eyebrow:'★ RACE WINNER ★',name:r.mvp.name,line:r.line,points:r.points,pointsLabel:'BONUS GIVEAWAY TICKET'+(r.points===1?'':'S'),sub:r.sub,until:r.endsAt+s.mvpSeconds*1000}:null};}
+        celebrate:w&&r?.mvp?{eyebrow:'★ RACE WINNER ★',name:r.mvp.name,line:r.line,points:r.points,pointsLabel:'GIVEAWAY TICKET'+(r.points===1?'':'S'),sub:r.sub,until:r.endsAt+s.mvpSeconds*1000}:null};}
     if(mode==='battleship'){const g=games?.battleship||null,r=this.lastGame.battleship,w=!g&&this.gameWindow('battleship'),phase=g?g.phase:w?'mvp':'idle';
       return {...common,phase,demo:!!(g?.practice||(w&&r?.practice)),splashMs:s.splashSeconds*1000,splashOn:phase==='lobby'||(this.forcedUntil>now&&phase==='idle'),mvpMs:s.mvpSeconds*1000,
         main:{url:'/control/Voyager_Battleship_Overlay.html?stage=1',label:'BATTLESHIP · LIVE',accent:'#72d8ff'},splash:{eyebrow:'⚠ ENEMY FLEET SIGHTED',title:'BATTLESHIP',chips:['!FIRE B5']},

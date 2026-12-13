@@ -364,8 +364,8 @@ pages.push(page(`
 </div>
 <table class="grid acts"><thead><tr><th>GAME</th><th>CHEERS (100+ BITS)</th><th>GIFTED SUBS</th><th>A WIN PAYS</th></tr></thead><tbody>
 <tr><td><b>Battleship</b></td><td>Sonar: marks one hidden ship square per 100 Bits (up to 3)</td><td>An air strike on a random square for each sub (up to 5)</td><td>10 tickets each; MVP 2 more and 50 points</td></tr>
-<tr><td><b>Slipstream Race</b></td><td>An ion pulse slows the three leaders</td><td>Slows the leader (gifts: up to five)</td><td>10 tickets each; winner 2 more and 50 points</td></tr></tbody></table>
-<p class="note">Both start with a 30-second lobby. Cheers and subs never earn tickets by themselves. Battleship pays only on a win; a race pays everyone who lined up.</p>
+<tr><td><b>Slipstream Race</b></td><td>An ion pulse slows the three leaders</td><td>Slows the leader (gifts: up to five)</td><td>2 tickets each, +2 if you cheer, +2 if you gift; winner 12 and 50 points</td></tr></tbody></table>
+<p class="note">Both start with a 30-second lobby. In Battleship cheers and subs earn no tickets and only a win pays. A race pays everyone who lined up; its extras are for racers only.</p>
 <h3 class="mt">The Raffle · ${cmd('!join')}</h3>
 <div class="two">
  <div><ul class="compact">

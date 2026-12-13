@@ -33,8 +33,8 @@ test('3.7.0 a whole race: length, hazards, podium, tickets and the winner\'s poi
     while(r.race&&r.race.phase==='race'){t.add(100);if(t.rnd()<.02)t.chat(Math.floor(t.rnd()*10),'!boost');r.tick();if(!winAt&&r.race.winnerAt)winAt=r.race.winnerAt-t0;lanes=Math.max(lanes,r.overlay().race.lanes.length);}
     const x=r.race.result,secs=winAt/1000;assert.ok(secs>120&&secs<180,'seed '+seed+': the winner took '+secs+' s, about two and a half minutes');assert.equal(x.outcome,'finished');assert.equal(x.racers,10);assert.equal(lanes,10);
     assert.ok(x.hazards>=4&&x.hazards<=8,'hazards '+x.hazards);assert.equal(x.podium.length,3);assert.equal(x.podium[0].name,x.winner.name);assert.equal(new Set(x.podium.map(p=>p.name)).size,3);
-    assert.equal(t.tickets.length,1);const g=t.tickets[0];assert.match(g.id,/^race-/);assert.equal(g.grants.length,10,'every racer is paid');assert.deepEqual([...new Set(g.grants.map(z=>z.tickets))].sort(),[10,12]);assert.equal(g.grants.filter(z=>z.tickets===12).length,1);assert.equal(g.grants.find(z=>z.tickets===12).name,x.winner.name);
-    assert.equal(t.results[0].mvpPoints,50);assert.equal(t.results[0].crewList.filter(m=>m.mvp).length,1);assert.match(t.said.at(-1),new RegExp(x.winner.name+' WINS the Slipstream Race! 2nd: .* Every racer \\(10\\) earns 10 giveaway tickets, and the winner 2 more\\.'));
+    assert.equal(t.tickets.length,1);const g=t.tickets[0];assert.match(g.id,/^race-/);assert.equal(g.grants.length,10,'every racer is paid');assert.deepEqual([...new Set(g.grants.map(z=>z.tickets))].sort((a,b)=>a-b),[2,12],'3.7.1: 2 for taking part, the winner 12');assert.equal(g.grants.filter(z=>z.tickets===12).length,1);assert.equal(g.grants.find(z=>z.tickets===12).name,x.winner.name);assert.equal(x.winnerTotal,12);
+    assert.equal(t.results[0].mvpPoints,50);assert.equal(t.results[0].crewList.filter(m=>m.mvp).length,1);assert.match(t.said.at(-1),new RegExp(x.winner.name+' WINS the Slipstream Race! 2nd: .* Every racer \\(10\\) earns 2 giveaway tickets\\. The winner takes 12\\.'));
     t.run(26000);assert.equal(r.race,null);assert.equal(r.history[0].winner.name,x.winner.name);assert.equal(r.stats.races,1);}
 });
 
@@ -46,7 +46,7 @@ test('3.7.0 !boost is free, twice a race each, and only for racers on the track'
   assert.equal(r.overlay().race.lanes.find(l=>l.name==='Racer1').boosts,0);assert.equal(r.overlay().race.lanes.find(l=>l.name==='Racer2').boosts,2);
 });
 
-test('3.7.0 cheers and subs slow the leaders; a racer just slowed is shielded; none of it pays tickets',async()=>{
+test('3.7.0 cheers and subs slow the leaders; a racer just slowed is shielded; someone who is not racing earns nothing',async()=>{
   const t=await make(9),{r}=t;r.start({});for(let i=0;i<6;i++)t.chat(i,'!race');t.run(30000);t.run(8000);
   assert.equal(r.support({kind:'bits',platform:'twitch',userId:'p1',name:'AuroraFox',amount:50}).ok,false,'under 100 bits does nothing');
   let front=r.order().map(m=>m.key);const a=r.support({kind:'bits',platform:'twitch',userId:'p1',name:'AuroraFox',amount:300});assert.deepEqual([a.kind,a.hit,a.seconds],['pulse',3,10]);
@@ -59,6 +59,30 @@ test('3.7.0 cheers and subs slow the leaders; a racer just slowed is shielded; n
   assert.equal(r.support({kind:'gift',platform:'kick',userId:'p3',name:'QuasarJo',amount:3,receipts:['a','b','c']}).ok,false,'the same gifts reported twice count once');
   assert.equal(r.support({kind:'bits',platform:'mixer',userId:'x',amount:500}).ok,false);
   while(r.race&&r.race.phase==='race'){t.add(100);r.tick();}assert.equal(t.tickets[0].grants.length,6);assert.ok(!t.tickets[0].grants.some(z=>/AuroraFox|StarlingVex|QuasarJo/.test(z.name)));
+});
+
+test('3.7.1 payout: 2 for taking part, +2 for a racer who cheered, +2 for a racer who gifted subs, winner 12 in all',async()=>{
+  assert.deepEqual([RACE_DEFAULTS.tickets,RACE_DEFAULTS.bitsTickets,RACE_DEFAULTS.giftTickets,RACE_DEFAULTS.winnerTickets],[2,2,2,10]);
+  const t=await make(21),{r}=t;r.start({});for(let i=0;i<6;i++)t.chat(i,'!race');t.run(30000);t.run(5000);
+  const pay=(kind,i,amount,extra={})=>r.support({kind,platform:'twitch',userId:String(i),login:'racer'+i,name:'Racer'+i,amount,...extra});
+  pay('bits',1,100);pay('bits',1,5000);pay('bits',2,99);                       // racer 1 cheered (twice: still one bonus); 99 bits is under the minimum
+  t.run(20000);pay('gift',3,5);pay('gift',4,1);pay('bits',4,250);              // racer 3 gifted; racer 4 did both
+  pay('sub',5,1);                                                              // a plain sub slows the leader but is not a gift
+  r.support({kind:'bits',platform:'twitch',userId:'outsider',name:'CometCass',amount:10000});r.support({kind:'gift',platform:'twitch',userId:'outsider',name:'CometCass',amount:50}); // not in the race
+  while(r.race&&r.race.phase==='race'){t.add(100);r.tick();}
+  const x=r.race.result,g=Object.fromEntries(t.tickets[0].grants.map(z=>[z.name,z.tickets])),w=x.winner.name,bonus=n=>n===w?10:0;
+  assert.equal(g.Racer0,2+bonus('Racer0'));assert.equal(g.Racer1,4+bonus('Racer1'),'cheering twice is still one bonus');assert.equal(g.Racer2,2+bonus('Racer2'));assert.equal(g.Racer3,4+bonus('Racer3'));assert.equal(g.Racer4,6+bonus('Racer4'));assert.equal(g.Racer5,2+bonus('Racer5'));
+  assert.equal(g.CometCass,undefined,'the extras are for racers only');assert.equal(Object.keys(g).length,6);
+  assert.deepEqual([x.tickets,x.bitsTickets,x.giftTickets,x.cheered,x.gifted],[2,2,2,2,2]);assert.equal(x.winnerTotal,g[w]);assert.ok(x.winnerTotal>=12);
+  assert.match(t.said.at(-1),/Every racer \(6\) earns 2 giveaway tickets\. The winner takes \d+\. \+2 for the 2 racers who cheered\. \+2 for the 2 who gifted subs\./);
+  // The extras can be switched off, and a practice race still pays nothing.
+  const off=await make(22,{bitsTickets:0,giftTickets:0});off.r.start({});off.chat(1,'!race');off.chat(2,'!race');off.run(31000);off.r.support({kind:'bits',platform:'twitch',userId:'1',name:'Racer1',amount:500});while(off.r.race&&off.r.race.phase==='race'){off.add(100);off.r.tick();}
+  assert.deepEqual(off.tickets[0].grants.map(z=>z.tickets).sort((a,b)=>a-b),[2,12]);
+  // An install that saved the 3.7.0 defaults is moved to the new payout once; a value the owner chose is kept.
+  const {writeFile}=await import('node:fs/promises');const d1=await mkdtemp(join(tmpdir(),'voyager-race-old-'));await writeFile(join(d1,'race.json'),JSON.stringify({schema:1,settings:{...RACE_DEFAULTS,tickets:10,winnerTickets:2}}));
+  const moved=await new SlipstreamRace({dataDir:d1}).load();assert.deepEqual([moved.settings.tickets,moved.settings.winnerTickets,moved.settings.bitsTickets],[2,10,2]);
+  const d2=await mkdtemp(join(tmpdir(),'voyager-race-own-'));await writeFile(join(d2,'race.json'),JSON.stringify({schema:2,settings:{...RACE_DEFAULTS,tickets:10,winnerTickets:2}}));
+  const kept=await new SlipstreamRace({dataDir:d2}).load();assert.deepEqual([kept.settings.tickets,kept.settings.winnerTickets],[10,2]);
 });
 
 test('3.7.0 hazards upset the race at random, and the settings are checked',async()=>{

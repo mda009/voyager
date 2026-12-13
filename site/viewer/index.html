@@ -705,7 +705,7 @@ a{color:var(--accent)}
  </section>
 
  <section id="race" data-tab="live" aria-labelledby="h-race" hidden>
-  <h2 id="h-race">Slipstream Race</h2><p class="lede">Race the rest of chat to the Voyager gate. Line up with !race, then use your two free !boost. Every racer earns giveaway tickets and the winner a few more.</p>
+  <h2 id="h-race">Slipstream Race</h2><p class="lede">Race the rest of chat to the Voyager gate. Line up with !race, then use your two free !boost. Every racer earns 2 giveaway tickets and the winner 12.</p>
   <div class="card dread" id="race-card"></div>
  </section>
 
@@ -923,7 +923,7 @@ a{color:var(--accent)}
  <footer><p id="updated">Updates every few minutes while the stream tools are running.</p><p><a href="manual.pdf" target="_blank" rel="noopener">Voyager member manual (PDF)</a></p><p>Voyager community site. Giveaway entry happens in stream chat only; this site never asks for passwords or payment.</p></footer>
 </div>
 <script src="fair-draw.js"></script>
-<script src="companion.js?v=3.7.0" defer></script>
+<script src="companion.js?v=3.7.1" defer></script>
 <script src="freight.js?v=3.5.1" defer></script>
 <script src="mining.js?v=3.5.2" defer></script>
 <script src="hangar.js?v=3.5.9" defer></script>
@@ -979,10 +979,10 @@ const COMMANDS=[
   [['!join','!raffle'],'While a raffle is open, gives you a raffle ticket with a random four-digit number. Chat confirms your number and it shows on the raffle panel.','While a raffle is open (10 minutes).',['One ticket each','All platforms','Free']]]],
  ['Battleship','The classic guessing game, started by MDA or called by a viewer: an enemy fleet is hidden on a grid and chat calls squares to find and sink it before time runs out. Every player who fired earns giveaway tickets when the whole fleet is sunk, and the MVP a few more.',[
   [['!fire B5','!shot B5'],'Shoots that square (a letter for the column, a number for the row). You can also just type the square, like B5. A square that is already shot costs nothing. Cheers ping the sonar and gifted subs call an air strike for the whole crew, but only shots earn tickets.','From the moment the fleet is sighted until it is sunk or time runs out.',['6 seconds','Free','All platforms']]]],
- ['Slipstream Race','Viewers race each other to the Voyager gate, about two and a half minutes a race. MDA starts one or a viewer calls it. Every racer earns giveaway tickets, and the winner a few more plus Voyager points. The track throws hazards at random: asteroids, solar flares, wormholes, stalled engines and surges.',[
+ ['Slipstream Race','Viewers race each other to the Voyager gate, about two and a half minutes a race. MDA starts one or a viewer calls it. Every racer earns 2 giveaway tickets for taking part and the winner 12 in all plus Voyager points; a racer who cheers or gifts subs during the race earns 2 more for each. The track throws hazards at random: asteroids, solar flares, wormholes, stalled engines and surges.',[
   [['!race','!join'],'Lines you up on the grid.','In the 30 seconds while the grid is forming. You cannot join once the race has started.',['Free','All platforms']],
   [['!boost'],'A five-second burst of speed.','During the race. You have two a race, so save one for the final stretch.',['Twice a race','Free','All platforms']],
-  [['Cheers','Subs'],'Slow the leaders: 100 bits or more hit the top three with an ion pulse, a sub or resub puts a tractor beam on the leader, and gifted subs lay mines across the front of the pack.','During the race. A racer who has just been slowed is shielded for a few seconds. Cheers and subs do not earn tickets by themselves.',['Optional','All platforms']]]],
+  [['Cheers','Subs'],'Slow the leaders: 100 bits or more hit the top three with an ion pulse, a sub or resub puts a tractor beam on the leader, and gifted subs lay mines across the front of the pack.','During the race. A racer who has just been slowed is shielded for a few seconds. Racers who cheer 100 bits or more, or gift subs, during the race earn 2 extra tickets for each (once a race); you have to be in the race to earn them.',['Optional','All platforms']]]],
  ['Call a game','Start a game for the whole stream yourself, in chat or with the Call a game buttons on the Live tab. Each game has its own 60-minute timer (shown on its button), and only one game can be called an hour, by anyone (Voyager Versus has its own 45-minute timer). Only one runs at a time: the website buttons stay closed while a game is running.',[
   [['!battleship'],'Starts a Battleship battle.','When you fancy sinking a fleet.',['Own 60-minute timer','While live']],
   [['!race'],'Starts a Slipstream Race (and lines you up once the grid is forming).','When chat wants to race.',['Own 60-minute timer','While live']],

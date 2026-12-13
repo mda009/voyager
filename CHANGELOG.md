@@ -2,6 +2,20 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.7.1 (13 December 2026)
+
+**Slipstream Race pays 2 tickets for taking part, extra for racers who cheer or gift subs, and 12 to the winner.**
+
+Changed
+- Every racer who lined up: **2 giveaway tickets** (was 10).
+- A racer who cheers 100 bits or more during the race: **2 more**. A racer who gifts subs during the race: **2 more**.
+  Each is paid once a race however much is given, and only to someone who is in the race: cheering or gifting without
+  lining up earns nothing. A plain sub or resub slows the leader but is not a gift.
+- **The winner gets 12 in all** (2 for taking part and 10 for the win), plus any cheer or gift extras and 50 points.
+- All four amounts are on the Slipstream Race page under Rewards; 0 switches one off. The result card, the chat line,
+  the website and the manual say the new amounts.
+- This is the first Voyager game where a paid action adds giveaway tickets directly.
+
 ## 3.7.0 (13 December 2026)
 
 **Slipstream Race: a viewer racing game that takes Bounty Hunt's place.**

@@ -11,7 +11,7 @@ async function api(path,body){
 }
 const ago=t=>{const s=Math.round((Date.now()-t)/1000);return s<60?'just now':s<3600?Math.round(s/60)+' min ago':s<86400?Math.round(s/3600)+' h ago':new Date(t).toLocaleDateString([],{day:'numeric',month:'short'});};
 const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
-const NUMS=['tickets','winnerTickets','winnerPoints','lobbySeconds','raceSeconds','cooldownSeconds'];
+const NUMS=['tickets','bitsTickets','giftTickets','winnerTickets','winnerPoints','lobbySeconds','raceSeconds','cooldownSeconds'];
 function fill(){const f=$('settings-form'),s=view.settings;f.announce.checked=s.announce;for(const k of NUMS)f[k].value=s[k];}
 function render(){
   const r=view.race,s=view.settings,left=Math.ceil((view.cooldownLeft||0)/1000),pill=$('state-pill');
@@ -23,7 +23,7 @@ function render(){
   if(!r)now.append(document.createTextNode(s.enabled?(left?'Cooling down: '+left+' seconds until the next race.':'Press Start a race. The grid forms and chat has '+s.lobbySeconds+' seconds to line up with !race.'):'Slipstream Race is switched off. !race does nothing and the overlay stays hidden. Press Game off in the header to turn it back on.'));
   else if(r.phase==='lobby')now.append(el('b','',r.racers+' on the grid'),document.createTextNode(' · the race starts in '+Math.max(0,Math.ceil((r.phaseEndsAt-view.serverAt)/1000))+' s.'));
   else if(r.phase==='race'){const L=r.lanes[0];now.append(el('b','',L?'Leading: '+L.name+' ('+Math.floor(L.p*100)+'%)':'Racing'),document.createTextNode(' · '+r.racers+' racer'+(r.racers===1?'':'s')+' · '+mmss(view.serverAt-r.phaseAt)+' on the clock'+(r.finished?' · '+r.finished+' finished':'')));}
-  else if(r.result){const x=r.result;now.append(el('b','',x.winner?'Winner: '+x.winner.name:'Nobody lined up'),document.createTextNode(x.winner?' · '+x.racers+' racer'+(x.racers===1?'':'s')+' · '+(x.practice?'practice race, no tickets':x.tickets+' ticket'+(x.tickets===1?'':'s')+' each'+(x.winnerTickets?', winner +'+x.winnerTickets:'')):''));}
+  else if(r.result){const x=r.result;now.append(el('b','',x.winner?'Winner: '+x.winner.name:'Nobody lined up'),document.createTextNode(x.winner?' · '+x.racers+' racer'+(x.racers===1?'':'s')+' · '+(x.practice?'practice race, no tickets':x.tickets+' ticket'+(x.tickets===1?'':'s')+' each'+(x.winnerTotal?', winner '+x.winnerTotal:'')+(x.cheered?', '+x.cheered+' cheered (+'+x.bitsTickets+')':'')+(x.gifted?', '+x.gifted+' gifted (+'+x.giftTickets+')':'')):''));}
   const st=$('stats'),x=view.stats;st.textContent='';for(const [k,v] of [['Races',x.races],['Racers in all',x.racers],['Boosts used',x.boosts],['Hazards',x.hazards]]){const d=el('div','pr-st');d.append(el('small','',k),el('b','',String(v)));st.append(d);}
   const H=$('history');H.textContent='';if(!view.history.length)H.append(el('li','muted','No races yet. A practice race is a good first try.'));
   for(const g of view.history){const li=el('li');li.append(el('span','',(g.winner?g.winner.name+' won':'No racers')+' · '+g.racers+' racer'+(g.racers===1?'':'s')+' · '+mmss((g.seconds||0)*1000)+' · '+(g.hazards||0)+' hazard'+(g.hazards===1?'':'s')+(g.tickets?' · '+g.tickets+' ticket'+(g.tickets===1?'':'s')+' each':'')),el('small','',ago(g.at)));H.append(li);}

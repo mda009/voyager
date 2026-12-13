@@ -332,7 +332,7 @@ export function projectCompanion(raw,settings=DEFAULT_SETTINGS,online=true,crewC
   // 3.7.0 Slipstream Race: only while a race is on. Counts and the outcome; racers' names follow "Show viewer names".
   if(show.live&&online&&raw.race&&typeof raw.race==='object'){const b=raw.race,r=b.result&&typeof b.result==='object'?b.result:null,lead=person({name:b.leader});
     out.race={phase:oneOf(b.phase,['lobby','race','result'],'lobby'),phaseEndsAt:time(b.phaseEndsAt),racers:int(b.racers,0,1e5)??0,leader:lead?.name||'',pct:int(b.pct,0,100)??0,practice:b.practice===true,tickets:int(b.tickets,0,100)??0,
-      result:r?{outcome:oneOf(r.outcome,['finished','empty'],'finished'),racers:int(r.racers,0,1e5)??0,tickets:int(r.tickets,0,100)??0,winnerTickets:int(r.winnerTickets,0,100)??0,winner:person(r.winner)}:null};}
+      result:r?{outcome:oneOf(r.outcome,['finished','empty'],'finished'),racers:int(r.racers,0,1e5)??0,tickets:int(r.tickets,0,100)??0,bitsTickets:int(r.bitsTickets,0,100)??0,giftTickets:int(r.giftTickets,0,100)??0,winnerTickets:int(r.winnerTickets,0,400)??0,winner:person(r.winner)}:null};}
   // 2.33.0 Prospect Run: only while a run is on (the same switch as the on-air badge). Phase and the numbers on screen; no names.
   if(show.live&&online&&raw.prospect&&typeof raw.prospect==='object'){const p=raw.prospect,r=p.result&&typeof p.result==='object'?p.result:null,num2=v=>{const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=10?Math.round(n*100)/100:0;};
     out.prospect={phase:oneOf(p.phase,['contract','mine','haul','sell','result'],'contract'),phaseEndsAt:time(p.phaseEndsAt),crew:int(p.crew,0,1e5)??0,ore:int(p.ore,0,1e4)??0,cargo:int(p.cargo,0,1e4)??0,price:num2(p.price),practice:p.practice===true,
