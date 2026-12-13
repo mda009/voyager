@@ -2,6 +2,27 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.8.0 (13 December 2026)
+
+**Slipstream Race is now a 3D race on a circuit, cut like a race broadcast.**
+
+Changed
+- The flat lanes are replaced by a 3D scene: Voyager's own fighters race **three laps of an orbital circuit**, a banked
+  track with light rails and timing gates strung through an asteroid field in front of the gas giant.
+- **Broadcast cameras** that cut every few seconds: a chase camera on the leader, trackside cameras that pan as the
+  pack goes by, a nose camera looking back at the chasers, a helicopter shot, a wide view of the whole circuit, a
+  camera on a fight further down the field, the finish line for the flag, and a hero shot of the winner.
+- **Race graphics over the picture**: a timing tower with the top ten, their boosts left and BOOST / SLOWED / STALLED
+  tags; the clock and lap counter with FINAL LAP and CHEQUERED FLAG; name tags on the first three ships; hazard and
+  cheer banners; the grid forming on the start straight before the race.
+- Boosts leave a long white burn, slowed ships trail red sparks, and hazards and paid hits flash and shake the camera.
+- Up to 40 ships are shown (the timing tower still lists the leaders; everyone is counted).
+- The race itself is unchanged: the same rules, lengths, hazards and payouts. Each ship's place on the track is the
+  host's own progress number.
+- Nothing to change in OBS (refresh the Slipstream Race source once, or restart OBS). If the 3D scene cannot start
+  on a machine the earlier flat lanes are used; `?flat=1` forces them and `?quality=low` lowers the resolution.
+- New file `race-3d.js`. The ships, textures and track are Voyager's own or drawn in code; no outside art.
+
 ## 3.7.2 (13 December 2026)
 
 **Slipstream Race pays by finishing place: the top ten only, 10 tickets for the winner down to 1 for tenth.**

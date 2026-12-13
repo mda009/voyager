@@ -61,6 +61,7 @@
 <div class="pr-step" id="st-bits"><code>Cheers</code>100 bits or more fire an ion pulse that slows the three leaders: 6 seconds for 100 bits, 2 more for every further 100, up to 12.</div>
 <div class="pr-step" id="st-gift"><code>Subs</code>A sub or resub puts a tractor beam on the leader for 8 seconds. Gifted subs lay a minefield across the front of the pack (one more racer for each gift, up to five).</div></div>
 <p class="st-hint"><b>Hazards:</b> about every twenty seconds something upsets the race at random: an asteroid field, a solar flare on the front of the pack, a wormhole that throws a back-marker forward, stalled engines, or a slipstream surge for the back half. A racer who has just been slowed is shielded for six seconds, so nobody can be held back all race.</p>
+<p class="st-hint"><b>On screen (3.8.0):</b> a 3D race, three laps of an orbital circuit, cut like a broadcast: chase camera on the leader, trackside pans, a nose camera looking back at the pack, a helicopter shot, the whole circuit, and the finish line for the flag, with a timing tower, lap counter and name tags over it. Up to 40 ships are shown. If the 3D scene cannot start on a machine, the flat lanes are used instead (add <code>?flat=1</code> to the address to force them; <code>?quality=low</code> lowers the resolution).</p>
 <p class="st-hint">Add it in OBS once: Browser source, <b>1920 × 1080</b>, at this address. It is invisible until a race starts. If the game stage source is in OBS (Dreadnought › Stage takeover), the race plays there instead and this source steps aside by itself.</p>
 <div class="pr-row"><code id="overlay-url" style="font:13px ui-monospace,Consolas,monospace;color:#9fd4ff;background:rgba(151,223,255,.08);padding:6px 8px;border-radius:6px;word-break:break-all"></code><button type="button" id="copy-url">Copy address</button></div>
 </section>
@@ -97,8 +98,8 @@
 </div>
 </main>
 </div>
-<script src="race-control.js?v=3.7.2"></script>
-<script src="voyager-shell.js?v=3.7.2"></script>
+<script src="race-control.js?v=3.8.0"></script>
+<script src="voyager-shell.js?v=3.8.0"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>
