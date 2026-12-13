@@ -76,7 +76,7 @@ export class Stage{
     if(!g){if(r&&r.endsAt>now)r.endsAt=now;return;} // called off (or over): the celebration, if any, starts now
     if(g.phase!=='result'||!g.result||(r&&r.id===g.id))return;const x=g.result,tix=Number(x.mvpTickets)||0;
     if(kind==='race'){if(x.outcome!=='finished')return;this.lastGame.race={id:g.id,endsAt:Number(g.phaseEndsAt)||now,practice:!!x.practice,mvp:x.winner?{name:x.winner.name,platform:x.winner.platform}:null,points:Number(x.winnerTotal??x.winnerTickets)||0,
-        line:'FIRST ACROSS THE LINE · '+x.racers+' RACER'+(x.racers===1?'':'S'),sub:(x.podium?.[1]?'2nd '+x.podium[1].name+(x.podium[2]?' · 3rd '+x.podium[2].name:'')+' · ':'')+x.hazards+' hazard'+(x.hazards===1?'':'s')+' · '+x.boosts+' boost'+(x.boosts===1?'':'s')+(x.practice?' · practice race, no tickets':'')};return;}
+        line:'FIRST ACROSS THE LINE · '+x.racers+' RACER'+(x.racers===1?'':'S')+(x.winnerPoints?' · MVP +'+x.winnerPoints+' POINTS':''),sub:(x.podium?.[1]?'2nd '+x.podium[1].name+(x.podium[2]?' · 3rd '+x.podium[2].name:'')+' · ':'')+x.hazards+' hazard'+(x.hazards===1?'':'s')+' · '+x.boosts+' boost'+(x.boosts===1?'':'s')+(x.practice?' · practice race, no tickets':'')};return;}
     this.lastGame[kind]=kind==='battleship'
       ?{id:g.id,endsAt:Number(g.phaseEndsAt)||now,practice:!!x.practice,mvp:x.mvp?{name:x.mvp.name,platform:x.mvp.platform}:null,points:tix,line:x.mvp?x.mvp.hits+' HIT'+(x.mvp.hits===1?'':'S')+(x.mvp.sinks?' · '+x.mvp.sinks+' SHIP'+(x.mvp.sinks===1?'':'S')+' SUNK':'')+' · TOP GUNNER':'',
         sub:(x.outcome==='victory'?'Enemy fleet sunk':x.sunk+' of '+x.ships+' ships sunk')+' · '+x.players+' player'+(x.players===1?'':'s')+' · '+x.accuracy+'% accuracy'+(x.practice?' · practice battle, no tickets':'')}

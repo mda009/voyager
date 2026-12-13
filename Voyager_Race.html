@@ -74,7 +74,7 @@
 <div style="display:flex;flex-direction:column;gap:16px">
 <section class="card pr-card">
 <div class="card-heading"><div><span class="eyebrow">REWARD</span><h2>Giveaway tickets</h2></div><span class="st-pill" id="tix-pill" data-state="wait">—</span></div>
-<p class="st-hint" id="tix-note">Every racer who lined up gets tickets for the <b>active ticketed giveaway</b> for taking part. A racer who cheers 100 bits or more during the race gets extra, and a racer who gifts subs during the race gets extra, each once a race however much they give. The winner gets extra on top, plus Voyager points. The extras go to racers only: cheering or gifting without lining up earns nothing. Tickets need a ticketed giveaway that is collecting and <b>Voyager - Ticket Giveaway v1.5</b> in Streamer.bot.</p>
+<p class="st-hint" id="tix-note">Only the <b>first ten finishers</b> earn tickets for the <b>active ticketed giveaway</b>: 10 for the winner, 9 for second, and so on down to 1 for tenth. The winner is the race's MVP and also earns Voyager points. Cheers and subs upset the race but never award tickets or points. When the race ends before ten have crossed the line, the rest are placed by how far they got. Tickets need a ticketed giveaway that is collecting and <b>Voyager - Ticket Giveaway v1.5</b> in Streamer.bot.</p>
 <ul class="pr-list" id="grants"></ul>
 </section>
 <section class="card pr-card">
@@ -82,11 +82,9 @@
 <form class="pr-form" id="settings-form" autocomplete="off">
 <label class="check"><input type="checkbox" name="announce"> Say the grid, the start, the final stretch and the result in chat</label>
 <h3>Rewards</h3>
-<label>Tickets for each racer (taking part)<input type="number" name="tickets" min="0" max="100"></label>
-<label>Extra if the racer cheered 100+ bits<input type="number" name="bitsTickets" min="0" max="100"></label>
-<label>Extra if the racer gifted subs<input type="number" name="giftTickets" min="0" max="100"></label>
-<label>Extra for the winner (2 + 10 = 12 in all)<input type="number" name="winnerTickets" min="0" max="100"></label>
-<label>Voyager points for the winner<input type="number" name="winnerPoints" min="0" max="100000"></label>
+<label>Tickets for the winner (each place after gets one fewer)<input type="number" name="winnerTickets" min="0" max="100"></label>
+<label>Places that earn tickets<input type="number" name="places" min="1" max="50"></label>
+<label>Voyager points for the winner (MVP)<input type="number" name="winnerPoints" min="0" max="100000"></label>
 <h3>Timing in seconds</h3>
 <label>Time to line up before the race<input type="number" name="lobbySeconds" min="10" max="120"></label>
 <label>The race (150 = about two and a half minutes)<input type="number" name="raceSeconds" min="60" max="300"></label>
@@ -99,8 +97,8 @@
 </div>
 </main>
 </div>
-<script src="race-control.js?v=3.7.1"></script>
-<script src="voyager-shell.js?v=3.7.1"></script>
+<script src="race-control.js?v=3.7.2"></script>
+<script src="voyager-shell.js?v=3.7.2"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>

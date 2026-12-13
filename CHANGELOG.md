@@ -2,6 +2,21 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.7.2 (13 December 2026)
+
+**Slipstream Race pays by finishing place: the top ten only, 10 tickets for the winner down to 1 for tenth.**
+
+Changed (this reverses the 3.7.1 payout)
+- **Only the first ten finishers earn giveaway tickets**: 10 for the winner, 9 for second, and so on down to 1 for
+  tenth. Racers outside the top ten earn none.
+- **Cheers and subs no longer award tickets.** They still upset the race (ion pulse, tractor beam, minefield) but pay
+  nothing to anyone.
+- **The winner is the race's MVP and earns 50 Voyager points** on top of the 10 tickets.
+- The race now runs on until ten have crossed the line, or 20 seconds after the winner (it was three finishers or 12
+  seconds); anyone still on the track is then placed by how far they got. The result card lists all ten places.
+- Settings (Slipstream Race › Rewards): tickets for the winner (each place after gets one fewer), how many places
+  earn tickets, and the winner's points. Payouts saved by 3.7.0 or 3.7.1 are replaced by these once.
+
 ## 3.7.1 (13 December 2026)
 
 **Slipstream Race pays 2 tickets for taking part, extra for racers who cheer or gift subs, and 12 to the winner.**
