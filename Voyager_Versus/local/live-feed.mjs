@@ -12,7 +12,7 @@ import {readMovements,findStreams,classify,ledgerFolder,onceKey,reversedCredits,
 
 const SUPPORT_SOURCE={sub:'Subscription',resub:'Subscription',gift:'Gifted subs',bits:'Bits'},TIER_PRICES=[3000,1200],MIN=60000,HOUR=60*MIN,GAP=30*MIN,BUCKET=/^mdavoyager(silver|gold|platinum)$/i;
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
-const GAME_LABEL={dreadnought:'The Dreadnought',battleship:'Battleship',bounty:'Bounty Hunt',prospect:'Prospect Run',quiz:'Bridge Quiz',raffle:'Raffle'};
+const GAME_LABEL={dreadnought:'The Dreadnought',battleship:'Battleship',bounty:'Bounty Hunt',race:'Slipstream Race',prospect:'Prospect Run',quiz:'Bridge Quiz',raffle:'Raffle'};
 
 // A short, viewer-friendly name for where points came from, from the ledger's label.
 export function sourceOf(label,delta=0){

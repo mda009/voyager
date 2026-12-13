@@ -90,7 +90,7 @@ canvas{position:absolute;inset:0;width:1920px;height:1080px;pointer-events:none}
 'use strict';
 const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),stage=$('stage'),W=1920,H=1080;
 function fit(){const s=Math.min(innerWidth/W,innerHeight/H);stage.style.transform='translate('+((innerWidth-W*s)/2)+'px,'+((innerHeight-H*s)/2)+'px) scale('+s+')';}addEventListener('resize',fit);fit();
-const THEME={points:['#8fdcff','#ffd56a'],tickets:['#ffd56a','#fff3c4'],dreadnought:['#ff5d6c','#ffd56a'],battleship:['#6cc6ff','#ffd56a'],bounty:['#ffa24a','#fff3c4'],prospect:['#ffcf5a','#8fdcff'],quiz:['#b79bff','#ffd56a'],versus:['#72f0d0','#ffd56a'],raffle:['#ffd56a','#fff3c4']};
+const THEME={points:['#8fdcff','#ffd56a'],tickets:['#ffd56a','#fff3c4'],dreadnought:['#ff5d6c','#ffd56a'],battleship:['#6cc6ff','#ffd56a'],bounty:['#ffa24a','#fff3c4'],race:['#7de5ff','#ffd56a'],prospect:['#ffcf5a','#8fdcff'],quiz:['#b79bff','#ffd56a'],versus:['#72f0d0','#ffd56a'],raffle:['#ffd56a','#fff3c4']};
 const fmt=n=>Math.round(n).toLocaleString('en-US'),ease=u=>1-Math.pow(1-Math.max(0,Math.min(1,u)),3),plural=(n,u)=>u?u+(n===1?'':'s'):'';
 let show=null,offset=0,built='',steps=null,fxOn=false;
 
@@ -147,7 +147,7 @@ function play(s,t,dt){
 }
 
 // ---------- preview loop (no host needed) ----------
-const NAMES=['NebulaKnight','AuroraFox','StarlingVex','QuasarJo','OrbitOtter'],GL={dreadnought:['The Dreadnought','Fleet MVP','MVP'],battleship:['Battleship','Top Gunner','MVP'],bounty:['Bounty Hunt','Top Hunter','MVP'],prospect:['Prospect Run','Top Prospector','MVP'],quiz:['Bridge Quiz','Quiz Master','correct answer'],versus:['Voyager Versus','Arena Champion','win'],raffle:['Raffle','Lucky Winners','']};
+const NAMES=['NebulaKnight','AuroraFox','StarlingVex','QuasarJo','OrbitOtter'],GL={dreadnought:['The Dreadnought','Fleet MVP','MVP'],battleship:['Battleship','Top Gunner','MVP'],bounty:['Bounty Hunt','Top Hunter','MVP'],race:['Slipstream Race','Race Champion','win'],prospect:['Prospect Run','Top Prospector','MVP'],quiz:['Bridge Quiz','Quiz Master','correct answer'],versus:['Voyager Versus','Arena Champion','win'],raffle:['Raffle','Lucky Winners','']};
 function sample(kind,now){const board=kind==='points'||kind==='tickets',v=kind==='points'?[4120,3380,2740,1990,1520]:[68,54,41,33,26],sec=board?28:kind==='raffle'?16:11,G=GL[kind];
   return {id:kind+now,kind:board?kind:'game',game:board?'':kind,label:board?'':G[0],title:kind==='points'?'Stream MVP':kind==='tickets'?'Ticket Champion':G[1],unit:kind==='points'?'points':kind==='tickets'?'tickets':G[2],
     rows:board?NAMES.map((name,i)=>({rank:i+1,name,value:v[i]})):kind==='raffle'?NAMES.map((name,i)=>({rank:i+1,name,value:10,note:'ticket #'+(4821+i*733)})):NAMES.slice(0,3).map((name,i)=>({rank:i+1,name,value:3-i,note:i?'':'3 hits · 1 sunk in one battle'})),

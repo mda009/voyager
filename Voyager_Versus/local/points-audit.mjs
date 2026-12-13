@@ -25,7 +25,7 @@ const int=(v,lo,hi,d)=>{const n=Math.round(Number(v));return Number.isFinite(n)&
 export function normalizeAuditSettings(r={},base=AUDIT_DEFAULTS){return {enabled:r.enabled===undefined?base.enabled:!!r.enabled,quietMinutes:int(r.quietMinutes,15,240,base.quietMinutes),large:int(r.large,50,1000000,base.large),maxEarned:int(r.maxEarned,100,10000000,base.maxEarned)};}
 export const ledgerFolder=()=>process.env.VOYAGER_POINTS_LEDGER||(process.env.LOCALAPPDATA?join(process.env.LOCALAPPDATA,'MDA009','VoyagerPoints'):'');
 
-const GAMES=[['battleship','Battleship'],['bounty','Bounty Hunt'],['prospect','Prospect Run'],['dreadnought','Dreadnought'],['quiz','Bridge Quiz'],['versus','Versus']];
+const GAMES=[['battleship','Battleship'],['bounty','Bounty Hunt'],['race','Slipstream Race'],['prospect','Prospect Run'],['dreadnought','Dreadnought'],['quiz','Bridge Quiz'],['versus','Versus']];
 export const GAME_NAMES=Object.fromEntries(GAMES);
 // Which group a ledger movement belongs to, from its label.
 export function classify(label){

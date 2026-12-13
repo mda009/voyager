@@ -2,6 +2,36 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.7.0 (13 December 2026)
+
+**Slipstream Race: a viewer racing game that takes Bounty Hunt's place.**
+
+Added
+- **Slipstream Race** (Games & events › Slipstream Race). Viewers race each other to the Voyager gate.
+  - `!race` (or `!join`) lines up during the 30-second lobby. Nobody can join once the race has started.
+  - `!boost` is free: a five-second burst of speed, twice a race for each racer.
+  - **Cheers** of 100 bits or more fire an ion pulse that slows the three leaders (6 seconds, 2 more per further 100
+    bits, up to 12). **A sub or resub** puts a tractor beam on the leader for 8 seconds. **Gifted subs** lay mines
+    across the front of the pack (one more racer per gift, up to five).
+  - **Hazards** upset the race at random about every twenty seconds: an asteroid field, a solar flare on the front of
+    the pack, a wormhole that throws a back-marker forward, stalled engines, a slipstream surge for the back half.
+  - A race is 150 seconds by default; the winner usually finishes within ten seconds either side of that. It ends once
+    three have finished or twelve seconds after the winner.
+  - A racer who has just been slowed is shielded for six seconds, so nobody can be held back for a whole race.
+  - Rewards: every racer gets 10 giveaway tickets, the winner 2 more and 50 Voyager points (all adjustable). Cheers
+    and subs earn no tickets by themselves, but they change the running order, so they can change who takes the
+    winner's bonus. Practice races pay nothing.
+- New OBS source "Slipstream Race game" (`Voyager_Race_Overlay.html`, 1920 × 1080; `?preview=1` plays a sample). With
+  the game stage in OBS the race plays there and the winner gets the celebration card.
+
+Changed
+- **Bounty Hunt is retired from the menus.** Slipstream Race replaces it in: the app's menu and the Live page's game
+  buttons, viewer game calls (`!race` in chat and the Call a game button on the website; `!bounty` no longer calls
+  anything), the Stage takeover switches, the Stream awards (Race Champion), the website's Live tab and help, and the
+  member manual. One game an hour and one game at a time apply to it like the other games.
+- Bounty Hunt's past results, its medals and its two weekly mission types are still stored. The mission types can no
+  longer be completed, so leave them out of new weeks.
+
 ## 3.6.2 (13 December 2026)
 
 **Every giveaway sequence plays the Signal lock, the test reveal included. OBS sources now pick up updates themselves.**

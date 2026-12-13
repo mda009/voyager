@@ -102,7 +102,7 @@ pages.push(page(`
   <div class="mi">${ic('up')}<span>Tiers with ${cmd('!upgrade')}</span></div><div class="mi">${ic('gift')}<span>Tier giveaways</span></div><div class="mi">${ic('anchor')}<span>Naval rank &amp; promotions</span></div><div class="mi">${ic('card')}<span>Your card: ${cmd('!voyager')}</span></div><div class="mi">${ic('crown')}<span>Hall of Fame &amp; Honour</span></div></div>
 </div>
 <div class="new"><h3>New in this edition</h3><div class="newgrid">
- <span>Battleship, Bounty Hunt &amp; the Raffle</span><span>Call a game yourself: in chat or on the website</span><span>The Dreadnought now fights in four stages</span><span>Stream awards: Stream MVP &amp; Ticket Champion</span>
+ <span>Battleship, Slipstream Race &amp; the Raffle</span><span>Call a game yourself: in chat or on the website</span><span>The Dreadnought now fights in four stages</span><span>Stream awards: Stream MVP &amp; Ticket Champion</span>
  <span>voyagercommand.com: your points live, and where from</span><span>Bridge Quiz rounds: a giveaway ticket per answer</span><span>Game MVPs: 50 points and bonus tickets</span><span>Christmas goal: 1,000 points for everyone who helps</span>
  <span>How Tier 2 &amp; Tier 3 subs fast-track your tier</span><span>Crew surge on hype trains</span><span>${MEDALS.length} medals &amp; the Hall of Honour</span><span>Glass membership cards, naval ranks &amp; promotions</span></div></div>
 `,{num:1,title:'WELCOME ABOARD',sub:'WHAT VOYAGER IS AND HOW IT WORKS'}));
@@ -121,7 +121,7 @@ pages.push(page(`
 <div class="steps">${steps.map(([t,d],i)=>`<div class="step"><div class="sn">${i+1}</div><b>${t}</b><p>${d}</p></div>`).join('')}</div>
 <h3 class="mt">Command cheat sheet</h3>
 <div class="cmds">${groups.map(([g,list])=>`<div class="cg"><div class="cgh">${g}</div><table>${list.map(([c,d])=>`<tr><td>${Array.isArray(c)?c.map(cmd).join(c.length===2?' or ':' '):cmd(c)}</td><td>${d}</td></tr>`).join('')}</table></div>`).join('')}</div>
-<p class="note">Commands work in Twitch, YouTube and Kick chat unless marked. Bounty Hunt: ${cmd('!track')}. To call a game, see section 13.</p>
+<p class="note">Commands work in Twitch, YouTube and Kick chat unless marked. Slipstream Race: ${cmd('!race')}. To call a game, see section 13.</p>
 `,{num:2,title:'GETTING STARTED',sub:'FIVE STEPS • EVERY COMMAND IN ONE PLACE'}));
 
 // ================= 3 AT A GLANCE =================
@@ -208,9 +208,9 @@ const FRIENDLY={watch:'Hours watched live',follow:'Days since you followed (or f
  patron:'All-time top supporters (months + gifts + Bits)',elder:'Longest-serving crew (hours watched + weeks with us)',seasonpatron:'Top supporter of a community goal',versus:'Voyager Versus battles won',hotstreak:'Versus wins in a row',slayer:'Dreadnought victories you fought in',torpedo:'Gifted subs fired as torpedoes in a fight',topgun:'Fights finished as top damage (MVP)',
  points:'Voyager points earned, all time',missions:'Weekly missions completed',spectrum:'Different mission types completed',podium:'Community goals finished in the top 3',champion:'Community goals finished at #1',legendary:'Dreadnought destroyed within 1 minute while you fought',hero:'Dreadnought destroyed within 2 minutes while you fought',comms:'Chat messages sent on stream',lucky:'Giveaways won and confirmed',
  founding:'With the crew before Season 2 ends. Can never be earned later.',firstcontact:'Typed !medals for the first time',laststand:'Secret: how to earn it is for you to discover',nightwatch:'Secret: how to earn it is for you to discover',
- gunner:'Hits you landed on enemy ships in Battleship',shipsinker:'Enemy ships you sank in Battleship',bountyhunter:'Bounty Hunt captures you tracked in',reckoning:'Games finished as MVP (Battleship, Bounty Hunt or Prospect Run)',lastsecond:'Secret: how to earn it is for you to discover',bullseye:'Secret: how to earn it is for you to discover',
+ gunner:'Hits you landed on enemy ships in Battleship',shipsinker:'Enemy ships you sank in Battleship',bountyhunter:'Bounty Hunt captures (game retired)',reckoning:'Games finished as MVP (Battleship or Prospect Run)',lastsecond:'Secret: how to earn it is for you to discover',bullseye:'Secret: how to earn it is for you to discover',
  rockbreaker:'Prospect Runs where you helped crack the rock',gunrunner:'Pirates you helped drive off on a Prospect Run',hauler:'Prospect Runs finished as a Gold haul',scratch:'Secret: how to earn it is for you to discover'};
-const CATS=[['loyalty','TIME & LOYALTY · COUNTS DOUBLE'],['support','SUBS & SUPPORT · COUNTS DOUBLE'],['honour','HALL OF HONOUR · COUNTS DOUBLE'],['games','GAMES · VERSUS, DREADNOUGHT, BATTLESHIP, BOUNTY HUNT & PROSPECT RUN'],['community','COMMUNITY'],['special','SPECIAL & SECRET']];
+const CATS=[['loyalty','TIME & LOYALTY · COUNTS DOUBLE'],['support','SUBS & SUPPORT · COUNTS DOUBLE'],['honour','HALL OF HONOUR · COUNTS DOUBLE'],['games','GAMES · VERSUS, DREADNOUGHT, BATTLESHIP, SLIPSTREAM RACE & PROSPECT RUN'],['community','COMMUNITY'],['special','SPECIAL & SECRET']];
 const tgt=(m,v)=>m.kind==='rank'?(v===1?'#1':'Top '+v):fmt(v);
 const medalRow=m=>`<div class="md">${hex(m.id,m.kind==='rank'?3:2,34,!m.grades)}<div class="mdt"><b>${m.name}</b><span>${FRIENDLY[m.id]}</span></div>${m.grades?`<div class="gr">${m.grades.map((v,i)=>`<span><i style="background:${GRADE[i][1]}"></i>${tgt(m,v)}</span>`).join('')}</div>`:'<div class="gr sp">'+(m.kind==='secret'?'Secret':'Special')+'</div>'}</div>`;
 const catBlock=([k,l])=>`<div class="mcat"><h4>${l}</h4>${MEDALS.filter(m=>m.cat===k).map(medalRow).join('')}</div>`;
@@ -264,7 +264,7 @@ pages.push(page(`
 
 // ================= 11 POINTS =================
 const earn=[['Cheer with Bits','1 per Bit'],['Gift Subscription','100 per gifted sub'],['Chat during a stream (your first message)','5'],['Follow','50'],['25 Stream Streak','50'],['Watch Time','6 per hour'],['Prime or Tier 1 Subscription','250'],['Each month subscribed, when you renew','+5 per month'],['Tier 2 Subscription','1,200, spent for you on Silver (see below)'],['Tier 3 Subscription','3,000, spent for you on Gold (see below)'],['Referral','75'],['Join Raid','75 + 1 per viewer']];
-const more=[['Weekly missions','Up to 50 each','Missions & community goals'],['!report (once a stream, per platform)','2','Chat engagement'],['Win a Voyager Versus battle','50','Live games'],['Dreadnought MVP (top damage in a victory)','50','Live games'],['MVP of Battleship, Bounty Hunt or Prospect Run','50','Live games'],['Crew surge (hype train level 5 or MDA starts one)','×1.5 on gifted subs and Bits','Calling games & awards'],['Christmas goal reached (everyone who helped)','1,000','Missions & community goals']];
+const more=[['Weekly missions','Up to 50 each','Missions & community goals'],['!report (once a stream, per platform)','2','Chat engagement'],['Win a Voyager Versus battle','50','Live games'],['Dreadnought MVP (top damage in a victory)','50','Live games'],['Battleship or Prospect Run MVP; a race win','50','Live games'],['Crew surge (hype train level 5 or MDA starts one)','×1.5 on gifted subs and Bits','Calling games & awards'],['Christmas goal reached (everyone who helped)','1,000','Missions & community goals']];
 pages.push(page(`
 <table class="grid"><thead><tr><th>ACTIVITY</th><th>VOYAGER POINTS</th></tr></thead><tbody>${earn.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>
 <h3 class="mt">More ways to earn</h3>
@@ -356,16 +356,16 @@ pages.push(page(`
 </div>
 `,{num:13,title:'LIVE GAMES',sub:'PROSPECT RUN • MINE, HAUL, SELL • GIVEAWAY TICKETS'}));
 
-// ================= 13c BATTLESHIP, BOUNTY HUNT, RAFFLE (2.34 – 2.46) =================
+// ================= 13c BATTLESHIP, SLIPSTREAM RACE, RAFFLE (2.34 – 3.7) =================
 pages.push(page(`
 <div class="feat" style="grid-template-columns:1fr 1fr">
  <div><h4>${ic('target',18)} Battleship · ${cmd('!fire B5')}</h4><p>An enemy fleet is hidden on a grid (6 × 6 up to 10 × 10, depending on how many join). Type ${cmd('!fire')} and a square, or just the square (${cmd('B5')}). One shot each every 6 seconds; a square already tried costs nothing. <b>Sink every ship within 4 minutes</b> to win.</p></div>
- <div><h4>${ic('eye',18)} Bounty Hunt · ${cmd('!track')}</h4><p>A wanted ship is loose in the sector. Every ${cmd('!track')} adds a fix on its position, once every 8 seconds each. <b>Fill the bar within 4 minutes</b> to capture it; the bar grows with the number of hunters.</p></div>
+ <div><h4>${ic('eye',18)} Slipstream Race · ${cmd('!race')}</h4><p>Race the rest of chat to the Voyager gate. ${cmd('!race')} lines you up; ${cmd('!boost')} is a five-second burst, <b>twice a race</b>. About 2½ minutes, with random hazards.</p></div>
 </div>
 <table class="grid acts"><thead><tr><th>GAME</th><th>CHEERS (100+ BITS)</th><th>GIFTED SUBS</th><th>A WIN PAYS</th></tr></thead><tbody>
 <tr><td><b>Battleship</b></td><td>Sonar: marks one hidden ship square per 100 Bits (up to 3)</td><td>An air strike on a random square for each sub (up to 5)</td><td>10 tickets each; MVP 2 more and 50 points</td></tr>
-<tr><td><b>Bounty Hunt</b></td><td>1 fix per 50 Bits (up to 12)</td><td>A wingman adding a fix every 6 seconds</td><td>10 tickets each; MVP 2 more and 50 points</td></tr></tbody></table>
-<p class="note">Both start with a 30-second lobby: your first ${cmd('!fire')} or ${cmd('!track')} puts you in. Cheers and gifted subs help the whole crew but never earn tickets by themselves: only players who fired or tracked are paid, and the MVP is the player with the most hits or tracks of their own. Run out of time and nobody is paid. Tickets go to the ticketed giveaway that is running. Medals: Gunner, Ship Sinker, Bounty Hunter, Dead Reckoning and two secrets.</p>
+<tr><td><b>Slipstream Race</b></td><td>An ion pulse slows the three leaders</td><td>Slows the leader (gifts: up to five)</td><td>10 tickets each; winner 2 more and 50 points</td></tr></tbody></table>
+<p class="note">Both start with a 30-second lobby. Cheers and subs never earn tickets by themselves. Battleship pays only on a win; a race pays everyone who lined up.</p>
 <h3 class="mt">The Raffle · ${cmd('!join')}</h3>
 <div class="two">
  <div><ul class="compact">
@@ -375,10 +375,10 @@ pages.push(page(`
  </ul></div>
  <div class="box"><b>${ic('check',18)} One ${cmd('!join')}, two games</b><p>${cmd('!join')} also boards the Dreadnought. If a raffle and a Dreadnought lobby are open together, one ${cmd('!join')} does both. Your ticket number is confirmed on stream and in chat.</p></div>
 </div>
-`,{num:13,title:'LIVE GAMES',sub:'BATTLESHIP • BOUNTY HUNT • THE RAFFLE'}));
+`,{num:13,title:'LIVE GAMES',sub:'BATTLESHIP • SLIPSTREAM RACE • THE RAFFLE'}));
 
 // ================= 13d CALL A GAME, STREAM AWARDS, CREW SURGE (2.42 – 2.57) =================
-const callRows=[['Battleship','!battleship'],['Bounty Hunt','!bountyhunt'],['Prospect Run','!prospect'],['The Dreadnought','!boss'],['Bridge Quiz (a round of 10)','!quiz'],['Raffle','!raffle']];
+const callRows=[['Battleship','!battleship'],['Slipstream Race','!race'],['Prospect Run','!prospect'],['The Dreadnought','!boss'],['Bridge Quiz (a round of 10)','!quiz'],['Raffle','!raffle']];
 pages.push(page(`
 <p>You don't have to wait for MDA. When a game's timer is ready, <b>anyone can start it</b>, in chat or with a button on voyagercommand.com › Live › Call a game.</p>
 <div class="two">
@@ -396,8 +396,8 @@ pages.push(page(`
 <p>At the end of a stream MDA can play the <b>Stream awards</b>: animated leaderboards and a winner reveal for the stream just finished.</p>
 <div class="feat" style="grid-template-columns:repeat(3,1fr)">
  <div><h4>${ic('crown',18)} Stream MVP</h4><p>The member who earned the most Voyager points this stream <b>by taking part</b>: watch time, missions, the muster, first words and game bonuses. Points from subs, Bits and gifts are left out unless MDA switches them on.</p></div>
- <div><h4>${ic('gift',18)} Ticket Champion</h4><p>The member who won the most giveaway tickets <b>from games</b> this stream: the Dreadnought, Battleship, Bounty Hunt, Prospect Run, the Bridge Quiz and raffles.</p></div>
- <div><h4>${ic('medal',18)} Game winners</h4><p>Fleet MVP (Dreadnought), Top Gunner (Battleship), Top Hunter (Bounty Hunt), Top Prospector (Prospect Run), Quiz Master, Arena Champion (Versus) and the raffle's Lucky Winners.</p></div>
+ <div><h4>${ic('gift',18)} Ticket Champion</h4><p>The member who won the most giveaway tickets <b>from games</b> this stream: the Dreadnought, Battleship, races, Prospect Run, the Bridge Quiz and raffles.</p></div>
+ <div><h4>${ic('medal',18)} Game winners</h4><p>Fleet MVP (Dreadnought), Top Gunner (Battleship), Race Champion (race), Top Prospector (Prospect Run), Quiz Master, Arena Champion (Versus) and the raffle's Lucky Winners.</p></div>
 </div>
 <p class="note">Stream awards are recognition only: nothing extra is paid. Follow the same standings during the stream on voyagercommand.com.</p>
 <h3 class="mt">Crew surge</h3>
@@ -431,7 +431,7 @@ pages.push(page(`
  <div class="box"><b>${ic('shield',18)} Fair-draw check</b><p>Before a chat giveaway is drawn, Voyager locks the entrant list and posts its fingerprint in chat and on voyagercommand.com. After the draw, anyone can press <b>Check this draw</b> on the site and their own browser repeats the draw to confirm the winner.</p></div>
  <div class="box"><b>${ic('star',18)} Recent-winner rule</b><p>Everyone may enter chat giveaways, but anyone who won a chat giveaway in the last 30 days can't be drawn again until the 30 days pass. Silver, Gold, Platinum and Ruby VIP giveaways are not affected.</p></div>
 </div>
-<p class="note">Tickets come from watching and from playing (Dreadnought, Battleship and Bounty Hunt wins, Prospect Runs, Bridge Quiz answers and raffles) and are never sold. The Live tab on voyagercommand.com lists every entrant's tickets with a time bar to their next one.</p>
+<p class="note">Tickets come from watching and from playing (Dreadnought and Battleship wins, Slipstream Races, Prospect Runs, Bridge Quiz answers and raffles) and are never sold. The Live tab on voyagercommand.com lists every entrant's tickets with a time bar to their next one.</p>
 `,{num:15,title:'GIVEAWAYS & THE WINNER REVEAL',sub:'CHAT • MEMBER TIERS • TICKETED • FAIR DRAW'}));
 
 // ================= 16 THRESHOLDS =================
@@ -519,7 +519,7 @@ const faq=[['Is Voyager free?','Yes. Voyager is 100% free and everyone begins as
  ['I won recently. Can I still enter?','Yes, but chat giveaway winners can\'t be drawn again for 30 days. Tier giveaways are not affected.'],['When are mission rewards paid?','Mission, muster, game MVP and goal rewards are paid into your Voyager points after they are earned. Weeks reset Monday at midnight.'],
  ['How do I join a squadron?','Type !squadron red, gold or blue. You can switch once every 30 days.'],['Is Ruby VIP above Platinum?','No. Ruby VIP is adjacent recognition added to the existing core tier.'],['What is Emerald Elite?','Adjacent supporting recognition for trusted members who help run the stream, Discord and associated programs.'],
  ['Do I need to be present for giveaways?','Only Blue Starter Pack and Monthly Bundle Super Saturday draws require live presence.'],['Why didn\'t my card show?','Cards play one at a time, and each viewer can call theirs once a minute. Give it a moment and type !voyager again.'],['Can I choose my callsign?','Yes. !voyager title lists the callsigns you have unlocked; add a medal name to pick one.'],
- ['What is the Bridge Quiz?','A quick Star Citizen or general-knowledge question on stream, alone or in a round of 10. The first correct answer in chat within 60 seconds wins 1 giveaway ticket.'],['Can I start a game myself?','Yes. Each game and the raffle has a 60-minute timer and one game can be called an hour, in chat (!battleship, !bountyhunt, !prospect, !boss, !quiz, !raffle) or on voyagercommand.com.'],['What is Stream MVP?','An end-of-stream award for the member who earned the most points by taking part that stream. Recognition only: nothing extra is paid.'],['Do squadron scores change my points?','No. Squadrons are for bragging rights; their scores never change anyone\'s points.'],
+ ['What is the Bridge Quiz?','A quick Star Citizen or general-knowledge question on stream, alone or in a round of 10. The first correct answer in chat within 60 seconds wins 1 giveaway ticket.'],['Can I start a game myself?','Yes. Each game and the raffle has a 60-minute timer and one game can be called an hour, in chat (!battleship, !race, !prospect, !boss, !quiz, !raffle) or on voyagercommand.com.'],['What is Stream MVP?','An end-of-stream award for the member who earned the most points by taking part that stream. Recognition only: nothing extra is paid.'],['Do squadron scores change my points?','No. Squadrons are for bragging rights; their scores never change anyone\'s points.'],
  ['Can Voyager rules change?','Yes; significant changes will be communicated.']];
 const half=Math.ceil(faq.length/2);
 const faqBlock=list=>list.map(([q,a])=>`<div class="faq"><b>${q}</b><p>${a.replace(/(![a-z]+(?: (?:stats|badges|private|public|title|red, gold or blue))?)/g,'<code>$1</code>')}</p></div>`).join('');
@@ -534,7 +534,7 @@ pages.push(page(`
  <div class="ph"><img src="${A}roundel-s.png" alt=""><div><b>VOYAGER</b><span>MEMBERSHIP PROGRAM · EXPLORE. EARN. EXCEL.</span></div><div class="free">100% FREE TO JOIN<small>Everyone starts as a Blue Explorer</small></div></div>
  <div class="pt">${[['blue','BLUE EXPLORER','Free','Super Saturday & monthly'],['silver','SILVER SENTINEL','1,200 pts','US$100–200'],['gold','GOLD COMMANDER','3,000 pts','US$200–500'],['platinum','PLATINUM VANGUARD','20,000 pts','US$500–1,000']].map(([k,n,c,v])=>`<div><img src="${A}emb-${k}.png" alt=""><b>${n}</b><span>${c}</span><small>${v}</small></div>`).join('')}
   <div class="rb"><img src="${A}ruby-s.png" alt=""><b>RUBY VIP</b><span>Weekly</span><small>Merch &amp; exclusives</small></div><div class="em"><img src="${A}emerald-s.png" alt=""><b>EMERALD ELITE</b><span>Invitation</span><small>Streamer's pick</small></div></div>
- <div class="pr"><div>${lace(11,64)}<span><b>12 naval ranks</b>Midshipman → Admiral of the Fleet</span></div><div>${hex('patron',3,40)}<span><b>${MEDALS.length} medals</b>Bronze · Silver · Gold · Legend</span></div><div>${hex('missions',2,40)}<span><b>Weekly missions</b>up to 50 points each</span></div><div>${hex('slayer',2,40)}<span><b>Live games</b>Dreadnought · Versus · Battleship · Bounty Hunt · Prospect Run</span></div></div>
+ <div class="pr"><div>${lace(11,64)}<span><b>12 naval ranks</b>Midshipman → Admiral of the Fleet</span></div><div>${hex('patron',3,40)}<span><b>${MEDALS.length} medals</b>Bronze · Silver · Gold · Legend</span></div><div>${hex('missions',2,40)}<span><b>Weekly missions</b>up to 50 points each</span></div><div>${hex('slayer',2,40)}<span><b>Live games</b>Dreadnought · Versus · Battleship · Slipstream Race · Prospect Run</span></div></div>
  <div class="pc">${['!report','!points','!voyager','!upgrade','!medals','!squadron','!enter','!join','!fire','!versus'].map(c=>`<code>${c}</code>`).join('')}<span>voyagercommand.com</span></div>
 </div>
 <div class="find"><div class="qrbox"><img src="${A}qr-site.svg" alt="QR code for voyagercommand.com"><span><b>Stream companion</b>voyagercommand.com</span></div><div class="links">${[['Twitch','twitch.tv/mda009','#9146ff'],['YouTube','youtube.com/@MDA009','#ff0033'],['Kick','kick.com/mda009','#53fc18'],['Discord','discord.gg/mda009','#5865f2']].map(([n,u,c])=>`<div><i style="background:${c}"></i><b>${n}</b><span>${u}</span></div>`).join('')}</div></div>

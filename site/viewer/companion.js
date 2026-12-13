@@ -61,7 +61,7 @@ function icon(path){const i=svg('svg',{viewBox:'0 0 24 24',fill:'none',stroke:'c
 function renderTabs(){
  const bar=$('tabbar');bar.textContent='';bar.setAttribute('role','tablist');
  const ok=TABS.filter(([t])=>available(t)).map(([t])=>t);if(wanted&&ok.includes(wanted)){tab=wanted;if(feed)wanted=null;}if(!ok.includes(tab))tab=ok.includes('home')?'home':ok[0]||'home';
- const lit=PARENT[tab]||tab,busy=feed&&(feed.live?.onAir||['lobby','battle'].includes(feed.dreadnought?.phase)||!!feed.prospect||!!feed.bounty||!!feed.battleship||!!feed.raffle);
+ const lit=PARENT[tab]||tab,busy=feed&&(feed.live?.onAir||['lobby','battle'].includes(feed.dreadnought?.phase)||!!feed.prospect||!!feed.bounty||!!feed.race||!!feed.battleship||!!feed.raffle);
  markSeen(tab);
  for(const [t,label,path,short] of TABS.filter(([t])=>BAR.includes(t)&&ok.includes(t))){
   const b=el('button');b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(t===lit));b.setAttribute('aria-controls',sectionsOf(t)[0]?.id||'');
@@ -109,6 +109,7 @@ window.renderRightNow=function(){
  const open=(feed.giveaways||[]).filter(g=>g.status==='open');if(open.length&&feed.online&&Date.now()-feed.generatedAt<15*60000)tile('',open.length===1?'Giveaway open':open.length+' giveaways open',open[0].title+(open[0].eligibility?' · '+open[0].eligibility:''),'live','giveaways');
  {const rf=feed.raffle;if(rf&&(rf.phase==='open'||rf.phase==='intro'))tile('gold','Raffle is open','Type !join in chat · '+fmt(rf.count)+' in','live','raffle');}
  {const bs=feed.battleship;if(bs&&bs.phase!=='result')tile('gold','Battleship is on',bs.phase==='lobby'?'Type !fire to join the gun crew':'Call a square: !fire B5 · '+bs.sunk+' of '+bs.ships+' sunk','live','battleship');}
+ {const rc=feed.race;if(rc&&rc.phase!=='result')tile('gold','Slipstream Race is on',rc.phase==='lobby'?'Type !race to line up':'Type !boost · '+fmt(rc.racers)+' racing','live','race');}
  {const bh=feed.bounty;if(bh&&bh.phase!=='result')tile('gold','Bounty Hunt is on',bh.phase==='lobby'?'Type !track to join the hunt':'Type !track · fix '+bh.fix+'%','live','bounty');}
  {const pr=feed.prospect;if(pr&&pr.phase!=='result')tile('gold','Prospect Run is on',({contract:'Type !mine, !fire or !sell to join',mine:'Type !mine now',haul:'Type !fire when pirates hit',sell:'Type !sell at the peak'})[pr.phase],'live','prospect');}
  const d=feed.dreadnought;if(d&&['lobby','battle'].includes(d.phase))tile('red',d.phase==='lobby'?'Dreadnought boarding':'Dreadnought fight',d.phase==='lobby'?'Type !join now':'Type !fire to attack','live','dread');
@@ -156,6 +157,18 @@ function renderBattleship(){
  else if(b.result){const r=b.result;say(r.outcome==='victory'?'Enemy fleet sunk by '+fmt(r.players)+' player'+(r.players===1?'':'s')+'.'+(r.mvp?' MVP: '+r.mvp.name+'.':'')+(b.practice?' Practice battle: no tickets.':r.tickets?' Every player who fired earned '+r.tickets+' giveaway ticket'+(r.tickets===1?'':'s')+(r.mvpTickets&&r.mvp?', the MVP '+r.mvpTickets+' more.':'.'):''):r.outcome==='empty'?'Nobody manned the guns this time.':'Time ran out with '+r.sunk+' of '+r.ships+' ships sunk. No tickets this time.');}
  if(cm.children.length)card.append(cm);
  if(b.phase!=='result')card.append(el('p','lede small','This page updates about once a minute; the grid is on stream. Each shot counts once every 6 seconds.'));
+}
+function renderRace(){
+ const b=feed.race,sec=$('race');if(!sec)return;sec.hidden=!b;if(!b)return;const card=$('race-card');card.textContent='';
+ const top=el('div','gw-top');top.append(el('span','kind','Race'+(b.practice?' · practice':'')),el('span','badge '+(b.phase==='result'?'':'s-drawing'),b.phase==='result'?'Just ended':'On now'));card.append(top);
+ card.append(el('div','phase battle',b.phase==='lobby'?'The grid is forming':b.phase==='race'?'They are racing':'Race over'));
+ const say=t=>card.append(el('p','who',t)),cm=el('div','cmds');
+ if(b.phase==='lobby'){say('Type !race in chat now to line up ('+fmt(b.racers)+' on the grid). You get two free !boost once it starts.');cm.append(copyChip('!race','line up'));}
+ else if(b.phase==='race'){say(fmt(b.racers)+' racer'+(b.racers===1?'':'s')+' on the track'+(b.leader?', '+b.leader+' leading':'')+'. Type !boost for a burst of speed (twice a race). Cheers and subs slow the leaders.');cm.append(copyChip('!boost','burst of speed'));
+  const hull=el('div','hull');hull.setAttribute('role','progressbar');hull.setAttribute('aria-label','Leader\'s progress');hull.setAttribute('aria-valuenow',String(b.pct));const f=el('i');f.style.width=b.pct+'%';hull.append(f);card.append(hull);}
+ else if(b.result){const r=b.result;say(r.outcome==='empty'?'Nobody lined up this time.':(r.winner?r.winner.name+' won':'Race finished')+' against '+fmt(Math.max(0,r.racers-1))+' other racer'+(r.racers===2?'':'s')+'.'+(b.practice?' Practice race: no tickets.':r.tickets?' Every racer earned '+r.tickets+' giveaway ticket'+(r.tickets===1?'':'s')+(r.winnerTickets&&r.winner?', the winner '+r.winnerTickets+' more.':'.'):''));}
+ if(cm.children.length)card.append(cm);
+ if(b.phase!=='result')card.append(el('p','lede small','This page updates about once a minute; the race is on stream.'));
 }
 function renderBounty(){
  const b=feed.bounty,sec=$('bounty');if(!sec)return;sec.hidden=!b;if(!b)return;const card=$('bounty-card');card.textContent='';
@@ -688,7 +701,7 @@ function renderLive(){
 addEventListener('voyager:feed',e=>{
  feed=e.detail;
  try{loadLive();}catch{}
- try{renderNow();}catch{}try{renderHome();}catch{}try{renderWatch();}catch{}try{renderRequests();}catch{}try{renderCalls();}catch{}try{push.render();}catch{}try{renderDread();}catch{}try{renderAwards();}catch{}try{renderProspect();}catch{}try{renderBounty();}catch{}try{renderBattleship();}catch{}try{renderRaffle();}catch{}try{renderRanks();}catch{}try{renderMedals();}catch{}try{renderSquad();}catch{}try{renderLog();}catch{}try{renderIntel();}catch{}
+ try{renderNow();}catch{}try{renderHome();}catch{}try{renderWatch();}catch{}try{renderRequests();}catch{}try{renderCalls();}catch{}try{push.render();}catch{}try{renderDread();}catch{}try{renderAwards();}catch{}try{renderProspect();}catch{}try{renderBounty();}catch{}try{renderRace();}catch{}try{renderBattleship();}catch{}try{renderRaffle();}catch{}try{renderRanks();}catch{}try{renderMedals();}catch{}try{renderSquad();}catch{}try{renderLog();}catch{}try{renderIntel();}catch{}
  $('arena').hidden=$('versus').hidden;
  $('find').hidden=!feed.crew;
  renderTabs();

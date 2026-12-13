@@ -19,7 +19,7 @@ import {fastTrackSign,readMovements,findStreams,classify,ledgerFolder,onceKey,re
 export const AWARD_GAMES=[
   {key:'dreadnought',label:'The Dreadnought',title:'Fleet MVP',unit:'MVP',prefix:'boss-'},
   {key:'battleship',label:'Battleship',title:'Top Gunner',unit:'MVP',prefix:'battleship-'},
-  {key:'bounty',label:'Bounty Hunt',title:'Top Hunter',unit:'MVP',prefix:'bounty-'},
+  {key:'race',label:'Slipstream Race',title:'Race Champion',unit:'win',prefix:'race-'},
   {key:'prospect',label:'Prospect Run',title:'Top Prospector',unit:'MVP',prefix:'prospect-'},
   {key:'quiz',label:'Bridge Quiz',title:'Quiz Master',unit:'correct answer',prefix:'quiz-'},
   {key:'versus',label:'Voyager Versus',title:'Arena Champion',unit:'win',prefix:''},
@@ -48,6 +48,7 @@ export function gameWinners(sources={},start=0,end=Infinity){
   mvpGame('dreadnought',h=>h.endedAt,h=>h.outcome==='victory',(h,m)=>({n:Number(m.damage)||0,text:(Number(m.damage)||0).toLocaleString('en-US')+' damage in one fight'}));
   mvpGame('battleship',h=>h.at,h=>h.outcome==='victory',(h,m)=>({n:Number(m.hits)||0,text:(m.hits||0)+' hit'+(m.hits===1?'':'s')+(m.sinks?' · '+m.sinks+' sunk':'')+' in one battle'}));
   mvpGame('bounty',h=>h.at,h=>h.outcome==='captured',(h,m)=>({n:Number(m.tracks)||0,text:(m.tracks||0)+' tracks in one hunt'}));
+  mvpGame('race',h=>h.at,h=>h.outcome==='finished',(h,m)=>({n:Number(h.racers)||0,text:'beat '+Math.max(0,(h.racers||1)-1)+' other racer'+(h.racers===2?'':'s')+' in one race'}));
   mvpGame('prospect',h=>h.at,h=>h.grade&&h.grade!=='fail',(h,m)=>({n:Number(m.acts)||0,text:(m.acts||0)+' actions on a '+clean(h.title||h.grade,30).toLowerCase()}));
   {const t=new Map();let played=0;for(const h of list('quiz')){if(!inWin(Number(h.at)||0))continue;played++;const w=h.winner;if(w?.name)add(t,w.key||w.name,clean(w.name,40),w.platform,1);}out.quiz={played,rows:top(t,3)};}
   {const t=new Map();let played=0;for(const r of list('versus')){if(r.role!=='winner'||!inWin(Number(r.createdAt)||0))continue;played++;add(t,r.userId||r.login||r.name,clean(r.name||r.login,40),'twitch',1);}out.versus={played,rows:top(t,3)};}

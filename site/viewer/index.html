@@ -704,9 +704,9 @@ a{color:var(--accent)}
   <div class="card dread" id="battleship-card"></div>
  </section>
 
- <section id="bounty" data-tab="live" aria-labelledby="h-bounty" hidden>
-  <h2 id="h-bounty">Bounty Hunt</h2><p class="lede">A crew hunt in chat: close the search ring on a wanted ship before it jumps. Every hunter who tracks earns giveaway tickets on a capture.</p>
-  <div class="card dread" id="bounty-card"></div>
+ <section id="race" data-tab="live" aria-labelledby="h-race" hidden>
+  <h2 id="h-race">Slipstream Race</h2><p class="lede">Race the rest of chat to the Voyager gate. Line up with !race, then use your two free !boost. Every racer earns giveaway tickets and the winner a few more.</p>
+  <div class="card dread" id="race-card"></div>
  </section>
 
  <section id="prospect" data-tab="live" aria-labelledby="h-prospect" hidden>
@@ -896,11 +896,12 @@ a{color:var(--accent)}
   <div class="card" style="margin-top:14px"><span class="kind">New this week · 4 December</span>
    <ul class="rows plain">
     <li><b>Call a raffle.</b> A Raffle button has joined the Call a game buttons on the Live tab, or type !raffle in chat when none is open. Once every 60 minutes.</li>
-    <li><b>One game an hour.</b> After any game is called (Battleship, Bounty Hunt, Prospect Run, the Dreadnought, the Bridge Quiz or the Raffle) the next call opens 60 minutes later. Voyager Versus has its own 45-minute timer. Only one runs at a time, and the buttons here stay closed while a game is running.</li>
+    <li><b>One game an hour.</b> After any game is called (Battleship, Slipstream Race, Prospect Run, the Dreadnought, the Bridge Quiz or the Raffle) the next call opens 60 minutes later. Voyager Versus has its own 45-minute timer. Only one runs at a time, and the buttons here stay closed while a game is running.</li>
     <li><b>The Dreadnought fights in four stages.</b> Fighters from 75% hull, shields and bombers from 50%, and an enraged last stand from 25%.</li>
-    <li><b>Quiz rounds and game wins pay giveaway tickets.</b> A Bridge Quiz round is ten questions with a ticket for each first correct answer; winning crews in Battleship, Bounty Hunt and Prospect Run earn tickets, and the MVP earns 50 Voyager points on top.</li>
+    <li><b>Quiz rounds and game wins pay giveaway tickets.</b> A Bridge Quiz round is ten questions with a ticket for each first correct answer; winning crews in Battleship and Prospect Run and every racer in a Slipstream Race earn tickets, and the MVP earns 50 Voyager points on top.</li>
     <li><b>Voyager Versus battles last up to 2 minutes.</b></li>
-    <li><b>New camera work.</b> Battleship, Bounty Hunt, Prospect Run and the Dreadnought now have moving, cinematic cameras on stream.</li>
+    <li><b>New: Slipstream Race.</b> Race the rest of chat to the Voyager gate: !race to line up, two free !boost each, and hazards on the track. It takes Bounty Hunt's place.</li>
+    <li><b>New camera work.</b> Battleship, Prospect Run and the Dreadnought now have moving, cinematic cameras on stream.</li>
     <li><b>Crew surge and community goals.</b> A crew surge now comes from a hype train reaching level 5 (or from MDA) and boosts gifted subs and bits only. Reaching the subscriber goal pays the same reward to everyone who contributed.</li>
    </ul>
   </div>
@@ -922,7 +923,7 @@ a{color:var(--accent)}
  <footer><p id="updated">Updates every few minutes while the stream tools are running.</p><p><a href="manual.pdf" target="_blank" rel="noopener">Voyager member manual (PDF)</a></p><p>Voyager community site. Giveaway entry happens in stream chat only; this site never asks for passwords or payment.</p></footer>
 </div>
 <script src="fair-draw.js"></script>
-<script src="companion.js?v=3.5.1" defer></script>
+<script src="companion.js?v=3.7.0" defer></script>
 <script src="freight.js?v=3.5.1" defer></script>
 <script src="mining.js?v=3.5.2" defer></script>
 <script src="hangar.js?v=3.5.9" defer></script>
@@ -978,11 +979,13 @@ const COMMANDS=[
   [['!join','!raffle'],'While a raffle is open, gives you a raffle ticket with a random four-digit number. Chat confirms your number and it shows on the raffle panel.','While a raffle is open (10 minutes).',['One ticket each','All platforms','Free']]]],
  ['Battleship','The classic guessing game, started by MDA or called by a viewer: an enemy fleet is hidden on a grid and chat calls squares to find and sink it before time runs out. Every player who fired earns giveaway tickets when the whole fleet is sunk, and the MVP a few more.',[
   [['!fire B5','!shot B5'],'Shoots that square (a letter for the column, a number for the row). You can also just type the square, like B5. A square that is already shot costs nothing. Cheers ping the sonar and gifted subs call an air strike for the whole crew, but only shots earn tickets.','From the moment the fleet is sighted until it is sunk or time runs out.',['6 seconds','Free','All platforms']]]],
- ['Bounty Hunt','A crew hunt MDA starts or a viewer calls: a wanted ship is hiding and chat closes a search ring on it before it jumps. Every hunter who tracked earns giveaway tickets on a capture, and the MVP a few more.',[
-  [['!track','!hunt'],'Joins the hunt, then tightens the search ring each time it counts. Cheers fire a scanner pulse and gifted subs launch wingmen that help the whole crew, but only !track earns tickets.','From the moment the bounty is posted until the target is caught or jumps.',['8 seconds','Free','All platforms']]]],
+ ['Slipstream Race','Viewers race each other to the Voyager gate, about two and a half minutes a race. MDA starts one or a viewer calls it. Every racer earns giveaway tickets, and the winner a few more plus Voyager points. The track throws hazards at random: asteroids, solar flares, wormholes, stalled engines and surges.',[
+  [['!race','!join'],'Lines you up on the grid.','In the 30 seconds while the grid is forming. You cannot join once the race has started.',['Free','All platforms']],
+  [['!boost'],'A five-second burst of speed.','During the race. You have two a race, so save one for the final stretch.',['Twice a race','Free','All platforms']],
+  [['Cheers','Subs'],'Slow the leaders: 100 bits or more hit the top three with an ion pulse, a sub or resub puts a tractor beam on the leader, and gifted subs lay mines across the front of the pack.','During the race. A racer who has just been slowed is shielded for a few seconds. Cheers and subs do not earn tickets by themselves.',['Optional','All platforms']]]],
  ['Call a game','Start a game for the whole stream yourself, in chat or with the Call a game buttons on the Live tab. Each game has its own 60-minute timer (shown on its button), and only one game can be called an hour, by anyone (Voyager Versus has its own 45-minute timer). Only one runs at a time: the website buttons stay closed while a game is running.',[
   [['!battleship'],'Starts a Battleship battle.','When you fancy sinking a fleet.',['Own 60-minute timer','While live']],
-  [['!bountyhunt','!bounty'],'Starts a Bounty Hunt.','When chat is busy enough to track a target.',['Own 60-minute timer','While live']],
+  [['!race'],'Starts a Slipstream Race (and lines you up once the grid is forming).','When chat wants to race.',['Own 60-minute timer','While live']],
   [['!prospect'],'Starts a Prospect Run.','When the crew wants a mining contract.',['Own 60-minute timer','While live']],
   [['!boss'],'Calls the Dreadnought.','When the fleet is ready for a fight.',['Own 60-minute timer','While live']],
   [['!quiz'],'Starts a Bridge Quiz round: ten questions, and the first correct answer to each wins a giveaway ticket.','When chat fancies a quiz.',['Own 60-minute timer','While live']],

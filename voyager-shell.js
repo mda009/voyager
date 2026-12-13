@@ -16,7 +16,7 @@ const BRAND_KEY='VoyagerBrandingV1';
 // page title, so nothing moved on disk and every old link still works. group: Operate, Games & events, On screen, Community, Setup.
 const GIVEAWAY_FILES=['Giveaway_Control.html','Voyager_Ticket_Giveaway.html','Voyager_Entrant_Board.html'];
 const DESTINATIONS=[
- {id:'live',label:'Live',ico:'▶',group:'Operate',live:true,help:'Voyager_Guide.html',keys:'live stream deck dashboard stats viewers audience operate connect chat dreadnought versus games battleship bounty prospect raffle panels overlays goal fx tests new stream reset publish awards end of stream cockpit',
+ {id:'live',label:'Live',ico:'▶',group:'Operate',live:true,help:'Voyager_Guide.html',keys:'live stream deck dashboard stats viewers audience operate connect chat dreadnought versus games battleship race prospect raffle panels overlays goal fx tests new stream reset publish awards end of stream cockpit',
   tabs:[['Voyager_Command_Center.html?page=live','Live']]},  // 2.59.0: the Live panel and the Dashboard are one page
  {id:'dread',label:'Dreadnought',ico:'☄',group:'Games & events',help:'DREADNOUGHT_SETUP.html',keys:'dreadnought boss fight raid co-op chat game fire join stage mvp',
   tabs:[['Voyager_Dreadnought.html','Dreadnought']]},
@@ -30,8 +30,8 @@ const DESTINATIONS=[
   tabs:[['Voyager_Raffle.html','Raffle']]},
  {id:'battleship',label:'Battleship',ico:'🚢',group:'Games & events',live:true,help:'Voyager_Guide.html',keys:'battleship battleships grid guess ship sink fleet fire square coordinates sonar air strike mvp tickets giveaway cheers bits gift subs !fire',
   tabs:[['Voyager_Battleship.html','Battleship']]},
- {id:'bounty',label:'Bounty Hunt',ico:'🎯',group:'Games & events',live:true,help:'Voyager_Guide.html',keys:'bounty hunt wanted target track search ring scanner pulse wingmen capture mvp tickets giveaway cheers bits gift subs !track',
-  tabs:[['Voyager_Bounty.html','Bounty Hunt']]},
+ {id:'race',label:'Slipstream Race',ico:'🏁',group:'Games & events',live:true,help:'Voyager_Guide.html',keys:'race racing slipstream boost grid lanes hazards asteroid flare wormhole stall winner podium tickets giveaway cheers bits subs gift !race !boost bounty',
+  tabs:[['Voyager_Race.html','Slipstream Race']]},
  {id:'prospect',label:'Prospect Run',ico:'⛏',group:'Games & events',live:true,help:'Voyager_Guide.html',keys:'prospect run mining hauling haul mine ore lumenite cargo pirate interdiction jump sell exchange tickets giveaway crew contract !mine !fire !sell star citizen',
   tabs:[['Voyager_Prospect.html','Prospect Run']]},
  {id:'freight',label:'Freight',ico:'⛟',group:'Games & events',help:'Voyager_Guide.html',keys:'freight hauling haul cargo trade route routes planner commodity commodities prices uex scu profit auec star citizen run checklist trade log quartz laranite',

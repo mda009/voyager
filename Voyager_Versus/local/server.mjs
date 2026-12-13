@@ -42,6 +42,7 @@ import {GameCalls} from './game-calls.mjs';
 import {Doorframe} from './doorframe.mjs';
 import {ProspectRun} from './prospect.mjs';
 import {BountyHunt} from './bounty.mjs';
+import {SlipstreamRace} from './race.mjs';
 import {Battleship} from './battleship.mjs';
 import {Raffle} from './raffle.mjs';
 import {TicketGranter} from './tickets.mjs';
@@ -164,7 +165,7 @@ if(rotation.seeded&&!rotation.settings.items.length){rotation.configure({items:[
 // the stage (and the picture-in-picture corner) when it sits above it in the scene. The host decides, from the address of the page
 // that is asking, so an OBS source still running an older cached copy of the overlay steps aside too.
 const fromStage=req=>/[?&]stage=1(&|$)/.test(String(req.headers.referer||''));
-const stageState=()=>[boss.overlay(),{phase:game.phase,matchId:game.matchId,caller:game.caller,players:game.players,result:game.result},(()=>{try{return {prospect:prospect.overlay().run,bounty:bounty.overlay().hunt,battleship:battleship.overlay().battle};}catch{return {};}})()]; // 2.38.0: Prospect Run and Bounty Hunt use the stage too
+const stageState=()=>[boss.overlay(),{phase:game.phase,matchId:game.matchId,caller:game.caller,players:game.players,result:game.result},(()=>{try{return {prospect:prospect.overlay().run,bounty:bounty.overlay().hunt,battleship:battleship.overlay().battle,race:race.overlay().race};}catch{return {};}})()]; // 2.38.0: Prospect Run and Bounty Hunt use the stage too
 const fleetCamera=new FleetCamera({run:args=>actions.doAction('Voyager - Fleet Alerts',args),log:m=>console.log('[fleet] '+m)});
 const bot=new StreamerBot({onOtherChat:chat=>{
   try{stage.chat(chat);}catch{}
@@ -174,9 +175,10 @@ const bot=new StreamerBot({onOtherChat:chat=>{
   try{doorframe.chat(chat);}catch{}
   try{prospect.chat(chat);}catch{}
   try{bounty.chat(chat);}catch{}
+  let raced=null;try{raced=race.chat(chat);}catch{} // 3.7.0: !race lines up for a race that is forming; it only calls a new one when none is on
   try{battleship.chat(chat);}catch{}
   try{raffle.chat(chat);}catch{}
-  try{gameCalls.chat(chat);}catch{}
+  if(!raced)try{gameCalls.chat(chat);}catch{}
   // Kick and YouTube (2.20.8): same direct commands as Twitch, except Voyager Versus (Twitch only).
   const word=chat.text.trim().toLowerCase().split(/\s+/)[0];
   if(word==='!voyager'){voyagerCommand(chat);return;}
@@ -190,6 +192,7 @@ onTickets:p=>{try{ticketGranter.resolve(p);}catch{}},
 onStats:p=>{try{const m=p?.metrics?.twitch?.subscriptions;if(p?.ok!==false&&m&&m.value!==null&&m.value!==undefined)community?.twitchSubs({value:m.value,at:Number(p.serverAt)||Date.now()});}catch{}},onHypeTrain:h=>{try{const r=moments.hypeTrain(h);if(r)console.log('[surge] hype train level '+h.level+': crew surge started for '+r.minutes+' min');}catch{}},onWatchStreak:w=>{try{const r=medals.syncStreak(w);if(r)console.log('[streak] '+r.name+' shared a Twitch watch streak of '+r.streak+(r.before!==r.streak?' (Voyager had '+r.before+')':''));}catch{}},onMedals:ev=>{if(ev.type==='voyager.medals.data')medals.ingestExport(ev);else medals.command(ev);},onBoss:ev=>{
   if(ev.kind==='call'&&!['lobby','result'].includes(game.phase)){game.note('Finish the Versus battle before calling the Dreadnought.','system');return;}
   // 2.37.0: cheers and gifted subs during a Bounty Hunt fire scanner pulses and launch wingmen (the Dreadnought ignores them when it is not here).
+  if((ev.kind==='bits'||ev.kind==='gift')&&race.active()&&!boss.active()){try{race.support(ev);}catch{}return;} // 3.7.0 Slipstream Race: cheers and gifted subs slow the leaders
   if((ev.kind==='bits'||ev.kind==='gift')&&bounty.active()&&!boss.active()){try{bounty.support(ev);}catch{}return;}
   if((ev.kind==='bits'||ev.kind==='gift')&&battleship.active()&&!boss.active()){try{battleship.support(ev);}catch{}return;} // 2.40.0: sonar pings and air strikes
   boss.receive(ev);
@@ -202,9 +205,10 @@ onStats:p=>{try{const m=p?.metrics?.twitch?.subscriptions;if(p?.ok!==false&&m&&m
   try{doorframe.chat({...chat,platform:chat.platform||'twitch'});}catch{}
   try{prospect.chat({...chat,platform:chat.platform||'twitch'});}catch{}
   try{bounty.chat({...chat,platform:chat.platform||'twitch'});}catch{}
+  let raced=null;try{raced=race.chat({...chat,platform:chat.platform||'twitch'});}catch{}
   try{battleship.chat({...chat,platform:chat.platform||'twitch'});}catch{}
   try{raffle.chat({...chat,platform:chat.platform||'twitch'});}catch{}
-  try{gameCalls.chat({...chat,platform:chat.platform||'twitch'});}catch{}
+  if(!raced)try{gameCalls.chat({...chat,platform:chat.platform||'twitch'});}catch{}
   // Dreadnought (2.20.3): Twitch !join and !fire also work straight from chat, so a missing Streamer.bot command trigger
   // can't stop the fight. The action's copy of the same message is ignored (already boarded / !fire cooldown).
   const word=chat.text.trim().toLowerCase().split(/\s+/)[0];
@@ -249,7 +253,7 @@ publicSite?.setCompanion(()=>{
     dreadnought:{...d,history:boss.history.slice(0,6)},
     ranks:{ladder:rv.ranks,top:rv.members.slice(0,25),promotions:rv.promotions},
     medals:{catalogue:cat,honour:medals.leaderboard(10),recent:medals.state.recent.slice(0,12)},
-    intel:intel.share(),requests:(()=>{const r=requests.share();if(r&&!prospect.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='prospect');if(r&&!battleship.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='battleship');return r;})(),calls:gameCalls.share(),awards:awards.share(12),raffle:raffle.share(),prospect:prospect.share(),bounty:bounty.share(),battleship:battleship.share(), // game off: viewers cannot ask for it either
+    intel:intel.share(),requests:(()=>{const r=requests.share();if(r&&!prospect.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='prospect');if(r&&!battleship.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='battleship');return r;})(),calls:gameCalls.share(),awards:awards.share(12),raffle:raffle.share(),prospect:prospect.share(),bounty:bounty.share(),race:race.share(),battleship:battleship.share(), // game off: viewers cannot ask for it either
     quiz:(()=>{const b=engage.quizBoard(10);return {all:b.all,stream:b.stream};})()};
 });
 publicSite?.setCrew(()=>cards.crewRows(2000));
@@ -266,6 +270,11 @@ function gameHud(){
       title:bs.phase==='lobby'?'Battle starts in '+left(bs.phaseEndsAt):bs.phase==='battle'?sunk+' of '+bs.ships.length+' ships sunk · '+left(bs.phaseEndsAt)+' left':r?.outcome==='victory'?'Enemy fleet sunk':sunk+' of '+bs.ships.length+' ships sunk',
       pct:total?Math.floor(100*hit/total):0,unit:'HIT',count:n,leaders:n?battleship.leaders(8).filter(x=>x.shots>0).map(x=>({name:x.name,platform:x.platform,value:x.hits})):[],
       empty:bs.phase==='lobby'?n+' player'+(n===1?'':'s')+' signed on · type !fire':'No shots yet · type !fire B5',practice:bs.practice};}
+  const rc=race.race;if(rc&&race.settings.enabled){const n=rc.racers.size,x=rc.result,L=race.leaders(8),lead=L[0];
+    return {kind:'race',tone:'blue',eyebrow:'SLIPSTREAM RACE · '+(rc.phase==='lobby'?'GRID FORMING':rc.phase==='race'?'LIVE':'RESULT'),
+      title:rc.phase==='lobby'?'Race starts in '+left(rc.phaseEndsAt):rc.phase==='race'?(lead?lead.name+' leads':'Racing')+' · '+left(now+(now-rc.phaseAt))+' on the clock':x?.winner?x.winner.name+' wins':'Nobody lined up',
+      pct:lead?lead.pct:0,unit:'%',count:n,leaders:rc.phase==='lobby'?[]:L.map(m=>({name:m.name,platform:m.platform,value:m.pct})),
+      empty:rc.phase==='lobby'?n+' racer'+(n===1?'':'s')+' on the grid · type !race':'Type !boost for a burst of speed',practice:rc.practice};}
   const h=bounty.hunt;if(h&&bounty.settings.enabled){const pct=Math.floor(Math.min(1,h.fix)*100),n=h.hunters.size,r=h.result;
     return {kind:'bounty',tone:'gold',eyebrow:'BOUNTY HUNT · '+(h.phase==='lobby'?'BOUNTY POSTED':h.phase==='hunt'?'LIVE':'RESULT'),
       title:h.phase==='lobby'?'Hunt starts in '+left(h.phaseEndsAt):h.phase==='hunt'?'Position fix '+pct+'% · '+left(h.phaseEndsAt)+' left':r?.outcome==='captured'?h.target.name+' captured':'The target jumped',
@@ -302,19 +311,25 @@ const battleship=await new Battleship({dataDir,key:chat=>engage.key(chat),onTick
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''})}).load();
 const bounty=await new BountyHunt({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{try{medals.observeBounty(r);}catch{}gameMvp('Bounty Hunt','bounty',r);},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''})}).load();
+// 3.7.0 Slipstream Race (replaces Bounty Hunt for viewers): racers line up with !race, two free !boost each, cheers and subs slow the leaders.
+const race=await new SlipstreamRace({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{gameMvp('Slipstream Race','race',r);},
+  say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''})}).load();
+// A plain sub or resub during a race puts a tractor beam on the leader. Subs reach the host as alerts (moments), not as Dreadnought events.
+const raceSubsSeen=new Set();function raceSubs(){try{for(const e of moments.events){if(e.kind!=='support'||(e.sub!=='sub'&&e.sub!=='resub'))continue;const id=e.id+':'+e.at;if(raceSubsSeen.has(id))continue;raceSubsSeen.add(id);
+  if(e.test||Date.now()-e.at>20000||!race.race||race.race.phase!=='race')continue;race.support({kind:'sub',platform:e.platform||'twitch',userId:e.userId,name:e.name});}if(raceSubsSeen.size>500){const keep=[...raceSubsSeen].slice(-200);raceSubsSeen.clear();for(const k of keep)raceSubsSeen.add(k);}}catch{}}
 // 2.34.0 Raffle: ten minutes to join with !raffle, a random ticket each, up to five winners who get giveaway tickets. Only the streamer can start one.
 const raffle=await new Raffle({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''})}).load();
 // 2.24.0 viewer requests from the companion website: read from the site's Worker, checked here, shown on an overlay and in chat.
 // 2.42.0: viewers call a game from chat or the website; one shared cooldown for all games.
 const crewName=name=>{const k=String(name||'').toLowerCase();try{return cards.crewRows(5000).find(r=>String(r.name||'').toLowerCase()===k)?.name||null;}catch{return null;}};
-const otherGameBusy=()=>{try{return engage.quizRound()?'Bridge Quiz':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':battleship.active()?'Battleship':'';}catch{return '';}};
-const gameBusy=()=>engage.quizRound()?'Bridge Quiz':boss.active()?boss.settings.name||'The Dreadnought':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':battleship.active()?'Battleship':['calling','countdown','battle','result'].includes(game.phase)?'A Versus battle':'';
+const otherGameBusy=()=>{try{return engage.quizRound()?'Bridge Quiz':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':race.active()?'Slipstream Race':battleship.active()?'Battleship':'';}catch{return '';}};
+const gameBusy=()=>engage.quizRound()?'Bridge Quiz':boss.active()?boss.settings.name||'The Dreadnought':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':race.active()?'Slipstream Race':battleship.active()?'Battleship':['calling','countdown','battle','result'].includes(game.phase)?'A Versus battle':'';
 // 2.57.0: the end-of-stream awards show (Stream MVP by points, ticket champion, each game's winner). Reads only.
 let tierCredit=null; // 3.5.2, set further down
 const awards=await new StreamAwards({dataDir,tierCredits:()=>tierCredit?.credits(0)||[],say:text=>{void runActionResult('Voyager - Medals',{medalSay:text,medalSayPlatform:''});},log:m=>console.log('[awards] '+m),
   grantStatus:id=>ticketGranter.history.find(j=>j.id===id)?.status||'',
-  sources:()=>({dreadnought:boss.history,battleship:battleship.history,bounty:bounty.history,prospect:prospect.history,quiz:engage.state.quiz.history,versus:economy.data.rewards,raffle:raffle.history})}).load();
+  sources:()=>({dreadnought:boss.history,battleship:battleship.history,bounty:bounty.history,race:race.history,prospect:prospect.history,quiz:engage.state.quiz.history,versus:economy.data.rewards,raffle:raffle.history})}).load();
 // 3.4.0 Voyager Flight: the Flight page and the end-of-show flight summary. Reads the website's private flight deck with the flight key.
 const flight=await new FlightDesk({dataDir,siteUrl:()=>publicSite?.view?.().siteUrl||'',log:m=>console.log('[flight] '+m)}).load();
 {const grant=ticketGranter.grant.bind(ticketGranter);ticketGranter.grant=g=>{const job=grant(g);try{awards.noteTickets(g);}catch{}return job;};} // every game grant is noted, per member, for the ticket leaderboard
@@ -323,7 +338,7 @@ const liveFeed=new LiveFeed({support:()=>moments.events.filter(e=>e.kind==='supp
 liveFeed.onBig=()=>{tierFixDue=Date.now()+2*60000+5000;};   // a large credit just landed: look for a tier sub two minutes from now
 publicSite?.setLive(()=>liveFeed.ready&&liveFeed.start?liveFeed.build():null);
 const gameCalls=await new GameCalls({dataDir,busy:gameBusy,onAir:()=>Date.now()-lastChatAt<10*60000,known:crewName,
-  starters:{battleship:{on:()=>battleship.settings.enabled,start:()=>battleship.start({})},bounty:{on:()=>bounty.settings.enabled,start:()=>bounty.start({})},prospect:{on:()=>prospect.settings.enabled,start:()=>prospect.start({})},dreadnought:{on:()=>true,start:by=>boss.call({by})},quiz:{on:()=>engage.state.settings.quiz.enabled,running:()=>!!engage.quizRound(),start:by=>engage.startRound({by})},
+  starters:{battleship:{on:()=>battleship.settings.enabled,start:()=>battleship.start({})},race:{on:()=>race.settings.enabled,start:()=>race.start({})},prospect:{on:()=>prospect.settings.enabled,start:()=>prospect.start({})},dreadnought:{on:()=>true,start:by=>boss.call({by})},quiz:{on:()=>engage.state.settings.quiz.enabled,running:()=>!!engage.quizRound(),start:by=>engage.startRound({by})},
     raffle:{on:()=>raffle.settings.enabled,running:()=>!!raffle.raffle,start:()=>raffle.start()}},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''}),log:m=>console.log('[calls] '+m)}).load();
 const requests=await new Requests({dataDir,calls:gameCalls,siteUrl:()=>publicSite?.view?.().siteUrl||'',round:()=>engage?.state?.stream?.id||0,onAir:()=>Date.now()-lastChatAt<10*60000,
@@ -351,7 +366,7 @@ const payer=community?await new Payer({dataDir,community,run:args=>actions.doAct
 // 2.49.0: end-of-stream points check (reads the Points Ledger's own files; reports only).
 const AUDIT_BUCKETS=/^mdavoyager(silver|gold|platinum)$/i;
 function auditGames(){const out=[],add=(game,list,at)=>{for(const h of list||[]){const t=Number(at(h))||0;if(t)out.push({game,at:t,mvpPoints:Number(h.mvpPoints??h.mvpBonus)||0,practice:!!h.practice});}};
-  try{add('battleship',battleship.history,h=>h.at);}catch{}try{add('bounty',bounty.history,h=>h.at);}catch{}try{add('prospect',prospect.history,h=>h.at);}catch{}try{add('dreadnought',boss.history,h=>h.endedAt);}catch{}
+  try{add('battleship',battleship.history,h=>h.at);}catch{}try{add('bounty',bounty.history,h=>h.at);}catch{}try{add('race',race.history,h=>h.at);}catch{}try{add('prospect',prospect.history,h=>h.at);}catch{}try{add('dreadnought',boss.history,h=>h.endedAt);}catch{}
   try{add('quiz',engage.state.quiz.history,h=>h.at);}catch{}return out;}
 const pointsAudit=await new PointsAudit({dataDir,games:auditGames,skip:m=>AUDIT_BUCKETS.test(m.name||''),
   expected:()=>{try{return (community?.payables()||[]).filter(p=>p.key&&p.reward>0).map(p=>({key:p.key,reason:Payer.reason(p),reward:p.reward}));}catch{return [];}},
@@ -484,8 +499,21 @@ const server=http.createServer(async(req,res)=>{
       if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json')){response(res,405,{message:'Method not allowed.'});return;}
       try{const input=await body(req,8192);
         if(url.pathname==='/api/prospect/settings'){response(res,200,{ok:true,...prospect.configure(input||{})});return;}
-        if(url.pathname==='/api/prospect/start'){if(bounty.hunt)throw new Error('Finish the Bounty Hunt first.');if(battleship.game)throw new Error('Finish the Battleship battle first.');response(res,200,{ok:true,...prospect.start({practice:input?.practice===true})});return;}
+        if(url.pathname==='/api/prospect/start'){if(bounty.hunt)throw new Error('Finish the Bounty Hunt first.');if(race.race)throw new Error('Finish the Slipstream Race first.');if(battleship.game)throw new Error('Finish the Battleship battle first.');response(res,200,{ok:true,...prospect.start({practice:input?.practice===true})});return;}
         if(url.pathname==='/api/prospect/stop'){response(res,200,{ok:true,...prospect.stop()});return;}
+        response(res,404,{message:'Not found.'});
+      }catch(e){response(res,400,{message:e.message||'That did not work.'});}
+      return;
+    }
+    if(url.pathname==='/api/race/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');{const up=stage.mode(...stageState())==='race',o=race.overlay();response(res,200,up&&!fromStage(req)?{serverAt:o.serverAt,race:null,stage:true,version:VERSION}:{...o,stage:up,version:VERSION});}return;} // OBS overlay: display names only
+    if(url.pathname.startsWith('/api/race')){
+      if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Slipstream Race.'});return;}
+      if(url.pathname==='/api/race'&&req.method==='GET'){response(res,200,{...race.view(),ticketGrants:ticketGranter.view(),ticketAction:await actionStatus('Voyager - Ticket Giveaway'),connected:bot.status.connected});return;}
+      if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json')){response(res,405,{message:'Method not allowed.'});return;}
+      try{const input=await body(req,8192);
+        if(url.pathname==='/api/race/settings'){response(res,200,{ok:true,...race.configure(input||{})});return;}
+        if(url.pathname==='/api/race/start'){if(boss.active())throw new Error('Finish the Dreadnought fight first.');if(prospect.run)throw new Error('Finish the Prospect Run first.');if(battleship.game)throw new Error('Finish the Battleship battle first.');if(bounty.hunt)throw new Error('Finish the Bounty Hunt first.');response(res,200,{ok:true,...race.start({practice:input?.practice===true})});return;}
+        if(url.pathname==='/api/race/stop'){response(res,200,{ok:true,...race.stop()});return;}
         response(res,404,{message:'Not found.'});
       }catch(e){response(res,400,{message:e.message||'That did not work.'});}
       return;
@@ -510,7 +538,7 @@ const server=http.createServer(async(req,res)=>{
       if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json')){response(res,405,{message:'Method not allowed.'});return;}
       try{const input=await body(req,8192);
         if(url.pathname==='/api/battleship/settings'){response(res,200,{ok:true,...battleship.configure(input||{})});return;}
-        if(url.pathname==='/api/battleship/start'){if(boss.active())throw new Error('Finish the Dreadnought fight first.');if(prospect.run)throw new Error('Finish the Prospect Run first.');if(bounty.hunt)throw new Error('Finish the Bounty Hunt first.');response(res,200,{ok:true,...battleship.start({practice:input?.practice===true})});return;}
+        if(url.pathname==='/api/battleship/start'){if(boss.active())throw new Error('Finish the Dreadnought fight first.');if(prospect.run)throw new Error('Finish the Prospect Run first.');if(bounty.hunt)throw new Error('Finish the Bounty Hunt first.');if(race.race)throw new Error('Finish the Slipstream Race first.');response(res,200,{ok:true,...battleship.start({practice:input?.practice===true})});return;}
         if(url.pathname==='/api/battleship/stop'){response(res,200,{ok:true,...battleship.stop()});return;}
         response(res,404,{message:'Not found.'});
       }catch(e){response(res,400,{message:e.message||'That did not work.'});}
@@ -819,6 +847,7 @@ let ticks=0,lastStatsAsk=0,lastPointsAsk=0;const timer=setInterval(()=>{
   try{doorframe.tick();}catch{}
   try{prospect.tick();}catch{}
   try{bounty.tick();}catch{}
+  try{race.tick();}catch{}if(ticks%5===2)raceSubs();
   try{battleship.tick();}catch{}
   try{raffle.tick();}catch{}
   if(ticks%5===2)try{awards.tick();}catch{}

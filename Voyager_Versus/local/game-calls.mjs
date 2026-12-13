@@ -2,7 +2,7 @@
    command per game, and a button per game on the website. One shared cooldown (60 minutes by default since 2.53.0; 45 before) covers every
    game, so only one viewer-called game can start in that time. A call is refused while any game is already running.
 
-   Chat:     !battleship · !bountyhunt (or !bounty) · !prospect · !boss
+   Chat:     !battleship · !race · !prospect · !boss
    Website:  the buttons post to the site's Worker (/api/request, keys callbattleship, callbounty, callprospect,
              calldreadnought); this host reads the Worker's list (requests.mjs poll) and hands those entries to web().
    The streamer starting a game from Voyager Control never uses, or is blocked by, the viewer cooldown. */
@@ -11,7 +11,7 @@ import {join} from 'node:path';
 
 export const CALL_GAMES=[
   {key:'battleship',label:'Battleship',words:['!battleship'],join:'type !fire A1 to shoot'},
-  {key:'bounty',label:'Bounty Hunt',words:['!bountyhunt','!bounty'],join:'type !track to hunt'},
+  {key:'race',label:'Slipstream Race',words:['!race','!sliprace'],join:'type !race to line up'}, // 3.7.0: took Bounty Hunt's place
   {key:'prospect',label:'Prospect Run',words:['!prospect'],join:'type !mine to join the crew'},
   {key:'dreadnought',label:'Dreadnought',words:['!boss'],join:'type !join to board'},
   // 2.46.0: a Bridge Quiz round (ten questions). !quiz keeps its old meaning (repeat the question) while a round is running.
@@ -25,7 +25,7 @@ export const CALL_GAMES=[
 // 3.0.9 (asked for): globalMinutes = after ANY viewer-called game, no game can be called for this long (0 = off).
 // 3.4.1 (asked for): one game an hour: the shared wait is 60 minutes. 3.5.4: Voyager Versus is NOT part of it (own 45 minutes);
 // external() is kept for any future game called outside this module.
-export const CALL_DEFAULTS={enabled:true,cooldownMinutes:60,globalMinutes:60,onlyLive:true,chat:true,website:true,perGame:true,announce:true,announceSeconds:10,remindMinutes:45,games:{battleship:true,bounty:true,prospect:true,dreadnought:true,quiz:true,raffle:true}};
+export const CALL_DEFAULTS={enabled:true,cooldownMinutes:60,globalMinutes:60,onlyLive:true,chat:true,website:true,perGame:true,announce:true,announceSeconds:10,remindMinutes:45,games:{battleship:true,race:true,prospect:true,dreadnought:true,quiz:true,raffle:true}};
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const GAP_MS=20000; // after a game ends, before the next may start or a card may show
 const mins=ms=>{const m=Math.ceil(ms/60000);return m+' minute'+(m===1?'':'s');};

@@ -22,7 +22,7 @@ async function act(button,label,fn,done){
 let s={};
 // Chat games (2.59.0): one button each. Pressed = running; a second press stops it (the Raffle closes entries and draws).
 const GAMES=[{key:'battleship',name:'🚢 Battleship',sub:'Chat sinks the fleet · !fire',stop:'/api/battleship/stop',stopped:'Battle called off. Nothing was paid.'},
- {key:'bounty',name:'🎯 Bounty Hunt',sub:'Chat tracks the target · !track',stop:'/api/bounty/stop',stopped:'Hunt called off. Nothing was paid.'},
+ {key:'race',name:'🏁 Slipstream Race',sub:'Viewers race each other · !race !boost',stop:'/api/race/stop',stopped:'Race called off. Nothing was paid.'},
  {key:'prospect',name:'⛏ Prospect Run',sub:'Mine, haul and sell · !mine !fire !sell',stop:'/api/prospect/stop',stopped:'Run called off. Nothing was paid.'},
  {key:'raffle',name:'🎟 Raffle',sub:'Ticket raffle · !raffle to enter',stop:'/api/raffle/close',stopped:'Entries closed. Drawing now.',stopWord:'close entries and draw'},
  {key:'doorframe',name:'▯ Doorframe',sub:'The clumsy-platform vote game',stop:'/api/doorframe/stop',stopped:'Round stopped.'}];

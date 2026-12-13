@@ -52,7 +52,7 @@ test('The show: tickets are tallied per member as games grant them, each segment
   let s=await a.play('points');assert.equal(s.kind,'points');assert.equal(s.title,'Stream MVP');assert.equal(s.rows[0].name,'NebulaKnight');assert.equal(s.endsAt-s.startedAt,28000);assert.equal(a.overlay().show.id,s.id);
   await Promise.resolve();assert.match(said.at(-1),/Stream MVP: NebulaKnight with 94 Voyager points earned this stream! Runners-up: AuroraFox, OrbitOtter\./);
   s=await a.play('game',{game:'quiz'});assert.equal(s.title,'Quiz Master');assert.equal(s.unit,'correct answer');await Promise.resolve();assert.match(said.at(-1),/Bridge Quiz · Quiz Master: AuroraFox \(2 correct answers this stream\)/);
-  await assert.rejects(()=>a.play('game',{game:'bounty'}),/No Bounty Hunt winner this stream/);await assert.rejects(()=>a.play('game',{game:'chess'}),/Unknown game/);
+  await assert.rejects(()=>a.play('game',{game:'race'}),/No Slipstream Race winner this stream/);await assert.rejects(()=>a.play('game',{game:'bounty'}),/Unknown game/,'3.7.0: Slipstream Race took Bounty Hunt\'s place in the show');await assert.rejects(()=>a.play('game',{game:'chess'}),/Unknown game/);
   // a practice run uses invented names and says nothing
   const before=said.length;s=await a.play('tickets',{preview:true});assert.equal(s.preview,true);assert.equal(s.rows[0].name,'NebulaKnight');assert.equal(said.length,before);assert.equal((await a.play('game',{game:'raffle',preview:true})).rows.length,5);
   // the whole show: points, tickets, then each game with a winner; one after another
