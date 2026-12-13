@@ -24,7 +24,7 @@
  });
  // The pool and animation share this connection. Always re-send the latest
  // state after a child loads, including live OBS and a refreshed child frame.
- pool.src='Voyager_Entrant_Panel.html?embedded=1&v=2.1.2';frame.src='Voyager_Giveaway_Sequence.html';
+ pool.src='Voyager_Entrant_Panel.html?embedded=1&v=2.1.2';frame.src='Voyager_Giveaway_Sequence.html'+(new URLSearchParams(location.search).get('draw')==='wheel'?'?draw=wheel':'');
  if(preview){if(parent!==window)parent.postMessage({type:'voyager.overlay.ready'},'*');}
  else{client=new VoyagerConnection();client.addEventListener('state',e=>{if(e.detail?.ok&&e.detail.state)accept(e.detail.state,client.offset);});client.connect();
   if(window.VoyagerTicketConnection&&new URLSearchParams(location.search).get('tickets')!=='0'){

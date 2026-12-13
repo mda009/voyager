@@ -1,5 +1,8 @@
 (()=>{'use strict';
  const S=window.VoyagerGiveawaySequence,$=id=>document.getElementById(id),animation=$('animation'),wheel=$('wheel');
+ // 3.6.0 (asked for): the draw is shown as the Signal lock. The wheel is still here: add ?draw=wheel to the overlay's address.
+ const style=new URLSearchParams(location.search).get('draw')==='wheel'?'wheel':'signal';document.body.dataset.draw=style;
+ wheel.src=style==='wheel'?'Voyager_Giveaway_Wheel.html?embedded=1&v=2.1.1':'Voyager_Giveaway_Signal.html?embedded=1&v=3.6.0';
  const effects=new VoyagerWheelEffects($('wheel-effects'),wheel);
  let state=null,offset=0,volume=.75,muted=false,key='',wheelReady=false,lastRevision=-1,lastStateType='',lastPhase='';
  function postWheel(){if(!state||!wheelReady)return;const normalized=S.wheelState(state);if(normalized)wheel.contentWindow.postMessage({type:'voyager.wheel.preview.v1',state:normalized,offset},'*');}
@@ -13,7 +16,7 @@
   const hasWheel=playing&&state?.view==='reveal'&&t?.v2;
   wheel.hidden=!hasWheel;
   const validPool=!hasWheel||S.wheelState(state)?.session;
-  effects.sync({active:v.phase==='wheel'&&!!validPool,start:t?.spinAt||0,duration:t?.spinMs||30000,offset});
+  effects.sync({active:style==='wheel'&&v.phase==='wheel'&&!!validPool,start:t?.spinAt||0,duration:t?.spinMs||30000,offset});
   $('notice').hidden=!!validPool||v.phase!=='wheel';
   $('notice').textContent='Waiting for the saved draw pool. No replacement winner will be selected.';
   const next=playing?state.view+':'+e.id:'';

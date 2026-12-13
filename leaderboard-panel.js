@@ -46,7 +46,7 @@ function ticketReveal(){const mode=ticketState?.view,event=mode==='reveal'?ticke
   // 2.20.14: while another source plays the reveal, keep the list off screen too so it never sits over the animation.
   if(live){$('panel').hidden=true;return true;}return false;}
  $('panel').hidden=true;const frame=$('ticket-animation');frame.hidden=false;
- if(!animationKey){animationKey='sequence';frame.src='Voyager_Giveaway_Sequence.html';}
+ if(!animationKey){animationKey='sequence';frame.src='Voyager_Giveaway_Sequence.html'+(new URLSearchParams(location.search).get('draw')==='wheel'?'?draw=wheel':'');}
  sendTicketSequence();return true;
 }
 

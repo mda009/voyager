@@ -2,6 +2,26 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.6.0 (13 December 2026)
+
+**The giveaway draw is now the Signal lock. It replaces the wheel.**
+
+Changed
+- The 30 seconds between the buildup and the winner reveal no longer show a spinning wheel. Every entrant is listed
+  down both sides of the screen with a bar for their tickets; names drop off the board while a decoder in the centre
+  flicks through whoever is left, slowing down, through "final three" and "final two"; then the winner's name decodes
+  letter by letter and locks, and the usual winner reveal takes over.
+- Colours and lettering follow the rest of the stream's giveaway graphics (deep navy, cyan, royal blue, gold labels,
+  Rajdhani).
+- It is display only, exactly like the wheel: Streamer.bot still picks the winner, the animation plays to the saved
+  draw, and if the saved pool does not match it shows nothing rather than a different name. Timing, countdown,
+  soundtrack, claim window and re-roll are unchanged.
+- Large pools: the board lists up to 32 names (the winner is always among them) and says how many more are in the
+  draw; the "signals left" counter counts the whole pool.
+- Nothing to change in OBS. The wheel is kept: add `?draw=wheel` to the giveaway overlay's address to use it instead.
+- New files: `Voyager_Giveaway_Signal.html` (add `?demo=1` to watch it with invented names), `giveaway-signal.js`,
+  `giveaway-signal-model.js`.
+
 ## 3.5.5 (11 December 2026)
 
 **A Tier 2 / Tier 3 sub by a member already in a higher tier no longer adds to the Silver / Gold account.**
