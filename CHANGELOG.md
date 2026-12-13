@@ -2,6 +2,20 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.6.2 (13 December 2026)
+
+**Every giveaway sequence plays the Signal lock, the test reveal included. OBS sources now pick up updates themselves.**
+
+Checked
+- Group, chat and ticketed giveaways, the leaderboard panel's reveal and "Test reveal" all play through the one
+  sequence page, and all of them show the Signal lock in place of the wheel. The test reveal was run through the real
+  giveaway overlay to confirm it.
+
+Fixed
+- A browser source that had been open in OBS since before the update kept showing the wheel until it was refreshed.
+  The sequence page now checks Voyager's version once a minute while nothing is on screen and reloads itself after an
+  update. Sources that are still on a copy from before 3.6.2 need one manual refresh (or an OBS restart) first.
+
 ## 3.6.1 (13 December 2026)
 
 **Signal lock leaves the winner announcement to the reveal.**

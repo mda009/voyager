@@ -29,5 +29,9 @@ test('3.6.0 the sequence shows the Signal lock by default and keeps the wheel be
   assert.match(player,/get\('draw'\)==='wheel'\?'wheel':'signal'/);assert.match(player,/Voyager_Giveaway_Signal\.html\?embedded=1/);assert.match(player,/Voyager_Giveaway_Wheel\.html\?embedded=1/);assert.match(player,/active:style==='wheel'&&/);
   assert.doesNotMatch(page,/src="Voyager_Giveaway_Wheel/);assert.match(signal,/voyager\.wheel\.preview\.v1/);assert.match(signal,/voyager\.wheel\.preview\.ready\.v1/);
   assert.doesNotMatch(signal,/Math\.random/,'nothing random: the animation plays to the saved draw');
+  assert.match(player,/location\.reload\(\)/,'3.6.2: reloads itself after an update, only while hidden');assert.match(player,/dataset\.phase==='hidden'\)location\.reload/);
+  // Every live sequence (group, chat, ticketed, leaderboard panel, test reveal) is hosted by the one sequence page.
+  for(const f of ['giveaway-sequence-overlay.js','ticket-giveaway-overlay.js','leaderboard-panel.js'])assert.match(await readFile(new URL(f,root),'utf8'),/Voyager_Giveaway_Sequence\.html/);
+  const test=Q.wheelState({schema:1,revision:3,view:'reveal',reveal:{id:'t',at:1e12,winner:'MDA009 · TEST',title:'TEST REVEAL',sequenceVersion:2,test:true}}),view=M.phase(test,1e12+Q.LEAD+5000);assert.equal(view.visible,true,'the test reveal plays the draw');assert.equal(view.plan.pool[view.plan.index].name,'MDA009 · TEST');assert.ok(S.layout(view.plan).board.includes(view.plan.index));
   for(const f of ['giveaway-sequence-overlay.js','ticket-giveaway-overlay.js','leaderboard-panel.js'])assert.match(await readFile(new URL(f,root),'utf8'),/\?draw=wheel/);
 });

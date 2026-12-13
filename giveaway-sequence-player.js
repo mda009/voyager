@@ -2,7 +2,7 @@
  const S=window.VoyagerGiveawaySequence,$=id=>document.getElementById(id),animation=$('animation'),wheel=$('wheel');
  // 3.6.0 (asked for): the draw is shown as the Signal lock. The wheel is still here: add ?draw=wheel to the overlay's address.
  const style=new URLSearchParams(location.search).get('draw')==='wheel'?'wheel':'signal';document.body.dataset.draw=style;
- wheel.src=style==='wheel'?'Voyager_Giveaway_Wheel.html?embedded=1&v=2.1.1':'Voyager_Giveaway_Signal.html?embedded=1&v=3.6.1';
+ wheel.src=style==='wheel'?'Voyager_Giveaway_Wheel.html?embedded=1&v=2.1.1':'Voyager_Giveaway_Signal.html?embedded=1&v=3.6.2';
  const effects=new VoyagerWheelEffects($('wheel-effects'),wheel);
  let state=null,offset=0,volume=.75,muted=false,key='',wheelReady=false,lastRevision=-1,lastStateType='',lastPhase='';
  function postWheel(){if(!state||!wheelReady)return;const normalized=S.wheelState(state);if(normalized)wheel.contentWindow.postMessage({type:'voyager.wheel.preview.v1',state:normalized,offset},'*');}
@@ -45,5 +45,10 @@
  });
  wheel.addEventListener('load',()=>{wheelReady=true;postWheel();});
  if(parent!==window)parent.postMessage({type:'voyager.giveaway.sequence.ready'},'*');
- const timer=setInterval(render,50);addEventListener('pagehide',()=>{clearInterval(timer);effects.destroy();animation.removeAttribute('src');});
+ // 3.6.2: an OBS source that has been open since before an update keeps playing the old animation until it is refreshed.
+ // While nothing is on screen, this page now checks Voyager's version once a minute and reloads itself when it changes;
+ // the overlay that hosts it sends the current giveaway again as soon as it has loaded.
+ let seenVersion='';const versionTimer=/^https?:$/.test(location.protocol)?setInterval(()=>{if(document.body.dataset.phase!=='hidden')return;
+  fetch('/api/state',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{const v=typeof d?.version==='string'?d.version:'';if(!v)return;if(!seenVersion)seenVersion=v;else if(v!==seenVersion&&document.body.dataset.phase==='hidden')location.reload();}).catch(()=>{});},60000):0;
+ const timer=setInterval(render,50);addEventListener('pagehide',()=>{clearInterval(timer);clearInterval(versionTimer);effects.destroy();animation.removeAttribute('src');});
 })();
