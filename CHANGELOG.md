@@ -2,6 +2,33 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.8.1 (14 December 2026)
+
+**Giveaways: a winner can be confirmed after a replay, and you can move to another giveaway without hunting for the button.**
+
+Fixed
+- **Replay no longer locks you out of confirming the winner.** The claim window was fixed at the first draw (it ends
+  two minutes after you click Draw). A replay runs for 50 seconds, so by the time it finished the window had usually
+  run out: Mark claimed went grey and the engine refused the claim. Replaying a winner who has not been confirmed now
+  gives them a **new 60-second claim window**, timed from the replay, and they can be confirmed at any point during it.
+  Needs **Giveaway Engine v10.2** pasted into Streamer.bot (START_HERE.html, first card).
+- The control page thought a reveal lasted 20 seconds; it lasts 50. For those 30 seconds New giveaway, Draw and Reroll
+  looked available and answered "Wait for the current reveal to finish". They now stay greyed until the winner is on
+  screen, and the countdown and progress bar on the page match the overlay.
+- The claim hint said the window "starts after the 20-second reveal"; it starts after the 50-second reveal and a
+  10-second hold.
+
+Changed
+- **The giveaway buttons work while a giveaway is loaded.** Impromptu, Blue, Silver, Gold, Platinum and the others
+  used to be greyed out until you found New giveaway. Clicking one now asks "Start the Silver giveaway?", says which
+  giveaway is still loaded and whether its winner is unconfirmed, and sets the new one up when you agree.
+- When the claim window has run out the page now says what to do: replay the winner for a new window, or Reroll.
+
+Not changed
+- One giveaway is loaded at a time. Starting another ends the loaded one; its draws stay in the history and an
+  unconfirmed winner is recorded as "not confirmed". A giveaway cannot be parked and returned to.
+- Ticketed giveaways (Gold / Silver bucket tickets) have no replay and are not affected.
+
 ## 3.8.0 (13 December 2026)
 
 **Slipstream Race is now a 3D race on a circuit, cut like a race broadcast.**

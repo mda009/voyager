@@ -1,4 +1,5 @@
-// Voyager Giveaway Engine v10.1: !enter / !ticket accepted from Command Triggered and from native Twitch / YouTube / Kick chat message triggers; recent winners can be "can enter, can't be drawn" (noWinLogins).
+// Voyager Giveaway Engine v10.2 (3.8.1): replaying an unconfirmed winner restarts their claim window, so the winner can still be confirmed after a replay.
+// v10.1: !enter / !ticket accepted from Command Triggered and from native Twitch / YouTube / Kick chat message triggers; recent winners can be "can enter, can't be drawn" (noWinLogins).
 // Action name: Voyager - Giveaway Engine. One Execute C# Code sub-action only.
 // Use the dedicated Voyager Giveaways queue with Blocking ON; action Concurrent OFF.
 // Add ONE Core > Commands > Command Triggered trigger for !ticket / !enter.
@@ -31,7 +32,7 @@ public class CPHInline
                 if ((int?)state["schema"] != 1) throw new Exception("Unsupported saved giveaway state. Export/back up the global variable before changing versions.");
                 // Migrate existing saved group giveaways without changing their pool or picks.
                 if (state["controlRevision"] == null) state["controlRevision"] = (long)state["revision"];
-                state["engineVersion"] = 9;
+                state["engineVersion"] = 10;
                 // Chat commands have their own path. Chat arguments can never run operator commands.
                 // v10.1 (2.20.80): native chat triggers (Twitch / YouTube / Kick › Chat Message) are accepted as well as Command Triggered,
                 // so Kick entries work even when the !enter command's Sources leave Kick unticked.
@@ -136,7 +137,7 @@ public class CPHInline
         bool building = reveal != null && now < (long)reveal["at"] + RevealDelay(reveal) && (string)state["view"] == "reveal";
         if (op == "hide") { state["view"] = "hidden"; return; }
         if (building && op != "confirm") throw new Exception("The giveaway countdown, buildup and wheel are running. Wait for the winner, or hide the overlay.");
-        // Hiding does not bypass the draw lock, and replay never resets a claim deadline.
+        // Hiding does not bypass the draw lock. (v10.2: a replay of an unconfirmed winner does restart the claim window, below.)
         if ((op == "draw" || op == "reroll" || op == "new" || op == "create" || op == "preview") && reveal != null && now < (long)reveal["at"] + RevealDelay(reveal))
             throw new Exception("Wait for the current reveal to finish before changing the draw.");
         if (op == "new")
@@ -196,8 +197,9 @@ public class CPHInline
         if (op == "confirm")
         {
             if (current == null || (string)current["status"] != "selected") throw new Exception("There is no winner awaiting confirmation.");
+            // Timed from the first draw on purpose: during a replay the winner is already known, so they can be confirmed straight away.
             if (now < (long)current["at"] + RevealDelay(current)) throw new Exception("Wait until the winner is revealed.");
-            if ((long)current["claimDeadline"] > 0 && now >= (long)current["claimDeadline"]) throw new Exception("The claim window has expired. Reroll to choose someone else.");
+            if ((long)current["claimDeadline"] > 0 && now >= (long)current["claimDeadline"]) throw new Exception("The claim window has expired. Replay the winner to give them a new claim window, or Reroll to choose someone else.");
             current["status"] = "confirmed"; current["confirmedAt"] = now;
             UpdateAudit(state, current);
             // Commit the claim and its animation together. Syncs and repeated requests
@@ -213,6 +215,17 @@ public class CPHInline
         if (op == "replay")
         {
             if (current == null) throw new Exception("Draw a winner first.");
+            // v10.2 (reported 14 Dec 2026): the claim window was fixed when the winner was first drawn, so by the time a
+            // replay had played (50 seconds) it had usually run out and the winner could no longer be confirmed.
+            // Replaying a winner who is still awaiting confirmation now gives them a fresh window, timed from the replay,
+            // exactly like a first draw: the name at 50 s, the countdown from 60 s. A confirmed winner's replay is unchanged.
+            if ((string)current["status"] == "selected" && (long)current["claimDeadline"] > 0)
+            {
+                int replaySeconds = (int?)session["claimSeconds"] ?? 60; if (replaySeconds <= 0) replaySeconds = 60;
+                long starts = now + RevealDelay(current) + 10000L;
+                current["claimStartsAt"] = starts; current["claimDeadline"] = starts + replaySeconds * 1000L; current["replayedAt"] = now;
+                UpdateAudit(state, current);
+            }
             state["reveal"] = MakeReveal(session, current, now, (string)current["status"] == "confirmed");
             state["view"] = "reveal"; return;
         }
@@ -658,7 +671,7 @@ public class CPHInline
         }
         return (int)((ulong)value % (ulong)count);
     }
-    private static JObject EmptyState() { return new JObject { ["schema"] = 1, ["engineVersion"] = 9, ["revision"] = 0, ["controlRevision"] = 0, ["session"] = null, ["preview"] = null, ["celebration"] = null, ["view"] = "hidden", ["reveal"] = null, ["audit"] = new JArray(), ["requests"] = new JArray() }; }
+    private static JObject EmptyState() { return new JObject { ["schema"] = 1, ["engineVersion"] = 10, ["revision"] = 0, ["controlRevision"] = 0, ["session"] = null, ["preview"] = null, ["celebration"] = null, ["view"] = "hidden", ["reveal"] = null, ["audit"] = new JArray(), ["requests"] = new JArray() }; }
     private static JObject Current(JObject session) { return ((JArray)session["draws"]).OfType<JObject>().FirstOrDefault(x => (string)x["id"] == (string)session["currentDrawId"]); }
     private static long RevealDelay(JObject value) { return (int?)value["sequenceVersion"] == 2 ? 50000L : 20000L; }
     private static JObject MakeReveal(JObject session, JObject draw, long at, bool confirmed)

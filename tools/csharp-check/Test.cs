@@ -50,6 +50,31 @@ public static class Program
         var d2 = (JObject)((JArray)session["draws"])[1];
         Check((int)d2["proof"]["n"] == 2 && (string)d2["winner"]["key"] == (string)remaining[CPHInline.ProofIndex(seeds[1], 10)]["key"], "reroll uses seed 2 on the remaining entrants");
 
+        // v10.2: a replay gives an unconfirmed winner a new claim window, so they can still be confirmed afterwards.
+        Expire(cph);
+        var late = State(cph); long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        foreach (var d in late["session"]["draws"]) d["claimDeadline"] = nowMs - 1000;
+        cph.SetGlobalVar("VoyagerGiveawayStateV1", late.ToString(Newtonsoft.Json.Formatting.None));
+        bool refused = false; try { Run(engine, "confirm", new { }); } catch (Exception) { refused = true; }
+        Check(refused, "confirm refused once the claim window has run out");
+        Run(engine, "replay", new { });
+        state = State(cph); session = (JObject)state["session"];
+        var replayed = (JObject)((JArray)session["draws"])[1];
+        Check((string)replayed["status"] == "selected" && (long)replayed["claimDeadline"] >= nowMs + 119000 && (long)replayed["claimStartsAt"] >= nowMs + 59000, "replay restarts the claim window of an unconfirmed winner");
+        Check((long)state["reveal"]["claimDeadline"] == (long)replayed["claimDeadline"] && (string)state["reveal"]["drawId"] == (string)replayed["id"], "the replayed reveal shows the new claim window");
+        Check((long)((JArray)state["audit"]).OfType<JObject>().First(a => (string)a["id"] == (string)replayed["id"])["claimDeadline"] == (long)replayed["claimDeadline"], "history keeps the new claim window");
+        Run(engine, "confirm", new { });
+        state = State(cph); session = (JObject)state["session"];
+        Check((string)((JArray)session["draws"])[1]["status"] == "confirmed" && (string)state["view"] == "celebration", "winner confirmed during the replay");
+        long confirmedDeadline = (long)((JArray)session["draws"])[1]["claimDeadline"];
+        Run(engine, "replay", new { });
+        state = State(cph);
+        Check((long)state["session"]["draws"][1]["claimDeadline"] == confirmedDeadline && (long)state["reveal"]["claimDeadline"] == 0, "replaying a confirmed winner starts no claim window");
+        Expire(cph);
+        Run(engine, "new", new { });
+        Run(engine, "create", new { mode = "chat", title = "Straight after" });
+        Check((string)State(cph)["session"]["mode"] == "chat", "another giveaway can start as soon as New giveaway is used");
+
         // A chat giveaway commits when entries close, and reopening discards the proof.
         engine = new CPHInline(); cph = engine.CPH;
         Run(engine, "create", new { mode = "chat", title = "Chat prize" });
