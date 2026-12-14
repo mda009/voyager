@@ -13,6 +13,7 @@ import * as T from '/vendor/three.module.min.js';
 import {RoomEnvironment} from '/vendor/RoomEnvironment.mjs';
 import {createShip,shipMeshesReady,materialsReady} from '/ship-models.mjs';
 import {Pacer,LEVELS,particlePool,noiseNormal} from './battleship-3d.js';
+import {Motion} from './race-motion.js';
 
 export const LAPS=3,MAX=40,HALF=11; // HALF: half the track's width
 const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),SEG=720;
@@ -85,20 +86,23 @@ export async function createCircuit(canvas,{quality=''}={}){
   // ships: one instanced fighter
   const src=createShip('interceptor').children[0],ships=new T.InstancedMesh(src.geometry,src.material,MAX);ships.count=0;ships.frustumCulled=false;scene.add(ships);
   const trail=particlePool(scene,1400,T.AdditiveBlending),sparks=particlePool(scene,500,T.AdditiveBlending);
-  const dummy=new T.Object3D(),prj=new T.Vector3(),SC=.023,slot=new Map(),sp_=new Float32Array(MAX),coast=new Float32Array(MAX),pos=new Float32Array(MAX*3),nOf=new Int32Array(MAX).fill(-1),names=new Array(MAX).fill(''),lat=new Float32Array(MAX);
+  const dummy=new T.Object3D(),prj=new T.Vector3(),SC=.023,slot=new Map(),sp_=new Float32Array(MAX),coast=new Float32Array(MAX),pos=new Float32Array(MAX*3),nOf=new Int32Array(MAX).fill(-1),names=new Array(MAX).fill(''),lat=new Float32Array(MAX),motion=new Motion(MAX),raw=new Float32Array(MAX);
   let shown=0,t=0,raceId='',level=LEVELS.findIndex(l=>l.name===quality);const pinned=level>=0;if(level<0)level=0;const pacer=new Pacer({level,pinned});
   function size(){const L=LEVELS[level];renderer.setSize(L.w,L.h,false);camera.aspect=16/9;camera.updateProjectionMatrix();const sc=L.h/(2*Math.tan(camera.fov*Math.PI/360));trail.m.uniforms.scale.value=sparks.m.uniforms.scale.value=sc;}
   // The director: which shot is on, and since when. Cuts are hard, like television; inside a shot the camera eases.
-  const SHOTS=['chase','side','nose','heli','battle','chase','wide','side'],cam={shot:'grid',at:0,len:7,i:0,x:0,y:60,z:260,lx:0,ly:0,lz:150,anchor:0,fresh:true,shake:0},A={...tmp},B={...tmp};
+  const SHOTS=['chase','side','nose','heli','battle','chase','wide','side'],cam={shot:'grid',at:0,len:7,i:0,x:0,y:60,z:260,lx:0,ly:0,lz:150,anchor:0,fresh:true,shake:0,sub:-1},A={...tmp},B={...tmp};
   function cut(shot,len){cam.shot=shot;cam.at=t;cam.len=len;cam.fresh=true;}
-  function direct(dt,phase,leadU,leadI,midI,leadP,since){
+  function direct(dt,phase,leadI,midI,since){const leadP=leadI>=0?sp_[leadI]:0;
     if(phase==='lobby'){if(cam.shot!=='grid')cut('grid',1e9);}
     else if(phase==='result'){if(cam.shot!=='winner')cut('winner',1e9);}
     else if(leadP>.955){if(cam.shot!=='finish')cut('finish',1e9);}
     else if(cam.shot==='grid'||cam.shot==='winner'||cam.shot==='finish'){cut('start',6);}
     else if(t-cam.at>cam.len){cam.i=(cam.i+1)%SHOTS.length;cut(SHOTS[cam.i],6.5+((cam.i*7)%4));}
     let px,py,pz,lx,ly,lz,ease=4;const s=cam.shot;
-    const L=leadI>=0?leadI:0,Lx=pos[L*3],Ly=pos[L*3+1],Lz=pos[L*3+2];at(leadU,0,0,A);
+    // 3.8.2: the camera keeps the ship it is on until the next cut, unless another has pulled clearly ahead (or finished),
+    // so two ships swapping the lead by a nose no longer swing the picture back and forth.
+    if(cam.fresh||cam.sub<0||cam.sub>=shown||(leadI>=0&&raw[leadI]-raw[cam.sub]>.004))cam.sub=leadI;
+    const L=cam.sub>=0?cam.sub:0,Lx=pos[L*3],Ly=pos[L*3+1],Lz=pos[L*3+2],leadU=trackU(sp_[L],coast[L]);at(leadU,0,0,A);
     if(s==='grid'){const a=t*.12+.6;at(-.02,0,0,B);px=B.x+Math.cos(a)*58;py=B.y+17+Math.sin(t*.2)*4;pz=B.z+Math.sin(a)*58;lx=B.x;ly=B.y+2;lz=B.z;ease=2;}
     else if(s==='start'){at(.035,HALF+22,11,B);px=B.x;py=B.y;pz=B.z;lx=Lx;ly=Ly;lz=Lz;ease=6;}
     else if(s==='chase'){px=Lx-A.tx*24+A.sx*2.5;py=Ly+7.5-A.ty*24;pz=Lz-A.tz*24+A.sz*2.5;lx=Lx+A.tx*16;ly=Ly+1;lz=Lz+A.tz*16;ease=5;}
@@ -119,7 +123,7 @@ export async function createCircuit(canvas,{quality=''}={}){
 
   return {
     get level(){return LEVELS[level].name;},get shot(){return cam.shot;},
-    reset(){slot.clear();nOf.fill(-1);names.fill('');sp_.fill(0);coast.fill(0);shown=0;trail.clear();sparks.clear();flash.intensity=0;raceId='';cam.shot='';cam.i=0;},
+    reset(){slot.clear();nOf.fill(-1);names.fill('');sp_.fill(0);coast.fill(0);motion.clear();raw.fill(0);cam.sub=-1;shown=0;trail.clear();sparks.clear();flash.intensity=0;raceId='';cam.shot='';cam.i=0;},
     // Where racer n is on screen (for the name tags), or null when it is off screen.
     screenOf(n,out){const i=slot.get(n);if(i===undefined||i>=shown)return null;return toScreen(pos[i*3],pos[i*3+1]+3.2,pos[i*3+2],out);},
     // Something happened to these racers (by name): a hazard, an ion pulse, a tractor beam, mines, a boost.
@@ -127,13 +131,13 @@ export async function createCircuit(canvas,{quality=''}={}){
       for(const name of list||[]){const i=names.indexOf(name);if(i<0||i>=shown)continue;const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2];flash.position.set(x,y+6,z);flash.color.set(red?0xff4050:gold?0xffb060:0x9fe6ff);flash.intensity=red||gold?1400:600;
         for(let k=0;k<(kind==='boost'?26:44);k++){const a=R()*6.283,e=(R()-.5)*2,v=5+R()*20;sparks.spawn(x,y,z,Math.cos(a)*v,e*v*.6,Math.sin(a)*v,0,.5+R()*.7,2.2,.3,1,red?1:gold?1:.6,red?.3:gold?.75:.9,red?.3:gold?.35:1,1,.3,.1);}}},
     // One frame. r is the race as the host sends it (pack: [{n,name,p,f}]); since = milliseconds into the result phase.
-    frame(r,dt,frameMs,since){
-      const t0=performance.now();t+=dt;if(r.id!==raceId){this.reset();raceId=r.id;}
+    frame(r,dt,frameMs,since,hostNow=Date.now()){
+      const t0=performance.now(),nowS=hostNow/1000,atS=(Number(r.at)||hostNow)/1000;t+=dt;if(r.id!==raceId){this.reset();raceId=r.id;}
       const phase=r.phase,pack=r.pack||[];let leadI=-1,leadP=-1,midI=-1,seen=0;
       for(let q=0;q<pack.length&&seen<MAX;q++){const m=pack[q];let i=slot.get(m.n);if(i===undefined){if(slot.size>=MAX)continue;i=slot.size;slot.set(m.n,i);nOf[i]=m.n;names[i]=m.name;sp_[i]=phase==='lobby'?0:m.p;coast[i]=0;lat[i]=laneOf(m.n);}seen++;
         const boost=m.f&1,slow=m.f&2,stall=m.f&4,lift=m.f&8,done=m.f&16;
-        if(phase==='lobby')sp_[i]=0;else if(m.p>sp_[i])sp_[i]+=(m.p-sp_[i])*Math.min(1,dt*3.2);else if(m.p<sp_[i]-.02)sp_[i]=m.p;
-        if(done&&sp_[i]>.999){sp_[i]=1;coast[i]=Math.min(.05+(i%7)*.004,coast[i]+dt*.012*Math.max(.2,1-coast[i]*14));} // finishers roll on a little way past the line and hold there
+        if(phase==='lobby'){sp_[i]=0;motion.has[i]=0;}else sp_[i]=motion.step(i,m.p,atS,nowS,dt,!!stall); // 3.8.2: glide at a measured speed (race-motion.js)
+        if(done&&sp_[i]>.9995){sp_[i]=1;coast[i]=Math.min(.05+(i%7)*.004,coast[i]+dt*.012*Math.max(.2,1-coast[i]*14));} // finishers roll on a little way past the line and hold there
         let u,l=lat[i]+Math.sin(t*.7+m.n*1.3)*1.1,h=1.7+Math.sin(t*2.1+m.n)*.18;
         if(phase==='lobby'){const row=Math.floor(i/4),col=i%4;u=-.006-row*.0062;l=(col-1.5)*5.2+(row%2?1.3:-1.3);h=1.5;}else u=trackU(sp_[i],coast[i]);
         if(stall)l+=Math.sin(t*9+m.n)*.5;
@@ -142,9 +146,9 @@ export async function createCircuit(canvas,{quality=''}={}){
         if(phase!=='lobby'){const rate=boost?90:stall?6:slow?16:lift?60:38;if(R()<dt*rate){const bx=-tmp.tx,by=-tmp.ty,bz=-tmp.tz,v=boost?26:10;
             trail.spawn(x+bx*3.6,y,z+bz*3.6,bx*v+(R()-.5)*2,by*v+(R()-.5),bz*v+(R()-.5)*2,0,boost?.8:.45+R()*.2,boost?3.4:2,.2,.95,boost?1:slow?1:lift?.5:.45,boost?1:slow?.35:lift?1:.85,boost?1:slow?.3:lift?.6:1,boost?.3:slow?.5:.1,boost?.6:.1,boost?1:slow?.05:1);}
           if((slow||stall)&&R()<dt*10)sparks.spawn(x,y,z,(R()-.5)*8,(R()-.2)*6,(R()-.5)*8,0,.4,1.4,.2,.9,1,.4,.3,1,.1,.05);}
-        const rank=m.p+(done?1:0)-q*1e-6;if(rank>leadP){leadP=rank;leadI=i;}if(q===Math.min(pack.length-1,4))midI=i;}
+        const rank=m.p+(done?1:0)-q*1e-6;raw[i]=rank;if(rank>leadP){leadP=rank;leadI=i;}if(q===Math.min(pack.length-1,4))midI=i;}
       shown=slot.size;ships.count=shown;if(shown)ships.instanceMatrix.needsUpdate=true;
-      const lp=leadI>=0?sp_[leadI]:0;direct(dt,phase,leadI>=0?trackU(sp_[leadI],coast[leadI]):0,leadI,midI,lp,since);
+      direct(dt,phase,leadI,midI,since);
       flash.intensity*=Math.pow(.02,dt);trail.step(dt);sparks.step(dt);renderer.render(scene,camera);
       const lv=pacer.push(frameMs,performance.now()-t0);if(lv!==level){level=lv;size();}
     },

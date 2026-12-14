@@ -2,6 +2,31 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.8.2 (14 December 2026)
+
+**Slipstream Race no longer stutters: the ships now glide instead of surging five times a second.**
+
+Fixed
+- **The stutter was in how the ships moved, not in the graphics load.** The host works the race out ten times a second
+  and the overlay reads it five times a second. Each ship eased toward the newest reading, so it sped up after every
+  read and slowed before the next: its speed swung between about half and 1.7 times the true speed, five times a
+  second. On the chase camera, which rides with the leader, the whole track pulsed with it. Each ship now keeps a
+  measured speed and glides at it; a new reading only corrects the speed and gently closes any gap. In the same test
+  the speed now stays within a few per cent, at 60 and at 30 frames a second.
+- The host now tells the overlay exactly when the positions were worked out, and sends them in finer steps, so the
+  speed can be measured properly.
+- **The camera no longer swings when two ships swap the lead by a nose.** It stays with the ship it is on until the
+  next cut unless another pulls clearly ahead or finishes.
+
+Changed
+- The broadcast graphics (timing tower, clock, lap, feed, result card) are painted only when something on them changes,
+  about five times a second, instead of being redrawn from nothing sixty times a second over the 3D picture. Name tags
+  and banners still move every frame.
+
+Measured
+- On the streaming PC (RTX 4090), 3.8.0's sample race ran at a steady 60 frames a second at full 1080p: 591 of 600
+  frames on time, none longer than two frames. That is with the page on its own, not inside OBS with the game running.
+
 ## 3.8.1 (14 December 2026)
 
 **Giveaways: a winner can be confirmed after a replay, and you can move to another giveaway without hunting for the button.**
