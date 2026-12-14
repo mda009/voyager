@@ -1,4 +1,4 @@
-// Builds the Voyager Member Manual (December 2026 edition, revised 6 Dec) as HTML, then PDF with Chromium.
+// Builds the Voyager Member Manual (December 2026 edition, revised 14 Dec) as HTML, then PDF with Chromium.
 // Voyager member manual: builds manual.html and the PDF with Playwright's Chromium. Run from anywhere: node tools/manual/build.mjs
 // Output: tools/manual/out/manual.pdf — copy it to site/manual/manual.pdf (and page 1, 360 × 466, to site/manual/cover.jpg).
 import {fileURLToPath as __f} from 'node:url';import {dirname as __d,resolve as __r} from 'node:path';import {mkdirSync as __mk} from 'node:fs';
@@ -57,7 +57,7 @@ pages.push(page(`
   <img src="${A}roundel-c.png" class="roundel" alt="Voyager Membership Program emblem">
   <div class="ctitle">MEMBERSHIP PROGRAM</div>
   <div class="csub">OFFICIAL MEMBER MANUAL &amp; FAQ</div>
-  <div class="ced">DECEMBER 2026 EDITION · REVISED 10 DEC</div>
+  <div class="ced">DECEMBER 2026 EDITION · REVISED 14 DEC</div>
   <div class="ctag">EXPLORE. EARN. EXCEL.</div>
   <p class="cintro">A 100% free community program that recognises the people who watch, chat, play, support and help build MDA009's stream and community, on Twitch, YouTube and Kick.</p>
   <div class="cemb">${['blue','silver','gold','platinum'].map(t=>`<div><img src="${A}emb-${t}.png" alt=""><span>${{blue:'Blue Explorer',silver:'Silver Sentinel',gold:'Gold Commander',platinum:'Platinum Vanguard'}[t]}</span></div>`).join('')}</div>
@@ -79,7 +79,7 @@ pages.push(page(`
   <li><b>${MEDALS.length} medals</b> for loyalty, support, games and community, shown on your card.</li>
   <li><b>Live games</b>: the Dreadnought boss fight and Voyager Versus dogfights.</li>
   <li><b>Weekly missions, community goals and squadrons</b> to work towards with the community.</li>
-  <li><b>Giveaways</b> with an on-stream countdown and wheel, and a fair-draw check anyone can run.</li>
+  <li><b>Giveaways</b> with an on-stream countdown and Signal lock draw, and a fair-draw check anyone can run.</li>
  </ul></div>
  <div><h3>Where it works</h3><ul>
   <li><b>Twitch, YouTube and Kick.</b> Chat commands work on all three (Voyager Versus is Twitch only).</li>
@@ -102,9 +102,9 @@ pages.push(page(`
   <div class="mi">${ic('up')}<span>Tiers with ${cmd('!upgrade')}</span></div><div class="mi">${ic('gift')}<span>Tier giveaways</span></div><div class="mi">${ic('anchor')}<span>Naval rank &amp; promotions</span></div><div class="mi">${ic('card')}<span>Your card: ${cmd('!voyager')}</span></div><div class="mi">${ic('crown')}<span>Hall of Fame &amp; Honour</span></div></div>
 </div>
 <div class="new"><h3>New in this edition</h3><div class="newgrid">
- <span>Battleship, Slipstream Race &amp; the Raffle</span><span>Call a game yourself: in chat or on the website</span><span>The Dreadnought now fights in four stages</span><span>Stream awards: Stream MVP &amp; Ticket Champion</span>
+ <span>Slipstream Race: three laps of a 3D circuit</span><span>Signal lock: the new giveaway draw</span><span>Battleship &amp; the Raffle</span><span>Call a game yourself: in chat or on the website</span><span>The Dreadnought now fights in four stages</span><span>Stream awards: Stream MVP &amp; Ticket Champion</span>
  <span>voyagercommand.com: your points live, and where from</span><span>Bridge Quiz rounds: a giveaway ticket per answer</span><span>Game MVPs: 50 points and bonus tickets</span><span>Christmas goal: 1,000 points for everyone who helps</span>
- <span>How Tier 2 &amp; Tier 3 subs fast-track your tier</span><span>Crew surge on hype trains</span><span>${MEDALS.length} medals &amp; the Hall of Honour</span><span>Glass membership cards, naval ranks &amp; promotions</span></div></div>
+ <span>How Tier 2 &amp; Tier 3 subs fast-track your tier</span><span>Crew surge on hype trains</span></div></div>
 `,{num:1,title:'WELCOME ABOARD',sub:'WHAT VOYAGER IS AND HOW IT WORKS'}));
 
 // ================= 2 GETTING STARTED =================
@@ -305,7 +305,7 @@ pages.push(page(`
 <div class="dread">
  <div class="dh"><span>⚠ HOSTILE CAPITAL SHIP</span><b>THE DREADNOUGHT</b><div class="hull"><i style="width:61%"></i></div><small>5,063 / 8,300 HULL · 61% · STAGE 2/4 · 1:42</small><div class="relay">COMMS RELAY · CHAT TO CHARGE <i><u style="width:72%"></u></i> 36 / 50</div></div>
  <div class="dsteps">
-  <div><b>1 · It approaches</b><p>MDA or a moderator calls it and the battle takes over the screen (MDA's game shrinks to a corner). You have 60 seconds to type ${cmd('!join')} and board the fleet.</p></div>
+  <div><b>1 · It approaches</b><p>MDA or a moderator calls it and the battle takes over most of the screen (MDA's game and camera move to a window in the corner). You have 60 seconds to type ${cmd('!join')} and board the fleet.</p></div>
   <div><b>2 · Fight</b><p>Type ${cmd('!fire')} for 15–35 damage (6% chance of a triple critical), and ${cmd('!shoot')} on its own cooldown for half that. You have 3 minutes.</p></div>
   <div><b>3 · Hit harder</b><p>Cheers deal 2.5 damage per Bit. Each gifted sub fires a torpedo for 600. Every 50 chat messages charge the Comms Relay for a fleet barrage (2% of the hull).</p></div>
   <div><b>4 · Four stages</b><p>Its guns knock pilots out every 20 seconds. Fighters join at 75% hull; shields (8 s) and bombers at 50%; at 25% it is enraged and fires twice as fast.</p></div>
@@ -360,11 +360,11 @@ pages.push(page(`
 pages.push(page(`
 <div class="feat" style="grid-template-columns:1fr 1fr">
  <div><h4>${ic('target',18)} Battleship · ${cmd('!fire B5')}</h4><p>An enemy fleet is hidden on a grid (6 × 6 up to 10 × 10, depending on how many join). Type ${cmd('!fire')} and a square, or just the square (${cmd('B5')}). One shot each every 6 seconds; a square already tried costs nothing. <b>Sink every ship within 4 minutes</b> to win.</p></div>
- <div><h4>${ic('eye',18)} Slipstream Race · ${cmd('!race')}</h4><p>Race the rest of chat to the Voyager gate. ${cmd('!race')} lines you up; ${cmd('!boost')} is a five-second burst, <b>twice a race</b>. About 2½ minutes, with random hazards.</p></div>
+ <div><h4>${ic('eye',18)} Slipstream Race · ${cmd('!race')}</h4><p>Race the rest of chat over <b>three laps</b> of a 3D orbital circuit, shown like a race broadcast. ${cmd('!race')} lines you up; ${cmd('!boost')} is a five-second burst, <b>twice a race</b>. About 2½ minutes, with random hazards.</p></div>
 </div>
 <table class="grid acts"><thead><tr><th>GAME</th><th>CHEERS (100+ BITS)</th><th>GIFTED SUBS</th><th>A WIN PAYS</th></tr></thead><tbody>
 <tr><td><b>Battleship</b></td><td>Sonar: marks one hidden ship square per 100 Bits (up to 3)</td><td>An air strike on a random square for each sub (up to 5)</td><td>10 tickets each; MVP 2 more and 50 points</td></tr>
-<tr><td><b>Slipstream Race</b></td><td>An ion pulse slows the three leaders</td><td>Slows the leader (gifts: up to five)</td><td>Top ten only: 10 for the winner down to 1; winner +50 points</td></tr></tbody></table>
+<tr><td><b>Slipstream Race</b></td><td>An ion pulse slows the three leaders</td><td>A sub slows the leader; gifts mine the front (up to five)</td><td>Top ten only: 10 for the winner down to 1; winner +50 points</td></tr></tbody></table>
 <p class="note">Both start with a 30-second lobby. Cheers and subs never earn tickets. Battleship pays the crew only on a win; a race pays its first ten finishers.</p>
 <h3 class="mt">The Raffle · ${cmd('!join')}</h3>
 <div class="two">
@@ -425,8 +425,8 @@ pages.push(page(`
  <div><h4>Ticketed giveaways</h4><p>Longer giveaways (usually about four weeks). Join once with ${cmd('!entergiveaway')} or ${cmd('!entry')}, then earn <b>1 ticket per 10 minutes</b> you watch live. ${cmd('!tickets')} checks your balance. More tickets, better odds.</p></div>
 </div>
 <h3>The winner reveal</h3>
-<div class="reveal">${[['give-countdown','10-second countdown'],['give-buildup','Buildup'],['give-wheel','30-second wheel'],['give-winner','Winner and claim timer']].map(([f,t])=>`<figure><img src="${A}${f}.jpg" alt="${t}"><figcaption>${t}</figcaption></figure>`).join('')}</div>
-<p class="note">Every draw plays the same sequence on stream. On a ticketed wheel, each slice is sized by tickets. The winner's name and platform appear, followed by the claim timer where a live claim applies.</p>
+<div class="reveal">${[['give-countdown','10-second countdown'],['give-buildup','Buildup'],['give-signal','30-second Signal lock'],['give-winner','Winner and claim timer']].map(([f,t])=>`<figure><img src="${A}${f}.jpg" alt="${t}"><figcaption>${t}</figcaption></figure>`).join('')}</div>
+<p class="note">Every draw plays the same sequence on stream. In the Signal lock, everyone in the draw is listed and names drop away until one signal is locked; in a ticketed draw each name's bar is sized by tickets. The winner's name and platform then appear, followed by the claim timer where a live claim applies. If MDA replays an unclaimed winner, the claim timer starts again.</p>
 <div class="two">
  <div class="box"><b>${ic('shield',18)} Fair-draw check</b><p>Before a chat giveaway is drawn, Voyager locks the entrant list and posts its fingerprint in chat and on voyagercommand.com. After the draw, anyone can press <b>Check this draw</b> on the site and their own browser repeats the draw to confirm the winner.</p></div>
  <div class="box"><b>${ic('star',18)} Recent-winner rule</b><p>Everyone may enter chat giveaways, but anyone who won a chat giveaway in the last 30 days can't be drawn again until the 30 days pass. Silver, Gold, Platinum and Ruby VIP giveaways are not affected.</p></div>
@@ -457,7 +457,7 @@ pages.push(page(`
 <ul><li><b>Super Saturdays:</b> Blue Starter Pack and Monthly Bundle giveaways; Ruby VIP is normally mid-month.</li><li><b>Stellar Sundays:</b> Silver, Gold and Platinum giveaways after the applicable threshold has been triggered.</li><li><b>Ticketed giveaways</b> run for their announced period; the draw date is announced on stream and on voyagercommand.com.</li><li><b>Chat giveaways</b> can open at any time during a stream.</li></ul>
 <div class="callout">Recent winners from the last 30 days can still enter chat giveaways but can't be drawn. A member cannot win two consecutive giveaways in a row unless MDA009 expressly announces an exception.</div>
 <h3 class="mt">If your name comes up</h3>
-${flow([['wheel','Watch the wheel','Your name and platform appear on stream with the claim timer'],['chat','Live claim','Confirm your claim with MDA009 in chat before the timer ends (about 1 minute)'],['users','No live claim','Watch MDA\'s Discord and DM MDA before the next stream begins'],['shield','Check the draw','Chat giveaways: press Check this draw on voyagercommand.com']])}
+${flow([['wheel','Watch the draw','Your name and platform appear on stream with the claim timer'],['chat','Live claim','Confirm your claim with MDA009 in chat before the timer ends (about 1 minute)'],['users','No live claim','Watch MDA\'s Discord and DM MDA before the next stream begins'],['shield','Check the draw','Chat giveaways: press Check this draw on voyagercommand.com']])}
 <h3 class="mt">A week with Voyager</h3>
 <div class="week">${[['MON','Missions reset','New weekly missions from midnight (Sydney time)'],['EVERY STREAM','Be there','!report, Bridge Quiz, squadrons, the Dreadnought and Versus'],['SAT','Super Saturday','Blue Starter Pack &amp; Monthly Bundle; Ruby VIP mid-month'],['SUN','Stellar Sunday','Silver, Gold &amp; Platinum draws once triggered'],['ANY TIME','While you watch','Chat giveaways open, and tickets build in ticketed giveaways']].map(([d,t,x])=>`<div><span>${d}</span><b>${t}</b><small>${x}</small></div>`).join('')}</div>
 `,{num:17,title:'GIVEAWAYS & CLAIMING RULES',sub:'KNOW WHEN YOU NEED TO BE PRESENT'}));

@@ -2,6 +2,24 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.9.4 (14 December 2026)
+
+**Housekeeping: duplicated and unused files removed, and the member manual brought up to date.**
+
+Removed (nothing uses them; no change to what you see)
+- **A second copy of the brand folder** (`wheel-assets/brand`: two logos, the MDA009 mark and two fonts, 2.4 MB). The
+  giveaway wheel, Signal lock, sequence preview and Slipstream Race pages now read the same files from `brand-assets`.
+- `wheel-assets/wheel-preview.js` and `Preview_Live_OBS.html`: nothing loads or links to them.
+- Four pictures in the manual's working folder that the manual no longer prints.
+- **Website:** the Bounty Hunt card and "Bounty Hunt is on" tile. The game was retired in 3.7.0 and the website has
+  not been sent anything to show there since.
+
+Member manual (revised 14 December, 31 pages)
+- The giveaway draw is the **Signal lock**, with a new picture; a replayed winner's claim timer starts again.
+- **Slipstream Race**: three laps of a 3D circuit; a sub slows the leader, gifted subs mine the front of the pack.
+- The Dreadnought: the fight takes most of the screen, with MDA's game and camera in a window.
+- "New in this edition" brought up to date.
+
 ## 3.9.3 (14 December 2026)
 
 **A second camera window on the stage, beside the first and the same size.**
