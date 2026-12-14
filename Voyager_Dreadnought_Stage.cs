@@ -1,9 +1,13 @@
-// Voyager Dreadnought Stage v1.4. One action: Voyager - Dreadnought Stage. No triggers: Voyager runs it (DoAction) when the
+// Voyager Dreadnought Stage v1.5. One action: Voyager - Dreadnought Stage. No triggers: Voyager runs it (DoAction) when the
 // Dreadnought stage comes up and goes down. It moves the OBS scene item that holds your game (a nested scene or a group,
 // named on Voyager Control › Voyager Dreadnought › Stage) into the picture-in-picture window with a short animation, and
 // moves it back afterwards. The item's original transform is kept in a Streamer.bot global so a restart can still restore it.
 // Arguments from Voyager: stagePhase (on|off), stageScene, stageSource, stageX, stageY, stageW, stageH, stageMs, stageHide (JSON list of
 // source names to hide while the stage is up; they are shown again on off, only the ones that were visible before).
+// v1.5 (3.9.1): stageFit=screen puts the SAME VIEW your stream shows into the window, so it fills the window. Before, the whole source was shrunk to fit:
+// a group or capture that is larger than the canvas (zoomed in, or an ultrawide game with its sides off screen) came out small with empty space round it.
+// stageZoom (1 to 3) zooms that view in further and stageShift (-0.4 to 0.4 of the screen's height) moves its middle down or up: Voyager works both out from
+// the bars you ask it to trim off the top and bottom of your screen. stageFit=source keeps the old behaviour.
 // v1.4: stagePhase show|hide with stageSources (JSON list) shows or hides those sources in the current scene (or stageScene when
 // named) — Voyager's timed sources (Screen & overlays › Layout), e.g. a referral code for 30 s every 10 minutes.
 // If Compile reports CS0012 "The type 'Uri' is defined in an assembly that is not referenced": click Find Refs (or References › add System.dll), then Compile again.
@@ -17,6 +21,7 @@ public class CPHInline {
   if(phase!="on"&&phase!="off"){Report(requestId,phase,false,"No stagePhase argument: this action is run by Voyager, it needs no triggers.");return true;}
   if(scene.Length==0||source.Length==0){Report(requestId,phase,false,"Scene or game source not named yet (Voyager Control › Voyager Dreadnought › Stage).");return true;}
   double x=Num("stageX",1252),y=Num("stageY",704),w=Num("stageW",640),h=Num("stageH",360);int ms=(int)Math.Max(200,Math.Min(4000,Num("stageMs",1200)));
+  bool screen=Read("stageFit")=="screen";double zoom=Math.Max(1,Math.Min(3,Num("stageZoom",1))),shift=Math.Max(-.4,Math.Min(.4,Num("stageShift",0)));
   lock(Gate){try{
    // The window is given on Voyager's 1920 x 1080 layout; scale it to the OBS canvas (a 2560 x 1440 or 3840 x 2160 canvas puts it in the same corner).
    double[] canvas=Canvas();double fx=canvas[0]/1920.0,fy=canvas[1]/1080.0;x*=fx;y*=fy;w*=fx;h*=fy;
@@ -25,14 +30,20 @@ public class CPHInline {
    if(phase=="on"){
     if(saved==null||(string)saved["scene"]!=scene||(long)saved["id"]!=id){saved=new JObject{["scene"]=scene,["id"]=id,["source"]=source,["t"]=cur,["at"]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()};CPH.SetGlobalVar(Store,saved.ToString(Formatting.None),true);}
     else from=Rect(cur);
-    Animate(scene,id,from,new double[]{x,y,w,h},ms);
+    double[] to=new double[]{x,y,w,h};
+    if(screen){
+     // Where the item sits on the canvas in normal use (its saved transform), shrunk about the middle of the canvas into the window.
+     // Whatever was off screen stays outside the window, behind the stage's backdrop.
+     double[] home=Rect((JObject)saved["t"]);double kx=w/canvas[0]*zoom,ky=h/canvas[1]*zoom;
+     to=new double[]{x+w/2+(home[0]-canvas[0]/2)*kx,y+h/2+(home[1]-canvas[1]*(.5+shift))*ky,Math.Max(1,home[2]*kx),Math.Max(1,home[3]*ky)};}
+    Animate(scene,id,from,to,ms,screen);
     string hid=Hide(scene,saved);
-    Report(requestId,phase,true,"'"+source+"' moved to the picture-in-picture window ("+Math.Round(w)+"x"+Math.Round(h)+" at "+Math.Round(x)+","+Math.Round(y)+" on a "+canvas[0]+"x"+canvas[1]+" canvas) in "+ms+" ms."+hid);
+    Report(requestId,phase,true,"'"+source+"' moved to the picture-in-picture window ("+Math.Round(w)+"x"+Math.Round(h)+" at "+Math.Round(x)+","+Math.Round(y)+" on a "+canvas[0]+"x"+canvas[1]+" canvas"+(screen?", same view as your stream"+(zoom>1?" zoomed "+Math.Round(zoom*100)+"%":""):", whole source fitted")+") in "+ms+" ms."+hid);
    }else{
     if(saved==null){Report(requestId,phase,true,"Nothing to restore (the game was never moved).");return true;}
     JObject t=(JObject)saved["t"];double[] to=Rect(t);
     string shown=Unhide(saved);
-    Animate(scene,id,from,to,ms);
+    Animate(scene,id,from,to,ms,(string)cur["boundsType"]=="OBS_BOUNDS_STRETCH");
     // Exact original transform back (scale or bounds mode, alignment, crop are untouched).
     JObject restore=new JObject{["positionX"]=t["positionX"],["positionY"]=t["positionY"],["scaleX"]=t["scaleX"],["scaleY"]=t["scaleY"],["alignment"]=t["alignment"],["boundsType"]=t["boundsType"],["boundsAlignment"]=t["boundsAlignment"]};
     if((string)t["boundsType"]!="OBS_BOUNDS_NONE"){restore["boundsWidth"]=t["boundsWidth"];restore["boundsHeight"]=t["boundsHeight"];}
@@ -46,11 +57,12 @@ public class CPHInline {
  double[] Rect(JObject t){double px=D(t["positionX"]),py=D(t["positionY"]),w=D(t["width"]),h=D(t["height"]);int a=(int)D(t["alignment"]);
   double left=px-((a&1)!=0?0:(a&2)!=0?w:w/2),top=py-((a&4)!=0?0:(a&8)!=0?h:h/2);return new double[]{left,top,w,h};}
  // Animate position and size with the item in "scale to inner bounds" mode and top-left alignment, so any source size fits the window.
- void Animate(string scene,long id,double[] from,double[] to,int ms){
+ // v1.5: with stretch the item is drawn at exactly the rectangle given (used for the same-view fit, where the rectangle already has the item's own shape).
+ void Animate(string scene,long id,double[] from,double[] to,int ms,bool stretch){
   int steps=Math.Max(6,ms/33);
   for(int i=1;i<=steps;i++){double k=(double)i/steps;k=k<.5?4*k*k*k:1-Math.Pow(-2*k+2,3)/2; // ease in-out cubic
    double x=from[0]+(to[0]-from[0])*k,y=from[1]+(to[1]-from[1])*k,w=Math.Max(1,from[2]+(to[2]-from[2])*k),h=Math.Max(1,from[3]+(to[3]-from[3])*k);
-   Set(scene,id,new JObject{["positionX"]=x,["positionY"]=y,["alignment"]=5,["boundsType"]="OBS_BOUNDS_SCALE_INNER",["boundsAlignment"]=0,["boundsWidth"]=w,["boundsHeight"]=h});
+   Set(scene,id,new JObject{["positionX"]=x,["positionY"]=y,["alignment"]=5,["boundsType"]=stretch?"OBS_BOUNDS_STRETCH":"OBS_BOUNDS_SCALE_INNER",["boundsAlignment"]=0,["boundsWidth"]=w,["boundsHeight"]=h});
    if(i<steps)Thread.Sleep(ms/steps);}
  }
  void Set(string scene,long id,JObject t){CPH.ObsSendRaw("SetSceneItemTransform","{\"sceneName\":"+JsonConvert.ToString(scene)+",\"sceneItemId\":"+id+",\"sceneItemTransform\":"+t.ToString(Formatting.None)+"}");}
@@ -64,7 +76,7 @@ public class CPHInline {
  // Tells Voyager what OBS did, so the Dreadnought page's checklist can show it (and logs the same line in Streamer.bot).
  void Report(string requestId,string phase,bool ok,string message){Report(requestId,phase,ok,message,"");}
  void Report(string requestId,string phase,bool ok,string message,string sources){if(ok)CPH.LogInfo("[Voyager Stage] "+message);else CPH.LogWarn("[Voyager Stage] "+message);
-  try{CPH.WebsocketBroadcastJson(new JObject{["type"]="voyager.stage.result",["v"]=1,["requestId"]=requestId,["phase"]=phase,["ok"]=ok,["message"]=message,["sources"]=sources,["backendVersion"]="1.4",["at"]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.ToString(Formatting.None));}catch{}}
+  try{CPH.WebsocketBroadcastJson(new JObject{["type"]="voyager.stage.result",["v"]=1,["requestId"]=requestId,["phase"]=phase,["ok"]=ok,["message"]=message,["sources"]=sources,["backendVersion"]="1.5",["at"]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.ToString(Formatting.None));}catch{}}
  // v1.4: show or hide the named sources (stageSources) in the current program scene, or in `scene` when Voyager names one. Nothing is remembered.
  void Toggle(bool on,string scene,string requestId){string raw=Read("stageSources");JArray names;try{names=String.IsNullOrWhiteSpace(raw)?new JArray():JArray.Parse(raw);}catch{names=new JArray();}
   if(names.Count==0){Report(requestId,on?"show":"hide",false,"No stageSources named.");return;}

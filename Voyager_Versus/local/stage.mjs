@@ -12,7 +12,8 @@ export const SLOT_KINDS={none:'Nothing',leaderboard:'Leaderboard panel',pilots:'
 export const STACK_KINDS={bucket:'Giveaway goals strip',ticker:'Right now ticker',moments:'Command hints & medal toasts',dread:'Dreadnought damage HUD'};
 export const SLOTS=['left','right','bottomLeft'];
 export const LAYOUTS={wide:'Big game window: the game fills most of the screen, your scene is larger, panels are small',classic:'Classic: game in the middle, a column either side'};
-export const STAGE_DEFAULTS={enabled:true,layout:'wide',slots:{left:'leaderboard',right:'helpers',bottomLeft:'chat'},stack:['bucket','ticker','moments'],pip:'br',scene:'',source:'',hide:[],resultSeconds:20,splashSeconds:6,mvpSeconds:10,animationMs:1200,chat:{twitch:true,youtube:true,kick:true,commands:false,names:true},versus:{enabled:true,splashSeconds:6,winnerSeconds:10,winnerBonus:0,slots:{left:'pilots',right:'',bottomLeft:''}},games:{prospect:true,bounty:true,battleship:true,race:true}}; // 2.38.0: the same takeover for Prospect Run and Bounty Hunt // 2.21.9: versus.slots override the panels while Versus is on ('' = same as the Dreadnought stage); top pilots top-left by default // 2.20.92: a Versus win stays 50 points; the champion bonus is off unless set
+export const FITS={screen:'Same view as on stream: fills the window',source:'Whole source shrunk to fit (as before 3.9.1)'};
+export const STAGE_DEFAULTS={enabled:true,layout:'wide',fit:'screen',trimTop:0,trimBottom:0,slots:{left:'leaderboard',right:'helpers',bottomLeft:'chat'},stack:['bucket','ticker','moments'],pip:'br',scene:'',source:'',hide:[],resultSeconds:20,splashSeconds:6,mvpSeconds:10,animationMs:1200,chat:{twitch:true,youtube:true,kick:true,commands:false,names:true},versus:{enabled:true,splashSeconds:6,winnerSeconds:10,winnerBonus:0,slots:{left:'pilots',right:'',bottomLeft:''}},games:{prospect:true,bounty:true,battleship:true,race:true}}; // 2.38.0: the same takeover for Prospect Run and Bounty Hunt // 2.21.9: versus.slots override the panels while Versus is on ('' = same as the Dreadnought stage); top pilots top-left by default // 2.20.92: a Versus win stays 50 points; the champion bonus is off unless set
 const CHAT_MAX=80,CHAT_SHOW=40;
 const clean=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,n);
 export function normalizeSettings(raw={},prev=STAGE_DEFAULTS){
@@ -21,6 +22,9 @@ export function normalizeSettings(raw={},prev=STAGE_DEFAULTS){
   if(!Object.hasOwn(LAYOUTS,s.layout))s.layout=STAGE_DEFAULTS.layout;if(r.layout!==undefined){if(!Object.hasOwn(LAYOUTS,r.layout))throw new Error('Unknown stage layout.');s.layout=r.layout;}
   if(r.slots&&typeof r.slots==='object')for(const k of SLOTS){if(r.slots[k]===undefined)continue;if(!Object.hasOwn(SLOT_KINDS,r.slots[k]))throw new Error('Unknown panel for the '+k+' slot.');s.slots[k]=r.slots[k];}
   if(r.stack!==undefined){if(!Array.isArray(r.stack))throw new Error('Stack must be a list.');const out=[];for(const k of r.stack){if(!Object.hasOwn(STACK_KINDS,k))throw new Error('Unknown item in the bottom stack.');if(!out.includes(k))out.push(k);}s.stack=out.slice(0,4);}
+  // 3.9.1: how the streamer's own scene is put into its window (needs Voyager - Dreadnought Stage v1.5), and an extra zoom
+  if(!Object.hasOwn(FITS,s.fit))s.fit=STAGE_DEFAULTS.fit;if(r.fit!==undefined){if(!Object.hasOwn(FITS,r.fit))throw new Error('Unknown window fit.');s.fit=r.fit;}
+  for(const k of ['trimTop','trimBottom']){if(!(s[k]>=0&&s[k]<=40))s[k]=0;if(r[k]!==undefined){const n=Number(r[k]);if(!Number.isFinite(n)||n<0||n>40)throw new Error('Trim must be 0 to 40 per cent.');s[k]=Math.round(n*10)/10;}}
   if(r.pip!==undefined){if(!['br','bl'].includes(r.pip))throw new Error('Picture-in-picture corner must be bottom-right or bottom-left.');s.pip=r.pip;}
   if(r.scene!==undefined)s.scene=clean(r.scene,120);
   if(r.source!==undefined)s.source=clean(r.source,120);
@@ -49,6 +53,8 @@ export function geometryFor(layout='wide',pip='br'){
   if(layout==='classic'){const g=GEOMETRY;return {main:{...g.main},pip:{x:g.pip[pip].x,y:g.pip.y,w:g.pip.w,h:g.pip.h},left:{x:g.columns.left,y:g.columns.y,w:g.columns.w,h:g.columns.h},right:{x:g.columns.right,y:g.columns.y,w:g.columns.w,h:g.columns.h},bottomLeft:{x:g.bottomLeft[pip].x,y:g.bottomLeft.y,w:g.bottomLeft.w,h:g.bottomLeft.h},stack:{...g.stack}};}
   const out={};for(const [k,r] of Object.entries(WIDE))out[k]={x:pip==='bl'?1920-r.x-r.w:r.x,y:r.y,w:r.w,h:r.h};return out;
 }
+// 3.9.1: trimming t% off the top and b% off the bottom of the streamer's screen = zooming the view by 1/(1-t-b) about the middle of what is kept.
+export function windowView(s){const t=(Number(s.trimTop)||0)/100,b=(Number(s.trimBottom)||0)/100;return {stageZoom:Math.round(1/(1-t-b)*1e4)/1e4,stageShift:Math.round((t-b)/2*1e4)/1e4};}
 export class Stage{
   constructor({dataDir='.',now=()=>Date.now(),run=null,uuid=randomUUID,log=()=>{},version=''}={}){this.version=String(version||'');
     this.dataDir=dataDir;this.file=join(dataDir,'stage.json');this.now=now;this.run=run;this.uuid=uuid;this.log=log;
@@ -151,7 +157,7 @@ export class Stage{
   async resend(boss,versus,games){this.cue.on=!this.active(boss,versus,games);this.cue.dueAt=this.cue.on?0:1;return this.tick(boss,versus,games);}
   // What OBS did, reported by the Streamer.bot action.
   result(r){this.cue.obs={at:Number(r.at)||this.now(),phase:String(r.phase||''),ok:!!r.ok,message:String(r.message||'').slice(0,300),version:String(r.backendVersion||'')};return this.cue.obs;}
-  view(){return {settings:this.settings,defaults:STAGE_DEFAULTS,slotKinds:SLOT_KINDS,stackKinds:STACK_KINDS,layouts:LAYOUTS,geometry:geometryFor(this.settings.layout,this.settings.pip),cue:this.cue.last,obs:this.cue.obs||null,forced:this.forcedUntil>this.now(),forcedMode:this.forcedMode,chatCount:this.messages.length,versusRewards:this.versusRewards.slice(-5)};}
+  view(){return {settings:this.settings,defaults:STAGE_DEFAULTS,slotKinds:SLOT_KINDS,stackKinds:STACK_KINDS,layouts:LAYOUTS,fits:FITS,geometry:geometryFor(this.settings.layout,this.settings.pip),cue:this.cue.last,obs:this.cue.obs||null,forced:this.forcedUntil>this.now(),forcedMode:this.forcedMode,chatCount:this.messages.length,versusRewards:this.versusRewards.slice(-5)};}
   // Shrink / restore cue to Streamer.bot: once when the stage comes up, once when it goes down. Needs the scene and the
   // nested scene / group that holds the streamer's game, named on the Dreadnought page.
   async tick(boss,versus,games){
@@ -160,7 +166,7 @@ export class Stage{
     if(want){if(!this.cue.dueAt)this.cue.dueAt=this.now()+(mode==='versus'?s.versus.splashSeconds:s.splashSeconds)*1000;if(this.now()<this.cue.dueAt)return null;}
     this.cue.dueAt=0;this.cue.on=want;if(!this.run||!s.scene||!s.source)return null;
     this.cue.sending=true;const pip=geometryFor(s.layout,s.pip).pip;
-    try{const args={stagePhase:want?'on':'off',stageScene:s.scene,stageSource:s.source,stageX:pip.x,stageY:pip.y,stageW:pip.w,stageH:pip.h,stageMs:s.animationMs,stageHide:JSON.stringify(s.hide),requestId:this.uuid()};
+    try{const args={stagePhase:want?'on':'off',stageScene:s.scene,stageSource:s.source,stageX:pip.x,stageY:pip.y,stageW:pip.w,stageH:pip.h,stageFit:s.fit,...windowView(s),stageMs:s.animationMs,stageHide:JSON.stringify(s.hide),requestId:this.uuid()};
       let r;try{r=await this.run(args);}catch(e){r={ok:false,message:e.message};}
       this.cue.last={at:this.now(),phase:args.stagePhase,ok:!!r?.ok,message:String(r?.message||'')};this.log('stage '+args.stagePhase+' cue: '+(r?.ok?'sent':r?.message));return this.cue.last;}
     finally{this.cue.sending=false;}

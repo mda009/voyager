@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {Stage,normalizeSettings,STAGE_DEFAULTS,GEOMETRY,geometryFor,LAYOUTS} from '../local/stage.mjs';
+import {Stage,normalizeSettings,STAGE_DEFAULTS,GEOMETRY,geometryFor,LAYOUTS,windowView} from '../local/stage.mjs';
 
 const dir=()=>mkdtemp(join(tmpdir(),'voyager-stage-'));
 
@@ -59,7 +59,7 @@ test('Move cue goes to Streamer.bot once when the stage comes up and once when i
   st.cue.on=false;st.configure({scene:'Live',source:'Game',hide:['Versus ready timer']});
   assert.equal(await st.tick({phase:'lobby'}),null,'the splash plays first');now+=6000;
   const r=await st.tick({phase:'lobby'});assert.equal(r.phase,'on');assert.equal(r.ok,true);assert.equal(sent.length,1);
-  assert.equal(sent[0].stagePhase,'on');assert.equal(sent[0].stageScene,'Live');assert.equal(sent[0].stageSource,'Game');assert.equal(sent[0].stageX,geometryFor('wide',st.settings.pip).pip.x);assert.equal(sent[0].stageY,640);assert.equal(sent[0].stageW,768);assert.equal(sent[0].stageH,432);assert.equal(sent[0].stageMs,1200);assert.deepEqual(JSON.parse(sent[0].stageHide),['Versus ready timer']);
+  assert.equal(sent[0].stagePhase,'on');assert.equal(sent[0].stageScene,'Live');assert.equal(sent[0].stageSource,'Game');assert.equal(sent[0].stageX,geometryFor('wide',st.settings.pip).pip.x);assert.equal(sent[0].stageY,640);assert.equal(sent[0].stageW,768);assert.equal(sent[0].stageH,432);assert.equal(sent[0].stageFit,'screen');assert.equal(sent[0].stageZoom,1);assert.equal(sent[0].stageShift,0);assert.equal(sent[0].stageMs,1200);assert.deepEqual(JSON.parse(sent[0].stageHide),['Versus ready timer']);
   assert.equal(await st.tick({phase:'battle'}),null,'still up: no second cue');
   now+=30000;const off=await st.tick({phase:'result',endedAt:now-25000});assert.equal(off.phase,'off');assert.equal(sent.length,2);
   assert.equal(st.overlay({phase:'idle'}).cue.phase,'off');
@@ -160,4 +160,18 @@ test('3.9.0 the stage page cuts the covered corner out of the game window and te
   assert.match(await read('Voyager_Versus/dist/dreadnought.html'),/html\[data-notch=br\] #legend/);assert.match(await read('race-overlay.js'),/notch=q\.get\('notch'\)/);
   for(const f of ['Voyager_Battleship_Overlay.html','Voyager_Prospect_Overlay.html'])assert.match(await read(f),/dataset\.notch=/);
   assert.match(await read('Voyager_Dreadnought.html'),/<select name="layout">/);
+});
+
+test('3.9.1 your scene fills its window: same view as on stream by default, bars trimmed off',async()=>{
+  const {readFile}=await import('node:fs/promises'),cs=await readFile(new URL('../../Voyager_Dreadnought_Stage.cs',import.meta.url),'utf8');
+  assert.equal(STAGE_DEFAULTS.fit,'screen');const old=normalizeSettings({pip:'br'});assert.equal(old.fit,'screen');assert.equal(old.trimTop,0);assert.equal(old.trimBottom,0);
+  assert.equal(normalizeSettings({fit:'source',trimTop:13}).trimTop,13);assert.throws(()=>normalizeSettings({trimTop:41}),/Trim/);assert.throws(()=>normalizeSettings({trimBottom:-1}),/Trim/);assert.throws(()=>normalizeSettings({fit:'x'}),/fit/);
+  assert.deepEqual(windowView({}),{stageZoom:1,stageShift:0});
+  assert.match(cs.split('\n')[0],/v1\.5/);assert.match(cs,/\["backendVersion"\]="1\.5"/);assert.match(cs,/Read\("stageFit"\)=="screen"/);assert.match(cs,/stretch\?"OBS_BOUNDS_STRETCH":"OBS_BOUNDS_SCALE_INNER"/);assert.match(cs,/canvas\[1\]\*\(\.5\+shift\)/);
+  // The same sum the action does, with the owner's layout: a group larger than the canvas, placed partly off screen.
+  const canvas=[3840,2160],home=[-1239,-1034,6498,4382],pip=[1144*2,640*2,768*2,432*2],fit=({stageZoom:z,stageShift:sh})=>{const kx=pip[2]/canvas[0]*z,ky=pip[3]/canvas[1]*z;return {r:[pip[0]+pip[2]/2+(home[0]-canvas[0]/2)*kx,pip[1]+pip[3]/2+(home[1]-canvas[1]*(.5+sh))*ky,home[2]*kx,home[3]*ky],row:y=>pip[1]+pip[3]/2+(y-canvas[1]*(.5+sh))*ky};};
+  let v=fit(windowView({})),r=v.r;assert.ok(r[0]<pip[0]&&r[1]<pip[1]&&r[0]+r[2]>pip[0]+pip[2]&&r[1]+r[3]>pip[1]+pip[3],'the source covers the whole window');
+  assert.ok(Math.abs(v.row(0)-pip[1])<1e-6&&Math.abs(v.row(2160)-pip[1]-pip[3])<1e-6,'untrimmed: the top and bottom of the screen are the top and bottom of the window');
+  // a picture that sits from 280 px to 2034 px down a 2160-high screen: trim 13% and 5.8%
+  v=fit(windowView({trimTop:13,trimBottom:5.8}));assert.ok(Math.abs(v.row(280)-pip[1])<3,'the picture starts at the top of the window');assert.ok(Math.abs(v.row(2034)-pip[1]-pip[3])<3,'and ends at the bottom');
 });

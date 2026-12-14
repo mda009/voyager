@@ -2,6 +2,24 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.9.1 (14 December 2026)
+
+**On the stage, your camera and game now fill their window.**
+
+Fixed
+- **Your scene was small inside its window, with empty space round it.** The Streamer.bot action shrank the whole
+  source to fit the window. A group or capture that is larger than the screen (zoomed in, or an ultrawide game with
+  its sides off screen) was shrunk edge to edge, off-screen parts and all, so the part you actually show came out
+  small. The window now gets **the same view your stream shows**, scaled down, so it is filled.
+  Needs **Voyager - Dreadnought Stage v1.5** pasted into Streamer.bot (DREADNOUGHT_SETUP.html, first card).
+
+Added
+- **Voyager Dreadnought › Stage › Trim off the top / bottom of your screen (%)**: if your game leaves bars above and
+  below it on stream, enter how much of the screen each bar takes; the picture is enlarged to fill the window and the
+  sides are trimmed instead.
+- **Your scene in its window**: "Same view as on stream" (new, the default) or "Whole source shrunk to fit" (as before).
+- The Stage checklist says so when the Streamer.bot action is older than v1.5.
+
 ## 3.9.0 (14 December 2026)
 
 **The game stage is re-proportioned for every game: a much bigger game window, a bigger window for your own scene, and smaller panels.**
