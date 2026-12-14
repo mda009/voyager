@@ -167,7 +167,7 @@ test('3.9.1 your scene fills its window: same view as on stream by default, bars
   assert.equal(STAGE_DEFAULTS.fit,'screen');const old=normalizeSettings({pip:'br'});assert.equal(old.fit,'screen');assert.equal(old.trimTop,0);assert.equal(old.trimBottom,0);
   assert.equal(normalizeSettings({fit:'source',trimTop:13}).trimTop,13);assert.throws(()=>normalizeSettings({trimTop:41}),/Trim/);assert.throws(()=>normalizeSettings({trimBottom:-1}),/Trim/);assert.throws(()=>normalizeSettings({fit:'x'}),/fit/);
   assert.deepEqual(windowView({}),{stageZoom:1,stageShift:0});
-  assert.match(cs.split('\n')[0],/v1\.6/);assert.match(cs,/\["backendVersion"\]="1\.6"/);assert.match(cs,/Read\("stageFit"\)=="screen"/);assert.match(cs,/stretch\?"OBS_BOUNDS_STRETCH":"OBS_BOUNDS_SCALE_INNER"/);assert.match(cs,/canvas\[1\]\*\(\.5\+shift\)/);
+  assert.match(cs.split('\n')[0],/v1\.7/);assert.match(cs,/\["backendVersion"\]="1\.7"/);assert.match(cs,/Read\("stageFit"\)=="screen"/);assert.match(cs,/stretch\?"OBS_BOUNDS_STRETCH":"OBS_BOUNDS_SCALE_INNER"/);assert.match(cs,/canvas\[1\]\*\(\.5\+shift\)/);
   // The same sum the action does, with the owner's layout: a group larger than the canvas, placed partly off screen.
   const canvas=[3840,2160],home=[-1239,-1034,6498,4382],pip=[1144*2,640*2,768*2,432*2],fit=({stageZoom:z,stageShift:sh})=>{const kx=pip[2]/canvas[0]*z,ky=pip[3]/canvas[1]*z;return {r:[pip[0]+pip[2]/2+(home[0]-canvas[0]/2)*kx,pip[1]+pip[3]/2+(home[1]-canvas[1]*(.5+sh))*ky,home[2]*kx,home[3]*ky],row:y=>pip[1]+pip[3]/2+(y-canvas[1]*(.5+sh))*ky};};
   let v=fit(windowView({})),r=v.r;assert.ok(r[0]<pip[0]&&r[1]<pip[1]&&r[0]+r[2]>pip[0]+pip[2]&&r[1]+r[3]>pip[1]+pip[3],'the source covers the whole window');
@@ -185,6 +185,16 @@ test('3.9.2 a named camera source is sent to the camera window, and kept there d
   st.configure({camera:''});assert.equal(st.layout('dread').camera,null,'no source named: just the frame');
   st.configure({camera:'BRIO CAM',slots:{left:'leaderboard'}});assert.equal(st.layout('dread').camera,null,'no camera window chosen: nothing is moved');
   const root=new URL('../../',import.meta.url),read=f=>fs.readFile(new URL(f,root),'utf8'),cs=await read('Voyager_Dreadnought_Stage.cs');
-  assert.match(cs,/string Cam\(string scene,JObject saved,double fx,double fy\)/);assert.match(cs,/string CamBack\(JObject saved\)/);assert.match(cs,/if\(\(bool\?\)c\["enabled"\]!=true\)SetEnabled\(scene,id,false\)/);
+  assert.match(cs,/string Cam\(string scene,JObject saved,double fx,double fy,string n\)/);assert.match(cs,/string CamBack\(JObject saved,string n\)/);assert.match(cs,/if\(\(bool\?\)c\["enabled"\]!=true\)SetEnabled\(scene,id,false\)/);
   assert.match(await read('stage.css'),/var\(--cx,0px\) var\(--cy,0px\)\/var\(--cw,0px\) var\(--ch,0px\)/);assert.match(await read('stage.js'),/\['--cw',cam\?cam\.w:0\]/);
+});
+test('3.9.3 a second camera window beside the first, the same size',async()=>{
+  const fs=await import('node:fs/promises'),os=await import('node:os'),path=await import('node:path');
+  let now=1e6;const sent=[],st=new Stage({dataDir:await fs.mkdtemp(path.join(os.tmpdir(),'vstage-')),now:()=>now,run:async a=>{sent.push(a);return {ok:true};},uuid:()=>'id'});
+  const g=geometryFor('wide','br');assert.equal(g.right.w,g.bottomLeft.w);assert.equal(g.bottomLeft.w,g.stack.w);assert.equal(g.bottomLeft.h,g.stack.h);assert.equal(g.stack.x-g.bottomLeft.x-g.bottomLeft.w,8,'side by side');assert.ok(g.stack.x+g.stack.w<=g.pip.x-8);
+  st.configure({scene:'Live',source:'Game',camera:'BRIO CAM',camera2:'Overhead',slots:{left:'dread',right:'chat',bottomLeft:'camera'},stack:['dread','camera2'],splashSeconds:0});
+  const L=st.layout('race');assert.deepEqual(L.stack,['camera2'],'the second camera takes the whole place');assert.deepEqual(L.camera2,{slot:'stack',...g.stack});assert.equal(L.camera.w,L.camera2.w);assert.equal(L.camera.h,L.camera2.h);
+  await st.tick({phase:'lobby'});assert.equal(sent[0].stageCam,'BRIO CAM');assert.equal(sent[0].stageCam2,'Overhead');assert.equal(sent[0].stageCam2X,760);assert.equal(sent[0].stageCam2W,368);assert.equal(sent[0].stageCam2H,226);
+  st.configure({camera2:''});assert.equal(st.layout('race').camera2,null);st.configure({camera2:'Overhead',stack:['ticker']});assert.equal(st.layout('race').camera2,null);
+  const cs=await fs.readFile(new URL('../../Voyager_Dreadnought_Stage.cs',import.meta.url),'utf8');assert.match(cs,/Read\("stageCam"\+n\)/);assert.match(cs,/saved\["cam"\+n\]=new JObject/);assert.match(cs,/foreach\(string n in new\[\]\{"","2"\}\)\{try\{hid\+=Cam\(scene,saved,fx,fy,n\)/);
 });

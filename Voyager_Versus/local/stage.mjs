@@ -9,11 +9,11 @@ import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 
 export const SLOT_KINDS={none:'Nothing',leaderboard:'Leaderboard panel',pilots:'Voyager Versus top pilots',standings:'Community goal standings',goals:'Community goals',bar:'Goal progress bar (compact)',helpers:'Community goal contributors',hall:'Hall of Fame',missions:"This week's missions",christmas:'Christmas goal panel',chat:'Chat (Twitch · YouTube · Kick)',squadron:'Squadron war panel',dread:'Game leaderboard HUD (Dreadnought damage · Prospect Run crew · Bounty Hunt hunters)',camera:'Camera window (transparent)'};
-export const STACK_KINDS={bucket:'Giveaway goals strip',ticker:'Right now ticker',moments:'Command hints & medal toasts',dread:'Dreadnought damage HUD'};
+export const STACK_KINDS={bucket:'Giveaway goals strip',ticker:'Right now ticker',moments:'Command hints & medal toasts',dread:'Dreadnought damage HUD',camera2:'Second camera window (takes the whole place)'};
 export const SLOTS=['left','right','bottomLeft'];
 export const LAYOUTS={wide:'Big game window: the game fills most of the screen, your scene is larger, panels are small',classic:'Classic: game in the middle, a column either side'};
 export const FITS={screen:'Same view as on stream: fills the window',source:'Whole source shrunk to fit (as before 3.9.1)'};
-export const STAGE_DEFAULTS={enabled:true,layout:'wide',fit:'screen',trimTop:0,trimBottom:0,camera:'',slots:{left:'leaderboard',right:'helpers',bottomLeft:'chat'},stack:['bucket','ticker','moments'],pip:'br',scene:'',source:'',hide:[],resultSeconds:20,splashSeconds:6,mvpSeconds:10,animationMs:1200,chat:{twitch:true,youtube:true,kick:true,commands:false,names:true},versus:{enabled:true,splashSeconds:6,winnerSeconds:10,winnerBonus:0,slots:{left:'pilots',right:'',bottomLeft:''}},games:{prospect:true,bounty:true,battleship:true,race:true}}; // 2.38.0: the same takeover for Prospect Run and Bounty Hunt // 2.21.9: versus.slots override the panels while Versus is on ('' = same as the Dreadnought stage); top pilots top-left by default // 2.20.92: a Versus win stays 50 points; the champion bonus is off unless set
+export const STAGE_DEFAULTS={enabled:true,layout:'wide',fit:'screen',trimTop:0,trimBottom:0,camera:'',camera2:'',slots:{left:'leaderboard',right:'helpers',bottomLeft:'chat'},stack:['bucket','ticker','moments'],pip:'br',scene:'',source:'',hide:[],resultSeconds:20,splashSeconds:6,mvpSeconds:10,animationMs:1200,chat:{twitch:true,youtube:true,kick:true,commands:false,names:true},versus:{enabled:true,splashSeconds:6,winnerSeconds:10,winnerBonus:0,slots:{left:'pilots',right:'',bottomLeft:''}},games:{prospect:true,bounty:true,battleship:true,race:true}}; // 2.38.0: the same takeover for Prospect Run and Bounty Hunt // 2.21.9: versus.slots override the panels while Versus is on ('' = same as the Dreadnought stage); top pilots top-left by default // 2.20.92: a Versus win stays 50 points; the champion bonus is off unless set
 const CHAT_MAX=80,CHAT_SHOW=40;
 const clean=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,n);
 export function normalizeSettings(raw={},prev=STAGE_DEFAULTS){
@@ -28,7 +28,7 @@ export function normalizeSettings(raw={},prev=STAGE_DEFAULTS){
   if(r.pip!==undefined){if(!['br','bl'].includes(r.pip))throw new Error('Picture-in-picture corner must be bottom-right or bottom-left.');s.pip=r.pip;}
   if(r.scene!==undefined)s.scene=clean(r.scene,120);
   if(r.source!==undefined)s.source=clean(r.source,120);
-  if(typeof s.camera!=='string')s.camera='';if(r.camera!==undefined)s.camera=clean(r.camera,120); // 3.9.2: the OBS source shown in the "Camera window" slot while the stage is up
+  if(typeof s.camera!=='string')s.camera='';if(r.camera!==undefined)s.camera=clean(r.camera,120);if(typeof s.camera2!=='string')s.camera2='';if(r.camera2!==undefined)s.camera2=clean(r.camera2,120); // 3.9.2: the OBS source shown in the "Camera window" slot while the stage is up
   if(r.hide!==undefined){const list=Array.isArray(r.hide)?r.hide:String(r.hide).split(/[,\n]/);s.hide=[...new Set(list.map(x=>clean(x,120)).filter(Boolean))].slice(0,12);}
   if(r.resultSeconds!==undefined){const n=Number(r.resultSeconds);if(!Number.isFinite(n)||n<5||n>60)throw new Error('Battle report hold must be 5 to 60 seconds.');s.resultSeconds=Math.round(n);}
   if(r.splashSeconds!==undefined){const n=Number(r.splashSeconds);if(!Number.isFinite(n)||n<0||n>30)throw new Error('Splash hold must be 0 to 30 seconds.');s.splashSeconds=Math.round(n);}
@@ -48,7 +48,8 @@ export const GEOMETRY={main:{x:384,y:20,w:1152,h:648},pip:{w:640,h:360,y:704,br:
    Two 16:9 windows cannot both grow side by side on a 1920 canvas (their widths were already 1792 of it), so the scene
    window sits over the game window's bottom corner; stage.js cuts that corner out of the game window. Slots keep their names:
    left = the side panel, right and bottomLeft = the first two places in the bottom strip, stack = the rest of it. */
-const WIDE={main:{x:8,y:8,w:1440,h:810},pip:{x:1144,y:640,w:768,h:432},left:{x:1460,y:8,w:452,h:606},right:{x:8,y:846,w:372,h:226},bottomLeft:{x:388,y:846,w:330,h:226},stack:{x:726,y:846,w:402,h:226}};
+// 3.9.3: the three places in the bottom strip are the same size (368 x 226), so two camera windows side by side match.
+const WIDE={main:{x:8,y:8,w:1440,h:810},pip:{x:1144,y:640,w:768,h:432},left:{x:1460,y:8,w:452,h:606},right:{x:8,y:846,w:368,h:226},bottomLeft:{x:384,y:846,w:368,h:226},stack:{x:760,y:846,w:368,h:226}};
 // Every window's rectangle for a layout and a corner; "bl" is the mirror image of "br".
 export function geometryFor(layout='wide',pip='br'){
   if(layout==='classic'){const g=GEOMETRY;return {main:{...g.main},pip:{x:g.pip[pip].x,y:g.pip.y,w:g.pip.w,h:g.pip.h},left:{x:g.columns.left,y:g.columns.y,w:g.columns.w,h:g.columns.h},right:{x:g.columns.right,y:g.columns.y,w:g.columns.w,h:g.columns.h},bottomLeft:{x:g.bottomLeft[pip].x,y:g.bottomLeft.y,w:g.bottomLeft.w,h:g.bottomLeft.h},stack:{...g.stack}};}
@@ -130,7 +131,9 @@ export class Stage{
     // 3.9.2: a camera window chosen for that slot is kept during the games; the game's scoreboard goes to the strip instead
     let stack=s.stack;if(slots.left==='dread'&&s.slots.left==='camera'&&mode!=='versus'){slots.left='camera';if(!stack.includes('dread'))stack=['dread',...stack].slice(0,4);}
     const geometry=geometryFor(s.layout,s.pip),camKey=SLOTS.find(k=>slots[k]==='camera')||'';
-    return {slots,stack,pip:s.pip,layout:s.layout,geometry,camera:camKey&&s.camera?{slot:camKey,...geometry[camKey]}:null};}
+    // 3.9.3: a second camera window in the last place of the strip; it takes the whole place, so nothing else is stacked there
+    if(stack.includes('camera2'))stack=['camera2'];
+    return {slots,stack,pip:s.pip,layout:s.layout,geometry,camera:camKey&&s.camera?{slot:camKey,...geometry[camKey]}:null,camera2:stack[0]==='camera2'&&s.camera2?{slot:'stack',...geometry.stack}:null};}
   overlay(boss,versus,games){const now=this.now(),mode=this.mode(boss,versus,games),s=this.settings,common={serverAt:now,version:this.version,active:!!mode,mode,forced:this.forcedUntil>now,...this.layout(mode),chat:this.chatFeed(),chatNames:s.chat.names,animationMs:s.animationMs,cue:this.cue.last};
     if(mode==='versus'){const w=this.versusWindow(),r=this.lastVersus,live=versus&&['calling','countdown','battle'].includes(versus.phase),phase=live?versus.phase:w==='winner'?'winner':w==='result'?'result':'idle',caller=versus?.caller?.name||'',players=(versus?.players||[]).map(p=>p.name||p.login).filter(Boolean);
       const amount=(r?.rewardAmount||0)+(r&&!r.demo?s.versus.winnerBonus:0);
@@ -171,7 +174,7 @@ export class Stage{
     if(want){if(!this.cue.dueAt)this.cue.dueAt=this.now()+(mode==='versus'?s.versus.splashSeconds:s.splashSeconds)*1000;if(this.now()<this.cue.dueAt)return null;}
     this.cue.dueAt=0;this.cue.on=want;if(!this.run||!s.scene||!s.source)return null;
     this.cue.sending=true;const pip=geometryFor(s.layout,s.pip).pip;
-    try{const args={stagePhase:want?'on':'off',stageScene:s.scene,stageSource:s.source,stageX:pip.x,stageY:pip.y,stageW:pip.w,stageH:pip.h,stageFit:s.fit,...windowView(s),...(()=>{const c=want?this.layout(mode).camera:null;return c?{stageCam:s.camera,stageCamX:c.x,stageCamY:c.y,stageCamW:c.w,stageCamH:c.h}:{stageCam:''};})(),stageMs:s.animationMs,stageHide:JSON.stringify(s.hide),requestId:this.uuid()};
+    try{const args={stagePhase:want?'on':'off',stageScene:s.scene,stageSource:s.source,stageX:pip.x,stageY:pip.y,stageW:pip.w,stageH:pip.h,stageFit:s.fit,...windowView(s),...(()=>{const c=want?this.layout(mode).camera:null;return c?{stageCam:s.camera,stageCamX:c.x,stageCamY:c.y,stageCamW:c.w,stageCamH:c.h}:{stageCam:''};})(),...(()=>{const c=want?this.layout(mode).camera2:null;return c?{stageCam2:s.camera2,stageCam2X:c.x,stageCam2Y:c.y,stageCam2W:c.w,stageCam2H:c.h}:{stageCam2:''};})(),stageMs:s.animationMs,stageHide:JSON.stringify(s.hide),requestId:this.uuid()};
       let r;try{r=await this.run(args);}catch(e){r={ok:false,message:e.message};}
       this.cue.last={at:this.now(),phase:args.stagePhase,ok:!!r?.ok,message:String(r?.message||'')};this.log('stage '+args.stagePhase+' cue: '+(r?.ok?'sent':r?.message));return this.cue.last;}
     finally{this.cue.sending=false;}

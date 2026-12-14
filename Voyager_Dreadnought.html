@@ -127,15 +127,16 @@
 <label><span id="lab-right">Bottom strip, first</span><select name="right"></select></label>
 <label><span id="lab-bl">Bottom strip, second</span><select name="bottomLeft"></select></label>
 <label>Your scene goes to<select name="pip"><option value="br">Bottom right</option><option value="bl">Bottom left</option></select></label>
-<div class="group"><b id="lab-stack">Bottom strip, last place, top to bottom</b><label><input type="checkbox" name="stack" value="bucket"> Giveaway goals strip</label><label><input type="checkbox" name="stack" value="ticker"> Right now ticker</label><label><input type="checkbox" name="stack" value="moments"> Command hints &amp; medal toasts</label><label><input type="checkbox" name="stack" value="dread"> Dreadnought damage HUD</label></div>
+<div class="group"><b id="lab-stack">Bottom strip, last place, top to bottom</b><label><input type="checkbox" name="stack" value="bucket"> Giveaway goals strip</label><label><input type="checkbox" name="stack" value="ticker"> Right now ticker</label><label><input type="checkbox" name="stack" value="moments"> Command hints &amp; medal toasts</label><label><input type="checkbox" name="stack" value="dread"> Dreadnought damage HUD</label><label><input type="checkbox" name="stack" value="camera2"> Second camera window (takes the whole place)</label></div>
 <div class="group"><b>Chat window</b><label><input type="checkbox" name="chat.twitch"> Twitch</label><label><input type="checkbox" name="chat.youtube"> YouTube</label><label><input type="checkbox" name="chat.kick"> Kick</label><label><input type="checkbox" name="chat.commands"> Show !commands</label><label><input type="checkbox" name="chat.names"> Show names</label></div>
 <label>Your live OBS scene<input name="scene" maxlength="120" placeholder="e.g. Live"></label>
 <label>Game source in it (nested scene or group)<input name="source" maxlength="120" placeholder="e.g. Game"></label>
 <label style="grid-column:1/-1">Camera source for the "Camera window" slot (optional; a source directly in your live scene, not in a group)<input name="camera" maxlength="120" placeholder="e.g. BRIO CAM"></label>
+<label style="grid-column:1/-1">Second camera source, for the "Second camera window" in the last place of the bottom strip (optional)<input name="camera2" maxlength="120" placeholder="e.g. Overhead cam"></label>
 <label>Your scene in its window<select name="fit"></select></label>
 <label>Trim off the top of your screen (%)<input name="trimTop" type="number" min="0" max="40" step="0.5"></label>
 <label>Trim off the bottom of your screen (%)<input name="trimBottom" type="number" min="0" max="40" step="0.5"></label>
-<p class="st-hint" style="grid-column:1/-1" id="fit-hint"><b>Same view as on stream</b> shows in the window exactly what your screen shows before the stage comes up, so it fills the window. If your game leaves bars above and below it on stream (an ultrawide game, for instance), enter how much of the screen each bar takes under <b>Trim</b>: the picture is enlarged to fill the window and the sides are trimmed instead. Choose <b>Camera window (transparent)</b> for a slot and name a camera source above: it is shown in that window, cropped to fit, while the stage is up, then put back as it was (hidden again if it was hidden). Needs <b>Voyager - Dreadnought Stage v1.6</b> in Streamer.bot; press <b>Move my scene</b> to try a change.</p>
+<p class="st-hint" style="grid-column:1/-1" id="fit-hint"><b>Same view as on stream</b> shows in the window exactly what your screen shows before the stage comes up, so it fills the window. If your game leaves bars above and below it on stream (an ultrawide game, for instance), enter how much of the screen each bar takes under <b>Trim</b>: the picture is enlarged to fill the window and the sides are trimmed instead. Choose <b>Camera window (transparent)</b> for a slot and name a camera source above: it is shown in that window, cropped to fit, while the stage is up, then put back as it was (hidden again if it was hidden). The three places in the bottom strip are the same size, so a camera window in the second place and the second camera window beside it match. Needs <b>Voyager - Dreadnought Stage v1.7</b> in Streamer.bot; press <b>Move my scene</b> to try a change.</p>
 <label style="grid-column:1/-1">Hide these sources while the stage is up (comma-separated, shown again afterwards)<input name="hide" maxlength="600" placeholder="e.g. Versus ready timer, SC referral"></label>
 <label>Splash holds before the takeover (seconds)<input name="splashSeconds" type="number" min="0" max="30"></label>
 <label>MVP celebration after the report (seconds)<input name="mvpSeconds" type="number" min="0" max="60"></label>
@@ -175,8 +176,8 @@
 <script src="giveaway-connection.js"></script>
 <script src="points-model.js?v=4.4"></script>
 <script src="points-connection.js?v=4.4"></script>
-<script src="dreadnought.js?v=3.9.2"></script>
-<script src="voyager-shell.js?v=3.9.2"></script>
+<script src="dreadnought.js?v=3.9.3"></script>
+<script src="voyager-shell.js?v=3.9.3"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>

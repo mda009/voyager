@@ -2,6 +2,20 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.9.3 (14 December 2026)
+
+**A second camera window on the stage, beside the first and the same size.**
+
+Added
+- **Voyager Dreadnought › Stage: "Second camera window"** (a tick box under the bottom strip's last place) and
+  **Second camera source**. The named source is shown there while the stage is up, cropped to the window's shape, and
+  put back afterwards, exactly like the first camera. It takes the whole place, so nothing else is stacked there.
+  Needs **Voyager - Dreadnought Stage v1.7** in Streamer.bot (DREADNOUGHT_SETUP.html, first card).
+
+Changed
+- The three places in the bottom strip are now the same size (368 × 226; they were 372, 330 and 402 wide), so a camera
+  window in the second place and the second camera window beside it match.
+
 ## 3.9.2 (14 December 2026)
 
 **A camera of its own on the stage: name a source and Voyager puts it in the camera window while the stage is up.**
