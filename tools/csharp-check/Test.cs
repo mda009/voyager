@@ -52,15 +52,15 @@ public static class Program
 
         // v10.2: a replay gives an unconfirmed winner a new claim window, so they can still be confirmed afterwards.
         Expire(cph);
-        var late = State(cph); long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        foreach (var d in late["session"]["draws"]) d["claimDeadline"] = nowMs - 1000;
+        var late = State(cph); long replayNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        foreach (var d in late["session"]["draws"]) d["claimDeadline"] = replayNow - 1000;
         cph.SetGlobalVar("VoyagerGiveawayStateV1", late.ToString(Newtonsoft.Json.Formatting.None));
-        bool refused = false; try { Run(engine, "confirm", new { }); } catch (Exception) { refused = true; }
-        Check(refused, "confirm refused once the claim window has run out");
+        bool lateRefused = false; try { Run(engine, "confirm", new { }); } catch (Exception) { lateRefused = true; }
+        Check(lateRefused, "confirm refused once the claim window has run out");
         Run(engine, "replay", new { });
         state = State(cph); session = (JObject)state["session"];
         var replayed = (JObject)((JArray)session["draws"])[1];
-        Check((string)replayed["status"] == "selected" && (long)replayed["claimDeadline"] >= nowMs + 119000 && (long)replayed["claimStartsAt"] >= nowMs + 59000, "replay restarts the claim window of an unconfirmed winner");
+        Check((string)replayed["status"] == "selected" && (long)replayed["claimDeadline"] >= replayNow + 119000 && (long)replayed["claimStartsAt"] >= replayNow + 59000, "replay restarts the claim window of an unconfirmed winner");
         Check((long)state["reveal"]["claimDeadline"] == (long)replayed["claimDeadline"] && (string)state["reveal"]["drawId"] == (string)replayed["id"], "the replayed reveal shows the new claim window");
         Check((long)((JArray)state["audit"]).OfType<JObject>().First(a => (string)a["id"] == (string)replayed["id"])["claimDeadline"] == (long)replayed["claimDeadline"], "history keeps the new claim window");
         Run(engine, "confirm", new { });
