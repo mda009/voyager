@@ -6,15 +6,15 @@
 const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),debug=q.get('debug')==='1';
 const hosted=location.protocol==='http:'&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname),base=hosted?'':'http://127.0.0.1:'+(Number(q.get('voyager'))||8740);
 // 2.20.93: when Voyager is updated, the page reloads itself under a new address so OBS does not keep serving the cached copy.
-const BUILD='3.9.1';
+const BUILD='3.9.2';
 const stage=$('stage');let data=null,readAt=0,lastErr='',on=false,layoutKey='',offTimer=0,splashTimer=0,mvpKey='';
 function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform='translate('+((innerWidth-1920*s)/2)+'px,'+((innerHeight-1080*s)/2)+'px) scale('+s+')';}
 addEventListener('resize',fit);fit();
 const frame=(src,w,h,scale,left=0,top=0)=>{const f=document.createElement('iframe');f.src=base+src;f.width=w;f.height=h;f.style.width=w+'px';f.style.height=h+'px';f.style.transform='scale('+scale+')';f.style.left=left+'px';f.style.top=top+'px';f.setAttribute('title','panel');f.setAttribute('scrolling','no');return f;};
 // A slot's content for a kind, sized to the slot rectangle.
-function fill(el,kind,rect){
+function fill(el,kind,rect,live=false){
   el.replaceChildren();el.style.left=rect.x+'px';el.style.top=rect.y+'px';el.style.width=rect.w+'px';el.style.height=rect.h+'px';
-  // 3.9.1: a panel is fitted to its slot both ways and centred, so it is whole in the short bottom strip as well as in a tall column
+  // 3.9.2: a panel is fitted to its slot both ways and centred, so it is whole in the short bottom strip as well as in a tall column
   const card=src=>{const s=Math.min(rect.w/388,rect.h/520);el.append(frame(src,388,520,s,Math.round((rect.w-388*s)/2),0));};
   if(kind==='leaderboard'){card('/control/Voyager_Leaderboard_Panel.html?stage=1&compact=1');return;}
   if(kind==='pilots'){card('/control/Voyager_Leaderboard_Panel.html?stage=1&compact=1&kind=pilots');return;}
@@ -23,7 +23,7 @@ function fill(el,kind,rect){
   if(kind==='chat'){el.append(frame('/control/chat.html?stage=1&w='+rect.w+'&h='+rect.h,rect.w,rect.h,1));return;}
   if(kind==='squadron'){const s=rect.w/568;el.append(frame('/engage.html?stage=squadron&w=568',568,Math.round(rect.h/s),s));return;}
   if(kind==='dread'){const s=Math.min(1,rect.w/380);el.append(frame('/control/Voyager_Moments.html?stage=dread&w='+Math.round(rect.w/s),1920,1080,s));return;}
-  if(kind==='camera'){const d=document.createElement('div');d.className='camera';const s=document.createElement('span');s.textContent='CAMERA · PLACE YOUR SOURCE HERE';d.append(s);el.append(d);return;}
+  if(kind==='camera'){const d=document.createElement('div');d.className='camera';const s=document.createElement('span');s.textContent=live?'LIVE · CAMERA':'CAMERA · PLACE YOUR SOURCE HERE';d.append(s);el.append(d);return;}
 }
 function fillStack(items,rect){
   const box=$('stack');box.replaceChildren();box.style.left=rect.x+'px';box.style.top=rect.y+'px';box.style.width=rect.w+'px';box.style.height=rect.h+'px';
@@ -36,21 +36,23 @@ function fillStack(items,rect){
     box.append(item);y+=h+gap;});
 }
 function build(d){
-  const g=d.geometry,key=JSON.stringify([d.slots,d.stack,d.pip,d.layout,g,d.mode,d.main?.url,d.splash?.title]);if(key===layoutKey)return;layoutKey=key;
+  const g=d.geometry,key=JSON.stringify([d.slots,d.stack,d.pip,d.layout,d.camera,g,d.mode,d.main?.url,d.splash?.title]);if(key===layoutKey)return;layoutKey=key;
   stage.style.setProperty('--px',g.pip.x+'px');stage.style.setProperty('--py',g.pip.y+'px');stage.style.setProperty('--pw',g.pip.w+'px');stage.style.setProperty('--ph',g.pip.h+'px');stage.style.setProperty('--anim',(d.animationMs||1200)/1000+'s');
   stage.style.setProperty('--accent',d.main?.accent||'#ff7b8c');stage.style.setProperty('--accent-glow',(d.main?.accent||'#ff7b8c')+'66');stage.style.setProperty('--accent-flash',(d.main?.accent||'#ff7b8c')+'8c');$('main-label').textContent=d.main?.label||'VOYAGER DREADNOUGHT · LIVE';
   if(d.splash){$('alert-eyebrow').textContent=d.splash.eyebrow||'';$('alert-title').textContent=d.splash.title||'';const chips=$('alert-chips');chips.replaceChildren(...(d.splash.chips||[]).map(c=>{const i=document.createElement('i');i.textContent=c;return i;}));}
   $('main').style.left=g.main.x+'px';$('main').style.top=g.main.y+'px';$('main').style.width=g.main.w+'px';$('main').style.height=g.main.h+'px';$('main').querySelector('iframe').style.transform='scale('+(g.main.w/1920)+')';$('main-tag').style.left=(notchOf(d)==='bl'?g.pip.x+g.pip.w+20:g.main.x+4)+'px';$('main-tag').style.top=(g.main.y+g.main.h+(d.layout==='classic'?10:6))+'px';
-  // 3.9.1: where your scene's window sits over a corner of the game window, that corner is cut out of the game window (with room for the window's label)
+  // 3.9.2: where your scene's window sits over a corner of the game window, that corner is cut out of the game window (with room for the window's label)
   {const m=g.main,p=g.pip,W=m.w,H=m.h,over=p.x<m.x+m.w&&p.x+p.w>m.x&&p.y<m.y+m.h&&p.y+p.h>m.y,cy=Math.max(0,p.y-30-m.y);let clip='';
    if(over&&p.x>m.x){const cx=Math.max(0,p.x-12-m.x);clip='polygon(0 0,'+W+'px 0,'+W+'px '+cy+'px,'+cx+'px '+cy+'px,'+cx+'px '+H+'px,0 '+H+'px)';}
    else if(over){const cx=Math.min(W,p.x+p.w+12-m.x);clip='polygon(0 0,'+W+'px 0,'+W+'px '+H+'px,'+cx+'px '+H+'px,'+cx+'px '+cy+'px,0 '+cy+'px)';}
    $('main').style.clipPath=clip;stage.dataset.layout=d.layout||'classic';}
-  fill($('slot-left'),d.slots.left,g.left);fill($('slot-right'),d.slots.right,g.right);fill($('slot-bottomLeft'),d.slots.bottomLeft,g.bottomLeft);
-  // 3.9.1: with the big game window the game's own scoreboard is not shown twice (side panel and strip)
+  // 3.9.2: with a camera source named, the camera window is a real hole in the backdrop (like your scene's window), so the camera shows whether it sits above or below this source in OBS
+  const cam=d.camera||null;for(const [k,v] of [['--cx',cam?cam.x:0],['--cy',cam?cam.y:0],['--cw',cam?cam.w:0],['--ch',cam?cam.h:0]])stage.style.setProperty(k,v+'px');
+  fill($('slot-left'),d.slots.left,g.left,!!cam);fill($('slot-right'),d.slots.right,g.right,!!cam);fill($('slot-bottomLeft'),d.slots.bottomLeft,g.bottomLeft,!!cam);
+  // 3.9.2: with the big game window the game's own scoreboard is not shown twice (side panel and strip)
   fillStack((d.stack||[]).filter(k=>!(d.layout==='wide'&&k==='dread'&&d.slots.left==='dread')),g.stack);
 }
-// 3.9.1: which bottom corner of the game window your scene's window covers ('' = none). The game pages get it as ?notch= and keep their corner graphics clear of it.
+// 3.9.2: which bottom corner of the game window your scene's window covers ('' = none). The game pages get it as ?notch= and keep their corner graphics clear of it.
 const notchOf=d=>{const m=d.geometry?.main,p=d.geometry?.pip;return m&&p&&p.x<m.x+m.w&&p.x+p.w>m.x&&p.y<m.y+m.h&&p.y+p.h>m.y?(p.x>m.x?'br':'bl'):'';};
 const mainUrl=d=>base+(d.main?.url||'/dreadnought.html?stage=1')+(notchOf(d)?'&notch='+notchOf(d):'');
 function clear(){layoutKey='';for(const id of ['slot-left','slot-right','slot-bottomLeft','stack'])$(id).replaceChildren();$('dread').removeAttribute('src');mvp(null);}

@@ -13,7 +13,7 @@ export const STACK_KINDS={bucket:'Giveaway goals strip',ticker:'Right now ticker
 export const SLOTS=['left','right','bottomLeft'];
 export const LAYOUTS={wide:'Big game window: the game fills most of the screen, your scene is larger, panels are small',classic:'Classic: game in the middle, a column either side'};
 export const FITS={screen:'Same view as on stream: fills the window',source:'Whole source shrunk to fit (as before 3.9.1)'};
-export const STAGE_DEFAULTS={enabled:true,layout:'wide',fit:'screen',trimTop:0,trimBottom:0,slots:{left:'leaderboard',right:'helpers',bottomLeft:'chat'},stack:['bucket','ticker','moments'],pip:'br',scene:'',source:'',hide:[],resultSeconds:20,splashSeconds:6,mvpSeconds:10,animationMs:1200,chat:{twitch:true,youtube:true,kick:true,commands:false,names:true},versus:{enabled:true,splashSeconds:6,winnerSeconds:10,winnerBonus:0,slots:{left:'pilots',right:'',bottomLeft:''}},games:{prospect:true,bounty:true,battleship:true,race:true}}; // 2.38.0: the same takeover for Prospect Run and Bounty Hunt // 2.21.9: versus.slots override the panels while Versus is on ('' = same as the Dreadnought stage); top pilots top-left by default // 2.20.92: a Versus win stays 50 points; the champion bonus is off unless set
+export const STAGE_DEFAULTS={enabled:true,layout:'wide',fit:'screen',trimTop:0,trimBottom:0,camera:'',slots:{left:'leaderboard',right:'helpers',bottomLeft:'chat'},stack:['bucket','ticker','moments'],pip:'br',scene:'',source:'',hide:[],resultSeconds:20,splashSeconds:6,mvpSeconds:10,animationMs:1200,chat:{twitch:true,youtube:true,kick:true,commands:false,names:true},versus:{enabled:true,splashSeconds:6,winnerSeconds:10,winnerBonus:0,slots:{left:'pilots',right:'',bottomLeft:''}},games:{prospect:true,bounty:true,battleship:true,race:true}}; // 2.38.0: the same takeover for Prospect Run and Bounty Hunt // 2.21.9: versus.slots override the panels while Versus is on ('' = same as the Dreadnought stage); top pilots top-left by default // 2.20.92: a Versus win stays 50 points; the champion bonus is off unless set
 const CHAT_MAX=80,CHAT_SHOW=40;
 const clean=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,n);
 export function normalizeSettings(raw={},prev=STAGE_DEFAULTS){
@@ -28,6 +28,7 @@ export function normalizeSettings(raw={},prev=STAGE_DEFAULTS){
   if(r.pip!==undefined){if(!['br','bl'].includes(r.pip))throw new Error('Picture-in-picture corner must be bottom-right or bottom-left.');s.pip=r.pip;}
   if(r.scene!==undefined)s.scene=clean(r.scene,120);
   if(r.source!==undefined)s.source=clean(r.source,120);
+  if(typeof s.camera!=='string')s.camera='';if(r.camera!==undefined)s.camera=clean(r.camera,120); // 3.9.2: the OBS source shown in the "Camera window" slot while the stage is up
   if(r.hide!==undefined){const list=Array.isArray(r.hide)?r.hide:String(r.hide).split(/[,\n]/);s.hide=[...new Set(list.map(x=>clean(x,120)).filter(Boolean))].slice(0,12);}
   if(r.resultSeconds!==undefined){const n=Number(r.resultSeconds);if(!Number.isFinite(n)||n<5||n>60)throw new Error('Battle report hold must be 5 to 60 seconds.');s.resultSeconds=Math.round(n);}
   if(r.splashSeconds!==undefined){const n=Number(r.splashSeconds);if(!Number.isFinite(n)||n<0||n>30)throw new Error('Splash hold must be 0 to 30 seconds.');s.splashSeconds=Math.round(n);}
@@ -125,7 +126,11 @@ export class Stage{
   force(seconds,mode='dread'){const n=Math.max(0,Math.min(600,Number(seconds)||0));this.forcedUntil=n?this.now()+n*1000:0;this.forcedMode=['versus','prospect','bounty','battleship','race'].includes(mode)?mode:'dread';if(n&&!this.messages.length)this.sampleChat();return {ok:true,until:this.forcedUntil,mode:this.forcedMode};}
   // Fictional sample lines for a test showing, so the chat window is not empty before anyone has typed.
   sampleChat(){const now=this.now();[['twitch','StarNova','#9fd4ff','o7 fleet, boarding now',0,true],['youtube','Quillon','','!join',2,false],['kick','PixelDrift','','that hull bar is huge',0,false],['twitch','Ashgrove','#ffd56a','!fire !fire !fire',3,true],['twitch','Lumen_7','#7ff0b5','gifted 5 subs, torpedoes away 🚀',0,true],['youtube','Tamsin','','gg pilots',0,false]].forEach(([platform,name,color,text,role,sub],i)=>this.chat({platform,name,login:name.toLowerCase(),text,color,role,sub,messageId:'sample'+i}));}
-  layout(mode=''){const s=this.settings,slots=mode==='versus'?{...s.slots,...Object.fromEntries(Object.entries(s.versus.slots||{}).filter(([,v])=>v))}:['prospect','bounty','battleship','race'].includes(mode)?{...s.slots,left:'dread'}:s.slots; /* 2.39.0: the game's leaderboard panel sits top-left during Prospect Run and Bounty Hunt */return {slots,stack:s.stack,pip:s.pip,layout:s.layout,geometry:geometryFor(s.layout,s.pip)};}
+  layout(mode=''){const s=this.settings,slots=mode==='versus'?{...s.slots,...Object.fromEntries(Object.entries(s.versus.slots||{}).filter(([,v])=>v))}:['prospect','bounty','battleship','race'].includes(mode)?{...s.slots,left:'dread'}:s.slots; /* 2.39.0: the game's leaderboard panel sits top-left during Prospect Run and Bounty Hunt */
+    // 3.9.2: a camera window chosen for that slot is kept during the games; the game's scoreboard goes to the strip instead
+    let stack=s.stack;if(slots.left==='dread'&&s.slots.left==='camera'&&mode!=='versus'){slots.left='camera';if(!stack.includes('dread'))stack=['dread',...stack].slice(0,4);}
+    const geometry=geometryFor(s.layout,s.pip),camKey=SLOTS.find(k=>slots[k]==='camera')||'';
+    return {slots,stack,pip:s.pip,layout:s.layout,geometry,camera:camKey&&s.camera?{slot:camKey,...geometry[camKey]}:null};}
   overlay(boss,versus,games){const now=this.now(),mode=this.mode(boss,versus,games),s=this.settings,common={serverAt:now,version:this.version,active:!!mode,mode,forced:this.forcedUntil>now,...this.layout(mode),chat:this.chatFeed(),chatNames:s.chat.names,animationMs:s.animationMs,cue:this.cue.last};
     if(mode==='versus'){const w=this.versusWindow(),r=this.lastVersus,live=versus&&['calling','countdown','battle'].includes(versus.phase),phase=live?versus.phase:w==='winner'?'winner':w==='result'?'result':'idle',caller=versus?.caller?.name||'',players=(versus?.players||[]).map(p=>p.name||p.login).filter(Boolean);
       const amount=(r?.rewardAmount||0)+(r&&!r.demo?s.versus.winnerBonus:0);
@@ -166,7 +171,7 @@ export class Stage{
     if(want){if(!this.cue.dueAt)this.cue.dueAt=this.now()+(mode==='versus'?s.versus.splashSeconds:s.splashSeconds)*1000;if(this.now()<this.cue.dueAt)return null;}
     this.cue.dueAt=0;this.cue.on=want;if(!this.run||!s.scene||!s.source)return null;
     this.cue.sending=true;const pip=geometryFor(s.layout,s.pip).pip;
-    try{const args={stagePhase:want?'on':'off',stageScene:s.scene,stageSource:s.source,stageX:pip.x,stageY:pip.y,stageW:pip.w,stageH:pip.h,stageFit:s.fit,...windowView(s),stageMs:s.animationMs,stageHide:JSON.stringify(s.hide),requestId:this.uuid()};
+    try{const args={stagePhase:want?'on':'off',stageScene:s.scene,stageSource:s.source,stageX:pip.x,stageY:pip.y,stageW:pip.w,stageH:pip.h,stageFit:s.fit,...windowView(s),...(()=>{const c=want?this.layout(mode).camera:null;return c?{stageCam:s.camera,stageCamX:c.x,stageCamY:c.y,stageCamW:c.w,stageCamH:c.h}:{stageCam:''};})(),stageMs:s.animationMs,stageHide:JSON.stringify(s.hide),requestId:this.uuid()};
       let r;try{r=await this.run(args);}catch(e){r={ok:false,message:e.message};}
       this.cue.last={at:this.now(),phase:args.stagePhase,ok:!!r?.ok,message:String(r?.message||'')};this.log('stage '+args.stagePhase+' cue: '+(r?.ok?'sent':r?.message));return this.cue.last;}
     finally{this.cue.sending=false;}

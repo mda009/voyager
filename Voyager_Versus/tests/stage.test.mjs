@@ -167,11 +167,24 @@ test('3.9.1 your scene fills its window: same view as on stream by default, bars
   assert.equal(STAGE_DEFAULTS.fit,'screen');const old=normalizeSettings({pip:'br'});assert.equal(old.fit,'screen');assert.equal(old.trimTop,0);assert.equal(old.trimBottom,0);
   assert.equal(normalizeSettings({fit:'source',trimTop:13}).trimTop,13);assert.throws(()=>normalizeSettings({trimTop:41}),/Trim/);assert.throws(()=>normalizeSettings({trimBottom:-1}),/Trim/);assert.throws(()=>normalizeSettings({fit:'x'}),/fit/);
   assert.deepEqual(windowView({}),{stageZoom:1,stageShift:0});
-  assert.match(cs.split('\n')[0],/v1\.5/);assert.match(cs,/\["backendVersion"\]="1\.5"/);assert.match(cs,/Read\("stageFit"\)=="screen"/);assert.match(cs,/stretch\?"OBS_BOUNDS_STRETCH":"OBS_BOUNDS_SCALE_INNER"/);assert.match(cs,/canvas\[1\]\*\(\.5\+shift\)/);
+  assert.match(cs.split('\n')[0],/v1\.6/);assert.match(cs,/\["backendVersion"\]="1\.6"/);assert.match(cs,/Read\("stageFit"\)=="screen"/);assert.match(cs,/stretch\?"OBS_BOUNDS_STRETCH":"OBS_BOUNDS_SCALE_INNER"/);assert.match(cs,/canvas\[1\]\*\(\.5\+shift\)/);
   // The same sum the action does, with the owner's layout: a group larger than the canvas, placed partly off screen.
   const canvas=[3840,2160],home=[-1239,-1034,6498,4382],pip=[1144*2,640*2,768*2,432*2],fit=({stageZoom:z,stageShift:sh})=>{const kx=pip[2]/canvas[0]*z,ky=pip[3]/canvas[1]*z;return {r:[pip[0]+pip[2]/2+(home[0]-canvas[0]/2)*kx,pip[1]+pip[3]/2+(home[1]-canvas[1]*(.5+sh))*ky,home[2]*kx,home[3]*ky],row:y=>pip[1]+pip[3]/2+(y-canvas[1]*(.5+sh))*ky};};
   let v=fit(windowView({})),r=v.r;assert.ok(r[0]<pip[0]&&r[1]<pip[1]&&r[0]+r[2]>pip[0]+pip[2]&&r[1]+r[3]>pip[1]+pip[3],'the source covers the whole window');
   assert.ok(Math.abs(v.row(0)-pip[1])<1e-6&&Math.abs(v.row(2160)-pip[1]-pip[3])<1e-6,'untrimmed: the top and bottom of the screen are the top and bottom of the window');
   // a picture that sits from 280 px to 2034 px down a 2160-high screen: trim 13% and 5.8%
   v=fit(windowView({trimTop:13,trimBottom:5.8}));assert.ok(Math.abs(v.row(280)-pip[1])<3,'the picture starts at the top of the window');assert.ok(Math.abs(v.row(2034)-pip[1]-pip[3])<3,'and ends at the bottom');
+});
+test('3.9.2 a named camera source is sent to the camera window, and kept there during the games',async()=>{
+  const fs=await import('node:fs/promises'),os=await import('node:os'),path=await import('node:path');
+  let now=1e6;const sent=[],st=new Stage({dataDir:await fs.mkdtemp(path.join(os.tmpdir(),'vstage-')),now:()=>now,run:async a=>{sent.push(a);return {ok:true};},uuid:()=>'id'});
+  st.configure({scene:'Live',source:'Game',camera:'  BRIO CAM ',slots:{left:'camera',right:'chat',bottomLeft:'none'},stack:['ticker'],splashSeconds:0});assert.equal(st.settings.camera,'BRIO CAM');
+  let L=st.layout('dread');assert.deepEqual(L.camera,{slot:'left',...geometryFor('wide','br').left});
+  L=st.layout('race');assert.equal(L.slots.left,'camera','the camera keeps its slot during a game');assert.deepEqual(L.stack,['dread','ticker'],'and the scoreboard moves to the strip');
+  await st.tick({phase:'lobby'});assert.equal(sent[0].stageCam,'BRIO CAM');assert.equal(sent[0].stageCamX,1460);assert.equal(sent[0].stageCamW,452);assert.equal(sent[0].stageCamH,606);
+  st.configure({camera:''});assert.equal(st.layout('dread').camera,null,'no source named: just the frame');
+  st.configure({camera:'BRIO CAM',slots:{left:'leaderboard'}});assert.equal(st.layout('dread').camera,null,'no camera window chosen: nothing is moved');
+  const root=new URL('../../',import.meta.url),read=f=>fs.readFile(new URL(f,root),'utf8'),cs=await read('Voyager_Dreadnought_Stage.cs');
+  assert.match(cs,/string Cam\(string scene,JObject saved,double fx,double fy\)/);assert.match(cs,/string CamBack\(JObject saved\)/);assert.match(cs,/if\(\(bool\?\)c\["enabled"\]!=true\)SetEnabled\(scene,id,false\)/);
+  assert.match(await read('stage.css'),/var\(--cx,0px\) var\(--cy,0px\)\/var\(--cw,0px\) var\(--ch,0px\)/);assert.match(await read('stage.js'),/\['--cw',cam\?cam\.w:0\]/);
 });

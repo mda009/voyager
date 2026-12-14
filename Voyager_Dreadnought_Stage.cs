@@ -1,9 +1,11 @@
-// Voyager Dreadnought Stage v1.5. One action: Voyager - Dreadnought Stage. No triggers: Voyager runs it (DoAction) when the
+// Voyager Dreadnought Stage v1.6. One action: Voyager - Dreadnought Stage. No triggers: Voyager runs it (DoAction) when the
 // Dreadnought stage comes up and goes down. It moves the OBS scene item that holds your game (a nested scene or a group,
 // named on Voyager Control › Voyager Dreadnought › Stage) into the picture-in-picture window with a short animation, and
 // moves it back afterwards. The item's original transform is kept in a Streamer.bot global so a restart can still restore it.
 // Arguments from Voyager: stagePhase (on|off), stageScene, stageSource, stageX, stageY, stageW, stageH, stageMs, stageHide (JSON list of
 // source names to hide while the stage is up; they are shown again on off, only the ones that were visible before).
+// v1.6 (3.9.2): stageCam names a camera source in the scene. While the stage is up it is shown and placed over the stage's camera window
+// (stageCamX/Y/W/H on the 1920 x 1080 layout), cropped at the edges to the window's shape; afterwards its place, crop and visibility are put back.
 // v1.5 (3.9.1): stageFit=screen puts the SAME VIEW your stream shows into the window, so it fills the window. Before, the whole source was shrunk to fit:
 // a group or capture that is larger than the canvas (zoomed in, or an ultrawide game with its sides off screen) came out small with empty space round it.
 // stageZoom (1 to 3) zooms that view in further and stageShift (-0.4 to 0.4 of the screen's height) moves its middle down or up: Voyager works both out from
@@ -38,11 +40,13 @@ public class CPHInline {
      to=new double[]{x+w/2+(home[0]-canvas[0]/2)*kx,y+h/2+(home[1]-canvas[1]*(.5+shift))*ky,Math.Max(1,home[2]*kx),Math.Max(1,home[3]*ky)};}
     Animate(scene,id,from,to,ms,screen);
     string hid=Hide(scene,saved);
+    try{hid+=Cam(scene,saved,fx,fy);}catch(Exception e){hid+=" Camera not placed: "+e.Message;}
     Report(requestId,phase,true,"'"+source+"' moved to the picture-in-picture window ("+Math.Round(w)+"x"+Math.Round(h)+" at "+Math.Round(x)+","+Math.Round(y)+" on a "+canvas[0]+"x"+canvas[1]+" canvas"+(screen?", same view as your stream"+(zoom>1?" zoomed "+Math.Round(zoom*100)+"%":""):", whole source fitted")+") in "+ms+" ms."+hid);
    }else{
     if(saved==null){Report(requestId,phase,true,"Nothing to restore (the game was never moved).");return true;}
     JObject t=(JObject)saved["t"];double[] to=Rect(t);
     string shown=Unhide(saved);
+    try{shown+=CamBack(saved);}catch(Exception e){shown+=" Camera not put back: "+e.Message;}
     Animate(scene,id,from,to,ms,(string)cur["boundsType"]=="OBS_BOUNDS_STRETCH");
     // Exact original transform back (scale or bounds mode, alignment, crop are untouched).
     JObject restore=new JObject{["positionX"]=t["positionX"],["positionY"]=t["positionY"],["scaleX"]=t["scaleX"],["scaleY"]=t["scaleY"],["alignment"]=t["alignment"],["boundsType"]=t["boundsType"],["boundsAlignment"]=t["boundsAlignment"]};
@@ -76,7 +80,7 @@ public class CPHInline {
  // Tells Voyager what OBS did, so the Dreadnought page's checklist can show it (and logs the same line in Streamer.bot).
  void Report(string requestId,string phase,bool ok,string message){Report(requestId,phase,ok,message,"");}
  void Report(string requestId,string phase,bool ok,string message,string sources){if(ok)CPH.LogInfo("[Voyager Stage] "+message);else CPH.LogWarn("[Voyager Stage] "+message);
-  try{CPH.WebsocketBroadcastJson(new JObject{["type"]="voyager.stage.result",["v"]=1,["requestId"]=requestId,["phase"]=phase,["ok"]=ok,["message"]=message,["sources"]=sources,["backendVersion"]="1.5",["at"]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.ToString(Formatting.None));}catch{}}
+  try{CPH.WebsocketBroadcastJson(new JObject{["type"]="voyager.stage.result",["v"]=1,["requestId"]=requestId,["phase"]=phase,["ok"]=ok,["message"]=message,["sources"]=sources,["backendVersion"]="1.6",["at"]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.ToString(Formatting.None));}catch{}}
  // v1.4: show or hide the named sources (stageSources) in the current program scene, or in `scene` when Voyager names one. Nothing is remembered.
  void Toggle(bool on,string scene,string requestId){string raw=Read("stageSources");JArray names;try{names=String.IsNullOrWhiteSpace(raw)?new JArray():JArray.Parse(raw);}catch{names=new JArray();}
   if(names.Count==0){Report(requestId,on?"show":"hide",false,"No stageSources named.");return;}
@@ -97,6 +101,24 @@ public class CPHInline {
  string Unhide(JObject saved){JArray hidden=saved["hidden"] as JArray;if(hidden==null||hidden.Count==0)return "";var names=new System.Collections.Generic.List<string>();
   foreach(JObject h in hidden){try{SetEnabled((string)h["scene"],(long)h["id"],true);names.Add((string)h["name"]);}catch(Exception e){names.Add((string)h["name"]+" (failed: "+e.Message+")");}}
   return " Shown again: "+String.Join(", ",names)+".";}
+ // v1.6: show the camera source over the stage's camera window, filling it (the overhang is cropped off evenly); remember how it was.
+ string Cam(string scene,JObject saved,double fx,double fy){string name=Read("stageCam");if(String.IsNullOrWhiteSpace(name))return "";
+  if(saved["cam"] is JObject)return " Camera '"+name+"' already in its window.";
+  double x=Num("stageCamX",0)*fx,y=Num("stageCamY",0)*fy,w=Num("stageCamW",0)*fx,h=Num("stageCamH",0)*fy;if(w<8||h<8)return "";
+  JObject hit=Find(scene,name);if(hit==null)return " Camera '"+name+"' not found in '"+scene+"'.";
+  if((string)hit["scene"]!=scene)return " Camera '"+name+"' is inside a group ('"+(string)hit["scene"]+"'): put it directly in '"+scene+"' so it can be placed.";
+  long id=(long)hit["id"];JObject t=Transform(scene,id);
+  saved["cam"]=new JObject{["scene"]=scene,["id"]=id,["name"]=name,["enabled"]=(bool?)hit["enabled"]==true,["t"]=t};CPH.SetGlobalVar(Store,saved.ToString(Formatting.None),true);
+  double cl=D(t["cropLeft"]),cr=D(t["cropRight"]),ct=D(t["cropTop"]),cb=D(t["cropBottom"]),vw=D(t["sourceWidth"])-cl-cr,vh=D(t["sourceHeight"])-ct-cb,a=w/h;
+  if(vw>0&&vh>0){if(vw/vh>a){double extra=(vw-vh*a)/2;cl+=extra;cr+=extra;}else{double extra=(vh-vw/a)/2;ct+=extra;cb+=extra;}}
+  Set(scene,id,new JObject{["positionX"]=x,["positionY"]=y,["alignment"]=5,["boundsType"]="OBS_BOUNDS_STRETCH",["boundsAlignment"]=0,["boundsWidth"]=Math.Max(1,w),["boundsHeight"]=Math.Max(1,h),["cropLeft"]=(int)Math.Round(cl),["cropRight"]=(int)Math.Round(cr),["cropTop"]=(int)Math.Round(ct),["cropBottom"]=(int)Math.Round(cb)});
+  SetEnabled(scene,id,true);
+  return " Camera '"+name+"' shown in its window ("+Math.Round(w)+"x"+Math.Round(h)+" at "+Math.Round(x)+","+Math.Round(y)+")"+(vw>0&&vh>0?"":"; it has no picture yet, so it could not be cropped to the window's shape")+".";}
+ string CamBack(JObject saved){JObject c=saved["cam"] as JObject;if(c==null)return "";string scene=(string)c["scene"];long id=(long)c["id"];JObject t=(JObject)c["t"];
+  if((bool?)c["enabled"]!=true)SetEnabled(scene,id,false);
+  JObject r=new JObject{["positionX"]=t["positionX"],["positionY"]=t["positionY"],["scaleX"]=t["scaleX"],["scaleY"]=t["scaleY"],["alignment"]=t["alignment"],["boundsType"]=t["boundsType"],["boundsAlignment"]=t["boundsAlignment"],["cropLeft"]=t["cropLeft"],["cropRight"]=t["cropRight"],["cropTop"]=t["cropTop"],["cropBottom"]=t["cropBottom"]};
+  if((string)t["boundsType"]!="OBS_BOUNDS_NONE"){r["boundsWidth"]=t["boundsWidth"];r["boundsHeight"]=t["boundsHeight"];}
+  Set(scene,id,r);return " Camera '"+(string)c["name"]+"' put back"+((bool?)c["enabled"]!=true?" and hidden":"")+".";}
  void SetEnabled(string scene,long id,bool on){CPH.ObsSendRaw("SetSceneItemEnabled","{\"sceneName\":"+JsonConvert.ToString(scene)+",\"sceneItemId\":"+id+",\"sceneItemEnabled\":"+(on?"true":"false")+"}");}
  // A source by name in the scene, or inside one of its groups: {scene (scene or group name), id, enabled}.
  JObject Find(string scene,string name){try{string raw=CPH.ObsSendRaw("GetSceneItemList","{\"sceneName\":"+JsonConvert.ToString(scene)+"}");JArray items=JObject.Parse(raw)["sceneItems"] as JArray;if(items==null)return null;

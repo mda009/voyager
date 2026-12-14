@@ -2,6 +2,24 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.9.2 (14 December 2026)
+
+**A camera of its own on the stage: name a source and Voyager puts it in the camera window while the stage is up.**
+
+Added
+- **Voyager Dreadnought › Stage › Camera source.** Choose "Camera window (transparent)" for a slot and type the name of
+  a camera source in your live scene (for example a second camera). When the stage comes up the source is shown in that
+  window, cropped at the edges to the window's shape; when the stage goes away it is put back exactly as it was, and
+  hidden again if it was hidden. Needs **Voyager - Dreadnought Stage v1.6** in Streamer.bot (DREADNOUGHT_SETUP.html).
+- With a camera source named, the camera window is a real see-through window in the stage, so the camera shows whether
+  it sits above or below the stage source in OBS.
+- A camera window chosen as the side panel stays there during Prospect Run, Battleship and Slipstream Race; the game's
+  scoreboard moves to the bottom strip.
+
+Not changed
+- With no camera source named, the camera window is the empty frame it was: place a source over it yourself in OBS.
+- The camera source must be directly in the live scene, not inside a group.
+
 ## 3.9.1 (14 December 2026)
 
 **On the stage, your camera and game now fill their window.**
