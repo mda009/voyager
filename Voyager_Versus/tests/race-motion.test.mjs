@@ -36,5 +36,5 @@ test('the overlay uses it: motion module, steady camera subject, graphics layer 
   const d=read('race-3d.js'),o=read('race-overlay.js'),h=read('Voyager_Race_Overlay.html');
   assert.match(d,/import \{Motion\} from '\.\/race-motion\.js'/);assert.match(d,/sp_\[i\]=motion\.step\(i,m\.p,atS,nowS,dt,!!stall\)/);assert.ok(!d.includes('Math.min(1,dt*3.2)'));
   assert.match(d,/raw\[leadI\]-raw\[cam\.sub\]>\.004/);
-  assert.match(o,/if\(key!==hudKey\)\{hudKey=key;g=hg;/);assert.match(o,/g\.drawImage\(hudC,0,0\)/);assert.match(o,/race-3d\.js\?v=3\.8\.2/);assert.match(h,/race-overlay\.js\?v=3\.8\.2/);
+  assert.match(o,/if\(key!==hudKey\)\{hudKey=key;g=hg;/);assert.match(o,/g\.drawImage\(hudC,0,0\)/);assert.match(o,/race-3d\.js\?v=3\.8\.2/);assert.match(h,/race-overlay\.js\?v=3\.(8\.2|9\.0)/);
 });

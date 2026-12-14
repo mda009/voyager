@@ -284,3 +284,6 @@ body.embedded { background: transparent; }
 
 /* Per-stream role usage */
 #stream-entry-rows small{display:block;color:var(--muted,#8ca9bc);font-size:12px;font-weight:400;margin-top:3px}
+
+/* 3.9.0: on the Voyager stage your scene's window covers a bottom corner of the arena (22% wide); keep the footer text beside it */
+html[data-notch=br] .arena-footer{padding-right:23.5%}html[data-notch=bl] .arena-footer{padding-left:23.5%}

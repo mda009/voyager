@@ -6,7 +6,7 @@ import {createShip,animateShip,shipMeshesReady,materialsReady} from './ship-mode
 import {buildDreadnought} from './dreadnought-model.mjs?v=2.20.3';
 import {reloadState} from './reload-state.mjs?v=2.21.14';
 
-const $=id=>document.getElementById(id),params=new URLSearchParams(location.search);
+const $=id=>document.getElementById(id),params=new URLSearchParams(location.search);document.documentElement.dataset.notch=params.get('notch')||''; // 3.9.0: the stage's scene window covers this bottom corner
 const stageIn=params.get('stage')==='1'; // 2.20.84: opened inside the Dreadnought stage page
 if(params.get('backdrop')==='0')document.body.classList.add('backdrop-off');
 const W=1920,H=1080,KEYS=['interceptor','sentinel','phantom'];

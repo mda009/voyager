@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {Stage,normalizeSettings,STAGE_DEFAULTS,GEOMETRY} from '../local/stage.mjs';
+import {Stage,normalizeSettings,STAGE_DEFAULTS,GEOMETRY,geometryFor,LAYOUTS} from '../local/stage.mjs';
 
 const dir=()=>mkdtemp(join(tmpdir(),'voyager-stage-'));
 
@@ -31,8 +31,9 @@ test('Stage is up for boarding, battle and the battle report hold, or when force
   st.lastResult=null;assert.equal(st.active({phase:'result',endedAt:now-25000,id:'b2',leaders:[]}),false,'report hold over, nobody dealt damage: no MVP window');
   st.configure({enabled:false});assert.equal(st.active({phase:'battle'}),false,'switched off');
   st.configure({enabled:true});st.force(60);assert.equal(st.active({phase:'idle'}),true,'forced from the control page');now+=61000;assert.equal(st.active({phase:'idle'}),false);
-  o=st.overlay({phase:'idle'});assert.equal(o.geometry.pip.x,GEOMETRY.pip.br.x);assert.equal(o.geometry.bottomLeft.x,GEOMETRY.bottomLeft.br.x);
-  st.configure({pip:'bl'});o=st.overlay({phase:'idle'});assert.equal(o.geometry.pip.x,GEOMETRY.pip.bl.x);assert.equal(o.geometry.bottomLeft.x,GEOMETRY.bottomLeft.bl.x,'the corner panel swaps sides with the game');
+  o=st.overlay({phase:'idle'});assert.equal(o.layout,'wide');assert.deepEqual(o.geometry,geometryFor('wide','br'));
+  st.configure({pip:'bl'});o=st.overlay({phase:'idle'});assert.equal(o.geometry.pip.x,8,'your scene moves to the left corner');assert.equal(o.geometry.main.x,1920-8-1440,'and the game window to the right');
+  st.configure({layout:'classic'});o=st.overlay({phase:'idle'});assert.equal(o.geometry.pip.x,GEOMETRY.pip.bl.x);assert.equal(o.geometry.bottomLeft.x,GEOMETRY.bottomLeft.bl.x,'classic: the corner panel swaps sides with the game');st.configure({layout:'wide'});
   await st.saving;const again=await new Stage({dataDir:st.dataDir,now:()=>now}).load();assert.equal(again.settings.pip,'bl','settings persist');
 });
 
@@ -58,7 +59,7 @@ test('Move cue goes to Streamer.bot once when the stage comes up and once when i
   st.cue.on=false;st.configure({scene:'Live',source:'Game',hide:['Versus ready timer']});
   assert.equal(await st.tick({phase:'lobby'}),null,'the splash plays first');now+=6000;
   const r=await st.tick({phase:'lobby'});assert.equal(r.phase,'on');assert.equal(r.ok,true);assert.equal(sent.length,1);
-  assert.equal(sent[0].stagePhase,'on');assert.equal(sent[0].stageScene,'Live');assert.equal(sent[0].stageSource,'Game');assert.equal(sent[0].stageX,GEOMETRY.pip.br.x);assert.equal(sent[0].stageW,640);assert.equal(sent[0].stageMs,1200);assert.deepEqual(JSON.parse(sent[0].stageHide),['Versus ready timer']);
+  assert.equal(sent[0].stagePhase,'on');assert.equal(sent[0].stageScene,'Live');assert.equal(sent[0].stageSource,'Game');assert.equal(sent[0].stageX,geometryFor('wide',st.settings.pip).pip.x);assert.equal(sent[0].stageY,640);assert.equal(sent[0].stageW,768);assert.equal(sent[0].stageH,432);assert.equal(sent[0].stageMs,1200);assert.deepEqual(JSON.parse(sent[0].stageHide),['Versus ready timer']);
   assert.equal(await st.tick({phase:'battle'}),null,'still up: no second cue');
   now+=30000;const off=await st.tick({phase:'result',endedAt:now-25000});assert.equal(off.phase,'off');assert.equal(sent.length,2);
   assert.equal(st.overlay({phase:'idle'}).cue.phase,'off');
@@ -137,4 +138,26 @@ test('2.40.0 Battleship takes over the stage like the other games: splash, the b
   assert.match(o.celebrate.line,/5 HITS · 2 SHIPS SUNK/);assert.match(o.celebrate.sub,/Enemy fleet sunk · 6 players · 41% accuracy/);
   now+=10000;assert.equal(st.mode(idle,lobby,{}),'');
   st.configure({games:{battleship:false}});assert.equal(st.mode(idle,lobby,{battleship:{id:'b2',phase:'battle'}}),'');assert.equal(st.settings.games.prospect,true);st.force(30,'battleship');assert.equal(st.mode(idle,lobby,{}),'battleship');
+});
+
+test('3.9.0 big game window: the game fills most of the screen, your scene is larger, nothing else overlaps',()=>{
+  assert.deepEqual(Object.keys(LAYOUTS),['wide','classic']);assert.equal(STAGE_DEFAULTS.layout,'wide');assert.equal(normalizeSettings({slots:{left:'chat'}}).layout,'wide','settings saved before 3.9.0 get the new layout');
+  assert.throws(()=>normalizeSettings({layout:'huge'}),/layout/);assert.equal(normalizeSettings({layout:'classic'}).layout,'classic');
+  const hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y,area=r=>r.w*r.h,old=geometryFor('classic','br');
+  for(const corner of ['br','bl']){const g=geometryFor('wide',corner),all=Object.entries(g);
+    assert.ok(area(g.main)>1920*1080*.55,'game window over 55% of the screen');assert.ok(area(g.main)>area(old.main)*1.5);assert.ok(area(g.pip)>area(old.pip)*1.4,'your scene at least 40% larger');
+    assert.equal(Math.round(g.main.w/g.main.h*1000),1778);assert.equal(Math.round(g.pip.w/g.pip.h*1000),1778);
+    for(const [k,r] of all){assert.ok(r.x>=0&&r.y>=0&&r.x+r.w<=1920&&r.y+r.h<=1080,k+' on the screen');
+      for(const [k2,r2] of all)if(k<k2&&!(k==='main'&&k2==='pip'))assert.ok(!hit(r,r2),k+' and '+k2+' do not overlap ('+corner+')');}
+    const ox=Math.min(g.main.x+g.main.w,g.pip.x+g.pip.w)-Math.max(g.main.x,g.pip.x),oy=g.main.y+g.main.h-g.pip.y;assert.ok(ox*oy<area(g.main)*.05,'your scene covers under 5% of the game window');
+    assert.ok(area(g.left)+area(g.right)+area(g.bottomLeft)+area(g.stack)<(area(old.left)+area(old.right)+area(old.bottomLeft)+area(old.stack))*.7,'the panels take much less room than before');}
+});
+
+test('3.9.0 the stage page cuts the covered corner out of the game window and tells the game which corner it is',async()=>{
+  const {readFile}=await import('node:fs/promises'),root=new URL('../../',import.meta.url),read=f=>readFile(new URL(f,root),'utf8');
+  const js=await read('stage.js');assert.match(js,/\$\('main'\)\.style\.clipPath=clip/);assert.match(js,/'&notch='\+notchOf\(d\)/);assert.match(js,/Math\.min\(rect\.w\/388,rect\.h\/520\)/);
+  assert.match(await read('voyager-game-hud.css'),/html\[data-notch=br\] \.gh-legend/);assert.match(await read('Voyager_Versus/dist/brand.css'),/html\[data-notch=br\] \.arena-footer/);
+  assert.match(await read('Voyager_Versus/dist/dreadnought.html'),/html\[data-notch=br\] #legend/);assert.match(await read('race-overlay.js'),/notch=q\.get\('notch'\)/);
+  for(const f of ['Voyager_Battleship_Overlay.html','Voyager_Prospect_Overlay.html'])assert.match(await read(f),/dataset\.notch=/);
+  assert.match(await read('Voyager_Dreadnought.html'),/<select name="layout">/);
 });

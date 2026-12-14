@@ -3,7 +3,7 @@ import {fleet} from './ship-models.mjs?v=2.3.0';
 import {ArenaView,SoundFX} from './arena.mjs?v=2.17.3';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const params=new URLSearchParams(location.search),overlay=params.get('overlay')==='1',stagePage=params.get('stage')==='1';let stageUp=false; // 2.20.91: the Voyager stage shows the arena itself while it is up
+const params=new URLSearchParams(location.search),overlay=params.get('overlay')==='1',stagePage=params.get('stage')==='1';document.documentElement.dataset.notch=params.get('notch')||'';let stageUp=false; // 2.20.91: the Voyager stage shows the arena itself while it is up
 const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&params.get('demo')!=='1';
 if(params.get('embedded')==='1'&&!overlay)document.body.classList.add('embedded');
 if(overlay){document.body.classList.add('overlay','transparent');document.documentElement.classList.add('overlay-transparent');if(params.get('hideIdle')!=='0')document.body.classList.add('idle-hidden');}

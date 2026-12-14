@@ -6,7 +6,7 @@
 const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),debug=q.get('debug')==='1';
 const hosted=location.protocol==='http:'&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname),base=hosted?'':'http://127.0.0.1:'+(Number(q.get('voyager'))||8740);
 // 2.20.93: when Voyager is updated, the page reloads itself under a new address so OBS does not keep serving the cached copy.
-const BUILD='3.8.2';
+const BUILD='3.9.0';
 const stage=$('stage');let data=null,readAt=0,lastErr='',on=false,layoutKey='',offTimer=0,splashTimer=0,mvpKey='';
 function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform='translate('+((innerWidth-1920*s)/2)+'px,'+((innerHeight-1080*s)/2)+'px) scale('+s+')';}
 addEventListener('resize',fit);fit();
@@ -14,9 +14,11 @@ const frame=(src,w,h,scale,left=0,top=0)=>{const f=document.createElement('ifram
 // A slot's content for a kind, sized to the slot rectangle.
 function fill(el,kind,rect){
   el.replaceChildren();el.style.left=rect.x+'px';el.style.top=rect.y+'px';el.style.width=rect.w+'px';el.style.height=rect.h+'px';
-  if(kind==='leaderboard'){const s=rect.w/388;el.append(frame('/control/Voyager_Leaderboard_Panel.html?stage=1&compact=1',388,520,s));return;}
-  if(kind==='pilots'){const s=rect.w/388;el.append(frame('/control/Voyager_Leaderboard_Panel.html?stage=1&compact=1&kind=pilots',388,520,s));return;}
-  if(['standings','goals','bar','helpers','hall','missions'].includes(kind)){const s=rect.w/388;el.append(frame('/control/Voyager_Community_Panel.html?stage=1&compact=1&kind='+(kind==='standings'?'season':kind),388,520,s));return;}
+  // 3.9.0: a panel is fitted to its slot both ways and centred, so it is whole in the short bottom strip as well as in a tall column
+  const card=src=>{const s=Math.min(rect.w/388,rect.h/520);el.append(frame(src,388,520,s,Math.round((rect.w-388*s)/2),0));};
+  if(kind==='leaderboard'){card('/control/Voyager_Leaderboard_Panel.html?stage=1&compact=1');return;}
+  if(kind==='pilots'){card('/control/Voyager_Leaderboard_Panel.html?stage=1&compact=1&kind=pilots');return;}
+  if(['standings','goals','bar','helpers','hall','missions'].includes(kind)){card('/control/Voyager_Community_Panel.html?stage=1&compact=1&kind='+(kind==='standings'?'season':kind));return;}
   if(kind==='christmas'){const s=Math.min(rect.w/440,rect.h/560);el.append(frame('/control/Voyager_Christmas_Goal.html?stage=1&always=1',1920,1080,s,-1440*s+(rect.w-440*s)/2,-110*s));return;}
   if(kind==='chat'){el.append(frame('/control/chat.html?stage=1&w='+rect.w+'&h='+rect.h,rect.w,rect.h,1));return;}
   if(kind==='squadron'){const s=rect.w/568;el.append(frame('/engage.html?stage=squadron&w=568',568,Math.round(rect.h/s),s));return;}
@@ -34,13 +36,23 @@ function fillStack(items,rect){
     box.append(item);y+=h+gap;});
 }
 function build(d){
-  const g=d.geometry,key=JSON.stringify([d.slots,d.stack,d.pip,g,d.mode,d.main?.url,d.splash?.title]);if(key===layoutKey)return;layoutKey=key;
+  const g=d.geometry,key=JSON.stringify([d.slots,d.stack,d.pip,d.layout,g,d.mode,d.main?.url,d.splash?.title]);if(key===layoutKey)return;layoutKey=key;
   stage.style.setProperty('--px',g.pip.x+'px');stage.style.setProperty('--py',g.pip.y+'px');stage.style.setProperty('--pw',g.pip.w+'px');stage.style.setProperty('--ph',g.pip.h+'px');stage.style.setProperty('--anim',(d.animationMs||1200)/1000+'s');
   stage.style.setProperty('--accent',d.main?.accent||'#ff7b8c');stage.style.setProperty('--accent-glow',(d.main?.accent||'#ff7b8c')+'66');stage.style.setProperty('--accent-flash',(d.main?.accent||'#ff7b8c')+'8c');$('main-label').textContent=d.main?.label||'VOYAGER DREADNOUGHT · LIVE';
   if(d.splash){$('alert-eyebrow').textContent=d.splash.eyebrow||'';$('alert-title').textContent=d.splash.title||'';const chips=$('alert-chips');chips.replaceChildren(...(d.splash.chips||[]).map(c=>{const i=document.createElement('i');i.textContent=c;return i;}));}
-  $('main').style.left=g.main.x+'px';$('main').style.top=g.main.y+'px';$('main').style.width=g.main.w+'px';$('main').style.height=g.main.h+'px';$('main').querySelector('iframe').style.transform='scale('+(g.main.w/1920)+')';$('main-tag').style.left=g.main.x+'px';$('main-tag').style.top=(g.main.y+g.main.h+10)+'px';
-  fill($('slot-left'),d.slots.left,g.left);fill($('slot-right'),d.slots.right,g.right);fill($('slot-bottomLeft'),d.slots.bottomLeft,g.bottomLeft);fillStack(d.stack||[],g.stack);
+  $('main').style.left=g.main.x+'px';$('main').style.top=g.main.y+'px';$('main').style.width=g.main.w+'px';$('main').style.height=g.main.h+'px';$('main').querySelector('iframe').style.transform='scale('+(g.main.w/1920)+')';$('main-tag').style.left=(notchOf(d)==='bl'?g.pip.x+g.pip.w+20:g.main.x+4)+'px';$('main-tag').style.top=(g.main.y+g.main.h+(d.layout==='classic'?10:6))+'px';
+  // 3.9.0: where your scene's window sits over a corner of the game window, that corner is cut out of the game window (with room for the window's label)
+  {const m=g.main,p=g.pip,W=m.w,H=m.h,over=p.x<m.x+m.w&&p.x+p.w>m.x&&p.y<m.y+m.h&&p.y+p.h>m.y,cy=Math.max(0,p.y-30-m.y);let clip='';
+   if(over&&p.x>m.x){const cx=Math.max(0,p.x-12-m.x);clip='polygon(0 0,'+W+'px 0,'+W+'px '+cy+'px,'+cx+'px '+cy+'px,'+cx+'px '+H+'px,0 '+H+'px)';}
+   else if(over){const cx=Math.min(W,p.x+p.w+12-m.x);clip='polygon(0 0,'+W+'px 0,'+W+'px '+H+'px,'+cx+'px '+H+'px,'+cx+'px '+cy+'px,0 '+cy+'px)';}
+   $('main').style.clipPath=clip;stage.dataset.layout=d.layout||'classic';}
+  fill($('slot-left'),d.slots.left,g.left);fill($('slot-right'),d.slots.right,g.right);fill($('slot-bottomLeft'),d.slots.bottomLeft,g.bottomLeft);
+  // 3.9.0: with the big game window the game's own scoreboard is not shown twice (side panel and strip)
+  fillStack((d.stack||[]).filter(k=>!(d.layout==='wide'&&k==='dread'&&d.slots.left==='dread')),g.stack);
 }
+// 3.9.0: which bottom corner of the game window your scene's window covers ('' = none). The game pages get it as ?notch= and keep their corner graphics clear of it.
+const notchOf=d=>{const m=d.geometry?.main,p=d.geometry?.pip;return m&&p&&p.x<m.x+m.w&&p.x+p.w>m.x&&p.y<m.y+m.h&&p.y+p.h>m.y?(p.x>m.x?'br':'bl'):'';};
+const mainUrl=d=>base+(d.main?.url||'/dreadnought.html?stage=1')+(notchOf(d)?'&notch='+notchOf(d):'');
 function clear(){layoutKey='';for(const id of ['slot-left','slot-right','slot-bottomLeft','stack'])$(id).replaceChildren();$('dread').removeAttribute('src');mvp(null);}
 // MVP celebration after the battle report: name, damage, bonus points, confetti.
 const CONF=['#ffd56a','#fff3b8','#a7d8ff','#7ff0b5','#ff9aa6','#c9a6ff','#ffffff'];
@@ -54,12 +66,12 @@ function mvp(m){const box=$('mvp'),key=m?m.name+'|'+m.until:'';if(key===mvpKey)r
 function render(){
   const d=data,fresh=d&&Date.now()-readAt<15000,want=!!(fresh&&d.active);
   if(debug){$('debug').hidden=false;$('debug').textContent=['Stage · '+(base||location.origin)+'/api/stage/overlay',lastErr?'✗ '+lastErr:'✓ Voyager answered '+(readAt?Math.round((Date.now()-readAt)/1000)+' s ago':''),d?'Active: '+d.active+' · phase '+d.phase+(d.forced?' · forced from Voyager Control':'')+(d.demo?' · demo':''):'',d?'Slots: '+JSON.stringify(d.slots)+' · stack '+(d.stack||[]).join(', ')+' · PiP '+d.pip:'',d?.cue?'Cue: '+d.cue.phase+' '+(d.cue.ok?'sent':'failed: '+d.cue.message)+' · '+new Date(d.cue.at).toLocaleTimeString():'Cue: none sent yet (name the scene and game source on the Dreadnought page)'].filter(Boolean).join('\n');}
-  if(want&&!on){on=true;clearTimeout(offTimer);clearTimeout(splashTimer);stage.classList.remove('off');build(d);$('dread').dataset.u=base+(d.main?.url||'/dreadnought.html?stage=1');if(q.get('nomain')!=='1')$('dread').src=base+(d.main?.url||'/dreadnought.html?stage=1')+'&quality='+(['ultra','balanced','low'].includes(q.get('quality'))?q.get('quality'):'balanced')+(q.get('res')?'&res='+encodeURIComponent(q.get('res')):'');
+  if(want&&!on){on=true;clearTimeout(offTimer);clearTimeout(splashTimer);stage.classList.remove('off');build(d);$('dread').dataset.u=mainUrl(d);if(q.get('nomain')!=='1')$('dread').src=mainUrl(d)+'&quality='+(['ultra','balanced','low'].includes(q.get('quality'))?q.get('quality'):'balanced')+(q.get('res')?'&res='+encodeURIComponent(q.get('res')):'');
     // Splash first (boarding, or a test showing), then the stage builds; mid-battle or report, straight in.
     const splash=d.splashOn?Number(d.splashMs)||0:0;stage.style.setProperty('--splash',Math.max(1.6,splash/1000)+'s');
     if(splash>0){stage.classList.remove('alert');void stage.offsetWidth;stage.classList.add('alert');splashTimer=setTimeout(()=>{if(on)stage.classList.add('on');},splash);}else stage.classList.add('on');}
   else if(!want&&on){on=false;clearTimeout(splashTimer);stage.classList.add('off');stage.classList.remove('alert');offTimer=setTimeout(()=>{stage.classList.remove('on','off');clear();},700);}
-  else if(want&&on){build(d);const u=base+(d.main?.url||'/dreadnought.html?stage=1');if(q.get('nomain')!=='1'&&$('dread').dataset.u&&$('dread').dataset.u!==u){$('dread').dataset.u=u;$('dread').src=u+'&quality=balanced';}}
+  else if(want&&on){build(d);const u=mainUrl(d);if(q.get('nomain')!=='1'&&$('dread').dataset.u&&$('dread').dataset.u!==u){$('dread').dataset.u=u;$('dread').src=u+'&quality=balanced';}}
   if(on)mvp(d.celebrate||null);
 }
 async function poll(){try{const r=await fetch(base+'/api/stage/overlay',{cache:'no-store'});if(!r.ok)throw new Error('Voyager answered '+r.status+(r.status===404?' (update Voyager to 2.20.84 or later)':''));data=await r.json();readAt=Date.now();lastErr='';if(debug)window.__stage=data;

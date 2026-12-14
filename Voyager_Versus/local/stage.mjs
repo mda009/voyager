@@ -11,12 +11,14 @@ import {randomUUID} from 'node:crypto';
 export const SLOT_KINDS={none:'Nothing',leaderboard:'Leaderboard panel',pilots:'Voyager Versus top pilots',standings:'Community goal standings',goals:'Community goals',bar:'Goal progress bar (compact)',helpers:'Community goal contributors',hall:'Hall of Fame',missions:"This week's missions",christmas:'Christmas goal panel',chat:'Chat (Twitch · YouTube · Kick)',squadron:'Squadron war panel',dread:'Game leaderboard HUD (Dreadnought damage · Prospect Run crew · Bounty Hunt hunters)',camera:'Camera window (transparent)'};
 export const STACK_KINDS={bucket:'Giveaway goals strip',ticker:'Right now ticker',moments:'Command hints & medal toasts',dread:'Dreadnought damage HUD'};
 export const SLOTS=['left','right','bottomLeft'];
-export const STAGE_DEFAULTS={enabled:true,slots:{left:'leaderboard',right:'helpers',bottomLeft:'chat'},stack:['bucket','ticker','moments'],pip:'br',scene:'',source:'',hide:[],resultSeconds:20,splashSeconds:6,mvpSeconds:10,animationMs:1200,chat:{twitch:true,youtube:true,kick:true,commands:false,names:true},versus:{enabled:true,splashSeconds:6,winnerSeconds:10,winnerBonus:0,slots:{left:'pilots',right:'',bottomLeft:''}},games:{prospect:true,bounty:true,battleship:true,race:true}}; // 2.38.0: the same takeover for Prospect Run and Bounty Hunt // 2.21.9: versus.slots override the panels while Versus is on ('' = same as the Dreadnought stage); top pilots top-left by default // 2.20.92: a Versus win stays 50 points; the champion bonus is off unless set
+export const LAYOUTS={wide:'Big game window: the game fills most of the screen, your scene is larger, panels are small',classic:'Classic: game in the middle, a column either side'};
+export const STAGE_DEFAULTS={enabled:true,layout:'wide',slots:{left:'leaderboard',right:'helpers',bottomLeft:'chat'},stack:['bucket','ticker','moments'],pip:'br',scene:'',source:'',hide:[],resultSeconds:20,splashSeconds:6,mvpSeconds:10,animationMs:1200,chat:{twitch:true,youtube:true,kick:true,commands:false,names:true},versus:{enabled:true,splashSeconds:6,winnerSeconds:10,winnerBonus:0,slots:{left:'pilots',right:'',bottomLeft:''}},games:{prospect:true,bounty:true,battleship:true,race:true}}; // 2.38.0: the same takeover for Prospect Run and Bounty Hunt // 2.21.9: versus.slots override the panels while Versus is on ('' = same as the Dreadnought stage); top pilots top-left by default // 2.20.92: a Versus win stays 50 points; the champion bonus is off unless set
 const CHAT_MAX=80,CHAT_SHOW=40;
 const clean=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,n);
 export function normalizeSettings(raw={},prev=STAGE_DEFAULTS){
   const s=JSON.parse(JSON.stringify(prev)),r=raw&&typeof raw==='object'?raw:{};s.games={...STAGE_DEFAULTS.games,...(s.games||{})};if(r.games&&typeof r.games==='object')for(const k of ['prospect','bounty','battleship','race'])if(r.games[k]!==undefined)s.games[k]=!!r.games[k];s.versus={...STAGE_DEFAULTS.versus,...(s.versus||{}),slots:{...STAGE_DEFAULTS.versus.slots,...(s.versus?.slots||{})}};
   if(r.enabled!==undefined)s.enabled=!!r.enabled;
+  if(!Object.hasOwn(LAYOUTS,s.layout))s.layout=STAGE_DEFAULTS.layout;if(r.layout!==undefined){if(!Object.hasOwn(LAYOUTS,r.layout))throw new Error('Unknown stage layout.');s.layout=r.layout;}
   if(r.slots&&typeof r.slots==='object')for(const k of SLOTS){if(r.slots[k]===undefined)continue;if(!Object.hasOwn(SLOT_KINDS,r.slots[k]))throw new Error('Unknown panel for the '+k+' slot.');s.slots[k]=r.slots[k];}
   if(r.stack!==undefined){if(!Array.isArray(r.stack))throw new Error('Stack must be a list.');const out=[];for(const k of r.stack){if(!Object.hasOwn(STACK_KINDS,k))throw new Error('Unknown item in the bottom stack.');if(!out.includes(k))out.push(k);}s.stack=out.slice(0,4);}
   if(r.pip!==undefined){if(!['br','bl'].includes(r.pip))throw new Error('Picture-in-picture corner must be bottom-right or bottom-left.');s.pip=r.pip;}
@@ -35,6 +37,18 @@ export function normalizeSettings(raw={},prev=STAGE_DEFAULTS){
 }
 // The picture-in-picture window and the main feature on the 1920 x 1080 canvas; stage.html and the OBS cue share these numbers.
 export const GEOMETRY={main:{x:384,y:20,w:1152,h:648},pip:{w:640,h:360,y:704,br:{x:1252},bl:{x:28}},columns:{w:346,h:648,y:20,left:20,right:1554},bottomLeft:{w:300,h:372,y:690,br:{x:20},bl:{x:1600}},stack:{x:340,y:690,w:892,h:372}};
+/* 3.9.0 (asked for 14 Dec 2026: "my camera and game screen needs to be larger with the game screen also taking up most of
+   the screen, minimise the other screen elements"). The "wide" layout: the game window is 1440 x 810 (56% of the screen,
+   was 36%), the streamer's own scene 768 x 432 (was 640 x 360), one side panel beside the game and one short strip under it.
+   Two 16:9 windows cannot both grow side by side on a 1920 canvas (their widths were already 1792 of it), so the scene
+   window sits over the game window's bottom corner; stage.js cuts that corner out of the game window. Slots keep their names:
+   left = the side panel, right and bottomLeft = the first two places in the bottom strip, stack = the rest of it. */
+const WIDE={main:{x:8,y:8,w:1440,h:810},pip:{x:1144,y:640,w:768,h:432},left:{x:1460,y:8,w:452,h:606},right:{x:8,y:846,w:372,h:226},bottomLeft:{x:388,y:846,w:330,h:226},stack:{x:726,y:846,w:402,h:226}};
+// Every window's rectangle for a layout and a corner; "bl" is the mirror image of "br".
+export function geometryFor(layout='wide',pip='br'){
+  if(layout==='classic'){const g=GEOMETRY;return {main:{...g.main},pip:{x:g.pip[pip].x,y:g.pip.y,w:g.pip.w,h:g.pip.h},left:{x:g.columns.left,y:g.columns.y,w:g.columns.w,h:g.columns.h},right:{x:g.columns.right,y:g.columns.y,w:g.columns.w,h:g.columns.h},bottomLeft:{x:g.bottomLeft[pip].x,y:g.bottomLeft.y,w:g.bottomLeft.w,h:g.bottomLeft.h},stack:{...g.stack}};}
+  const out={};for(const [k,r] of Object.entries(WIDE))out[k]={x:pip==='bl'?1920-r.x-r.w:r.x,y:r.y,w:r.w,h:r.h};return out;
+}
 export class Stage{
   constructor({dataDir='.',now=()=>Date.now(),run=null,uuid=randomUUID,log=()=>{},version=''}={}){this.version=String(version||'');
     this.dataDir=dataDir;this.file=join(dataDir,'stage.json');this.now=now;this.run=run;this.uuid=uuid;this.log=log;
@@ -105,7 +119,7 @@ export class Stage{
   force(seconds,mode='dread'){const n=Math.max(0,Math.min(600,Number(seconds)||0));this.forcedUntil=n?this.now()+n*1000:0;this.forcedMode=['versus','prospect','bounty','battleship','race'].includes(mode)?mode:'dread';if(n&&!this.messages.length)this.sampleChat();return {ok:true,until:this.forcedUntil,mode:this.forcedMode};}
   // Fictional sample lines for a test showing, so the chat window is not empty before anyone has typed.
   sampleChat(){const now=this.now();[['twitch','StarNova','#9fd4ff','o7 fleet, boarding now',0,true],['youtube','Quillon','','!join',2,false],['kick','PixelDrift','','that hull bar is huge',0,false],['twitch','Ashgrove','#ffd56a','!fire !fire !fire',3,true],['twitch','Lumen_7','#7ff0b5','gifted 5 subs, torpedoes away 🚀',0,true],['youtube','Tamsin','','gg pilots',0,false]].forEach(([platform,name,color,text,role,sub],i)=>this.chat({platform,name,login:name.toLowerCase(),text,color,role,sub,messageId:'sample'+i}));}
-  layout(mode=''){const s=this.settings,g=GEOMETRY,slots=mode==='versus'?{...s.slots,...Object.fromEntries(Object.entries(s.versus.slots||{}).filter(([,v])=>v))}:['prospect','bounty','battleship','race'].includes(mode)?{...s.slots,left:'dread'}:s.slots; /* 2.39.0: the game's leaderboard panel sits top-left during Prospect Run and Bounty Hunt */return {slots,stack:s.stack,pip:s.pip,geometry:{main:g.main,pip:{x:g.pip[s.pip].x,y:g.pip.y,w:g.pip.w,h:g.pip.h},left:{x:g.columns.left,y:g.columns.y,w:g.columns.w,h:g.columns.h},right:{x:g.columns.right,y:g.columns.y,w:g.columns.w,h:g.columns.h},bottomLeft:{x:g.bottomLeft[s.pip].x,y:g.bottomLeft.y,w:g.bottomLeft.w,h:g.bottomLeft.h},stack:g.stack}};}
+  layout(mode=''){const s=this.settings,slots=mode==='versus'?{...s.slots,...Object.fromEntries(Object.entries(s.versus.slots||{}).filter(([,v])=>v))}:['prospect','bounty','battleship','race'].includes(mode)?{...s.slots,left:'dread'}:s.slots; /* 2.39.0: the game's leaderboard panel sits top-left during Prospect Run and Bounty Hunt */return {slots,stack:s.stack,pip:s.pip,layout:s.layout,geometry:geometryFor(s.layout,s.pip)};}
   overlay(boss,versus,games){const now=this.now(),mode=this.mode(boss,versus,games),s=this.settings,common={serverAt:now,version:this.version,active:!!mode,mode,forced:this.forcedUntil>now,...this.layout(mode),chat:this.chatFeed(),chatNames:s.chat.names,animationMs:s.animationMs,cue:this.cue.last};
     if(mode==='versus'){const w=this.versusWindow(),r=this.lastVersus,live=versus&&['calling','countdown','battle'].includes(versus.phase),phase=live?versus.phase:w==='winner'?'winner':w==='result'?'result':'idle',caller=versus?.caller?.name||'',players=(versus?.players||[]).map(p=>p.name||p.login).filter(Boolean);
       const amount=(r?.rewardAmount||0)+(r&&!r.demo?s.versus.winnerBonus:0);
@@ -137,7 +151,7 @@ export class Stage{
   async resend(boss,versus,games){this.cue.on=!this.active(boss,versus,games);this.cue.dueAt=this.cue.on?0:1;return this.tick(boss,versus,games);}
   // What OBS did, reported by the Streamer.bot action.
   result(r){this.cue.obs={at:Number(r.at)||this.now(),phase:String(r.phase||''),ok:!!r.ok,message:String(r.message||'').slice(0,300),version:String(r.backendVersion||'')};return this.cue.obs;}
-  view(){return {settings:this.settings,defaults:STAGE_DEFAULTS,slotKinds:SLOT_KINDS,stackKinds:STACK_KINDS,geometry:GEOMETRY,cue:this.cue.last,obs:this.cue.obs||null,forced:this.forcedUntil>this.now(),forcedMode:this.forcedMode,chatCount:this.messages.length,versusRewards:this.versusRewards.slice(-5)};}
+  view(){return {settings:this.settings,defaults:STAGE_DEFAULTS,slotKinds:SLOT_KINDS,stackKinds:STACK_KINDS,layouts:LAYOUTS,geometry:geometryFor(this.settings.layout,this.settings.pip),cue:this.cue.last,obs:this.cue.obs||null,forced:this.forcedUntil>this.now(),forcedMode:this.forcedMode,chatCount:this.messages.length,versusRewards:this.versusRewards.slice(-5)};}
   // Shrink / restore cue to Streamer.bot: once when the stage comes up, once when it goes down. Needs the scene and the
   // nested scene / group that holds the streamer's game, named on the Dreadnought page.
   async tick(boss,versus,games){
@@ -145,8 +159,8 @@ export class Stage{
     // Coming up: wait out the splash first, so the game shrinks when the panels arrive, not under the "called" slam.
     if(want){if(!this.cue.dueAt)this.cue.dueAt=this.now()+(mode==='versus'?s.versus.splashSeconds:s.splashSeconds)*1000;if(this.now()<this.cue.dueAt)return null;}
     this.cue.dueAt=0;this.cue.on=want;if(!this.run||!s.scene||!s.source)return null;
-    this.cue.sending=true;const g=GEOMETRY,pip=g.pip[s.pip];
-    try{const args={stagePhase:want?'on':'off',stageScene:s.scene,stageSource:s.source,stageX:pip.x,stageY:g.pip.y,stageW:g.pip.w,stageH:g.pip.h,stageMs:s.animationMs,stageHide:JSON.stringify(s.hide),requestId:this.uuid()};
+    this.cue.sending=true;const pip=geometryFor(s.layout,s.pip).pip;
+    try{const args={stagePhase:want?'on':'off',stageScene:s.scene,stageSource:s.source,stageX:pip.x,stageY:pip.y,stageW:pip.w,stageH:pip.h,stageMs:s.animationMs,stageHide:JSON.stringify(s.hide),requestId:this.uuid()};
       let r;try{r=await this.run(args);}catch(e){r={ok:false,message:e.message};}
       this.cue.last={at:this.now(),phase:args.stagePhase,ok:!!r?.ok,message:String(r?.message||'')};this.log('stage '+args.stagePhase+' cue: '+(r?.ok?'sent':r?.message));return this.cue.last;}
     finally{this.cue.sending=false;}

@@ -49,6 +49,8 @@
 @keyframes gh-in{from{opacity:0;transform:translateX(calc(var(--u)*-24px))}}
 /* command legend */
 .gh-legend{position:absolute;right:calc(var(--u)*40px);bottom:calc(var(--u)*40px);display:flex;gap:calc(var(--u)*10px)}
+/* 3.9.0: on the stage your scene's window covers a bottom corner of the game (421 x 277 of 1920 x 1080); keep the corner graphics beside it */
+html[data-notch=br] .gh-legend{right:calc(var(--u)*452px)}html[data-notch=bl] .gh-feed{left:calc(var(--u)*452px)}
 .gh-legend div{padding:calc(var(--u)*10px) calc(var(--u)*16px);background:var(--panel);border:1px solid var(--line);text-align:center;min-width:calc(var(--u)*150px)}
 .gh-legend b{display:block;font:700 calc(var(--u)*26px)/1 var(--font);letter-spacing:calc(var(--u)*1px);color:var(--cyan);white-space:nowrap}
 .gh-legend small{display:block;margin-top:calc(var(--u)*5px);font:700 calc(var(--u)*13px)/1 var(--font);letter-spacing:calc(var(--u)*2px);color:var(--muted);white-space:nowrap}

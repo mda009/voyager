@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voyager • OBS Battleship</title><link rel="icon" href="brand-assets/voyager.png">
-<link rel="stylesheet" href="voyager-game-hud.css?v=3.8.2">
+<link rel="stylesheet" href="voyager-game-hud.css?v=3.9.0">
 <style>
 /* Voyager Battleship stage (3.2.0): an OBS browser source, 1920 × 1080 (any 16:9 size works). Invisible until a battle is
    started from Voyager Control › Battleship. Reads /api/battleship/overlay from the local host and draws the grid (misses,
@@ -20,7 +20,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 #roster .s i{display:flex;gap:3px}#roster .s i u{width:16px;height:10px;background:rgba(114,216,255,.35);border:1px solid rgba(114,216,255,.6);text-decoration:none}
 #roster .s.sunk{color:var(--red)}#roster .s.sunk i u{background:var(--red);border-color:var(--red)}
 #roster .s small{display:block;font:700 11px/1.2 var(--font);letter-spacing:2px;color:var(--muted);margin-top:3px}
-</style></head>
+</style><script>document.documentElement.dataset.notch=new URLSearchParams(location.search).get('notch')||'';</script></head>
 <body><div id="stage">
  <canvas id="gl" width="1920" height="1080"></canvas>
  <canvas id="cv" width="1920" height="1080"></canvas>
@@ -38,9 +38,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
  </div>
 </div>
 <script type="module">
-import {createSea} from './battleship-3d.js?v=3.8.2';
+import {createSea} from './battleship-3d.js?v=3.9.0';
 (()=>{'use strict';
-const BUILD='3.8.2'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
+const BUILD='3.9.0'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
 const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d'),q=new URLSearchParams(location.search),preview=q.has('preview'),stageIn=q.get('stage')==='1',backdrop=q.get('backdrop')!=='0',W=1920,H=1080,LETTERS='ABCDEFGHIJ';
 const BOARD={x:602,y:244,s:716}; // the grid square
 let aside=false,S=null,offset=0,phase='',gameId='',seen=0,resultAt=0,leadKey='',shipKey='',prevCells='',lastMark=-1,lastFrame=0;

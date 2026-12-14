@@ -2,6 +2,30 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.9.0 (14 December 2026)
+
+**The game stage is re-proportioned for every game: a much bigger game window, a bigger window for your own scene, and smaller panels.**
+
+Changed
+- **The game window is 1440 × 810: 56% of the screen, up from 36%.** It sits in the top corner instead of the middle.
+- **Your own scene (camera and game) is 768 × 432, up from 640 × 360**: 44% more picture. Streamer.bot moves it there
+  as before; no change is needed in OBS or Streamer.bot.
+- **The panels take about half the room they did.** One tall panel beside the game (the game's own scoreboard during
+  a game) and one short strip under it: two panels and the ticker. They were two full columns, a corner panel and a
+  large block.
+- Two 16:9 windows cannot both grow side by side on one screen, so your scene's window sits over the bottom corner of
+  the game window (under 5% of it). That corner is cut out of the game window, and each game keeps its own corner
+  graphics clear: Battleship's and the Dreadnought's command chips, the Versus footer, and the Slipstream Race call
+  to line up and hints.
+- The same scoreboard is no longer shown twice (beside the game and again in the strip).
+- A panel placed in the short strip is fitted whole and centred instead of being cut off.
+- Applies to the Dreadnought, Voyager Versus, Prospect Run, Battleship and Slipstream Race.
+
+Added
+- **Voyager Dreadnought › Stage › Layout**: "Big game window" (new, the default, also for settings saved before this
+  version) or "Classic" (the layout as it was). The picture on that page is drawn to scale. With your scene set to the
+  bottom left, the whole layout is mirrored.
+
 ## 3.8.2 (14 December 2026)
 
 **Slipstream Race no longer stutters: the ships now glide instead of surging five times a second.**

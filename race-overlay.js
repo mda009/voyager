@@ -3,7 +3,7 @@
    ?stage=1: shown inside the game stage. ?preview=1: plays an invented race on a loop (no host needed).
    ?flat=1: the earlier flat lanes instead of the 3D circuit (also used by itself if the 3D scene cannot start). */
 (()=>{'use strict';
- const q=new URLSearchParams(location.search),preview=q.get('preview')==='1',inStage=q.get('stage')==='1',canvas=document.getElementById('stage'),world=document.getElementById('world'),screen=canvas.getContext('2d');let g=screen;
+ const q=new URLSearchParams(location.search),preview=q.get('preview')==='1',inStage=q.get('stage')==='1',notch=q.get('notch')||'',canvas=document.getElementById('stage'),world=document.getElementById('world'),screen=canvas.getContext('2d');let g=screen;
  const C={ink:'rgba(2,9,20,.86)',panel:'rgba(7,19,33,.9)',glass:'rgba(4,13,26,.72)',cyan:'#7de5ff',hot:'#00d8ff',blue:'#4169e1',text:'#edf7ff',silver:'#d9e5ef',muted:'#9dbbd1',dim:'#4d6478',gold:'#ffc249',red:'#ff5468',green:'#53fc18',line:'rgba(125,229,255,.16)'};
  const font=(s,w=600)=>w+' '+s+'px Rajdhani,"Segoe UI",sans-serif',LAPS=3;let scale=1,data=null,offset=0,rows=new Map(),stars=null,lastSeq=0,banner=null,gotAt=0,scene=null,lastFrame=0,shownId='',stamp=0,hudC=null,hg=null,hudKey='';
  function text(s,x,y,size,color,align='left',weight=600){g.font=font(size,weight);g.fillStyle=color;g.textAlign=align;g.fillText(s,x,y);}
@@ -33,8 +33,9 @@
   shade(0,200,.82,0);shade(1080,880,.82,0);
   text('VOYAGER  ·  SLIPSTREAM RACE'+(r.practice?'  ·  PRACTICE':''),70,84,24,C.cyan,'left',700);text(r.racers+(r.racers===1?' RACER':' RACERS'),1850,84,24,C.muted,'right',700);
   if(r.phase==='lobby'){text('THE GRID IS FORMING',70,150,62,C.text,'left',700);
-   g.fillStyle=C.glass;g.beginPath();g.roundRect(380,820,1160,190,12);g.fill();text('Type  !race  to line up',960,892,64,C.gold,'center',700);text('Race starts in '+mmss(r.phaseEndsAt-now)+'  ·  three laps  ·  two free !boost each',960,944,30,C.text,'center',700);
-   if(!r.practice&&r.winnerTickets>0)text('Top '+r.places+' earn giveaway tickets: '+r.winnerTickets+' for the winner, one fewer for each place after'+(r.winnerPoints?' · MVP +'+r.winnerPoints+' points':''),960,986,24,C.muted,'center',600);return;}
+   const lx=notch==='br'?-210:notch==='bl'?210:0; // 3.9.0: on the stage the scene window covers a bottom corner; the call to line up moves clear of it
+   g.fillStyle=C.glass;g.beginPath();g.roundRect(380+lx,820,1160,190,12);g.fill();text('Type  !race  to line up',960+lx,892,64,C.gold,'center',700);text('Race starts in '+mmss(r.phaseEndsAt-now)+'  ·  three laps  ·  two free !boost each',960+lx,944,30,C.text,'center',700);
+   if(!r.practice&&r.winnerTickets>0)text('Top '+r.places+' earn giveaway tickets: '+r.winnerTickets+' for the winner, one fewer for each place after'+(r.winnerPoints?' · MVP +'+r.winnerPoints+' points':''),960+lx,986,24,C.muted,'center',600);return;}
   if(r.phase==='result'&&r.result){g.save();g.translate(96,262);g.scale(.9,.9);resultCard(r);g.restore();return;}
   const lanes=r.lanes||[],lead=lanes[0],lap=Math.min(LAPS,Math.floor(Math.min(.9999,lead?lead.p:0)*LAPS)+1),final=lap===LAPS&&!(lead&&lead.place);
   text(mmss(now-r.phaseAt),960,128,64,C.text,'center',700);text(lead&&lead.place?'CHEQUERED FLAG':final?'FINAL LAP':'LAP '+lap+' / '+LAPS,960,172,30,final||lead?.place?C.gold:C.cyan,'center',700);
@@ -44,7 +45,9 @@
    text(String(m.pos),x0+44,y,28,i<3?C.gold:C.muted,'right',700);text(clip(m.name,tag?170:236,26,i===0?700:600),x0+58,y,26,m.place?C.gold:i===0?C.text:C.silver,'left',i===0?700:600);
    if(tag)text(tag,x0+330,y-1,18,col,'right',700);for(let k=0;k<(r.boostsEach||2);k++){g.fillStyle=k<m.boosts?C.cyan:'#1b2c40';g.fillRect(x0+342+k*10,y-18,6,18);}}
   if(r.racers>n)text('+ '+(r.racers-n)+' more on the track',x0+12,y0+n*rh+16,20,C.muted,'left',600);
-  if(!live){text('!boost  two free bursts each',70,1000,24,C.cyan,'left',700);text('Cheers (100+) slow the top three  ·  a sub tractor-beams the leader  ·  gift subs lay mines',1850,1000,22,C.muted,'right',600);}
+  if(!live){const hint='Cheers (100+) slow the top three  ·  a sub tractor-beams the leader  ·  gift subs lay mines';
+   if(notch==='br'){text('!boost  two free bursts each',70,964,24,C.cyan,'left',700);text(hint,70,1000,22,C.muted,'left',600);}else if(notch==='bl'){text('!boost  two free bursts each',1850,964,24,C.cyan,'right',700);text(hint,1850,1000,22,C.muted,'right',600);}
+   else{text('!boost  two free bursts each',70,1000,24,C.cyan,'left',700);text(hint,1850,1000,22,C.muted,'right',600);}}
   const feed=(r.feed||[]).filter(e=>FEED[e.kind]).slice(-3);feed.forEach((e,i)=>{g.globalAlpha=.55+.2*i;text(clip(FEED[e.kind](e),620,20,600),1850,112+i*22,20,C.silver,'right',600);});g.globalAlpha=1;
  }
  // name tags on the first three ships: these follow the ships, so they are drawn every frame
