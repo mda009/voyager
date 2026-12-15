@@ -153,8 +153,9 @@ export class SlipstreamRace{
     return {serverAt:now,race:{id:r.id,at:r.phase==='race'?r.tickAt||now:now,practice:r.practice,phase:r.phase,phaseAt:r.phaseAt,phaseEndsAt:r.phaseEndsAt,raceSeconds:s.raceSeconds,racers:r.racers.size,finished:r.finished,
       lanes:all.slice(0,12).map((m,i)=>({n:m.n,pos:i+1,name:m.name,platform:m.platform,p:Math.round(m.p*10000)/10000,boost:m.boostUntil>now,slow:m.slowUntil>now?(m.slow===0?'stall':'slow'):'',lift:m.liftUntil>now,boosts:RULES.boosts-m.boosts,place:m.place||0})),
       // 3.8.2: `at` is the host time the positions were worked out (the last tick), so the overlay can measure each ship's speed exactly.
+      // 3.9.6: the 3D circuit shows up to 64 ships (it was 40, so in a race of 50 ten ships had no place and ships froze as racers moved in and out of the first 40).
       // 3.8.0: the 3D circuit shows up to 40 ships. f: 1 boosting, 2 slowed, 4 stalled, 8 lifted by a surge, 16 finished.
-      pack:all.slice(0,40).map(m=>({n:m.n,name:m.name,p:Math.round(m.p*1e6)/1e6,f:(m.boostUntil>now?1:0)|(m.slowUntil>now?(m.slow===0?4:2):0)|(m.liftUntil>now?8:0)|(m.finishedAt?16:0)})),
+      pack:all.slice(0,64).map(m=>({n:m.n,name:m.name,p:Math.round(m.p*1e6)/1e6,f:(m.boostUntil>now?1:0)|(m.slowUntil>now?(m.slow===0?4:2):0)|(m.liftUntil>now?8:0)|(m.finishedAt?16:0)})),
       grid:r.phase==='lobby'?[...r.racers.values()].slice(-40).map(m=>({n:m.n,name:m.name,platform:m.platform})):[],
       events:r.events.slice(-16),feed:r.feed.slice(-6),result:r.result,winnerTickets:s.winnerTickets,places:s.places,winnerPoints:s.winnerPoints,boostsEach:RULES.boosts}};
   }

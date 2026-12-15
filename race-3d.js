@@ -15,7 +15,7 @@ import {createShip,shipMeshesReady,materialsReady} from '/ship-models.mjs';
 import {Pacer,LEVELS,particlePool,noiseNormal} from './battleship-3d.js';
 import {Motion} from './race-motion.js';
 
-export const LAPS=3,MAX=40,HALF=11; // HALF: half the track's width
+export const LAPS=3,MAX=64,HALF=11; // HALF: half the track's width
 const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),SEG=720;
 function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
 // The circuit: a closed loop, start / finish in the middle of the long straight (first point).
@@ -76,7 +76,7 @@ export async function createCircuit(canvas,{quality=''}={}){
    const ct=new T.CanvasTexture(cc);ct.colorSpace=T.SRGBColorSpace;const stripe=new T.Mesh(new T.PlaneGeometry(HALF*2,5),new T.MeshBasicMaterial({map:ct,transparent:true,opacity:.9,toneMapped:false,side:T.DoubleSide}));
    at(0,0,.15);stripe.position.set(tmp.x,tmp.y,tmp.z);stripe.rotation.set(-Math.PI/2,0,0);stripe.rotateZ(-Math.atan2(tmp.tz,tmp.tx)+Math.PI/2);scene.add(stripe);}
   // asteroids around (never on) the circuit
-  {const g=new T.IcosahedronGeometry(1,3),p=g.attributes.position,v=new T.Vector3(),r=rng(3),bumps=Array.from({length:9},()=>[new T.Vector3(r()-.5,r()-.5,r()-.5).normalize(),.18+r()*.3,(r()<.6?-1:1)*(.08+r()*.2)]);
+  {const g=new T.IcosahedronGeometry(1,2),p=g.attributes.position,v=new T.Vector3(),r=rng(3),bumps=Array.from({length:9},()=>[new T.Vector3(r()-.5,r()-.5,r()-.5).normalize(),.18+r()*.3,(r()<.6?-1:1)*(.08+r()*.2)]);
    for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).normalize();let d=1;for(const [c,w,h] of bumps){const k=Math.max(0,1-v.distanceTo(c)/(w*2.4));d+=h*k*k;}p.setXYZ(i,v.x*d,v.y*d*.82,v.z*d);}
    g.computeVertexNormals();const mat=new T.MeshStandardMaterial({color:0x6b6258,roughness:.96,metalness:.05,normalMap:noiseNormal(256),normalScale:new T.Vector2(1.6,1.6),envMapIntensity:.5});
    const N=150,im=new T.InstancedMesh(g,mat,N),d=new T.Object3D(),col=new T.Color();
@@ -86,8 +86,8 @@ export async function createCircuit(canvas,{quality=''}={}){
   // ships: one instanced fighter
   const src=createShip('interceptor').children[0],ships=new T.InstancedMesh(src.geometry,src.material,MAX);ships.count=0;ships.frustumCulled=false;scene.add(ships);
   const trail=particlePool(scene,1400,T.AdditiveBlending),sparks=particlePool(scene,500,T.AdditiveBlending);
-  const dummy=new T.Object3D(),prj=new T.Vector3(),SC=.023,slot=new Map(),sp_=new Float32Array(MAX),coast=new Float32Array(MAX),pos=new Float32Array(MAX*3),nOf=new Int32Array(MAX).fill(-1),names=new Array(MAX).fill(''),lat=new Float32Array(MAX),motion=new Motion(MAX),raw=new Float32Array(MAX);
-  let shown=0,t=0,raceId='',level=LEVELS.findIndex(l=>l.name===quality);const pinned=level>=0;if(level<0)level=0;const pacer=new Pacer({level,pinned});
+  const dummy=new T.Object3D(),prj=new T.Vector3(),SC=.023,slot=new Map(),sp_=new Float32Array(MAX),coast=new Float32Array(MAX),pos=new Float32Array(MAX*3),nOf=new Int32Array(MAX).fill(-1),names=new Array(MAX).fill(''),lat=new Float32Array(MAX),motion=new Motion(MAX),raw=new Float32Array(MAX),lastSeen=new Int32Array(MAX),free=[],gone=new T.Matrix4().makeScale(0,0,0);
+  let frameNo=0,half=false,shown=0,t=0,raceId='',level=LEVELS.findIndex(l=>l.name===quality);const pinned=level>=0;if(level<0)level=0;const pacer=new Pacer({level,pinned});
   function size(){const L=LEVELS[level];renderer.setSize(L.w,L.h,false);camera.aspect=16/9;camera.updateProjectionMatrix();const sc=L.h/(2*Math.tan(camera.fov*Math.PI/360));trail.m.uniforms.scale.value=sparks.m.uniforms.scale.value=sc;}
   // The director: which shot is on, and since when. Cuts are hard, like television; inside a shot the camera eases.
   const SHOTS=['chase','side','nose','heli','battle','chase','wide','side'],cam={shot:'grid',at:0,len:7,i:0,x:0,y:60,z:260,lx:0,ly:0,lz:150,anchor:0,fresh:true,shake:0,sub:-1},A={...tmp},B={...tmp};
@@ -101,7 +101,7 @@ export async function createCircuit(canvas,{quality=''}={}){
     let px,py,pz,lx,ly,lz,ease=4;const s=cam.shot;
     // 3.8.2: the camera keeps the ship it is on until the next cut, unless another has pulled clearly ahead (or finished),
     // so two ships swapping the lead by a nose no longer swing the picture back and forth.
-    if(cam.fresh||cam.sub<0||cam.sub>=shown||(leadI>=0&&raw[leadI]-raw[cam.sub]>.004))cam.sub=leadI;
+    if(cam.fresh||cam.sub<0||cam.sub>=shown||nOf[cam.sub]<0||(leadI>=0&&raw[leadI]-raw[cam.sub]>.004))cam.sub=leadI;
     const L=cam.sub>=0?cam.sub:0,Lx=pos[L*3],Ly=pos[L*3+1],Lz=pos[L*3+2],leadU=trackU(sp_[L],coast[L]);at(leadU,0,0,A);
     if(s==='grid'){const a=t*.12+.6;at(-.02,0,0,B);px=B.x+Math.cos(a)*58;py=B.y+17+Math.sin(t*.2)*4;pz=B.z+Math.sin(a)*58;lx=B.x;ly=B.y+2;lz=B.z;ease=2;}
     else if(s==='start'){at(.035,HALF+22,11,B);px=B.x;py=B.y;pz=B.z;lx=Lx;ly=Ly;lz=Lz;ease=6;}
@@ -123,7 +123,10 @@ export async function createCircuit(canvas,{quality=''}={}){
 
   return {
     get level(){return LEVELS[level].name;},get shot(){return cam.shot;},
-    reset(){slot.clear();nOf.fill(-1);names.fill('');sp_.fill(0);coast.fill(0);motion.clear();raw.fill(0);cam.sub=-1;shown=0;trail.clear();sparks.clear();flash.intensity=0;raceId='';cam.shot='';cam.i=0;},
+    // 3.9.6: true once the picture is at its lowest resolution and frames are still late: the page then draws every other frame, which is steadier than uneven ones
+    get half(){return half;},
+    info(){const r=renderer.info.render;return {ships:slot.size,calls:r.calls,triangles:r.triangles,level:LEVELS[level].name,half};},
+    reset(){slot.clear();free.length=0;lastSeen.fill(0);nOf.fill(-1);names.fill('');sp_.fill(0);coast.fill(0);motion.clear();raw.fill(0);cam.sub=-1;shown=0;trail.clear();sparks.clear();flash.intensity=0;raceId='';cam.shot='';cam.i=0;},
     // Where racer n is on screen (for the name tags), or null when it is off screen.
     screenOf(n,out){const i=slot.get(n);if(i===undefined||i>=shown)return null;return toScreen(pos[i*3],pos[i*3+1]+3.2,pos[i*3+2],out);},
     // Something happened to these racers (by name): a hazard, an ion pulse, a tractor beam, mines, a boost.
@@ -133,8 +136,8 @@ export async function createCircuit(canvas,{quality=''}={}){
     // One frame. r is the race as the host sends it (pack: [{n,name,p,f}]); since = milliseconds into the result phase.
     frame(r,dt,frameMs,since,hostNow=Date.now()){
       const t0=performance.now(),nowS=hostNow/1000,atS=(Number(r.at)||hostNow)/1000;t+=dt;if(r.id!==raceId){this.reset();raceId=r.id;}
-      const phase=r.phase,pack=r.pack||[];let leadI=-1,leadP=-1,midI=-1,seen=0;
-      for(let q=0;q<pack.length&&seen<MAX;q++){const m=pack[q];let i=slot.get(m.n);if(i===undefined){if(slot.size>=MAX)continue;i=slot.size;slot.set(m.n,i);nOf[i]=m.n;names[i]=m.name;sp_[i]=phase==='lobby'?0:m.p;coast[i]=0;lat[i]=laneOf(m.n);}seen++;
+      const phase=r.phase,pack=r.pack||[];let leadI=-1,leadP=-1,midI=-1,seen=0;frameNo++;
+      for(let q=0;q<pack.length&&seen<MAX;q++){const m=pack[q];let i=slot.get(m.n);if(i===undefined){i=free.length?free.pop():shown<MAX?shown++:-1;if(i<0)continue;slot.set(m.n,i);nOf[i]=m.n;names[i]=m.name;sp_[i]=phase==='lobby'?0:m.p;coast[i]=0;lat[i]=laneOf(m.n);motion.has[i]=0;}seen++;lastSeen[i]=frameNo;
         const boost=m.f&1,slow=m.f&2,stall=m.f&4,lift=m.f&8,done=m.f&16;
         if(phase==='lobby'){sp_[i]=0;motion.has[i]=0;}else sp_[i]=motion.step(i,m.p,atS,nowS,dt,!!stall); // 3.8.2: glide at a measured speed (race-motion.js)
         if(done&&sp_[i]>.9995){sp_[i]=1;coast[i]=Math.min(.05+(i%7)*.004,coast[i]+dt*.012*Math.max(.2,1-coast[i]*14));} // finishers roll on a little way past the line and hold there
@@ -147,10 +150,12 @@ export async function createCircuit(canvas,{quality=''}={}){
             trail.spawn(x+bx*3.6,y,z+bz*3.6,bx*v+(R()-.5)*2,by*v+(R()-.5),bz*v+(R()-.5)*2,0,boost?.8:.45+R()*.2,boost?3.4:2,.2,.95,boost?1:slow?1:lift?.5:.45,boost?1:slow?.35:lift?1:.85,boost?1:slow?.3:lift?.6:1,boost?.3:slow?.5:.1,boost?.6:.1,boost?1:slow?.05:1);}
           if((slow||stall)&&R()<dt*10)sparks.spawn(x,y,z,(R()-.5)*8,(R()-.2)*6,(R()-.5)*8,0,.4,1.4,.2,.9,1,.4,.3,1,.1,.05);}
         const rank=m.p+(done?1:0)-q*1e-6;raw[i]=rank;if(rank>leadP){leadP=rank;leadI=i;}if(q===Math.min(pack.length-1,4))midI=i;}
-      shown=slot.size;ships.count=shown;if(shown)ships.instanceMatrix.needsUpdate=true;
+      // 3.9.6: a racer the host no longer sends gives its place up at once (its ship used to stay frozen on the track)
+      if(slot.size>seen)for(const [n,i] of slot)if(lastSeen[i]!==frameNo){slot.delete(n);nOf[i]=-1;names[i]='';raw[i]=-1;ships.setMatrixAt(i,gone);free.push(i);}
+      ships.count=shown;if(shown)ships.instanceMatrix.needsUpdate=true;
       direct(dt,phase,leadI,midI,since);
       flash.intensity*=Math.pow(.02,dt);trail.step(dt);sparks.step(dt);renderer.render(scene,camera);
-      const lv=pacer.push(frameMs,performance.now()-t0);if(lv!==level){level=lv;size();}
+      const lv=pacer.push(frameMs,performance.now()-t0);if(lv!==level){level=lv;size();}else if(!pinned&&!half&&level===LEVELS.length-1&&pacer.bad>=3)half=true;
     },
     clear(){renderer.clear();},
   };

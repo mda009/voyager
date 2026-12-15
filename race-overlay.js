@@ -1,14 +1,19 @@
 /* Voyager Slipstream Race overlay (3.7.0; 3.8.0: the race itself is a 3D circuit, race-3d.js, with this page drawing the
    broadcast graphics over it). Reads /api/race/overlay (display names only).
    ?stage=1: shown inside the game stage. ?preview=1: plays an invented race on a loop (no host needed).
-   ?flat=1: the earlier flat lanes instead of the 3D circuit (also used by itself if the 3D scene cannot start). */
+   ?flat=1: the earlier flat lanes instead of the 3D circuit (also used by itself if the 3D scene cannot start).
+   3.9.6: ?racers=50 sets the size of the sample race, ?stats=1 shows frames a second and what is being drawn, ?fps=30 draws
+   every other frame. Per frame the page now only renders the 3D picture and moves three name tags: the graphics canvas is
+   repainted when its content changes, not copied to the screen sixty times a second. */
 (()=>{'use strict';
  const q=new URLSearchParams(location.search),preview=q.get('preview')==='1',inStage=q.get('stage')==='1',notch=q.get('notch')||'',canvas=document.getElementById('stage'),world=document.getElementById('world'),screen=canvas.getContext('2d');let g=screen;
  const C={ink:'rgba(2,9,20,.86)',panel:'rgba(7,19,33,.9)',glass:'rgba(4,13,26,.72)',cyan:'#7de5ff',hot:'#00d8ff',blue:'#4169e1',text:'#edf7ff',silver:'#d9e5ef',muted:'#9dbbd1',dim:'#4d6478',gold:'#ffc249',red:'#ff5468',green:'#53fc18',line:'rgba(125,229,255,.16)'};
- const font=(s,w=600)=>w+' '+s+'px Rajdhani,"Segoe UI",sans-serif',LAPS=3;let scale=1,data=null,offset=0,rows=new Map(),stars=null,lastSeq=0,banner=null,gotAt=0,scene=null,lastFrame=0,shownId='',stamp=0,hudC=null,hg=null,hudKey='';
+ const font=(s,w=600)=>w+' '+s+'px Rajdhani,"Segoe UI",sans-serif',LAPS=3;let scale=1,data=null,offset=0,rows=new Map(),stars=null,lastSeq=0,banner=null,gotAt=0,scene=null,lastFrame=0,shownId='',stamp=0,hudKey='',skip=false,owed=0;
+ const tagBox=document.getElementById('tags'),tagEls=[...tagBox.children],tagText=['','',''],statsEl=q.get('stats')==='1'?document.getElementById('stats'):null,fps30=q.get('fps')==='30';let css=1,ox=0,oy=0,sN=0,sT=0,sWorst=0;
  function text(s,x,y,size,color,align='left',weight=600){g.font=font(size,weight);g.fillStyle=color;g.textAlign=align;g.fillText(s,x,y);}
  function clip(s,max,size,weight){g.font=font(size,weight);if(g.measureText(s).width<=max)return s;const a=Array.from(s);while(a.length>1&&g.measureText(a.join('')+'…').width>max)a.pop();return a.join('')+'…';}
- function fit(){const w=innerWidth||1920,h=innerHeight||1080,d=Math.min(2,devicePixelRatio||1);canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);scale=Math.min(canvas.width/1920,canvas.height/1080);}
+ function fit(){const w=innerWidth||1920,h=innerHeight||1080,d=Math.min(2,devicePixelRatio||1);canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);scale=Math.min(canvas.width/1920,canvas.height/1080);hudKey='';
+  css=Math.min(w/1920,h/1080);ox=(w-1920*css)/2;oy=(h-1080*css)/2;tagBox.style.fontSize=(22*css)+'px';}
  const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
  const FEED={boost:e=>e.name+' hits !boost'+(e.amount?' ('+e.amount+' left)':' (last one)'),pulse:e=>e.name+' fires an ion pulse'+who(e),beam:e=>e.name+' locks a tractor beam'+who(e),mines:e=>e.name+' lays a minefield'+who(e),hazard:e=>e.line+who(e,true),win:e=>e.name+' takes the flag!',finish:e=>e.name+' finishes '+(e.amount===2?'2nd':'3rd')};
  function who(e,plain){const h=e.hit||[];return h.length?(plain?': ':' on ')+h.slice(0,3).join(', ')+(h.length>3?' +'+(h.length-3):''):plain?'':' (shields held)';}
@@ -51,21 +56,24 @@
   const feed=(r.feed||[]).filter(e=>FEED[e.kind]).slice(-3);feed.forEach((e,i)=>{g.globalAlpha=.55+.2*i;text(clip(FEED[e.kind](e),620,20,600),1850,112+i*22,20,C.silver,'right',600);});g.globalAlpha=1;
  }
  // name tags on the first three ships: these follow the ships, so they are drawn every frame
- function tags(r){const lanes=r.lanes||[];
-  let ty0=-99,tx0=-999;for(let i=0;i<Math.min(3,lanes.length);i++){const m=lanes[i],s=scene.screenOf(m.n,pt);if(!s||s.x<440||s.x>1880||s.y<210||s.y>880)continue;if(Math.abs(s.y-ty0)<34&&Math.abs(s.x-tx0)<230)continue;ty0=s.y;tx0=s.x;const label=m.pos+'  '+clip(m.name,220,22,700);g.font=font(22,700);const w=g.measureText(label).width+20;
-   g.fillStyle=C.glass;g.beginPath();g.roundRect(s.x-w/2,s.y-52,w,30,6);g.fill();text(label,s.x,s.y-30,22,i===0?C.gold:C.text,'center',700);g.strokeStyle='rgba(237,247,255,.5)';g.lineWidth=1.5;g.beginPath();g.moveTo(s.x,s.y-22);g.lineTo(s.x,s.y-4);g.stroke();}
+ function tags(r){const lanes=r&&r.phase==='race'?r.lanes||[]:[];
+  let ty0=-99,tx0=-999;for(let i=0;i<3;i++){const el=tagEls[i],m=lanes[i],s=m?scene.screenOf(m.n,pt):null;
+   if(!s||s.x<440||s.x>1880||s.y<210||s.y>880||(Math.abs(s.y-ty0)<34&&Math.abs(s.x-tx0)<230)){if(!el.hidden)el.hidden=true;continue;}ty0=s.y;tx0=s.x;
+   const label=m.pos+'  '+(m.name.length>18?m.name.slice(0,17)+'…':m.name);if(tagText[i]!==label){tagText[i]=label;el.firstChild.textContent=label;}
+   el.style.transform='translate('+(ox+s.x*css).toFixed(1)+'px,'+(oy+(s.y-4)*css).toFixed(1)+'px) translate(-50%,-100%)';if(el.hidden)el.hidden=false;}
  }
  /* 3.8.2: the broadcast graphics are painted onto their own layer only when something on them changes (a new reading
     from the host, the clock's second, a banner starting or ending) and that layer is copied to the screen each frame.
     Before, every word, gradient and glow was drawn again sixty times a second on top of the 3D picture. */
  function hud3d(r,now){
-  if(!hudC){hudC=document.createElement('canvas');hg=hudC.getContext('2d');}
-  if(hudC.width!==canvas.width||hudC.height!==canvas.height){hudC.width=canvas.width;hudC.height=canvas.height;hudKey='';}
-  const live=r.phase==='race'&&!!banner&&now-banner.at<4200,key=r.phase==='result'?r.id+':result':r.phase+':'+Math.floor(now/1000)+':'+(live?1:0)+':'+(r.phase==='race'?stamp:r.racers);
-  if(key!==hudKey){hudKey=key;g=hg;try{g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,hudC.width,hudC.height);g.setTransform(scale,0,0,scale,(canvas.width-1920*scale)/2,(canvas.height-1080*scale)/2);hudStatic(r,now,live);}finally{g=screen;}}
-  g.setTransform(1,0,0,1,0,0);g.drawImage(hudC,0,0);g.setTransform(scale,0,0,scale,(canvas.width-1920*scale)/2,(canvas.height-1080*scale)/2);
-  if(r.phase==='race'){tags(r);if(live)bannerBox(now);}
+  // 3.9.6: the graphics canvas itself is the layer. It is repainted on a new reading from the host, on the clock's second and
+  // while a banner fades in or out (20 times a second for those few tenths of a second); otherwise it is left alone.
+  const age=banner?now-banner.at:1e9,live=r.phase==='race'&&age<4200,fading=live&&(age<250||age>3750),key=r.phase==='result'?r.id+':result':r.phase+':'+Math.floor(now/1000)+':'+(live?1:0)+':'+(fading?Math.floor(now/50):0)+':'+(r.phase==='race'?stamp:r.racers);
+  if(key!==hudKey){hudKey=key;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);g.setTransform(scale,0,0,scale,(canvas.width-1920*scale)/2,(canvas.height-1080*scale)/2);hudStatic(r,now,live);if(live)bannerBox(now);}
+  tags(r);
  }
+ function stats(frameMs){sN++;sT+=frameMs;if(frameMs>sWorst)sWorst=frameMs;if(sT<1000)return;const i=scene?scene.info():null;
+  statsEl.textContent=Math.round(sN*1000/sT)+' fps · worst frame '+Math.round(sWorst)+' ms'+(i?' · '+i.ships+' ships · '+i.level+(i.half?' · half rate':'')+' · '+i.calls+' draws · '+Math.round(i.triangles/1000)+'k triangles':' · flat view');statsEl.hidden=false;sN=0;sT=0;sWorst=0;}
  function flat(r,now,t){
   g.fillStyle=C.ink;g.fillRect(0,0,1920,1080);const racing=r.phase==='race';
   if(!stars){let s=11;const rnd=()=>{s=(s*1664525+1013904223)%4294967296;return s/4294967296;};stars=Array.from({length:160},()=>[rnd()*1920,rnd()*1080,rnd()*1.8+.5,rnd()*6.28]);}
@@ -96,19 +104,22 @@
   const feed=(r.feed||[]).filter(e=>FEED[e.kind]).slice(-3);feed.forEach((e,i)=>{g.globalAlpha=.5+.2*i;text(clip(FEED[e.kind](e),620,20,600),1850,112+i*22,20,C.muted,'right',600);});g.globalAlpha=1;
  }
  function draw(ts){
-  requestAnimationFrame(draw);const r=data?.race,frameMs=lastFrame?ts-lastFrame:16.7;lastFrame=ts;canvas.hidden=!r;world.hidden=!r||!scene;
-  if(!r){if(shownId&&scene){try{scene.reset();scene.clear();}catch{}}shownId='';return;}shownId=r.id||'race';
+  requestAnimationFrame(draw);const r=data?.race;let frameMs=lastFrame?ts-lastFrame:16.7;lastFrame=ts;canvas.hidden=!r;world.hidden=!r||!scene;
+  if(!r){if(shownId){if(scene){try{scene.reset();scene.clear();}catch{}}tags(null);hudKey='';}shownId='';return;}shownId=r.id||'race';
+  // 3.9.6: at half rate every other frame is skipped whole and its time carried over, so motion stays true to the clock
+  if(scene&&(fps30||scene.half)){skip=!skip;if(skip){owed+=frameMs;return;}frameMs+=owed;owed=0;}
+  if(statsEl)stats(frameMs);
   const now=Date.now()+offset,t=now/1000;
-  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);g.setTransform(scale,0,0,scale,(canvas.width-1920*scale)/2,(canvas.height-1080*scale)/2);
   if(r.phase==='race')events(r,now);
-  if(scene){try{scene.frame(r,Math.min(.1,frameMs/1000),frameMs,r.phase==='result'?now-r.phaseAt:0,now);hud3d(r,now);return;}catch(e){console.error('[race] 3D scene stopped, using the flat view',e);scene=null;world.hidden=true;}}
+  if(scene){try{scene.frame(r,Math.min(.1,frameMs/1000),frameMs,r.phase==='result'?now-r.phaseAt:0,now);hud3d(r,now);return;}catch(e){console.error('[race] 3D scene stopped, using the flat view',e);scene=null;world.hidden=true;tags(null);}}
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);g.setTransform(scale,0,0,scale,(canvas.width-1920*scale)/2,(canvas.height-1080*scale)/2);
   flat(r,now,t);
  }
  // An invented race for ?preview=1, driven by the same shapes the host sends.
  function fake(){const names=['NebulaKnight','AuroraFox','StarlingVex','QuasarJo','OrbitOtter','CometCass','IonWake','LunarScout','VoidRunner','PulsarPip','DriftHawk','SolarMina','HaloTheo','KestrelAsh'];let s=5;const rnd=()=>{s=(s*1664525+1013904223)%4294967296;return s/4294967296;};
-  const LEN=Number(q.get('seconds'))||60,LOBBY=6000;let t0=Date.now(),R=null,seq=0,run=0;const ev=[];const reset=()=>{t0=Date.now();seq=0;lastSeq=0;rows.clear();ev.length=0;run++;R=names.map((name,n)=>({n,name,p:Math.min(.98,Number(q.get('from'))||0),v:1/(LEN*(.94+rnd()*.14)),boosts:2,boost:0,slow:0,place:0}));};reset();
+  const LEN=Number(q.get('seconds'))||60,LOBBY=6000;let t0=Date.now(),R=null,seq=0,run=0;const ev=[];const N=Math.max(1,Math.min(200,Number(q.get('racers'))||names.length)),all=Array.from({length:N},(_,n)=>names[n%names.length]+(n<names.length?'':String(Math.floor(n/names.length)+1))),reset=()=>{t0=Date.now();seq=0;lastSeq=0;rows.clear();ev.length=0;run++;R=all.map((name,n)=>({n,name,p:Math.min(.98,Number(q.get('from'))||0),v:1/(LEN*(.94+rnd()*.14)),boosts:2,boost:0,slow:0,place:0}));};reset();
   setInterval(()=>{const now=Date.now(),e=now-t0;if(e>LOBBY+LEN*1000+34000)reset();const id='preview'+run;
-   const pack=()=>[...R].sort((a,b)=>(a.place||99)-(b.place||99)||b.p-a.p).map(m=>({n:m.n,name:m.name,p:m.p,f:(m.boost>now?1:0)|(m.slow>now?2:0)|(m.place?16:0)}));
+   const pack=()=>[...R].sort((a,b)=>(a.place||999)-(b.place||999)||b.p-a.p).slice(0,64).map(m=>({n:m.n,name:m.name,p:m.p,f:(m.boost>now?1:0)|(m.slow>now?2:0)|(m.place?16:0)}));
    stamp++;if(e<LOBBY){data={serverAt:now,race:{id,at:now,phase:'lobby',phaseAt:t0,phaseEndsAt:t0+LOBBY,racers:R.length,grid:R,pack:pack(),practice:true,events:[],feed:[]}};return;}
    let fin=R.filter(m=>m.place).length;const was=fin;for(const m of R){if(m.place)continue;if(rnd()<.004&&m.boosts){m.boosts--;m.boost=now+5000;ev.push({seq:++seq,kind:'boost',name:m.name,amount:m.boosts});}
     m.p+=m.v*.1*(m.boost>now?1.7:1)*(m.slow>now?.5:1);if(m.p>=1){m.p=1;m.place=++fin;if(fin===1){ev.push({seq:++seq,kind:'win',name:m.name});R.winAt=now;}}}
@@ -121,6 +132,6 @@
  addEventListener('resize',fit);fit();
  const fonts=document.fonts?.load?Promise.all([document.fonts.load(font(30,600)),document.fonts.load(font(30,700))]).catch(()=>{}):Promise.resolve();
  // The 3D circuit loads beside the fonts; if it cannot start (no WebGL, a file missing) the flat lanes are used instead.
- const three=q.get('flat')==='1'?Promise.resolve():import('./race-3d.js?v=3.8.2').then(m=>m.createCircuit(world,{quality:q.get('quality')||''})).then(s=>{scene=s;}).catch(e=>{console.warn('[race] 3D circuit unavailable, using the flat view:',e?.message||e);scene=null;});
+ const three=q.get('flat')==='1'?Promise.resolve():import('./race-3d.js?v=3.9.6').then(m=>m.createCircuit(world,{quality:q.get('quality')||''})).then(s=>{scene=s;}).catch(e=>{console.warn('[race] 3D circuit unavailable, using the flat view:',e?.message||e);scene=null;});
  Promise.all([fonts,three]).then(()=>{if(preview)fake();else{poll();setInterval(poll,200);}requestAnimationFrame(draw);});
 })();

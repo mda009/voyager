@@ -36,5 +36,24 @@ test('the overlay uses it: motion module, steady camera subject, graphics layer 
   const d=read('race-3d.js'),o=read('race-overlay.js'),h=read('Voyager_Race_Overlay.html');
   assert.match(d,/import \{Motion\} from '\.\/race-motion\.js'/);assert.match(d,/sp_\[i\]=motion\.step\(i,m\.p,atS,nowS,dt,!!stall\)/);assert.ok(!d.includes('Math.min(1,dt*3.2)'));
   assert.match(d,/raw\[leadI\]-raw\[cam\.sub\]>\.004/);
-  assert.match(o,/if\(key!==hudKey\)\{hudKey=key;g=hg;/);assert.match(o,/g\.drawImage\(hudC,0,0\)/);assert.match(o,/race-3d\.js\?v=3\.8\.2/);assert.match(h,/race-overlay\.js\?v=3\.(8\.2|9\.0)/);
+  assert.match(o,/if\(key!==hudKey\)\{hudKey=key;g\.setTransform/);assert.ok(!o.includes('drawImage(hudC'),'3.9.6: the graphics canvas is not copied to the screen every frame');assert.match(o,/race-3d\.js\?v=3\.9\.6/);assert.match(h,/race-overlay\.js\?v=3\.9\.6/);
+});
+
+test('3.9.6 a late reading from the host does not hitch the field: ships glide on for up to 1.5 s',()=>{
+  const m=new Motion(1),base=1/159,dt=1/60;let T=0,p=0,v=0,last=0;
+  for(let i=0;i<600;i++){T+=dt;p+=base*dt;if(i%12===0)v=m.step(0,p,T,T,dt);else v=m.step(0,m.tp[0],m.tAt[0],T,dt);last=v;}
+  const heldP=m.tp[0],heldAt=m.tAt[0],speeds=[];
+  for(let i=0;i<60;i++){T+=dt;p+=base*dt;const n=m.step(0,heldP,heldAt,T,dt);speeds.push((n-last)/dt/base);last=n;} // one second with no new reading
+  assert.ok(Math.min(...speeds)>.9&&Math.max(...speeds)<1.1,'speed held through the gap: '+Math.min(...speeds).toFixed(2)+'..'+Math.max(...speeds).toFixed(2));
+  assert.ok(Math.abs(p-last)*4500<3,'and the ship is where the host will say it is');
+  for(let i=0;i<300;i++){T+=dt;last=m.step(0,heldP,heldAt,T,dt);}const stopped=last;T+=dt;assert.ok(m.step(0,heldP,heldAt,T,dt)-stopped<base*dt*.05,'a host silent for several seconds: the ship rolls to a stop');
+});
+test('3.9.6 every racer of a 50-ship race has a ship, and a ship is given up when its racer leaves the list',()=>{
+  const d=read('race-3d.js'),o=read('race-overlay.js'),h=read('Voyager_Race_Overlay.html'),host=read('Voyager_Versus/local/race.mjs');
+  assert.match(d,/export const LAPS=3,MAX=64,HALF=11;/);assert.match(host,/pack:all\.slice\(0,64\)\.map\(/);
+  assert.match(d,/i=free\.length\?free\.pop\(\):shown<MAX\?shown\+\+:-1;if\(i<0\)continue;/);
+  assert.match(d,/if\(lastSeen\[i\]!==frameNo\)\{slot\.delete\(n\);nOf\[i\]=-1;names\[i\]='';raw\[i\]=-1;ships\.setMatrixAt\(i,gone\);free\.push\(i\);\}/);
+  assert.match(d,/IcosahedronGeometry\(1,2\)/);assert.match(d,/get half\(\)\{return half;\}/);
+  assert.match(o,/if\(scene&&\(fps30\|\|scene\.half\)\)\{skip=!skip;if\(skip\)\{owed\+=frameMs;return;\}frameMs\+=owed;owed=0;\}/);
+  assert.match(o,/el\.style\.transform='translate\('/);assert.match(h,/<div id="tags" aria-hidden="true">/);assert.match(o,/Number\(q\.get\('racers'\)\)/);
 });

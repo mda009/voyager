@@ -101,12 +101,12 @@ test('3.7.0 Slipstream Race took Bounty Hunt\'s place: viewer calls, the awards 
 
 test('3.8.0 the 3D circuit: the overlay carries up to 40 ships with their state, and the flat view is the fallback',async()=>{
   const {readFile}=await import('node:fs/promises'),root=new URL('../../',import.meta.url);
-  const t=await make(31),{r}=t;r.start({practice:true});for(let i=0;i<55;i++)t.chat(i,'!race');let o=r.overlay().race;assert.equal(o.pack.length,40);assert.equal(o.lanes.length,12);assert.ok(o.pack.every(m=>m.p===0&&m.f===0&&typeof m.name==='string'));
+  const t=await make(31),{r}=t;r.start({practice:true});for(let i=0;i<70;i++)t.chat(i,'!race');let o=r.overlay().race;assert.equal(o.pack.length,64,'3.9.6: up to 64 ships, so a race of 50 shows everyone');assert.equal(o.lanes.length,12);assert.ok(o.pack.every(m=>m.p===0&&m.f===0&&typeof m.name==='string'));
   t.run(30000);t.run(4000);t.chat(3,'!boost');r.support({kind:'bits',platform:'twitch',userId:'x',name:'CometCass',amount:100});o=r.overlay().race;
   assert.deepEqual(o.pack.slice(0,12).map(m=>m.n),o.lanes.map(m=>m.n),'the same order as the timing tower');assert.equal(o.pack.filter(m=>m.f&2).length,3,'three slowed by the ion pulse');assert.ok(o.pack.find(m=>m.n===3)?.f&1||!o.pack.some(m=>m.n===3),'a boosting ship is flagged');
   for(let i=1;i<o.pack.length;i++)assert.ok(o.pack[i-1].p>=o.pack[i].p);assert.ok(!JSON.stringify(o.pack).includes('twitch:'));
   while(r.race&&r.race.phase==='race'){t.add(100);r.tick();}assert.ok(r.overlay().race.pack.filter(m=>m.f&16).length>=10,'finishers are flagged');
   const scene=await readFile(new URL('race-3d.js',root),'utf8'),hud=await readFile(new URL('race-overlay.js',root),'utf8'),page=await readFile(new URL('Voyager_Race_Overlay.html',root),'utf8');
-  assert.match(scene,/export const LAPS=3,MAX=40/);assert.match(scene,/'\/vendor\/three\.module\.min\.js'/);for(const shot of ['chase','side','nose','heli','battle','wide','finish','winner','grid'])assert.ok(scene.includes("'"+shot+"'"),shot);
+  assert.match(scene,/export const LAPS=3,MAX=64/);assert.match(scene,/'\/vendor\/three\.module\.min\.js'/);for(const shot of ['chase','side','nose','heli','battle','wide','finish','winner','grid'])assert.ok(scene.includes("'"+shot+"'"),shot);
   assert.doesNotMatch(scene,/https?:\/\//,'no outside files');assert.match(hud,/import\('\.\/race-3d\.js\?v=/);assert.match(hud,/using the flat view/);assert.match(hud,/get\('flat'\)==='1'/);assert.match(page,/id="world"/);assert.match(page,/id="stage"/);
 });

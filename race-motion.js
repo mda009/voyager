@@ -13,8 +13,8 @@ export class Motion{
     if(at>this.tAt[i]){const gap=at-this.tAt[i],v=Math.max(0,(p-this.tp[i])/gap);
       // a wormhole (a sudden jump up the track) must not read as a speed: the ship closes that gap by the correction below
       const cap=this.vel[i]>0?this.vel[i]*3+1e-4:1;this.vel[i]=this.vel[i]>0?this.vel[i]+(Math.min(v,cap)-this.vel[i])*.5:Math.min(v,.05);this.tp[i]=p;this.tAt[i]=at;}
-    if(hold||now-this.tAt[i]>.8)this.vel[i]*=Math.exp(-dt*6); // stalled, or the host has gone quiet: roll to a stop instead of running on
-    const target=Math.min(1,this.tp[i]+this.vel[i]*Math.max(0,Math.min(.5,now-this.tAt[i])));
+    if(hold||now-this.tAt[i]>2.5)this.vel[i]*=Math.exp(-dt*6); // stalled, or the host has gone quiet for a while: roll to a stop instead of running on
+    const target=Math.min(1,this.tp[i]+this.vel[i]*Math.max(0,Math.min(1.5,now-this.tAt[i]))); // 3.9.6: keep gliding through a late reading of up to 1.5 s (was 0.5 s, which showed as a hitch of the whole field)
     const move=this.vel[i]*dt+(target-this.sp[i])*Math.min(1,dt*2.5);
     if(move>0)this.sp[i]=Math.min(1,this.sp[i]+move);
     return this.sp[i];

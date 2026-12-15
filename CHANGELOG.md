@@ -2,6 +2,31 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.9.6 (15 December 2026)
+
+**Slipstream Race: smooth with a field of 50, and lighter on the PC.**
+
+Fixed
+- **A race of more than 40 looked broken.** The circuit had 40 ships. The host sent only the first 40 racers in race
+  order, so with 50 racing ten had no ship, and every time a racer dropped out of the first 40 their ship froze on the
+  track while the racer who replaced them could not get one. The circuit now has **64 ships**, the host sends 64, and
+  a ship is released the moment its racer leaves the list (for races larger than 64).
+- **A late answer from the app no longer hitches the whole field.** Ships glide on at their measured speed for up to
+  1.5 seconds without a new reading (it was half a second, after which every ship slowed and then surged).
+
+Lighter
+- **Each frame is now the 3D picture and nothing else.** The page used to copy a full-screen graphics canvas over the
+  race sixty times a second and redraw the name tags on it. The graphics canvas is now repainted only when its
+  content changes (about five times a second), and the three name tags are small elements that are just moved.
+- The asteroids use a quarter of the triangles (48,000 instead of 192,000). A 50-ship race draws about 139,000
+  triangles in 15 draw calls.
+- **Steady half rate as a last resort.** If frames still run late at the lowest resolution, the race draws every other
+  frame (30 a second on a 60 source), which is steadier than uneven frames. `?fps=30` on the source's address forces it.
+
+Added
+- `?stats=1` on the race source's address shows frames a second, the worst frame, ships, resolution and what is drawn.
+  `?preview=1&racers=50` plays a sample race of any size.
+
 ## 3.9.5 (15 December 2026)
 
 **voyagercommand.com › Voyager Operations › Wikelo now lists every ship Wikelo builds, what each costs and where to find the items.**
