@@ -12,3 +12,21 @@
 .vt .vt-tag.ok{color:var(--vf-green,#7fe3b0);border-color:var(--vf-green,#7fe3b0)}
 .vt .vt-need{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--vf-line);border-radius:10px;background:rgba(8,15,24,.55)}
 .vt .vt-need.done{border-color:var(--vf-green,#7fe3b0)}
+/* 3.9.5 Wikelo: the list of ship trades and the item guide */
+.vt .vt-col{display:flex;flex-direction:column;gap:12px}
+.vt .vt-ship{border:1px solid var(--vf-line);border-radius:10px;background:rgba(8,15,24,.55);padding:12px 14px}
+.vt .vt-ship[open]{border-color:var(--vf-line2)}
+.vt .vt-ship summary{display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;list-style:none;min-height:44px}
+.vt .vt-ship summary::-webkit-details-marker{display:none}
+.vt .vt-ship summary:focus-visible{outline:2px solid var(--vf-accent);outline-offset:4px;border-radius:6px}
+.vt .vt-ship summary>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.vt .vt-ship summary b{font:700 17px/1.25 var(--vf-display);letter-spacing:.02em;color:var(--vf-text);overflow-wrap:anywhere}
+.vt .vt-ship small,.vt .vt-item small,.vt .vt-src small,.vt .vt-where{display:block;font-size:13px;line-height:1.45;color:var(--vf-body)}
+.vt .vt-cost{text-align:right;flex:none;align-items:flex-end}.vt .vt-cost b{color:var(--vf-amber)!important;white-space:nowrap}
+.vt .vt-item{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:start;padding-top:8px;border-top:1px solid var(--vf-line)}
+.vt .vt-item>b{font-size:20px;text-align:right;color:var(--vf-text)}.vt .vt-item span>b{font-weight:600;overflow-wrap:anywhere}
+.vt .vt-src{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:4px 16px;padding-top:8px;border-top:1px solid var(--vf-line);font-size:14px}
+.vt .vt-src>b{font-weight:600;overflow-wrap:anywhere;color:var(--vf-text)}.vt .vt-src span{min-width:0;color:var(--vf-text)}
+.vt .vt-where{margin-top:2px}
+@media (max-width:560px){.vt .vt-src{grid-template-columns:1fr}}
+.vt .vt-find{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end}.vt .vt-find label{flex:1 1 240px}.vt .vt-find .vf-views{flex:0 1 auto}

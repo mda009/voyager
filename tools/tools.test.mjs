@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
-const require=createRequire(import.meta.url),{engine}=require('../voyager-tools.js'),{buyers,salvageLoad,leg,trip,bountyStats,progress,SALVAGE_SHIPS,BOUNTY_TIERS}=engine;
+const require=createRequire(import.meta.url),{engine}=require('../voyager-tools.js'),{buyers,salvageLoad,leg,trip,bountyStats,progress,SALVAGE_SHIPS,BOUNTY_TIERS,WIKELO_SHIPS,WIKELO_ITEMS,WIKELO_ASOF,WIKELO_PATCH,wikeloFind,wikeloTotals}=engine;
 const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
 const T=[{id:1,name:'Area18',system:'Stanton',body:'ArcCorp'},{id:2,name:'Lorville',system:'Stanton',body:'Hurston'},{id:3,name:'Baijini Point',system:'Stanton',body:'ArcCorp'},{id:4,name:'Checkmate',system:'Pyro',body:'Pyro II'},{id:5,name:'Nowhere',system:'Stanton',body:'Unknown'}];
 const DATA={terminals:T,prices:[{t:1,c:'Recycled Material Composite',sell:12000,scu_sell:40,reported_at:new Date().toISOString()},{t:2,c:'Recycled Material Composite',sell:9000},{t:99,c:'Recycled Material Composite',sell:99999},{t:2,c:'Construction Materials',sell:3000},{t:1,c:'Construction Materials',sell:0},{t:1,c:'Gold',sell:7000}]};
@@ -36,4 +36,19 @@ test('the five tools are wired into the site and keep what a member enters in th
   for(const k of ['salvage','route','loadout','bounties','wikelo']){assert.equal(html.split('id="'+k+'"').length,2,'the tab id is used once on the page');assert.match(html,new RegExp('id="'+k+'-root"'));assert.match(comp,new RegExp("\\['"+k+"','"));assert.match(comp,new RegExp(k+":'ops'"));}
   assert.match(html,/tools\.js\?v=/);assert.match(html,/VoyagerTools\?\.mount/);assert.match(sw,/'tools\.js','tools\.css'/);assert.match(build,/voyager-tools\.js/);
   const posts=[...src.matchAll(/action:'([a-z-]+)'/g)].map(m=>m[1]);assert.deepEqual([...new Set(posts)].sort(),['me','part-ask'],'the only things sent are a read of the member\'s own view and a parts request');
+});
+
+test('wikelo (3.9.5): every ship trade is listed with a recipe, and every item says where it comes from',async()=>{
+  assert.equal(WIKELO_SHIPS.length,42);assert.equal(WIKELO_SHIPS.filter(s=>s.kind==='Ship').length,34);assert.equal(new Set(WIKELO_SHIPS.map(s=>s.ship)).size,42,'no ship twice');
+  assert.match(WIKELO_ASOF,/2026$/);assert.match(WIKELO_PATCH,/^Alpha \d/);
+  for(const s of WIKELO_SHIPS){assert.ok(s.recipe.length>=1&&s.recipe.length<=24,s.ship+' fits a tracker list');assert.ok(s.ship.length<=60&&s.contract);assert.equal(new Set(s.recipe.map(r=>r[0])).size,s.recipe.length,s.ship+': no item twice');
+    for(const [item,n] of s.recipe){assert.ok(Number.isInteger(n)&&n>0,s.ship+' '+item);const w=WIKELO_ITEMS[item];assert.ok(w&&w.sys&&w.place&&w.how,item+' has a place');assert.ok(item.length<=60);}}
+  const by=n=>Object.fromEntries(WIKELO_SHIPS.find(s=>s.ship.includes(n)).recipe);
+  assert.deepEqual(by('Fortune'),{'Wikelo Favor':3,'Carinite (Pure)':1});assert.equal(by('Idris')['Polaris Bit'],50);assert.equal(by('Idris')['RCMBNT-XTL-3'],5);assert.equal(by('Apollo')['Savrilium (SCU)'],48);assert.equal(by('RAFT')['Irradiated Kopion Horn'],5);
+  assert.match(WIKELO_SHIPS.find(s=>s.ship.includes('Idris')).note,/Very Best Customer/);assert.match(WIKELO_ITEMS['Wikelo Favor'].how,/50 MG Scrip, 50 Council Scrip, 50 Carinite, or 12 Irradiated Valakkar Pearl/);
+  assert.equal(WIKELO_ITEMS['Irradiated Valakkar Fang (Apex)'].sys,'Pyro');assert.equal(WIKELO_ITEMS['Vanduul Metal'].sys,'Nyx');assert.equal(WIKELO_ITEMS['ASD Secure Drive'].sys,'Stanton');
+  assert.equal(wikeloFind('guardian').length,3);assert.equal(wikeloFind('','ATLS').length,5);assert.equal(wikeloFind('pure carinite','Ship').every(s=>s.recipe.some(r=>r[0]==='Carinite (Pure)')),true);assert.equal(wikeloFind('zzz').length,0);
+  const t=wikeloTotals(wikeloFind('guardian'));assert.deepEqual(t[0],{item:'Wikelo Favor',need:70,ships:3});
+  const {LOOT_ITEMS}=await import('../site/ops.mjs');for(const n of ['DCHS-05 Comp-Board','Ace Interceptor Helmet','Large Artifact Fragment (Pristine)','Irradiated Valakkar Pearl (Grade AAA)'])assert.ok(LOOT_ITEMS.includes(n)&&WIKELO_ITEMS[n],n+' is spelled as the org\'s loot list spells it');
+  const src=await read('voyager-tools.js'),html=await read('site/viewer/index.html');assert.match(src,/data-act="track"/);assert.match(src,/read the contract in the Emporium before you collect/);assert.match(html,/Every ship Wikelo builds/);
 });

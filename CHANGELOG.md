@@ -2,6 +2,29 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.9.5 (15 December 2026)
+
+**voyagercommand.com › Voyager Operations › Wikelo now lists every ship Wikelo builds, what each costs and where to find the items.**
+
+Added
+- **Ships Wikelo builds:** 42 trades (34 ships, 3 ground vehicles, 5 ATLS suits and paints) with the contract's name
+  in the Emporium, the Favors it costs and every other item and quantity. Search by ship or by item ("Carinite" shows
+  every ship that needs it) and filter by kind. Two trades show the rank they need; the Polaris is marked as a
+  short-time deal.
+- **Where to find the items:** each item with its star system and the planet, moon or site, and how it is obtained:
+  Stanton (Hathor laser sites on Aberdeen and Daymar, ASD Onyx Facilities on Hurston and microTech, patrol contracts),
+  Pyro (Pyro I Lazarus Complex, Ruin Station), Nyx (Vanduul-tech contracts, Glaciem Ring and Keeger Belt) and what is
+  traded at the Emporium itself (Favors, Polaris Bits).
+- **Track this ship:** one press copies a ship's recipe into your tracker; each line in the tracker now shows where
+  the item comes from.
+- **Before you start:** the three Emporium stations, the first-visit contract and how a hand-in works.
+
+Sources and limits
+- Recipes are the Star Citizen Wiki's Wikelo list as read on 15 December 2026 (Alpha 4.10.3 live). Where to find things
+  is from the wiki and public trackers and guides. Lines the sources disagree on, or that only one gives, are marked
+  "check". Nothing was checked in the game itself, and Wikelo's trades change with patches: the page says to read the
+  contract in the Emporium before collecting.
+
 ## 3.9.4 (14 December 2026)
 
 **Housekeeping: duplicated and unused files removed, and the member manual brought up to date.**

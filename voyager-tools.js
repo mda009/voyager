@@ -3,7 +3,8 @@
    Use: VoyagerTools.mount(kind, element, options), kind = 'salvage' | 'route' | 'loadout' | 'bounty' | 'wikelo'.
    Everything a member enters stays in their browser (localStorage). Loadout and Wikelo also read, for members with a card,
    what the org holds (the ops API) so they can show "the org has this"; Loadout can send a parts request.
-   Voyager cannot see anyone's game state: holds, bounties and items are what the member enters. */
+   Voyager cannot see anyone's game state: holds, bounties and items are what the member enters.
+   3.9.5: Wikelo also lists the ship trades and where each item comes from (WIKELO_SHIPS, WIKELO_ITEMS). */
 (function(){
 'use strict';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -50,7 +51,108 @@ function bountyStats(log){
   const ships={};for(const e of log)if(e.ship){const s=ships[e.ship]=ships[e.ship]||{ship:e.ship,n:0,pay:0,mins:0};s.n++;s.pay+=e.pay;s.mins+=e.mins;}
   return {rows,total:log.reduce((a,e)=>a+e.pay,0),mins:log.reduce((a,e)=>a+e.mins,0),ships:Object.values(ships).map(s=>({...s,perHour:s.mins>0?s.pay/s.mins*60:0})).sort((a,b)=>b.perHour-a.perHour)};
 }
-// ---------- Wikelo ----------
+// ---------- Wikelo: the ship trades and where their items come from ----------
+// Recipes: the Star Citizen Wiki's Wikelo page (starcitizen.tools/Wikelo), read on 15 December 2026, with Alpha 4.10.3 live.
+// Where to find: that wiki plus public trackers and guides (wikelotracker.com, timesaver.gg, spacegamer.net, scquickguides.com,
+// expcarry.com); "check" marks a line the sources disagree on or only one of them gives. Recipes change with patches, so the
+// page tells members to confirm in game before collecting. Item names match the org's loot list (site/ops.mjs) where it has them.
+const WIKELO_ASOF='15 December 2026',WIKELO_PATCH='Alpha 4.10.3';
+const F='Wikelo Favor',DCHS='DCHS-05 Comp-Board',ACE='Ace Interceptor Helmet',CAR='Carinite',PURE='Carinite (Pure)',ASD='ASD Secure Drive',AAA='Irradiated Valakkar Pearl (Grade AAA)',AA='Irradiated Valakkar Pearl (Grade AA)',
+  APEX='Irradiated Valakkar Fang (Apex)',TEV='Tevarin War Service Marker (Pristine)',GCA='Government Cartography Agency Medal (Pristine)',UEE='UEE 6th Platoon Medal (Pristine)',FRAG='Large Artifact Fragment (Pristine)',
+  VP='Vanduul Plating',VM='Vanduul Metal',YT='Yormandi Tongue',YE='Yormandi Eye',MG='MG Scrip',BIT='Polaris Bit',ATLS='Argo ATLS',NN='NN-13 Cannon',QUANT='Quantainium (SCU)',SAL='Saldynium (Ore)',JAC='Jaclium (Ore)';
+const RCMBNT=['PWL','RGL','XTL'].flatMap(k=>[1,2,3].map(n=>'RCMBNT-'+k+'-'+n));
+// [reward, contract name in the Emporium, kind, recipe, note]
+const WIKELO_SHIPS=[
+ ['MISC Fortune Wikelo Special','Fortune ship for you','Ship',[[F,3],[PURE,1]]],
+ ['Crusader Intrepid Wikelo Work Special','Upgrade Intrepid','Ship',[[F,3],[GCA,1]]],
+ ['Aegis Sabre Peregrine Wikelo Speedy Special','Peregrine Wikelo Mod','Ship',[[F,4],[DCHS,1]]],
+ ['Drake Golem Wikelo Work Special','Golem Rocks','Ship',[[F,2],[ASD,15]]],
+ ['MISC Prospector Wikelo Work Special','Prospects Look Good','Ship',[[F,6],[CAR,20],[SAL,30],[JAC,40],[PURE,1]]],
+ ['Crusader C1 Spirit Wikelo Special','Spirit Cargo mod','Ship',[[F,8],[TEV,1]]],
+ ['Argo RAFT Wikelo Work Special','Ready for Raft?','Ship',[[F,8],['Irradiated Valakkar Fang (Adult)',10],['Irradiated Valakkar Fang (Juvenile)',20],['Irradiated Kopion Horn',5],[AAA,1]]],
+ ['RSI Zeus Mk II ES Wikelo Work Special','Zeus Special','Ship',[[F,10],[UEE,1]]],
+ ['RSI Zeus Mk II CL','Zeus Cargo Special','Ship',[[F,20],[CAR,15],[ACE,10],[PURE,2]]],
+ ['Crusader Ares Star Fighter Ion Wikelo Sneak Special','Sneaky Starfighter Ion','Ship',[[F,10],[YE,10],[ACE,5],[TEV,1]]],
+ ['Crusader Ares Star Fighter Inferno Wikelo War Special','Starfighter Inferno Special','Ship',[[F,10],[YT,5],[ACE,5],[UEE,1]]],
+ ['RSI Meteor Wikelo Sneak Special','RSI Meteor Mod','Ship',[[F,10],[VP,10],[VM,10],[ACE,5],[FRAG,1]]],
+ ['Kruger L-21 Wolf Wikelo Sneak Special','Where Wolf? Here Wolf','Ship',[[F,10],[VP,10],[VM,10],[FRAG,1]]],
+ ['Kruger L-21 Wolf Wikelo War Special','Most Special Wolf','Ship',[[F,5]],'Needs the Very Good Customer rank. Also gives the Antium "Midnight Sun" armour set and a Fresnel "Deepwater" energy LMG.'],
+ ['Kruger L-22 Alpha Wolf Wikelo War Special','Extra Special Wolf','Ship',[['Metamaterial Test #146',1]],'A crafted hand-in: the contract gives the blueprint.'],
+ ['Drake Clipper Wikelo War Special','Clipper Fight Now','Ship',[['Metamaterial Test #152',1]],'A crafted hand-in: the contract gives the blueprint.'],
+ ['RSI Scorpius Wikelo Sneak Special','Build a Mod Scorpius','Ship',[[F,15],[DCHS,4],[TEV,1]]],
+ ['Aegis Sabre Firebird Wikelo War Special','Firebird Mod','Ship',[[F,15],[DCHS,4],[ACE,3],[GCA,1]]],
+ ['Anvil Terrapin Medic Wikelo Savior Special','What is Terrapin?','Ship',[[F,15],[ASD,10],[TEV,1]]],
+ ['Anvil F7 Hornet Mk Wikelo (F7C-M Super Hornet Mk II)','Wikelo Navy F7','Ship',[[F,16],[DCHS,3],[ACE,5],[GCA,1]]],
+ ['Mirai Guardian Wikelo War Special','Guardian Fight Mod','Ship',[[F,20],[AA,15],[ACE,10],[TEV,1]]],
+ ['Mirai Guardian QI Wikelo Special','Guardian take down ship','Ship',[[F,25],[AA,15],[DCHS,15],[UEE,2]]],
+ ['Mirai Guardian MX Wikelo War Special','Guardian Wik-X','Ship',[[F,25],[VP,30],[VM,30],[ACE,15],[FRAG,2]]],
+ ['MISC Starlancer MAX Wikelo Work Special','More than a Max','Ship',[[F,30],[ACE,10],[PURE,3],[AAA,3]]],
+ ['RSI Constellation Mk IV Taurus Wikelo War Special','Want Taurus ship','Ship',[[F,30],[PURE,3],[AAA,3],[GCA,3]]],
+ ['RSI Apollo Triage Wikelo Sneak Special','Red Fight Apollo','Ship',[[F,30],['Savrilium (SCU)',48]]],
+ ['Anvil F8C Lightning Wikelo War Special','F8 War Mod','Ship',[[F,40],[PURE,4],[AAA,4],[TEV,4]]],
+ ['Anvil F8C Lightning Wikelo Sneak Special','Sneaky Stabber','Ship',[[F,40],[DCHS,15],[PURE,3],[AAA,3]]],
+ ['Esperia Prowler Utility Wikelo Work Special','Prowler More Utility','Ship',[[F,40],[YT,10],[YE,20],[AAA,3],[PURE,3]]],
+ ['MISC Starlancer TAC Wikelo War Special','New Move big Starlancer Ship','Ship',[[F,50],[ACE,15],[ASD,30],[AAA,3],[TEV,3],[DCHS,3],[PURE,3]]],
+ ['Anvil Asgard Wikelo War Special','Asgard Fight Mod','Ship',[[F,50],...RCMBNT.map(r=>[r,5]),[ASD,3]]],
+ ['Crusader A2 Hercules Starlifter Wikelo War Special','Starlifter A2 War Mod','Ship',[[F,50],[BIT,20],[MG,20],[ASD,6],[AAA,6],[TEV,6],[DCHS,6],[PURE,6]]],
+ ['RSI Polaris Wikelo Special','Now make Polaris. Short Time Deal.','Ship',[[F,50],[BIT,15],[DCHS,10],[CAR,20],[APEX,20],[MG,20],[ACE,15],[AAA,15],[UEE,15],[PURE,15],[ASD,15],...RCMBNT.map(r=>[r,1])],'Named a short-time deal in game: it may leave.'],
+ ['Aegis Idris-P Wikelo War Special','Special Idris For Killing','Ship',[[F,50],[BIT,50],[DCHS,50],[CAR,50],[APEX,50],[MG,50],[ACE,50],[AAA,30],[UEE,30],[PURE,30],[ASD,30],...RCMBNT.map(r=>[r,5])],'Needs the Very Best Customer rank.'],
+ ['RSI Ursa Medivac Wikelo Special','Make a Ursa Mod','Vehicle',[[F,4],[SAL,20],[JAC,20]]],
+ ['Mirai Pulse Wikelo Special','Pulse Plus','Vehicle',[[F,4]]],
+ ['Aopoa Nox Wikelo Special','Noxy Mod','Vehicle',[[F,4]],'Check in game: two guides list it, the wiki list read for this page does not.'],
+ ['Argo ATLS IKTI','Make ATLS shoot','ATLS',[[F,2],[APEX,5],[ATLS,1],[NN,2]]],
+ ['Argo ATLS GEO IKTI','Make jumpy ATLS shoot','ATLS',[[F,1],[ATLS,1],[NN,2],[APEX,5],[QUANT,36]]],
+ ['ATLS Cool Metal Color','ATLS Cool Metal Color','ATLS',[[F,1],[PURE,1],[ATLS,1]]],
+ ['ATLS Snowland Color','ATLS Snowland Color','ATLS',[[F,1],[AAA,1],[ATLS,1]]],
+ ['ATLS Orange Line','ATLS Orange Line','ATLS',[[F,1],[QUANT,36],[ATLS,1],['Copper (SCU)',8],['Tungsten (SCU)',8],['Corundum (SCU)',8]]],
+].map(([ship,contract,kind,recipe,note])=>({ship,contract,kind,recipe,note:note||''}));
+// item -> where it comes from: sys = the star system (or "Wikelo" for a trade at the Emporium), place, how, check = sources disagree or are thin
+const W=(sys,place,how,check)=>({sys,place,how,check:!!check});
+const STORM='Pyro I, Lazarus Complex (the Storm Breaker activity)',ONYX='ASD Onyx Facilities, on Hurston and microTech',ACES='Ace pilots in Foxwell and Headhunters patrol contracts, about one in four reported; also blue loot crates at Hathor laser sites and Storm Breaker, derelict outposts on Hurston and microTech, and QV warehouses in Nyx.';
+const WIKELO_ITEMS={
+ [F]:W('Wikelo','Any Wikelo Emporium','One Favor for each of: 50 MG Scrip, 50 Council Scrip, 50 Carinite, or 12 Irradiated Valakkar Pearl (Grade AA). It cannot be bought or looted.'),
+ [BIT]:W('Wikelo','Any Wikelo Emporium','Trade 24 SCU of Quantainium on the "Want Polaris?" contract for one Bit.'),
+ [MG]:W('Stanton','Mercenary Guild contracts','Foxwell Enforcement patrol and ambush contracts and Gilly\'s Flight School missions; about 15 a contract reported.'),
+ 'Council Scrip':W('Stanton','Council contracts on the Stanton planets','Headhunter and ambush contracts, about 15 each reported.',true),
+ [CAR]:W('Stanton','Aberdeen (Hurston) and Daymar (Crusader)','Mined in the caves and craters at Hathor orbital laser sites (Align & Mine). One tracker also lists Lyria and the Aaron Halo belt.'),
+ [PURE]:W('Stanton','Aberdeen (Hurston) and Daymar (Crusader)','A rare vein at the same Hathor laser sites as Carinite.'),
+ [SAL]:W('Stanton','Hathor laser sites: Aberdeen and Daymar','Hand or ROC mined at Align & Mine sites.',true),
+ [JAC]:W('Stanton','Hathor laser sites; also Daymar, Yela and the Aaron Halo belt','Surface mining with a ROC or Prospector, or by hand in the laser craters.'),
+ [QUANT]:W('Stanton','Aaron Halo belt; also Lyria and Aberdeen','Ship mining. Refine or deliver it quickly: it becomes unstable.'),
+ [ASD]:W('Stanton',ONYX,'Reward of the Jorrit dossier investigation contracts; delivered to your home location.'),
+ ...Object.fromEntries(RCMBNT.map(r=>[r,W('Stanton',ONYX+': Site B, the Hyperion wing','From "Jorrit Dossier: Project Hyperion". RGL comes from the gravity labs and XTL from the bio processors; pick the mission variant for the part you need.',r.includes('PWL'))])),
+ [YT]:W('Stanton',ONYX+': Site B research wing','Taken from the Yormandi boss after the fight.',true),
+ [YE]:W('Stanton',ONYX+': Site B research wing','Taken from the Yormandi boss after the fight.',true),
+ [ACE]:W('Stanton','Foxwell and Headhunters patrol contracts','Loot the body of an Ace pilot; also armour crates at Hathor laser sites and Storm Breaker.'),
+ [TEV]:W('Stanton',"Ace pilots' bodies; loot crates",ACES),
+ [GCA]:W('Stanton',"Ace pilots' bodies; loot crates",ACES),
+ [UEE]:W('Stanton',"Ace pilots' bodies; loot crates",ACES),
+ [FRAG]:W('Stanton and Nyx','Derelict outposts on Hurston and microTech; QV Station warehouses in Nyx','Blue loot boxes, about one in five warehouses reported; also salvage missions.',true),
+ [AA]:W('Pyro',STORM,'Harvested from the juvenile and adult irradiated valakkar that arrive with the Apex.'),
+ 'Irradiated Valakkar Fang (Juvenile)':W('Pyro',STORM,'From juvenile irradiated valakkar.'),
+ 'Irradiated Valakkar Fang (Adult)':W('Pyro',STORM,'From adult irradiated valakkar.'),
+ 'Irradiated Kopion Horn':W('Pyro',STORM,'From the irradiated kopion that join the fight.'),
+ [AAA]:W('Pyro',STORM,'From the Irradiated Apex Valakkar. Print the Specimen Cache Access card at Farro Data Center (Pyro IV), go in from the Lazarus Transport Hub in a Stirling Exploration Suit, and carry the egg to the Calling Tower to summon it.'),
+ [APEX]:W('Pyro',STORM,'Pulled from the mouth of the dead Irradiated Apex Valakkar with a tractor beam, six a kill reported. They are not the Adult fangs.'),
+ [DCHS]:W('Pyro','Ruin Station contested zone: the Ghost Arena treasure vault','Behind a door that needs a printed Crypt Keycard. Also reported at Checkmate and Orbituary, and in the executive hangar. Full name: DCHS-05 Orbital Positioning Comp-Board.'),
+ [NN]:W('Pyro and Stanton','Orbituary Hangar 30; ASD Onyx Facilities','Loot; also reported from contested zones.',true),
+ [VP]:W('Nyx','Vanduul-tech smuggler contracts','On Vanduul pilot bodies and as loot in the contracts; one tracker also lists salvaging Vanduul wrecks in Pyro.'),
+ [VM]:W('Nyx','Vanduul-tech smuggler contracts','On Vanduul pilot bodies and as loot in the contracts; one tracker also lists salvaging Vanduul wrecks in Pyro.'),
+ 'Savrilium (SCU)':W('Nyx','Glaciem Ring and Keeger Belt','Asteroid mining.',true),
+ [ATLS]:W('Any','Your own','Bring an ATLS you already own; it is handed in.'),
+ 'Copper (SCU)':W('Any','Common commodity','Mine it or buy it at a trade terminal.'),
+ 'Tungsten (SCU)':W('Any','Common commodity','Mine it or buy it at a trade terminal.'),
+ 'Corundum (SCU)':W('Any','Common commodity','Mine it or buy it at a trade terminal.'),
+ 'Metamaterial Test #146':W('Crafted','A fabricator','Made from the blueprint the contract gives. Read the materials in game.',true),
+ 'Metamaterial Test #152':W('Crafted','A fabricator','Made from the blueprint the contract gives. Read the materials in game; one guide names Stileron (Pyro) and Ouratite (Stanton).',true)};
+const favorsOf=s=>(s.recipe.find(r=>r[0]===F)||[0,0])[1];
+// The ships a search matches: words in the ship, the contract or any item it asks for.
+function wikeloFind(q,kind){const words=String(q||'').toLowerCase().split(/\s+/).filter(Boolean);
+  return WIKELO_SHIPS.filter(s=>(!kind||kind==='All'||s.kind===kind)&&words.every(w=>(s.ship+' '+s.contract+' '+s.recipe.map(r=>r[0]).join(' ')).toLowerCase().includes(w)));}
+// Everything a set of ships asks for, added up: [{item, need, ships}] most wanted first.
+function wikeloTotals(ships){const m=new Map();for(const s of ships)for(const [item,n] of s.recipe){const e=m.get(item)||{item,need:0,ships:0};e.need+=n;e.ships++;m.set(item,e);}return [...m.values()].sort((a,b)=>b.ships-a.ships||b.need-a.need);}
+
+// ---------- Wikelo: the tracker ----------
 const progress=items=>{const need=items.reduce((a,i)=>a+i.need,0),have=items.reduce((a,i)=>a+Math.min(i.have,i.need),0);return {need,have,pct:need?Math.round(have/need*100):0,done:items.filter(i=>i.have>=i.need).length};};
 
 function shell(root,cls){if(!root||root.dataset.vtMounted)return null;root.dataset.vtMounted='1';root.classList.add('vf','vt',cls);
@@ -169,23 +271,51 @@ ${stats.rows.length?`<div class="vt-two"><section class="vf-card" style="display
   draw();
 }
 
+const whereLine=item=>{const w=WIKELO_ITEMS[item];return w?`<span class="vt-tag${w.sys==='Wikelo'?' ok':''}">${esc(w.sys)}</span> ${esc(w.place)}`:'';};
 function mountWikelo(root,o){
-  const ui=shell(root,'vt-wikelo');if(!ui)return;const {$,say,body}=ui;let st={lists:[],open:0,...store.get('voyager-wikelo',{})},board=null,orgLoot=null;st.lists=Array.isArray(st.lists)?st.lists.slice(0,12):[];
+  const ui=shell(root,'vt-wikelo');if(!ui)return;const {$,say,body}=ui;let st={lists:[],open:0,...store.get('voyager-wikelo',{})},board=null,orgLoot=null,kind='All',q='';st.lists=Array.isArray(st.lists)?st.lists.slice(0,12):[];
+  const KINDS=['All','Ship','Vehicle','ATLS'],SYSTEMS=[['Wikelo','Traded at the Emporium'],['Stanton','Stanton'],['Pyro','Pyro'],['Nyx','Nyx'],['Stanton and Nyx','Stanton and Nyx'],['Pyro and Stanton','Pyro and Stanton'],['Crafted','Crafted'],['Any','Anywhere']];
+  body(`<section class="vf-card vt-col"><div class="vf-rhead"><h4>Before you start</h4><span class="vf-note" style="font-size:13px">Star Citizen ${esc(WIKELO_PATCH)} · list read ${esc(WIKELO_ASOF)}</span></div>
+<ul class="vt-steps" style="list-style:disc"><li><b>Find him:</b> Wikelo's Emporium has three stations in Stanton: <b>Dasi</b> near Hurston, <b>Selo</b> near Yela (Crusader) and <b>Kinga</b> near microTech. All three offer the same trades.</li>
+<li><b>First visit:</b> accept "Wikelo Arrive to System" in your mobiGlas contracts and bring 1 Vestal Water and 3 Tundra Kopion Horn (tundra kopion live in microTech's frozen biomes).</li>
+<li><b>Each trade:</b> accept the contract in person inside the Emporium, send every item up the station's freight elevator, and the ship is yours. Most trades need no rank; two need Very Good or Very Best Customer, earned by completing trades.</li></ul></section>
+<section class="vf-card vt-col"><div class="vf-rhead"><h4>Ships Wikelo builds</h4><span class="vf-note" data-id="count" style="font-size:13px"></span></div>
+<div class="vt-find"><label><span class="vf-lab">Find a ship or an item</span><input class="vf-fld" data-id="q" type="search" maxlength="40" placeholder="Guardian, Carinite, Polaris…" autocomplete="off"></label>
+<div class="vf-views" role="tablist" aria-label="Kind of reward" data-id="kinds"></div></div>
+<div data-id="cat" class="vt-col" style="gap:8px"></div></section>
+<div data-id="track" class="vt-col"></div>
+<section class="vf-card vt-col"><div class="vf-rhead"><h4>Where to find the items</h4><span class="vf-note" style="font-size:13px">System, then planet, moon or site</span></div><div data-id="where" class="vt-col" style="gap:14px"></div></section>
+<p class="vf-note">Recipes are from the Star Citizen Wiki as read on ${esc(WIKELO_ASOF)}; where to find things is from the wiki and public trackers and guides. Wikelo's trades change with patches, and a line marked <span class="vt-tag">check</span> is one the sources disagree on or only one of them gives, so read the contract in the Emporium before you collect. Voyager cannot see your game: counts are what you enter. Star Citizen is a trademark of Cloud Imperium; Voyager is a fan project.</p>`);
+  function drawCat(){const found=wikeloFind(q,kind);$('count').textContent=found.length+' of '+WIKELO_SHIPS.length+' trades';
+    $('kinds').innerHTML=KINDS.map(k=>`<button type="button" role="tab" data-act="kind" data-k="${k}" aria-selected="${k===kind}">${k==='All'?'All':k==='ATLS'?'ATLS suits':k+'s'}</button>`).join('');
+    $('cat').innerHTML=found.length?found.map(s=>{const i=WIKELO_SHIPS.indexOf(s),fav=favorsOf(s),rest=s.recipe.filter(r=>r[0]!==F);
+      return `<details class="vt-ship"><summary><span><b>${esc(s.ship)}</b><small>${esc(s.contract)}</small></span><span class="vt-cost"><b class="vf-num">${fav?fmt(fav)+' Favor'+(fav===1?'':'s'):'No Favors'}</b><small>${rest.length?'+ '+rest.length+' other item'+(rest.length===1?'':'s'):'nothing else'}</small></span></summary>
+<div class="vt-col" style="gap:8px;padding-top:10px">${s.note?`<p class="vf-note" style="font-size:13px;color:var(--vf-warn)">${esc(s.note)}</p>`:''}
+${s.recipe.map(([item,n])=>{const w=WIKELO_ITEMS[item];return `<div class="vt-item"><b class="vf-num">${fmt(n)}</b><span><b>${esc(item)}</b><small>${whereLine(item)}${w?.check?' <span class="vt-tag">check</span>':''}</small></span></div>`;}).join('')}
+<div><button class="vf-btn vf-pri" type="button" data-act="track" data-i="${i}">Track this ${s.kind==='Ship'?'ship':'reward'}</button></div></div></details>`;}).join(''):'<p class="vf-note" style="font-size:14px">Nothing matches. Try part of a ship name or an item, such as "Carinite".</p>';}
+  function drawWhere(){$('where').innerHTML=SYSTEMS.map(([sys,label])=>{let rows=Object.entries(WIKELO_ITEMS).filter(([,w])=>w.sys===sys);if(!rows.length)return '';
+      // the nine RCMBNT parts come from one place: one line for them
+      const rc=rows.filter(([i])=>i.startsWith('RCMBNT-'));if(rc.length>1){const at=rows.indexOf(rc[0]);rows=rows.filter(([i])=>!i.startsWith('RCMBNT-'));rows.splice(at,0,['RCMBNT-PWL, RGL and XTL (parts 1 to 3 of each)',{...rc[0][1],check:true,how:rc[0][1].how+' The sources name no room for PWL.'}]);}
+      return `<div class="vt-col" style="gap:8px"><span class="vf-lab">${esc(label)}</span>${rows.map(([item,w])=>`<div class="vt-src"><b>${esc(item)}</b><span>${esc(w.place)}${w.check?' <span class="vt-tag">check</span>':''}<small>${esc(w.how)}</small></span></div>`).join('')}</div>`;}).join('');}
   function draw(){
-    const list=st.lists[st.open]||st.lists[0]||null,goals=board?.org?.goals||[],names=board?.lootItems||[];if(list&&!st.lists[st.open])st.open=0;
+    const list=st.lists[st.open]||st.lists[0]||null,goals=board?.org?.goals||[],names=[...new Set([...(board?.lootItems||[]),...Object.keys(WIKELO_ITEMS)])].sort();if(list&&!st.lists[st.open])st.open=0;
     const p=list?progress(list.items):null;
-    body(`<section class="vf-card" style="display:flex;flex-direction:column;gap:12px"><div class="vf-rhead"><h4>What you are working towards</h4><span class="vf-note" style="font-size:13px">Kept in this browser</span></div>
-${st.lists.length?`<div class="vf-views" role="tablist" aria-label="Your lists" style="align-self:flex-start;flex-wrap:wrap">${st.lists.map((l,i)=>`<button type="button" role="tab" data-act="open" data-i="${i}" aria-selected="${i===st.open}">${esc(l.name)}</button>`).join('')}</div>`:'<p class="vf-note" style="font-size:13px">Start a list for the reward you want from Wikelo, then add each item it asks for.</p>'}
-<div class="vf-tools" style="border:0;padding:0;background:none"><label style="flex:1 1 220px"><span class="vf-lab">New list</span><input class="vf-fld" data-id="newName" maxlength="48" placeholder="The reward you want"></label><button class="vf-btn vf-pri" type="button" data-act="new">Start the list</button>
+    $('track').innerHTML=`<section class="vf-card" style="display:flex;flex-direction:column;gap:12px"><div class="vf-rhead"><h4>What you are working towards</h4><span class="vf-note" style="font-size:13px">Kept in this browser</span></div>
+${st.lists.length?`<div class="vf-views" role="tablist" aria-label="Your lists" style="align-self:flex-start;flex-wrap:wrap">${st.lists.map((l,i)=>`<button type="button" role="tab" data-act="open" data-i="${i}" aria-selected="${i===st.open}">${esc(l.name)}</button>`).join('')}</div>`:'<p class="vf-note" style="font-size:13px">Press "Track this ship" on a ship above, or start a list of your own and add each item it asks for.</p>'}
+<div class="vf-tools" style="border:0;padding:0;background:none"><label style="flex:1 1 220px"><span class="vf-lab">New list</span><input class="vf-fld" data-id="newName" maxlength="48" placeholder="The reward you want"></label><button class="vf-btn" type="button" data-act="new">Start the list</button>
 ${goals.length?`<label style="flex:1 1 220px"><span class="vf-lab">Or copy an org goal</span><select class="vf-fld" data-id="goal">${goals.map((g,i)=>`<option value="${i}">${esc(g.name)}</option>`).join('')}</select></label><button class="vf-btn" type="button" data-act="copy">Copy it</button>`:''}</div></section>
 ${list?`<div class="vf-tiles"><div class="vf-tile"><span class="vf-lab">Overall</span><b class="vf-num" style="color:var(--vf-amber)">${p.pct}%</b><span class="vf-note">${fmt(p.have)} of ${fmt(p.need)} items</span></div><div class="vf-tile"><span class="vf-lab">Lines complete</span><b class="vf-num">${p.done} of ${list.items.length}</b><span class="vf-note">${list.items.length&&p.done===list.items.length?'ready to turn in':'still collecting'}</span></div></div>
 <section class="vf-card" style="display:flex;flex-direction:column;gap:12px"><div class="vf-rhead"><h4>${esc(list.name)}</h4><button class="vf-btn" type="button" data-act="del" style="min-height:36px">Delete this list</button></div>
-${list.items.map((it,i)=>{const done=it.have>=it.need,org=orgLoot?.[it.item];return `<div class="vt-need${done?' done':''}"><div class="vf-rhead"><b style="font-weight:600;overflow-wrap:anywhere">${esc(it.item)}</b><b class="vf-num" style="font-size:20px;color:${done?'var(--vf-green,#7fe3b0)':'var(--vf-text)'}">${fmt(it.have)} of ${fmt(it.need)}</b></div><div class="vf-bar" style="max-width:none"><i style="width:${Math.max(2,Math.min(100,it.have/it.need*100))}%;background:${done?'var(--vf-green,#7fe3b0)':'var(--vf-amber)'}"></i></div>
+${list.items.map((it,i)=>{const done=it.have>=it.need,org=orgLoot?.[it.item],wl=whereLine(it.item);return `<div class="vt-need${done?' done':''}"><div class="vf-rhead"><span style="min-width:0"><b style="font-weight:600;overflow-wrap:anywhere">${esc(it.item)}</b>${wl?`<small class="vt-where">${wl}</small>`:''}</span><b class="vf-num" style="font-size:20px;color:${done?'var(--vf-green,#7fe3b0)':'var(--vf-text)'}">${fmt(it.have)} of ${fmt(it.need)}</b></div><div class="vf-bar" style="max-width:none"><i style="width:${Math.max(2,Math.min(100,it.have/it.need*100))}%;background:${done?'var(--vf-green,#7fe3b0)':'var(--vf-amber)'}"></i></div>
 <div class="vf-rhead"><span class="vf-note">${org?'The org has brought back '+fmt(org)+' of these':''}</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="vf-btn" type="button" data-act="less" data-i="${i}" style="min-height:36px;min-width:44px" aria-label="One fewer ${esc(it.item)}"${it.have>0?'':' disabled'}>−</button><button class="vf-btn" type="button" data-act="more" data-i="${i}" style="min-height:36px;min-width:44px" aria-label="One more ${esc(it.item)}">+</button><button class="vf-btn" type="button" data-act="full" data-i="${i}" style="min-height:36px"${done?' disabled':''}>Got them all</button><button class="vf-btn" type="button" data-act="item-drop" data-i="${i}" style="min-height:36px" aria-label="Remove ${esc(it.item)}">Remove</button></div></div></div>`;}).join('')}
-<div class="vf-tools" style="border:0;padding:0;background:none"><label style="flex:2 1 240px"><span class="vf-lab">Item it asks for</span><input class="vf-fld" data-id="item" list="vt-loot" maxlength="60" placeholder="Start typing an item" autocomplete="off"></label><datalist id="vt-loot">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><label><span class="vf-lab">How many</span><input class="vf-fld" data-id="need" type="number" min="1" max="9999" value="1" inputmode="numeric"></label><button class="vf-btn" type="button" data-act="item-add">Add the item</button></div></section>`:''}
-<p class="vf-note">Wikelo's recipes change with patches and Voyager does not have a list of them it can trust, so you enter what the reward asks for in game. Counts are what you enter.</p>`);
+<div class="vf-tools" style="border:0;padding:0;background:none"><label style="flex:2 1 240px"><span class="vf-lab">Item it asks for</span><input class="vf-fld" data-id="item" list="vt-loot" maxlength="60" placeholder="Start typing an item" autocomplete="off"></label><datalist id="vt-loot">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><label><span class="vf-lab">How many</span><input class="vf-fld" data-id="need" type="number" min="1" max="9999" value="1" inputmode="numeric"></label><button class="vf-btn" type="button" data-act="item-add">Add the item</button></div></section>`:''}`;
   }
+  root.addEventListener('input',e=>{if(e.target.dataset?.id==='q'){q=e.target.value;drawCat();}});
   root.addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(!b)return;const a=b.dataset.act,list=st.lists[st.open],i=Number(b.dataset.i);
+    if(a==='kind'){kind=b.dataset.k;drawCat();return;}
+    if(a==='track'){const s=WIKELO_SHIPS[i];if(!s)return;const name=s.ship.slice(0,48),at=st.lists.findIndex(l=>l.name===name);
+      if(at>=0)st.open=at;else{if(st.lists.length>=12){say('Delete a list first; twelve is the most.');return;}st.lists.push({name,items:s.recipe.map(([item,need])=>({item,need,have:0}))});st.open=st.lists.length-1;}
+      say('');store.set('voyager-wikelo',st);draw();$('track').scrollIntoView?.({behavior:'smooth',block:'start'});return;}
     if(a==='new'){const n=($('newName').value||'').trim().slice(0,48);if(!n){say('Name the reward first.');return;}if(st.lists.length>=12){say('Delete a list first; twelve is the most.');return;}st.lists.push({name:n,items:[]});st.open=st.lists.length-1;say('');}
     else if(a==='copy'){const g=(board?.org?.goals||[])[Number($('goal').value)];if(!g||st.lists.length>=12)return;st.lists.push({name:g.name,items:g.recipe.map(([item,need])=>({item,need,have:0}))});st.open=st.lists.length-1;say('Copied from the org goal.');}
     else if(a==='open'){st.open=i;}
@@ -196,11 +326,11 @@ ${list.items.map((it,i)=>{const done=it.have>=it.need,org=orgLoot?.[it.item];ret
     else if(a==='full'){const it=list.items[i];if(it)it.have=it.need;}
     else if(a==='item-drop'){list.items.splice(i,1);}
     else return;store.set('voyager-wikelo',st);draw();});
-  draw();whenSeen(root,async()=>{board=o.opsUrl?await getJson(o.opsUrl):null;draw();const d=await orgMe(o);orgLoot=d?.me?.record?.loot||null;if(orgLoot)draw();});
+  drawCat();drawWhere();draw();whenSeen(root,async()=>{board=o.opsUrl?await getJson(o.opsUrl):null;draw();const d=await orgMe(o);orgLoot=d?.me?.record?.loot||null;if(orgLoot)draw();});
 }
 
 const MOUNTS={salvage:mountSalvage,route:mountRoute,loadout:mountLoadout,bounty:mountBounty,wikelo:mountWikelo};
-const api={mount:(kind,root,options={})=>MOUNTS[kind]?.(root,options),engine:{buyers,salvageLoad,leg,trip,pairKey,bountyStats,progress,SALVAGE_SHIPS,SALVAGE_MATERIALS,BOUNTY_TIERS}};
+const api={mount:(kind,root,options={})=>MOUNTS[kind]?.(root,options),engine:{buyers,salvageLoad,leg,trip,pairKey,bountyStats,progress,SALVAGE_SHIPS,SALVAGE_MATERIALS,BOUNTY_TIERS,WIKELO_SHIPS,WIKELO_ITEMS,WIKELO_ASOF,WIKELO_PATCH,wikeloFind,wikeloTotals}};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(typeof window!=='undefined')window.VoyagerTools=api;
 })();
