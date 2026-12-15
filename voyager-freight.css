@@ -49,6 +49,7 @@
 .vf .vf-leg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .vf .vf-leg.vf-first{padding-top:10px;border-top:1px solid var(--vf-line)}
 .vf .vf-tag{font:700 13px/1 var(--vf-display);letter-spacing:.12em;padding:4px 8px;border-radius:3px;border:1px solid var(--vf-accent);color:var(--vf-accent)}
+.vf .vf-tag.vf-fly{border-color:var(--vf-line2);color:var(--vf-body)}
 .vf .vf-tag.vf-sell{background:var(--vf-amber);border-color:var(--vf-amber);color:var(--vf-ink)}
 /* filters and sort; the money table inside a route */
 .vf .vf-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 12px;align-items:end;padding:14px;border:1px solid var(--vf-line);border-radius:14px;background:var(--vf-card)}

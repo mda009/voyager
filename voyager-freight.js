@@ -68,7 +68,9 @@ function bestLegs(ix,from,budget,cap,opt,keep,rank,skip){
     const q=Math.floor(Math.min(cap,budget/b.buy,b.scu_buy||cap,s.scu_sell||cap));if(q<1)continue;
     const mins=go(from,p.tb)+go(p.tb,p.ts)+loadMinutes(q,opt.load,opt.box)*2,value=rank(q*(s.sell-b.buy),mins,p.age,q*b.buy);
     if(keep===1){if(value>bestValue){bestValue=value;best=i;bestQ=q;bestMins=mins;}}else found.push([value,i,q,mins]);}
-  const make=(i,q,mins)=>{const {b,s,tb,ts,age,risk}=pairs[i];return {c:b.c,q,buy:b.buy,sell:s.sell,from:tb,to:ts,profit:q*(s.sell-b.buy),cost:q*b.buy,mins,age,risk};};
+  // 3.9.7: a trade also says how its minutes are made up: `approach` = the flight from where you are (`start`: your starting
+  // terminal, or the last sale) to the buying terminal, `haul` = buying terminal to selling terminal, `load` = loading and unloading.
+  const make=(i,q,mins)=>{const {b,s,tb,ts,age,risk}=pairs[i],approach=go(from,tb),haul=go(tb,ts);return {c:b.c,q,buy:b.buy,sell:s.sell,from:tb,to:ts,profit:q*(s.sell-b.buy),cost:q*b.buy,mins,approach,haul,load:Math.max(0,mins-approach-haul),start:from,age,risk};};
   if(keep===1)return best<0?[]:[make(best,bestQ,bestMins)];
   return found.sort((a,b)=>b[0]-a[0]).slice(0,keep).map(([,i,q,mins])=>make(i,q,mins));
 }
@@ -76,7 +78,7 @@ const perHour=r=>r.profit/r.mins*60;
 const score=r=>perHour(r)*fresh(r.age)[2];
 const rankScore=(profit,mins,age)=>profit/mins*fresh(age)[2],rankRate=(profit,mins)=>profit/mins;
 // The ways to order routes: [label, the value a bigger number of which comes first]. rate is the default.
-const SORTS={rate:['Profit per hour',r=>score(r)],profit:['Total profit',r=>r.profit],roi:['Return on capital',r=>r.roi],time:['Shortest run',r=>-r.mins],cost:['Lowest capital',r=>-r.capital],fresh:['Freshest prices',r=>-r.age]};
+const SORTS={rate:['Profit per hour',r=>score(r)],profit:['Total profit',r=>r.profit],roi:['Return on capital',r=>r.roi],time:['Shortest run',r=>-r.mins],near:['Nearest first stop',r=>-(r.legs[0].approach||0)],cost:['Lowest capital',r=>-r.capital],fresh:['Freshest prices',r=>-r.age]};
 // How the first trade of each route is picked for a sort. Shortest, cheapest and freshest still start from the trades that
 // earn most per hour, or the list would fill with one-box trades.
 const LEG_RANK={rate:rankScore,profit:p=>p,roi:(p,m,a,cost)=>p/cost};
@@ -278,6 +280,7 @@ function mount(root,{dataUrl='api/freight',shipsUrl=dataUrl+'/ships',distancesUr
   <label><span class="vf-lab">Route length</span><select class="vf-fld" data-id="legs"><option value="2">Chain up to two trades</option><option value="1">Single trade</option></select></label>
   <label><span class="vf-lab">Loading</span><select class="vf-fld" data-id="load"><option value="auto">Freight elevator, auto-load</option><option value="tractor">Tractor beam, large containers</option><option value="hand">By hand, small boxes</option></select></label>
   <label class="vf-chk"><input data-id="sameSystem" type="checkbox" checked><span>Stay in my starting system</span></label>
+  <span class="vf-note" style="grid-column:1/-1;font-size:13px">Where you start sets the flight to the first buying terminal, which counts in every route's time and profit per hour. Each route shows that flight. Places in the same orbit give the same list.</span>
   <label class="vf-chk"><input data-id="safe" type="checkbox" checked><span>Safe mode: skip lawless stops and prices over 48 h old</span></label>
   <button class="vf-btn vf-pri" type="submit" style="min-height:52px;border-radius:12px;font-size:15px">Find best routes</button>
  </form>
@@ -450,6 +453,11 @@ ${few?`<div class="vf-hold" role="img" aria-label="${Math.round(l.q/cap*100)} pe
 <p class="vf-note" style="font-size:13px">Each block is one ${box} SCU container, the largest your ship takes. Load the cargo you sell last deepest in the hold. The terminal decides which container sizes it hands you.</p>
 <span class="vf-lab">Your wallet through the run</span>${moneySvg(r)}</div></details>`;
   }
+  // 3.9.7: the card shows the flight from where you are to the first buying terminal, so the starting place is visible in the plan.
+  const mm=m=>Math.max(1,Math.round(m))+' min';
+  const flyLine=(l,k)=>{const s=l.start;if(!s||!(l.approach>0))return k?'Already there: you buy where you just sold':'Already there: <b style="font-weight:600">'+esc(l.from.name)+'</b> is where you start';
+    return (k?'On from ':'From <b style="font-weight:600">')+esc(s.name)+(k?'':'</b>')+' to '+esc(l.from.name)+' <span style="color:var(--vf-mute)">'+(s.system!==l.from.system?esc(s.system)+' to '+esc(l.from.system):s.body===l.from.body?'same orbit':esc(s.body)+' to '+esc(l.from.body))+' · '+mm(l.approach)+' flight</span>';};
+  const timeSplit=r=>{const a=r.legs.reduce((x,l)=>x+(l.approach||0),0),h=r.legs.reduce((x,l)=>x+(l.haul||0),0),ld=r.legs.reduce((x,l)=>x+(l.load||0),0);return ' <span style="color:var(--vf-mute)">('+Math.round(a)+' getting to the cargo · '+Math.round(h)+' hauling · '+Math.round(ld)+' loading)</span>';};
   function drawRoutes(){
     const rf=routeFilters();$('routesNote').textContent=routes.length+' route'+(routes.length===1?'':'s')+' · sorted by '+SORTS[rf.sort][0].toLowerCase()+(rf.sort==='rate'?', marked down for stale prices':'')+(filtersOn(rf)?' · filtered':'');
     $('fClear').hidden=!filtersOn(rf);$('more').hidden=routes.length<=shown;
@@ -457,9 +465,10 @@ ${few?`<div class="vf-hold" role="img" aria-label="${Math.round(l.q/cap*100)} pe
     if(!routes.length){$('routes').innerHTML='<div class="vf-card" style="color:var(--vf-body)">'+(filtersOn(rf)?'No route passes these filters. Clear them, or loosen the one that is too tight.':'No profitable route fits these settings. Try a bigger budget, turning off safe mode, or allowing other systems.')+'</div>';return;}
     $('routes').innerHTML=routes.slice(0,shown).map((r,i)=>`<article class="vf-card vf-route${i?'':' vf-best'}">
 <div class="vf-rhead"><h4>${i?'':'<span style="color:var(--vf-accent)">Top pick · </span>'}${esc(r.legs.map(l=>l.c).join(' then '))}</h4><span><b class="vf-num" style="font-size:22px;color:var(--vf-amber)">${fmt(perHour(r))}</b> <span style="color:var(--vf-mute)">aUEC / h</span></span></div>
-<div class="vf-stats"><span>Total profit <b style="color:var(--vf-amber)">${fmt(r.profit)}</b></span><span>Total cost <b>${fmt(r.spend)}</b></span><span>Time <b>${Math.round(r.mins)} min</b></span><span>Return <b>${pc(r.roi)}</b></span><span>Profit / SCU <b>${fmt(r.profit/r.scu)}</b></span>${chipFor(r.age)}${r.risk?'<span class="vf-chip" style="border-color:#5A2231;color:var(--vf-red)">Lawless stop</span>':''}</div>
-${r.legs.map(l=>`<div class="vf-leg vf-first"><span class="vf-tag">BUY</span><span><b style="font-weight:600">${fmt(l.q)} SCU ${esc(l.c)}</b> at ${esc(l.from.name)} <span style="color:var(--vf-mute)">${esc(l.from.body)} · ${fmt(l.buy)}/SCU</span></span></div>
-<div class="vf-leg"><span class="vf-tag vf-sell">SELL</span><span>at <b style="font-weight:600">${esc(l.to.name)}</b> <span style="color:var(--vf-mute)">${esc(l.to.body)} · ${fmt(l.sell)}/SCU</span></span></div>`).join('')}
+<div class="vf-stats"><span>Total profit <b style="color:var(--vf-amber)">${fmt(r.profit)}</b></span><span>Total cost <b>${fmt(r.spend)}</b></span><span>Time <b>${Math.round(r.mins)} min</b>${timeSplit(r)}</span><span>Return <b>${pc(r.roi)}</b></span><span>Profit / SCU <b>${fmt(r.profit/r.scu)}</b></span>${chipFor(r.age)}${r.risk?'<span class="vf-chip" style="border-color:#5A2231;color:var(--vf-red)">Lawless stop</span>':''}</div>
+${r.legs.map((l,k)=>`<div class="vf-leg vf-first"><span class="vf-tag vf-fly">FLY</span><span>${flyLine(l,k)}</span></div>
+<div class="vf-leg"><span class="vf-tag">BUY</span><span><b style="font-weight:600">${fmt(l.q)} SCU ${esc(l.c)}</b> at ${esc(l.from.name)} <span style="color:var(--vf-mute)">${esc(l.from.body)} · ${fmt(l.buy)}/SCU</span></span></div>
+<div class="vf-leg"><span class="vf-tag vf-sell">SELL</span><span>at <b style="font-weight:600">${esc(l.to.name)}</b> <span style="color:var(--vf-mute)">${esc(l.to.body)} · ${fmt(l.sell)}/SCU · ${mm(l.haul)} flight</span></span></div>`).join('')}
 <div class="vf-tw"><table class="vf-money"><thead><tr><th>Trade</th><th class="vf-r">Buy cost</th><th class="vf-r">Sells for</th><th class="vf-r">Profit</th></tr></thead><tbody>
 ${r.legs.map(l=>`<tr><td>${esc(l.c)} <span style="color:var(--vf-mute)">${fmt(l.q)} SCU</span></td><td class="vf-r">${fmt(l.cost)} <span style="color:var(--vf-mute)">${fmt(l.q)} × ${fmt(l.buy)}</span></td><td class="vf-r">${fmt(l.q*l.sell)} <span style="color:var(--vf-mute)">${fmt(l.q)} × ${fmt(l.sell)}</span></td><td class="vf-r" style="color:var(--vf-amber)">${fmt(l.profit)}</td></tr>`).join('')}
 <tr class="vf-total"><td>Whole run</td><td class="vf-r">${fmt(r.spend)}</td><td class="vf-r">${fmt(r.revenue)}</td><td class="vf-r" style="color:var(--vf-amber)">${fmt(r.profit)}</td></tr></tbody></table></div>
@@ -475,6 +484,9 @@ ${vizFor(r,i)}
     run={ship:r.ship,planned:r.profit,spend:r.spend,revenue:r.revenue,capital:r.capital,mins:r.mins,box:planOptions().box||16,form:cleanForm(formValues()),started:Date.now(),steps:r.legs.flatMap(l=>[{k:'buy',c:l.c,q:l.q,p:l.buy,at:l.from.name,tid:l.from.id,done:false,actual:''},{k:'sell',c:l.c,q:l.q,p:l.sell,at:l.to.name,tid:l.to.id,done:false,actual:''}])};
     store.set('run',run);show('run');});
   $('form').addEventListener('submit',e=>{e.preventDefault();plan();});
+  // 3.9.7: changing where you start, the budget, the hold, the route length, loading or either tick box re-plans at once.
+  // Before, only the ship and drive did; a new starting place changed nothing until "Find best routes" was pressed, so it looked ignored.
+  $('form').addEventListener('change',e=>{const id=e.target?.dataset?.id;if(['start','cap','budget','legs','load','sameSystem','safe'].includes(id))plan();});
   $('tools').addEventListener('change',plan);
   $('fClear').addEventListener('click',()=>{$('fCommodity').value='';$('fAge').value='0';$('fProfit').value='';$('fMins').value='';plan();});
   $('more').addEventListener('click',()=>{shown+=6;drawRoutes();});

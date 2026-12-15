@@ -181,7 +181,7 @@ test('routes can be sorted and filtered',async()=>{
   const e=await engine(),data=buildFreight(PRICES,TERMINALS,NOW),opt={start:1,cap:100,budget:1e6,legs:2,load:'auto',sameSystem:true,safe:true};
   const sorted=(k,f)=>{const v=e.planRoutes(data,{...opt,sort:k},NOW).map(f);assert.ok(v.length>1,k);for(let i=1;i<v.length;i++)assert.ok(v[i-1]>=v[i],k+' is in order');};
   sorted('profit',r=>r.profit);sorted('roi',r=>r.roi);sorted('time',r=>-r.mins);sorted('cost',r=>-r.capital);sorted('fresh',r=>-r.age);
-  assert.deepEqual(Object.keys(e.SORTS),['rate','profit','roi','time','cost','fresh']);
+  assert.deepEqual(Object.keys(e.SORTS),['rate','profit','roi','time','near','cost','fresh']);
   assert.equal(JSON.stringify(e.planRoutes(data,{...opt,sort:'nonsense'},NOW)),JSON.stringify(e.planRoutes(data,opt,NOW)),'an unknown sort falls back to profit per hour');
   const copper=e.planRoutes(data,{...opt,commodity:'Copper'},NOW);assert.ok(copper.length>0);assert.ok(copper.every(r=>r.legs[0].c==='Copper'));
   assert.equal(e.planRoutes(data,{...opt,commodity:'No Such Thing'},NOW).length,0);
@@ -234,7 +234,7 @@ test('the page shows cost and profit per run, the filters and the player market'
   for(const id of ['sort','fCommodity','fAge','fProfit','fMins','pSystem','pSort','mOp','mQ','mCat','mSys','mMax','mSort'])assert.ok(js.includes('data-id="'+id+'"'),id);
   assert.match(js,/data-view="market"/);assert.match(js,/Total cost/);assert.match(js,/uexcorp\.space\/marketplace\/item\/info\//);assert.match(js,/rel="noopener noreferrer"/);
   const sw=await readFile(new URL('../site/viewer/sw.js',import.meta.url),'utf8'),index=await readFile(new URL('../site/viewer/index.html',import.meta.url),'utf8');
-  assert.match(sw,/voyager-companion-v76/);assert.match(index,/freight\.js\?v=3\.5\.1/);assert.match(index,/freight\.css\?v=3\.5\.1/);
+  assert.match(sw,/voyager-companion-v77/);assert.match(index,/freight\.js\?v=3\.9\.7/);assert.match(index,/freight\.css\?v=3\.9\.7/);
 });
 
 // ---------- visuals and the Voyager Operations tab ----------
@@ -377,4 +377,20 @@ test('the website and the app both carry the Mining page',async()=>{
   assert.match(await read('site/viewer/companion.js'),/\['mining','Mining'/);const sw=await read('site/viewer/sw.js');assert.match(sw,/'mining\.js','mining\.css'/);assert.match(sw,/api\/mining/);
   assert.match(await read('site/build-site.mjs'),/voyager-mining\.js/);assert.match(await read('voyager-shell.js'),/Voyager_Mining\.html/);
   const page=await read('Voyager_Mining.html');assert.match(page,/voyager-mining\.js/);assert.match(page,/voyager-freight\.css/);assert.match(page,/voyager-shell\.js/);
+});
+
+test('3.9.7 the starting terminal counts and shows: each trade carries its flight from where you are',async()=>{
+  const e=await engine(),data=buildFreight(PRICES,TERMINALS,NOW),base={cap:100,budget:1e6,legs:2,load:'auto',sameSystem:true,safe:true};
+  const from=start=>e.planRoutes(data,{...base,start},NOW,30),quartz=rs=>rs.find(r=>r.legs.length===1&&r.legs[0].c==='Quartz'&&r.legs[0].to.id===3);
+  const atBuy=quartz(from(1)),sameOrbit=quartz(from(2)),other=quartz(from(3));
+  assert.equal(atBuy.legs[0].approach,0,'starting at the buying terminal: no flight to it');assert.equal(sameOrbit.legs[0].approach,5,'same orbit');assert.equal(other.legs[0].approach,12,'another planet in the system');
+  assert.equal(atBuy.legs[0].haul,12);assert.equal(other.mins-atBuy.mins,12,'the route takes longer from further away');assert.ok(other.profit/other.mins<atBuy.profit/atBuy.mins,'and earns less per hour');
+  for(const start of [1,2,3])for(const r of from(start)){
+    assert.equal(r.legs[0].start.id,start,'the first trade starts where you are');if(r.legs[1])assert.equal(r.legs[1].start.id,r.legs[0].to.id,'the second where you just sold');
+    for(const l of r.legs){assert.ok(Math.abs(l.approach+l.haul+l.load-l.mins)<1e-9,'approach + haul + loading = the trade\'s minutes');assert.ok(l.approach>=0&&l.haul>0&&l.load>0);}}
+  assert.notDeepEqual(from(1).map(r=>Math.round(r.mins)),from(3).map(r=>Math.round(r.mins)),'a different start gives different times');
+  const near=e.planRoutes(data,{...base,start:3,sort:'near'},NOW,30);for(let i=1;i<near.length;i++)assert.ok(near[i-1].legs[0].approach<=near[i].legs[0].approach,'nearest first stop first');
+  assert.equal(e.SORTS.near[0],'Nearest first stop');
+  const src=await readFile(new URL('../voyager-freight.js',import.meta.url),'utf8');assert.match(src,/<span class="vf-tag vf-fly">FLY<\/span>/);assert.match(src,/getting to the cargo/);assert.match(src,/Where you start sets the flight to the first buying terminal/);
+  assert.match(src,/\$\('form'\)\.addEventListener\('change',e=>\{const id=e\.target\?\.dataset\?\.id;if\(\['start','cap','budget','legs','load','sameSystem','safe'\]\.includes\(id\)\)plan\(\);\}\);/,'a new start re-plans without pressing the button');
 });

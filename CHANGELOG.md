@@ -2,6 +2,28 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.9.7 (15 December 2026)
+
+**Voyager Freight: changing where you start now changes the routes at once, and every route shows the flight from there.**
+
+Fixed
+- **A new starting place did nothing until "Find best routes" was pressed.** Picking a ship or a drive re-planned at
+  once, but changing "Starting at", the budget, the hold, the route length, loading or either tick box left the old
+  routes on screen. They all re-plan now. The planner itself always counted the start: checked with tonight's live
+  prices, Lorville, New Babbage, Baijini Point and Levski each gave a different top route.
+
+Added
+- **Each route shows the flight from where you are**: a FLY line before the first buy ("From Lorville to
+  HDMS-Lathan · same orbit · 4 min flight"), and before a second trade from where you just sold. The sell line shows
+  the haul's flight time.
+- **The time is split**: minutes getting to the cargo, hauling and loading.
+- **Sort by "Nearest first stop".**
+
+Not changed
+- How time is worked out. Starting places in the same orbit (a planet, its moons and stations) give the same list, and
+  inside one system the start usually moves a route's time by a few minutes, because take-off, landing and loading are
+  most of a run.
+
 ## 3.9.6 (15 December 2026)
 
 **Slipstream Race: smooth with a field of 50, and lighter on the PC.**
