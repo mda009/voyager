@@ -30,3 +30,8 @@
 .vt .vt-where{margin-top:2px}
 @media (max-width:560px){.vt .vt-src{grid-template-columns:1fr}}
 .vt .vt-find{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end}.vt .vt-find label{flex:1 1 240px}.vt .vt-find .vf-views{flex:0 1 auto}
+/* 3.10.0 Ship matrix and loaner matrix */
+.vt .vt-matrix{min-width:760px}.vt .vt-matrix td,.vt .vt-matrix th{vertical-align:top}
+.vt .vt-matrix small{display:block;font:400 12.5px/1.4 var(--vf-sans,inherit);color:var(--vf-body);letter-spacing:0}
+.vt .vt-matrix a{color:var(--vf-text);text-decoration:underline;text-decoration-color:var(--vf-line2);text-underline-offset:3px}.vt .vt-matrix a:hover{color:var(--vf-accent)}
+.vt-ships .vt-find label{flex:1 1 150px}.vt-ships [data-id=loaners] .vt-matrix{min-width:0}

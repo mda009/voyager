@@ -1,6 +1,6 @@
 /* Voyager player tools: Salvage, Route, Loadout, Bounty and Wikelo. Five small planners that share the Freight data
    (UEX prices, terminals, orbit distances, quantum drives) and the member's own Voyager Hangar list.
-   Use: VoyagerTools.mount(kind, element, options), kind = 'salvage' | 'route' | 'loadout' | 'bounty' | 'wikelo'.
+   Use: VoyagerTools.mount(kind, element, options), kind = 'salvage' | 'route' | 'loadout' | 'bounty' | 'wikelo' | 'ships'.
    Everything a member enters stays in their browser (localStorage). Loadout and Wikelo also read, for members with a card,
    what the org holds (the ops API) so they can show "the org has this"; Loadout can send a parts request.
    Voyager cannot see anyone's game state: holds, bounties and items are what the member enters.
@@ -329,8 +329,77 @@ ${list.items.map((it,i)=>{const done=it.have>=it.need,org=orgLoot?.[it.item],wl=
   drawCat();drawWhere();draw();whenSeen(root,async()=>{board=o.opsUrl?await getJson(o.opsUrl):null;draw();const d=await orgMe(o);orgLoot=d?.me?.record?.loot||null;if(orgLoot)draw();});
 }
 
-const MOUNTS={salvage:mountSalvage,route:mountRoute,loadout:mountLoadout,bounty:mountBounty,wikelo:mountWikelo};
-const api={mount:(kind,root,options={})=>MOUNTS[kind]?.(root,options),engine:{buyers,salvageLoad,leg,trip,pairKey,bountyStats,progress,SALVAGE_SHIPS,SALVAGE_MATERIALS,BOUNTY_TIERS,WIKELO_SHIPS,WIKELO_ITEMS,WIKELO_ASOF,WIKELO_PATCH,wikeloFind,wikeloTotals}};
+// ---------- Ship matrix and RSI's loaner matrix (3.10.0) ----------
+// The ship list is read live from /api/ships (UEX's vehicle list, refreshed daily by the site's Worker). The loaner matrix is
+// RSI's own table, copied by hand from support.robertsspaceindustries.com "Loaner Ship Matrix" as it stood when read: there is no
+// feed for it. [what you pledged, the loaners you are given, a pattern that finds those ships in the matrix by name].
+const LOANER_ASOF='16 December 2026',LOANER_RSI='12 November 2026, Alpha 4.10.3',LOANER_URL='https://support.robertsspaceindustries.com/hc/en-us/articles/360003093114-Loaner-Ship-Matrix';
+const LOANERS=[
+ ['600i Explorer and Executive',['Cyclone'],'^600i (explorer|executive)'],['890 Jump',['85X'],'^890 jump'],['Arrastra',['MOLE','Arrow'],'^arrastra'],
+ ['Carrack / Carrack Expedition',['C8 Pisces','Ursa Rover'],'^carrack'],['Carrack with C8X / Carrack Expedition with C8X',['C8X Pisces Expedition','Ursa Rover'],''],
+ ['Centurion',['Mustang Alpha'],'centurion'],['Constellation Andromeda',['P-52 Merlin'],'andromeda'],['Constellation Aquila',['P-52 Merlin','Ursa Rover'],'aquila'],
+ ['Constellation Phoenix',['P-72 Archimedes','Lynx Rover'],'phoenix(?! emerald)'],['Constellation Phoenix Emerald',['P-72 Archimedes','Lynx Rover'],'phoenix emerald'],
+ ['Crucible',['Constellation Andromeda'],'^crucible'],['CSV-SM',['Mustang Alpha'],'^csv-sm'],['Cyclone (all variants)',['Mustang Alpha'],'^cyclone'],['Dragonfly',['Mustang Alpha'],'^dragonfly'],
+ ['E1 Spirit',['A1 Spirit'],'^e1 spirit'],['Endeavor',['Starfarer','Cutlass Red'],'^endeavor'],['Expanse',['Prospector','Reliant Kore'],'^expanse'],['Fury (all variants)',['Mustang Alpha'],'^fury'],
+ ['G12 (all variants)',['Lynx'],'^g12'],['Genesis Starliner',['C2 Hercules'],'^genesis'],['Hull D and Hull E',['Hull C','C2 Hercules'],'^hull [de]$'],['Idris-M and Idris-P',['F7C-M Super Hornet','MPUV Passenger'],'^idris-[mp]'],
+ ['Javelin',['Idris-P','MPUV Cargo'],'^javelin'],['Kraken',['Polaris','Ironclad Assault','Buccaneer'],'^kraken$'],['Kraken Privateer',['Polaris','Ironclad','Buccaneer'],'^kraken privateer'],
+ ['Legionnaire',['Vanguard Hoplite'],'^legionnaire'],['Lynx',['Mustang Alpha'],'^lynx$'],['Mantis',['Guardian QI'],'^mantis'],['Merchantman',['Hull C','Defender','C2 Hercules'],'merchantman'],
+ ['MPUV Tractor',['Mustang Alpha'],'^mpuv.tractor'],['MXC',['Mustang Alpha'],'^mxc'],['Mule',['Mustang Alpha'],'^mule'],['Nautilus',['Polaris','Avenger Titan'],'^nautilus'],['Nova',['Mustang Alpha'],'^nova'],
+ ['Nox',['Mustang Alpha'],'^nox'],['Odin',['Idris-P'],'^odin'],['Odyssey',['Carrack','Reliant Kore'],'^odyssey'],['Orion',['MOLE'],'^orion'],['Pioneer',['Caterpillar','Nomad'],'^pioneer'],['Pitbull',['Mustang Alpha'],'^pitbull'],
+ ['Pulse and Pulse LX',['Mustang Alpha'],'^pulse'],['Ranger CV',['Cyclone'],'^ranger cv'],['Ranger RC',['Cyclone RC'],'^ranger rc'],['Ranger TR',['Cyclone TR'],'^ranger tr'],['SRV',['Mustang Alpha'],'^srv$'],
+ ['S-65 Stingray',['Starfarer'],'stingray'],['Storm (all variants)',['Mustang Alpha'],'^storm'],['STV',['Mustang Alpha'],'^stv'],['UTV',['Mustang Alpha'],'^utv'],['Vulcan',['Starfarer'],'^vulcan'],
+ ['X1, X1 Velocity and X1 Force',['Mustang Alpha'],'^x1'],['Zeus Mk II MR',['Zeus Mk II ES'],'^zeus mk ii mr'],
+].map(([ship,loaners,pat])=>({ship,loaners,re:pat?new RegExp(pat,'i'):null}));
+const LOANER_NOTES={'Mantis':'Temporary: given while the Mantis\'s quantum interdiction device has a known problem.','Carrack with C8X / Carrack Expedition with C8X':'For Carrack pledges that include the C8X.'};
+// The loaners RSI gives for a ship in the matrix, by its name; null when it has none.
+const loanerFor=name=>LOANERS.find(r=>r.re&&r.re.test(String(name||'')))||null;
+const SHIP_SORTS={name:['Name',(a,b)=>a.n.localeCompare(b.n)],maker:['Maker',(a,b)=>a.m.localeCompare(b.m)||a.n.localeCompare(b.n)],scu:['Most cargo',(a,b)=>b.scu-a.scu||a.n.localeCompare(b.n)],crew:['Largest crew',(a,b)=>maxCrew(b)-maxCrew(a)||a.n.localeCompare(b.n)],
+  len:['Longest',(a,b)=>b.l-a.l||a.n.localeCompare(b.n)],price:['Cheapest in game',(a,b)=>(a.price||Infinity)-(b.price||Infinity)||a.n.localeCompare(b.n)]};
+const maxCrew=s=>Number(String(s.crew||'').split('-').pop())||0;
+// The matrix rows a set of filters leaves: f = {q, maker, role, status, kind, sort, loaner}
+function shipFilter(ships,f={}){const words=String(f.q||'').toLowerCase().split(/\s+/).filter(Boolean);
+  const out=(ships||[]).filter(s=>(!f.maker||s.m===f.maker)&&(!f.role||(s.r||[]).includes(f.role))&&(!f.status||s.st===f.status)&&(!f.kind||s.k===f.kind)&&(!f.loaner||!!loanerFor(s.n))
+    &&words.every(w=>(s.n+' '+s.m+' '+(s.r||[]).join(' ')+' '+(loanerFor(s.n)?.loaners.join(' ')||'')).toLowerCase().includes(w)));
+  return out.sort((SHIP_SORTS[f.sort]||SHIP_SORTS.maker)[1]);}
+function mountShips(root,o){
+  const ui=shell(root,'vt-ships');if(!ui)return;const {$,say,body}=ui;let data=null,f={q:'',maker:'',role:'',status:'',kind:'',sort:'maker',loaner:false,...store.get('voyager-ships',{}),q:''};
+  const opt=(v,label,cur)=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(label)}</option>`;
+  body(`<section class="vf-card vt-col"><div class="vf-rhead"><h4>Ship matrix</h4><span class="vf-note" data-id="count" style="font-size:13px">Loading the ship list…</span></div>
+<div class="vt-find"><label style="flex:2 1 240px"><span class="vf-lab">Find a ship, maker or role</span><input class="vf-fld" data-id="q" type="search" maxlength="40" placeholder="Cutlass, Drake, mining…" autocomplete="off"></label>
+<label><span class="vf-lab">Maker</span><select class="vf-fld" data-id="maker"><option value="">All makers</option></select></label>
+<label><span class="vf-lab">Role</span><select class="vf-fld" data-id="role"><option value="">All roles</option></select></label>
+<label><span class="vf-lab">Status</span><select class="vf-fld" data-id="status">${opt('','Flyable and concept',f.status)}${opt('ready','Flight ready',f.status)}${opt('concept','Concept: not flyable yet',f.status)}</select></label>
+<label><span class="vf-lab">Kind</span><select class="vf-fld" data-id="kind">${opt('','Ships and ground vehicles',f.kind)}${opt('ship','Ships',f.kind)}${opt('ground','Ground vehicles',f.kind)}</select></label>
+<label><span class="vf-lab">Order</span><select class="vf-fld" data-id="sort">${Object.entries(SHIP_SORTS).map(([k,[label]])=>opt(k,label,f.sort)).join('')}</select></label>
+<label class="vf-chk" style="align-self:end;min-height:44px"><input data-id="loaner" type="checkbox"${f.loaner?' checked':''}><span>Only ships that come with a loaner</span></label></div>
+<div class="vf-tw" data-id="table" tabindex="0" role="region" aria-label="Ship matrix table"></div>
+<p class="vf-note" data-id="src" style="font-size:13px"></p></section>
+<section class="vf-card vt-col"><div class="vf-rhead"><h4>Loaner matrix</h4><span class="vf-note" style="font-size:13px">RSI's table, last changed by RSI ${esc(LOANER_RSI)}</span></div>
+<p class="vf-note" style="font-size:14px;color:var(--vf-text)">If you pledged a ship that is not flyable yet, or one waiting on a feature, RSI lends you these until it is ready. The search box above filters this list too.</p>
+<div class="vf-tw" data-id="loaners" tabindex="0" role="region" aria-label="Loaner matrix table"></div>
+<ul class="vt-steps" style="list-style:disc;font-size:14px"><li>You need a game package on the account to be given loaners.</li><li>Loaners do not stack: two pledges that give the same loaner give one copy.</li><li>A loaner is taken back once your ship is flight ready, and RSI changes the list when a better stand-in becomes flyable. They are not meant to be an equal swap.</li><li>RSI support does not swap loaners on request, and loaners are not guaranteed on test servers.</li></ul>
+<p class="vf-note" style="font-size:13px">Copied from <a href="${LOANER_URL}" target="_blank" rel="noopener">RSI's Loaner Ship Matrix</a> on ${esc(LOANER_ASOF)}. RSI's page is the authority: check it if a loaner here does not match your hangar. Star Citizen is a trademark of Cloud Imperium; Voyager is a fan project.</p></section>`);
+  function drawLoaners(){const words=f.q.toLowerCase().split(/\s+/).filter(Boolean),rows=LOANERS.filter(r=>words.every(w=>(r.ship+' '+r.loaners.join(' ')).toLowerCase().includes(w)));
+    $('loaners').innerHTML=rows.length?`<table class="vf-money vt-matrix"><thead><tr><th style="text-align:left">You pledged</th><th style="text-align:left">You are lent</th></tr></thead><tbody>${rows.map(r=>`<tr><td style="text-align:left"><b style="font-weight:600">${esc(r.ship)}</b>${LOANER_NOTES[r.ship]?`<small>${esc(LOANER_NOTES[r.ship])}</small>`:''}</td><td style="text-align:left">${r.loaners.map(esc).join(' <span style="color:var(--vf-mute)">+</span> ')}</td></tr>`).join('')}</tbody></table>`:'<p class="vf-note" style="font-size:14px">No loaner row matches that search.</p>';}
+  function draw(){drawLoaners();if(!data)return;const rows=shipFilter(data.ships,f),all=data.ships.length;
+    $('count').textContent=rows.length+' of '+all+' ships and vehicles';
+    $('table').innerHTML=rows.length?`<table class="vf-money vt-matrix"><thead><tr><th style="text-align:left">Ship</th><th style="text-align:left">Status</th><th>Crew</th><th>Cargo</th><th>Length × beam × height</th><th>Pad</th><th>In-game price</th><th style="text-align:left">Loaner from RSI</th></tr></thead><tbody>${rows.map(s=>{const ln=loanerFor(s.n);
+      return `<tr><td style="text-align:left"><b style="font-weight:600">${s.store?`<a href="${esc(s.store)}" target="_blank" rel="noopener">${esc(s.n)}</a>`:esc(s.n)}</b><small>${esc(s.m)}${s.k==='ground'?' · ground vehicle':''}${s.r.length?' · '+s.r.map(esc).join(', '):''}</small></td>
+<td style="text-align:left"><span class="vt-tag${s.st==='ready'?' ok':''}">${s.st==='ready'?'Flight ready':'Concept'}</span></td><td class="vf-num">${esc(s.crew||'–')}</td><td class="vf-num">${s.scu?fmt(s.scu)+' SCU'+(s.box?`<small>up to ${s.box} SCU boxes</small>`:''):'–'}</td>
+<td class="vf-num">${s.l?`${s.l} × ${s.w||'?'} × ${s.h||'?'} m`:'–'}</td><td>${esc(s.pad||'–')}</td><td class="vf-num">${s.price?fmt(s.price)+' aUEC'+`<small>${esc(s.at)}</small>`:'<span style="color:var(--vf-mute)">Not sold in game</span>'}</td>
+<td style="text-align:left">${ln?ln.loaners.map(esc).join(' + '):'<span style="color:var(--vf-mute)">–</span>'}</td></tr>`;}).join('')}</tbody></table>`:'<p class="vf-note" style="font-size:14px">No ship matches those filters.</p>';}
+  function fill(){const makers=[...new Set(data.ships.map(s=>s.m).filter(Boolean))].sort(),roles=[...new Set(data.ships.flatMap(s=>s.r))].sort();
+    if(!makers.includes(f.maker))f.maker='';if(!roles.includes(f.role))f.role='';
+    $('maker').innerHTML='<option value="">All makers</option>'+makers.map(m=>opt(m,m,f.maker)).join('');$('role').innerHTML='<option value="">All roles</option>'+roles.map(r=>opt(r,r,f.role)).join('');
+    const when=new Date(data.updated_at);$('src').textContent='Ship details and in-game prices are from UEX (uexcorp.space)'+(isNaN(when)?'':', read '+when.toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}))+'. Ship names link to RSI\'s page for the ship. "Concept" ships cannot be flown yet; their figures are RSI\'s plans and change.';}
+  root.addEventListener('input',e=>{if(e.target.dataset?.id==='q'){f.q=e.target.value;draw();}});
+  root.addEventListener('change',e=>{const id=e.target.dataset?.id;if(!['maker','role','status','kind','sort','loaner'].includes(id))return;f[id]=id==='loaner'?e.target.checked:e.target.value;const {q,...keep}=f;store.set('voyager-ships',keep);draw();});
+  draw();whenSeen(root,async()=>{const d=o.matrixUrl?await getJson(o.matrixUrl):null;if(!d||!Array.isArray(d.ships)||!d.ships.length){$('count').textContent='';$('table').innerHTML='<p class="vf-note" style="font-size:14px">The ship list is not available right now. The loaner matrix below does not need it.</p>';return;}
+    data={updated_at:d.updated_at,ships:d.ships.map(s=>({n:String(s.n||''),m:String(s.m||''),k:s.k==='ground'?'ground':'ship',st:s.st==='concept'?'concept':'ready',r:Array.isArray(s.r)?s.r.map(String):[],crew:String(s.crew||''),scu:Number(s.scu)||0,box:Number(s.box)||0,l:Number(s.l)||0,w:Number(s.w)||0,h:Number(s.h)||0,pad:String(s.pad||''),price:Number(s.price)||0,at:String(s.at||''),store:/^https:\/\/robertsspaceindustries\.com\//.test(s.store||'')?s.store:''})).filter(s=>s.n)};fill();draw();});
+}
+
+const MOUNTS={salvage:mountSalvage,route:mountRoute,loadout:mountLoadout,bounty:mountBounty,wikelo:mountWikelo,ships:mountShips};
+const api={mount:(kind,root,options={})=>MOUNTS[kind]?.(root,options),engine:{buyers,salvageLoad,leg,trip,pairKey,bountyStats,progress,SALVAGE_SHIPS,SALVAGE_MATERIALS,BOUNTY_TIERS,WIKELO_SHIPS,WIKELO_ITEMS,WIKELO_ASOF,WIKELO_PATCH,wikeloFind,wikeloTotals,LOANERS,LOANER_ASOF,LOANER_RSI,loanerFor,shipFilter,SHIP_SORTS}};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(typeof window!=='undefined')window.VoyagerTools=api;
 })();

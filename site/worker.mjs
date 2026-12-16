@@ -24,7 +24,7 @@ import {flightApi} from './flight-deck.mjs';
 export {FlightDeck} from './flight-deck.mjs';
 import {opsApi,eventReminders} from './ops.mjs';
 
-import {buildFreight,freightLooksRight,UEX_PRICES,UEX_TERMINALS,UEX,QD_CATEGORY,STAR_SYSTEMS,buildShips,buildDrives,shipsLookRight,addDistances,buildMarketplace,marketplaceLooksRight} from './freight-feed.mjs';
+import {buildFreight,freightLooksRight,UEX_PRICES,UEX_TERMINALS,UEX,QD_CATEGORY,STAR_SYSTEMS,buildShips,buildDrives,shipsLookRight,buildMatrix,matrixLooksRight,addDistances,buildMarketplace,marketplaceLooksRight} from './freight-feed.mjs';
 
 export const TOPICS={live:'l',dread:'d',giveaway:'g',win:'w'};
 const BATCH=40,MAX_SUBS=5000,STALE_MS=5*60000,LIVE_COOLDOWN_MS=3*3600000,DREAD_COOLDOWN_MS=8*60000;
@@ -191,12 +191,14 @@ export async function freightTick(env,fetcher=fetch,now=Date.now()){
 const REF_MS=24*3600000;
 const uexList=async(fetcher,path)=>{const r=await fetcher(UEX+path,{headers:{'user-agent':INTEL_UA,accept:'application/json'}});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(d?.status!=='ok'||!Array.isArray(d.data))throw new Error('Unexpected answer');return d.data;};
 export async function freightShipsTick(env,fetcher=fetch,now=Date.now()){
-  const meta=await env.PUSH.get('freight-ships-meta','json');if(meta&&now-(meta.tried||0)<(meta.ok===false?FREIGHT_RETRY_MS:REF_MS))return {skipped:'fresh'};
-  let built=null,error='';
+  // 3.10.0: the same daily read also fills the ship matrix ('ship-matrix', served at /api/ships). A stored list from before 3.10.0 has no matrix, so it is read again once.
+  const meta=await env.PUSH.get('freight-ships-meta','json');if(meta&&(meta.matrix||meta.ok===false)&&now-(meta.tried||0)<(meta.ok===false?FREIGHT_RETRY_MS:REF_MS))return {skipped:'fresh'};
+  let built=null,error='',matrix=null;
   try{const [vehicles,purchases,items,attributes,prices]=await Promise.all(['vehicles','vehicles_purchases_prices_all','items?id_category='+QD_CATEGORY,'items_attributes?id_category='+QD_CATEGORY,'items_prices?id_category='+QD_CATEGORY].map(p=>uexList(fetcher,p)));
-    built={updated_at:new Date(now).toISOString().replace(/\.\d+Z$/,'Z'),ships:buildShips(vehicles,purchases),drives:buildDrives(items,attributes,prices)};if(!shipsLookRight(built)){built=null;error='The ship list looked incomplete';}}catch(e){error=String(e?.message||e).slice(0,120);}
+    built={updated_at:new Date(now).toISOString().replace(/\.\d+Z$/,'Z'),ships:buildShips(vehicles,purchases),drives:buildDrives(items,attributes,prices)};matrix={updated_at:built.updated_at,source:'uex',ships:buildMatrix(vehicles,purchases)};if(!shipsLookRight(built)){built=null;error='The ship list looked incomplete';}}catch(e){error=String(e?.message||e).slice(0,120);}
   if(!built){await env.PUSH.put('freight-ships-meta',JSON.stringify({...(meta||{}),tried:now,ok:false,error}));return {failed:true,error};}
-  await env.PUSH.put('freight-ships',JSON.stringify(built));await env.PUSH.put('freight-ships-meta',JSON.stringify({at:now,tried:now,ok:true,ships:built.ships.length,drives:built.drives.length}));
+  await env.PUSH.put('freight-ships',JSON.stringify(built));const full=matrixLooksRight(matrix);if(full)await env.PUSH.put('ship-matrix',JSON.stringify(matrix));
+  await env.PUSH.put('freight-ships-meta',JSON.stringify({at:now,tried:now,ok:true,ships:built.ships.length,drives:built.drives.length,matrix:full?matrix.ships.length:-1}));
   return {refreshed:true,ships:built.ships.length,drives:built.drives.length};
 }
 export async function freightDistancesTick(env,fetcher=fetch,now=Date.now()){
@@ -303,6 +305,6 @@ export async function requestApi(req,env,url,fetcher=fetch,now=Date.now()){
   return json({ok:true,id:entry.id,round});
 }
 export default {
-  async fetch(req,env){const url=new URL(req.url);if(url.pathname==='/api/intel'&&req.method==='GET')return intelApi(env).catch(()=>json({message:'Intel is unavailable right now.'},500));const fk={'/api/freight':'freight','/api/freight/ships':'freight-ships','/api/freight/distances':'freight-distances','/api/freight/market':'freight-market','/api/mining/ores':'mining-ores','/api/mining/market':'mining-market','/api/mining/gear':'mining-gear'}[url.pathname];if(fk&&req.method==='GET')return freightApi(env,fk).catch(()=>json({message:'Prices are unavailable right now.'},500));if(url.pathname==='/api/ops')return opsApi(req,env).catch(()=>json({message:'The operations board is unavailable right now.'},500));if(url.pathname==='/api/flight'||url.pathname.startsWith('/api/flight/'))return flightApi(req,env).catch(()=>json({message:'Flight is unavailable right now.'},500));if(url.pathname==='/api/request'||url.pathname==='/api/requests')return requestApi(req,env,url).catch(()=>json({message:'Requests are unavailable right now.'},500));if(url.pathname.startsWith('/api/push/'))return api(req,env,url).catch(e=>json({message:'Notifications are unavailable right now.'},500));return env.ASSETS.fetch(req);},
+  async fetch(req,env){const url=new URL(req.url);if(url.pathname==='/api/intel'&&req.method==='GET')return intelApi(env).catch(()=>json({message:'Intel is unavailable right now.'},500));const fk={'/api/freight':'freight','/api/freight/ships':'freight-ships','/api/ships':'ship-matrix','/api/freight/distances':'freight-distances','/api/freight/market':'freight-market','/api/mining/ores':'mining-ores','/api/mining/market':'mining-market','/api/mining/gear':'mining-gear'}[url.pathname];if(fk&&req.method==='GET')return freightApi(env,fk).catch(()=>json({message:'Prices are unavailable right now.'},500));if(url.pathname==='/api/ops')return opsApi(req,env).catch(()=>json({message:'The operations board is unavailable right now.'},500));if(url.pathname==='/api/flight'||url.pathname.startsWith('/api/flight/'))return flightApi(req,env).catch(()=>json({message:'Flight is unavailable right now.'},500));if(url.pathname==='/api/request'||url.pathname==='/api/requests')return requestApi(req,env,url).catch(()=>json({message:'Requests are unavailable right now.'},500));if(url.pathname.startsWith('/api/push/'))return api(req,env,url).catch(e=>json({message:'Notifications are unavailable right now.'},500));return env.ASSETS.fetch(req);},
   async scheduled(event,env,ctx){ctx.waitUntil(tick(env).catch(()=>{}));if(new Date().getUTCMinutes()%10===3)ctx.waitUntil(intelTick(env).catch(()=>{}));if(env.PUSH&&new Date().getUTCMinutes()%10===7)ctx.waitUntil(freightJobs(env).catch(()=>{}));if(env.PUSH&&new Date().getUTCMinutes()%5===1)ctx.waitUntil(eventReminders(env,Date.now()).catch(()=>{}));}
 };

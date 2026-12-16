@@ -63,6 +63,26 @@ export function buildDrives(itemsRaw,attributesRaw,pricesRaw){
   }
   return out.sort((a,b)=>a.size-b.size||b.speed-a.speed);
 }
+// 3.10.0 The ship matrix: every ship and ground vehicle UEX lists (add-ons left out), flyable or still a concept.
+// k = 'ship' | 'ground'; st = 'ready' | 'concept'; r = up to five roles from UEX's flags; crew = '1' or '1-5';
+// l / w / h in metres; box = largest cargo container (SCU); price / at = cheapest in-game purchase in aUEC; v = game version
+// UEX last checked it against; store = its RSI pledge page.
+const ROLE_FLAGS=[['is_starter','Starter'],['is_cargo','Cargo'],['is_mining','Mining'],['is_salvage','Salvage'],['is_refinery','Refinery'],['is_medical','Medical'],['is_refuel','Refuel'],['is_repair','Repair'],['is_exploration','Exploration'],['is_racing','Racing'],
+  ['is_bomber','Bomber'],['is_carrier','Carrier'],['is_interdiction','Interdiction'],['is_stealth','Stealth'],['is_passenger','Passenger'],['is_datarunner','Data'],['is_science','Science'],['is_research','Science'],['is_construction','Construction'],['is_scanning','Scanning'],['is_military','Combat'],['is_industrial','Industrial']];
+export function buildMatrix(vehiclesRaw,purchasesRaw){
+  const cheapest=new Map();
+  for(const p of Array.isArray(purchasesRaw)?purchasesRaw:[]){const price=int(p?.price_buy);if(!price)continue;const had=cheapest.get(p.id_vehicle);if(!had||price<had.price)cheapest.set(p.id_vehicle,{price,at:text(p.terminal_name,60)});}
+  const out=[],m1=v=>Math.round(Number(v)*10)/10||0;
+  for(const v of Array.isArray(vehiclesRaw)?vehiclesRaw:[]){
+    if(!v||v.is_addon===1)continue;const n=text(v.name,60);if(!n)continue;
+    const r=[...new Set(ROLE_FLAGS.filter(([f])=>v[f]===1).map(([,label])=>label))].slice(0,5),crew=String(v.crew??'').split(',').map(int).filter(Boolean),buy=cheapest.get(v.id),store=String(v.url_store||'');
+    out.push({n,m:text(v.company_name,40),k:v.is_ground_vehicle===1&&v.is_spaceship!==1?'ground':'ship',st:v.is_concept===1?'concept':'ready',r,crew:crew.length>1&&crew[1]>crew[0]?crew[0]+'-'+crew[1]:crew.length?String(crew[0]):'',
+      scu:int(v.scu),box:Math.max(0,...String(v.container_sizes||'').split(',').map(int)),l:m1(v.length),w:m1(v.width),h:m1(v.height),mass:int(v.mass),pad:text(v.pad_type,4),price:buy?.price||0,at:buy?.at||'',v:text(v.game_version,12),
+      store:/^https:\/\/robertsspaceindustries\.com\/[\w\-./]+$/.test(store)?store.slice(0,200):''});
+  }
+  return out.sort((a,b)=>a.m.localeCompare(b.m)||a.n.localeCompare(b.n));
+}
+export const matrixLooksRight=r=>Array.isArray(r?.ships)&&r.ships.length>=150&&r.ships.filter(s=>s.st==='ready').length>=100;
 export const shipsLookRight=r=>Array.isArray(r?.ships)&&r.ships.length>=40&&Array.isArray(r?.drives)&&r.drives.length>=15;
 // Distances between orbits in gigametres, as {"A|B":gm} with the two orbit names in alphabetical order. A terminal's
 // `body` in the price file is its orbit name, so the planner looks a pair of terminals up directly.

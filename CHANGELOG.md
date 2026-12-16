@@ -2,6 +2,25 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.10.0 (16 December 2026)
+
+**Website: a Ship matrix, with RSI's loaner matrix.**
+
+Added
+- **Ship matrix** under Voyager Operations on voyagercommand.com: every Star Citizen ship and ground vehicle with its maker, roles,
+  flight-ready or concept status, crew, cargo (and the largest box it takes), size, landing pad and the cheapest in-game price and where
+  it is sold. Search by ship, maker, role or loaner; filter by maker, role, status and ships or ground vehicles; order by name, maker,
+  cargo, crew, length or price. Ship names link to RSI's page for the ship.
+- **Loaner matrix** on the same page: RSI's own table of the ships it lends while a pledged ship is not flyable (52 rows, as RSI last
+  changed it on 12 November 2026 for Alpha 4.10.3), with RSI's rules for loaners and a link to RSI's page. Each ship in the matrix shows
+  the loaner it comes with, and "Only ships that come with a loaner" narrows the matrix to those.
+- The site's Worker stores the ship list once a day from UEX (the same read the freight planner already makes) and serves it at
+  `/api/ships`. The first read happens within about ten minutes of this release going live.
+
+Notes
+- The loaner table is copied by hand from RSI's support page: there is no feed for it, so it needs re-checking when RSI changes it.
+  UEX's own loaner field was not used because it disagrees with RSI's page.
+
 ## 3.9.8 (16 December 2026)
 
 **Battleship: every sinking is announced with "You sunk my battleship!".**

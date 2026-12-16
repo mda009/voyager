@@ -78,7 +78,7 @@ test('the website and the app both carry the Freight page',async()=>{
 });
 
 // ---------- ships, quantum drives and distances ----------
-import {buildShips,buildDrives,addDistances,pairKey,shipsLookRight} from '../site/freight-feed.mjs';
+import {buildShips,buildDrives,addDistances,pairKey,shipsLookRight,buildMatrix,matrixLooksRight} from '../site/freight-feed.mjs';
 import {freightShipsTick,freightDistancesTick,freightJobs} from '../site/worker.mjs';
 const kvEnv=()=>{const kv=new Map();return {kv,PUSH:{get:async(k,type)=>{const v=kv.get(k);return v===undefined?null:type==='json'?JSON.parse(v):v;},put:async(k,v)=>{kv.set(k,v);}}};};
 const VEHICLES=[{id:1,name:'C2 Hercules Starlifter',scu:696,container_sizes:'1,2,4,8,16,24,32',pad_type:'L',is_spaceship:1,is_concept:0,is_addon:0,is_quantum_capable:1},
@@ -234,7 +234,7 @@ test('the page shows cost and profit per run, the filters and the player market'
   for(const id of ['sort','fCommodity','fAge','fProfit','fMins','pSystem','pSort','mOp','mQ','mCat','mSys','mMax','mSort'])assert.ok(js.includes('data-id="'+id+'"'),id);
   assert.match(js,/data-view="market"/);assert.match(js,/Total cost/);assert.match(js,/uexcorp\.space\/marketplace\/item\/info\//);assert.match(js,/rel="noopener noreferrer"/);
   const sw=await readFile(new URL('../site/viewer/sw.js',import.meta.url),'utf8'),index=await readFile(new URL('../site/viewer/index.html',import.meta.url),'utf8');
-  assert.match(sw,/voyager-companion-v77/);assert.match(index,/freight\.js\?v=3\.9\.7/);assert.match(index,/freight\.css\?v=3\.9\.7/);
+  assert.match(sw,/voyager-companion-v78/);assert.match(index,/freight\.js\?v=3\.9\.7/);assert.match(index,/freight\.css\?v=3\.9\.7/);
 });
 
 // ---------- visuals and the Voyager Operations tab ----------
@@ -393,4 +393,28 @@ test('3.9.7 the starting terminal counts and shows: each trade carries its fligh
   assert.equal(e.SORTS.near[0],'Nearest first stop');
   const src=await readFile(new URL('../voyager-freight.js',import.meta.url),'utf8');assert.match(src,/<span class="vf-tag vf-fly">FLY<\/span>/);assert.match(src,/getting to the cargo/);assert.match(src,/Where you start sets the flight to the first buying terminal/);
   assert.match(src,/\$\('form'\)\.addEventListener\('change',e=>\{const id=e\.target\?\.dataset\?\.id;if\(\['start','cap','budget','legs','load','sameSystem','safe'\]\.includes\(id\)\)plan\(\);\}\);/,'a new start re-plans without pressing the button');
+});
+
+test('3.10.0 the ship matrix lists every ship and ground vehicle, flyable or concept, with roles, crew, size and price',()=>{
+  const raw=[{id:1,name:'Cutlass Black',company_name:'Drake Interplanetary',scu:46,crew:'3',container_sizes:'1,2,4,8,16',pad_type:'M',length:37.5,width:26.5,height:11.5,mass:242177,is_spaceship:1,is_concept:0,is_addon:0,is_military:1,is_starter:1,game_version:'4.1.1',url_store:'https://robertsspaceindustries.com/pledge/ships/drake-cutlass/cutlass-black'},
+    {id:2,name:'Kraken',company_name:'Drake Interplanetary',scu:3792,crew:'10,24',is_spaceship:1,is_concept:1,is_addon:0,is_carrier:1,url_store:'javascript:alert(1)'},{id:3,name:'Cyclone',company_name:'Tumbril',crew:'1,2',scu:1,is_spaceship:0,is_ground_vehicle:1,is_concept:0,is_addon:0},
+    {id:4,name:'Turret pack',company_name:'x',is_addon:1,is_spaceship:1},{id:5,name:'',company_name:'x',is_spaceship:1},{id:6,name:'Arrow <b>',company_name:'Anvil',crew:'1,1',is_spaceship:1,is_science:1,is_research:1}];
+  const m=buildMatrix(raw,[{id_vehicle:1,price_buy:2200000,terminal_name:'Far'},{id_vehicle:1,price_buy:2116800,terminal_name:'New Deal'},{id_vehicle:2,price_buy:0,terminal_name:'x'}]);
+  assert.deepEqual(m.map(s=>s.n),['Arrow b','Cutlass Black','Kraken','Cyclone'],'by maker then name; add-ons and nameless rows left out; markup stripped');
+  const [arrow,cut,kraken,cyc]=m;
+  assert.deepEqual(cut,{n:'Cutlass Black',m:'Drake Interplanetary',k:'ship',st:'ready',r:['Starter','Combat'],crew:'3',scu:46,box:16,l:37.5,w:26.5,h:11.5,mass:242177,pad:'M',price:2116800,at:'New Deal',v:'4.1.1',store:'https://robertsspaceindustries.com/pledge/ships/drake-cutlass/cutlass-black'});
+  assert.equal(kraken.st,'concept');assert.equal(kraken.crew,'10-24');assert.equal(kraken.price,0);assert.equal(kraken.store,'','only RSI links are kept');assert.deepEqual(kraken.r,['Carrier']);
+  assert.equal(cyc.k,'ground');assert.equal(cyc.crew,'1-2');assert.equal(arrow.crew,'1');assert.deepEqual(arrow.r,['Science'],'two flags, one role');
+  assert.equal(matrixLooksRight({ships:m}),false);assert.equal(matrixLooksRight({ships:Array.from({length:200},(_,i)=>({st:i<150?'ready':'concept'}))}),true);
+});
+test('3.10.0 the daily ship read also stores the matrix, served at /api/ships, and a list saved before 3.10.0 is read again once',async()=>{
+  const worker=(await import('../site/worker.mjs')).default,env=kvEnv(),many=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+  const vehicles=many(180,i=>({...VEHICLES[0],id:i+1,name:'Ship '+String(i).padStart(3,'0'),company_name:'Maker '+(i%5),is_concept:i<20?1:0})),items=many(20,i=>({id:i+1,name:'Drive '+i,size:String(i%3+1)})),attrs=items.map(it=>at(it.id,'Quantum Speed',String(150+it.id)));
+  let calls=0;const fetcher=async url=>{const u=String(url);calls++;const data=u.includes('vehicles_purchases')?[]:u.endsWith('/vehicles')?vehicles:u.includes('items_attributes')?attrs:u.includes('items_prices')?[]:u.includes('items?')?items:null;return data?{ok:true,status:200,json:async()=>({status:'ok',data})}:{ok:false,status:500};};
+  await env.PUSH.put('freight-ships-meta',JSON.stringify({at:NOW-3600000,tried:NOW-3600000,ok:true,ships:50,drives:20}));
+  const r=await freightShipsTick(env,fetcher,NOW);assert.equal(r.refreshed,true,'no matrix yet: read again although the list is an hour old');
+  const stored=JSON.parse(await env.PUSH.get('ship-matrix'));assert.equal(stored.ships.length,180);assert.equal(stored.source,'uex');assert.equal(stored.ships.filter(s=>s.st==='concept').length,20);
+  assert.equal(JSON.parse(await env.PUSH.get('freight-ships-meta')).matrix,180);const before=calls;assert.deepEqual(await freightShipsTick(env,fetcher,NOW+3600000),{skipped:'fresh'});assert.equal(calls,before);
+  const res=await worker.fetch(new Request('https://voyagercommand.com/api/ships'),env);assert.equal(res.status,200);assert.equal((await res.json()).ships.length,180);
+  const empty=await worker.fetch(new Request('https://voyagercommand.com/api/ships'),kvEnv());assert.equal(empty.status,404);
 });

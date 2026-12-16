@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="freight.css?v=3.9.7">
 <link rel="stylesheet" href="mining.css?v=3.5.2">
 <link rel="stylesheet" href="hangar.css?v=3.5.9">
-<link rel="stylesheet" href="tools.css?v=3.9.5">
+<link rel="stylesheet" href="tools.css?v=3.10.0">
 <link rel="stylesheet" href="ops.css?v=3.5.10">
 <style>
 @font-face{font-family:'Space Grotesk';src:url(assets/SpaceGrotesk-var.woff2) format('woff2');font-weight:500 700;font-display:swap}
@@ -878,6 +878,11 @@ a{color:var(--accent)}
   <h2 id="h-wikelo">Wikelo</h2><p class="lede">Every ship Wikelo builds, what he asks for it, and where to find each item. Track your progress towards the one you want.</p>
   <div id="wikelo-root"></div>
  </section>
+ <!-- Ship matrix and RSI's loaner matrix (voyager-tools.js; ship list from api/ships) -->
+ <section id="ships" data-tab="ships" aria-labelledby="h-ships">
+  <h2 id="h-ships">Ship matrix</h2><p class="lede">Every Star Citizen ship and ground vehicle: who makes it, what it is for, crew, cargo, size and what it costs in game, with the loaner RSI lends you while a pledged ship is not flyable.</p>
+  <div id="ships-root"></div>
+ </section>
  <!-- Voyager Mining: what to mine, where, with what fit-out (voyager-mining.js, data from api/mining/*) -->
  <section id="mining" data-tab="mining" aria-labelledby="h-mining">
   <h2 id="h-mining">Mining</h2><p class="lede">Plan a Star Citizen mining trip: the most valuable ores for your ship, where each one is found, the laser, modules and gadget to fit for it, and where to refine and sell. Ore locations from the Star Citizen Wiki, prices and gear from UEX, refreshed daily.</p>
@@ -923,13 +928,13 @@ a{color:var(--accent)}
  <footer><p id="updated">Updates every few minutes while the stream tools are running.</p><p><a href="manual.pdf" target="_blank" rel="noopener">Voyager member manual (PDF)</a></p><p>Voyager community site. Giveaway entry happens in stream chat only; this site never asks for passwords or payment.</p></footer>
 </div>
 <script src="fair-draw.js"></script>
-<script src="companion.js?v=3.9.5" defer></script>
+<script src="companion.js?v=3.10.0" defer></script>
 <script src="freight.js?v=3.9.7" defer></script>
 <script src="mining.js?v=3.5.2" defer></script>
 <script src="hangar.js?v=3.5.9" defer></script>
-<script src="tools.js?v=3.9.5" defer></script>
+<script src="tools.js?v=3.10.0" defer></script>
 <script src="ops.js?v=3.5.10" defer></script>
-<script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');try{window.VoyagerMining?.mount(document.getElementById('mining-root'),{dataUrl:'api/mining',pricesUrl:'api/freight'});}catch{}const needCard=()=>window.voyagerFindCard?.();try{window.VoyagerHangar?.mount(document.getElementById('hangar-root'),{shipsUrl:'api/freight/ships',opsUrl:'api/ops',who:()=>window.voyagerWho?.()||null,onNeedCard:needCard,onOpen:tab=>{location.hash='#'+tab;}});}catch{}try{for(const [k,id] of [['salvage','salvage'],['route','route'],['loadout','loadout'],['bounty','bounties'],['wikelo','wikelo']])window.VoyagerTools?.mount(k,document.getElementById(id+'-root'),{pricesUrl:'api/freight',shipsUrl:'api/freight/ships',distancesUrl:'api/freight/distances',opsUrl:'api/ops',who:()=>window.voyagerWho?.()||null,onNeedCard:needCard});}catch{}let ops=null;try{ops=window.VoyagerOps?.mount(document.getElementById('ops-root'),{apiUrl:'api/ops',shipsUrl:'api/freight/ships',adminEntry:new URLSearchParams(location.search).has('admin'),who:()=>window.voyagerWho?.()||null,onNeedCard:needCard,onPlan:()=>{location.hash='#freight';}});}catch{}window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null,onPost:ops?(route,form)=>{ops.setDraft(window.VoyagerOps.engine.draftFrom(route,form));location.hash='#ops';setTimeout(()=>document.getElementById('ops-root')?.scrollIntoView({behavior:'smooth',block:'start'}),120);}:null});}catch{}});</script>
+<script>document.addEventListener('DOMContentLoaded',()=>{try{const haul=new URLSearchParams(location.search).get('haul');try{window.VoyagerMining?.mount(document.getElementById('mining-root'),{dataUrl:'api/mining',pricesUrl:'api/freight'});}catch{}const needCard=()=>window.voyagerFindCard?.();try{window.VoyagerHangar?.mount(document.getElementById('hangar-root'),{shipsUrl:'api/freight/ships',opsUrl:'api/ops',who:()=>window.voyagerWho?.()||null,onNeedCard:needCard,onOpen:tab=>{location.hash='#'+tab;}});}catch{}try{for(const [k,id] of [['salvage','salvage'],['route','route'],['loadout','loadout'],['bounty','bounties'],['wikelo','wikelo'],['ships','ships']])window.VoyagerTools?.mount(k,document.getElementById(id+'-root'),{pricesUrl:'api/freight',shipsUrl:'api/freight/ships',matrixUrl:'api/ships',distancesUrl:'api/freight/distances',opsUrl:'api/ops',who:()=>window.voyagerWho?.()||null,onNeedCard:needCard});}catch{}let ops=null;try{ops=window.VoyagerOps?.mount(document.getElementById('ops-root'),{apiUrl:'api/ops',shipsUrl:'api/freight/ships',adminEntry:new URLSearchParams(location.search).has('admin'),who:()=>window.voyagerWho?.()||null,onNeedCard:needCard,onPlan:()=>{location.hash='#freight';}});}catch{}window.VoyagerFreight?.mount(document.getElementById('freight-root'),{dataUrl:'api/freight',shared:haul?window.VoyagerFreight.engine.decodeShare(haul):null,onPost:ops?(route,form)=>{ops.setDraft(window.VoyagerOps.engine.draftFrom(route,form));location.hash='#ops';setTimeout(()=>document.getElementById('ops-root')?.scrollIntoView({behavior:'smooth',block:'start'}),120);}:null});}catch{}});</script>
 <script>
 (()=>{'use strict';
 // ?embed=1: shown inside another site. Report our height so the host page can size its frame.
