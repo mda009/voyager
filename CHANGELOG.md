@@ -2,6 +2,20 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.10.1 (17 December 2026)
+
+**Slipstream Race: the screen shows which platform each racer joined from.**
+
+Added
+- A small coloured mark beside every racer's name: **TW** (Twitch, purple), **YT** (YouTube, red) or **KI** (Kick, green). It is on the
+  timing tower, on the name tags over the first three ships, and on the result card (the platform's name in full under the winner,
+  second and third; the short mark for fourth to tenth).
+- While the grid is forming, an **On the grid** list at the left shows the ten latest racers to line up, each with their platform.
+- The flat view (`?flat=1`, also the fallback when the 3D circuit cannot start) shows the same marks.
+
+Changed
+- The timing tower is a little wider to make room for the mark.
+
 ## 3.10.0 (16 December 2026)
 
 **Website: a Ship matrix, with RSI's loaner matrix.**

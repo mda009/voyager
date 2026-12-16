@@ -110,3 +110,14 @@ test('3.8.0 the 3D circuit: the overlay carries up to 40 ships with their state,
   assert.match(scene,/export const LAPS=3,MAX=64/);assert.match(scene,/'\/vendor\/three\.module\.min\.js'/);for(const shot of ['chase','side','nose','heli','battle','wide','finish','winner','grid'])assert.ok(scene.includes("'"+shot+"'"),shot);
   assert.doesNotMatch(scene,/https?:\/\//,'no outside files');assert.match(hud,/import\('\.\/race-3d\.js\?v=/);assert.match(hud,/using the flat view/);assert.match(hud,/get\('flat'\)==='1'/);assert.match(page,/id="world"/);assert.match(page,/id="stage"/);
 });
+
+test('3.10.1 the overlay is told which platform each racer joined from, in the lobby, the race and the result',async()=>{
+  const t=await make(21),{r}=t;r.start({});const from=['twitch','youtube','kick','youtube'];
+  from.forEach((platform,i)=>r.chat({text:'!race',platform,userId:'u'+i,login:'u'+i,name:['NebulaKnight','AuroraFox','StarlingVex','QuasarJo'][i]}));
+  let o=r.overlay().race;assert.equal(o.phase,'lobby');assert.deepEqual(o.grid.map(m=>m.platform),from);
+  t.run(RACE_DEFAULTS.lobbySeconds*1000+2000);o=r.overlay().race;assert.equal(o.phase,'race');
+  const byName=Object.fromEntries(o.lanes.map(m=>[m.name,m.platform]));assert.deepEqual(byName,{NebulaKnight:'twitch',AuroraFox:'youtube',StarlingVex:'kick',QuasarJo:'youtube'});
+  t.run(400000);const x=t.results[0];assert.ok(x&&x.podium.length===3);for(const m of [...x.podium,...x.top])assert.ok(from.includes(m.platform),m.name);
+  const {readFile}=await import('node:fs/promises'),o2=await readFile(new URL('../../race-overlay.js',import.meta.url),'utf8'),h=await readFile(new URL('../../Voyager_Race_Overlay.html',import.meta.url),'utf8');
+  assert.match(o2,/const PLAT=\{twitch:\['TW','TWITCH'/);assert.match(o2,/plat\(m\.platform,x0\+58/);assert.match(o2,/ON THE GRID/);assert.match(h,/#tags i\.youtube\{/);assert.match(h,/race-overlay\.js\?v=3\.10\.1/);
+});

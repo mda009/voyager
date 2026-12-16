@@ -36,7 +36,7 @@ test('the overlay uses it: motion module, steady camera subject, graphics layer 
   const d=read('race-3d.js'),o=read('race-overlay.js'),h=read('Voyager_Race_Overlay.html');
   assert.match(d,/import \{Motion\} from '\.\/race-motion\.js'/);assert.match(d,/sp_\[i\]=motion\.step\(i,m\.p,atS,nowS,dt,!!stall\)/);assert.ok(!d.includes('Math.min(1,dt*3.2)'));
   assert.match(d,/raw\[leadI\]-raw\[cam\.sub\]>\.004/);
-  assert.match(o,/if\(key!==hudKey\)\{hudKey=key;g\.setTransform/);assert.ok(!o.includes('drawImage(hudC'),'3.9.6: the graphics canvas is not copied to the screen every frame');assert.match(o,/race-3d\.js\?v=3\.9\.6/);assert.match(h,/race-overlay\.js\?v=3\.9\.6/);
+  assert.match(o,/if\(key!==hudKey\)\{hudKey=key;g\.setTransform/);assert.ok(!o.includes('drawImage(hudC'),'3.9.6: the graphics canvas is not copied to the screen every frame');assert.match(o,/race-3d\.js\?v=3\.9\.6/);assert.match(h,/race-overlay\.js\?v=3\.10\.1/);
 });
 
 test('3.9.6 a late reading from the host does not hitch the field: ships glide on for up to 1.5 s',()=>{

@@ -6,9 +6,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 /* 3.9.6: name tags are three small elements moved by transform, and the optional ?stats=1 read-out */
 #tags{position:absolute;inset:0;pointer-events:none;font:700 22px Rajdhani,"Segoe UI",sans-serif;overflow:hidden}
 #tags div{position:absolute;left:0;top:0;will-change:transform;padding:.14em .45em .1em;border-radius:.27em;background:rgba(4,13,26,.72);color:#edf7ff;white-space:nowrap;line-height:1.1}
-#tags div:first-child{color:#ffc249}#tags div::after{content:'';position:absolute;left:50%;top:100%;width:1.5px;height:.8em;background:rgba(237,247,255,.5)}
+#tags div:first-child{color:#ffc249}#tags i{font-style:normal;font-size:.72em;padding:.08em .38em .02em;border-radius:.25em;margin-right:.45em;vertical-align:.1em;color:#fff}#tags i[hidden]{display:none}#tags i.twitch{background:#9146ff}#tags i.youtube{background:#ff3b3b}#tags i.kick{background:#53fc18;color:#04110a}#tags div::after{content:'';position:absolute;left:50%;top:100%;width:1.5px;height:.8em;background:rgba(237,247,255,.5)}
 #stats{position:absolute;left:12px;bottom:10px;padding:4px 10px;border-radius:6px;background:rgba(2,9,20,.85);color:#7de5ff;font:600 18px Rajdhani,"Segoe UI",sans-serif;letter-spacing:.04em}
 </style></head>
 <body><canvas id="world" hidden aria-hidden="true"></canvas><canvas id="stage" hidden role="img" aria-label="Slipstream Race: viewers' ships racing three laps of the circuit"></canvas>
-<div id="tags" aria-hidden="true"><div hidden> </div><div hidden> </div><div hidden> </div></div><div id="stats" hidden></div>
-<script src="race-overlay.js?v=3.9.6"></script></body></html>
+<div id="tags" aria-hidden="true"><div hidden><i hidden></i> </div><div hidden><i hidden></i> </div><div hidden><i hidden></i> </div></div><div id="stats" hidden></div>
+<script src="race-overlay.js?v=3.10.1"></script></body></html>

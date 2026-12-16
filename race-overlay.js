@@ -14,6 +14,9 @@
  function clip(s,max,size,weight){g.font=font(size,weight);if(g.measureText(s).width<=max)return s;const a=Array.from(s);while(a.length>1&&g.measureText(a.join('')+'…').width>max)a.pop();return a.join('')+'…';}
  function fit(){const w=innerWidth||1920,h=innerHeight||1080,d=Math.min(2,devicePixelRatio||1);canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);scale=Math.min(canvas.width/1920,canvas.height/1080);hudKey='';
   css=Math.min(w/1920,h/1080);ox=(w-1920*css)/2;oy=(h-1080*css)/2;tagBox.style.fontSize=(22*css)+'px';}
+ // 3.10.1: where each racer joined from. A small coloured mark beside the name: TW / YT / KI, or the platform's name in full where there is room.
+ const PLAT={twitch:['TW','TWITCH','#9146ff','#ffffff'],youtube:['YT','YOUTUBE','#ff3b3b','#ffffff'],kick:['KI','KICK','#53fc18','#04110a']};
+ function plat(p,x,y,size,full,align){const d=PLAT[p];if(!d)return 0;const label=d[full?1:0];g.font=font(size*.78,700);const w=Math.round(g.measureText(label).width+size*.56),h=size*1.08,left=align==='center'?x-w/2:x;g.fillStyle=d[2];g.beginPath();g.roundRect(left,y-size*.86,w,h,size*.2);g.fill();g.fillStyle=d[3];g.textAlign='center';g.fillText(label,left+w/2,y-size*.86+h*.76);return w;}
  const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
  const FEED={boost:e=>e.name+' hits !boost'+(e.amount?' ('+e.amount+' left)':' (last one)'),pulse:e=>e.name+' fires an ion pulse'+who(e),beam:e=>e.name+' locks a tractor beam'+who(e),mines:e=>e.name+' lays a minefield'+who(e),hazard:e=>e.line+who(e,true),win:e=>e.name+' takes the flag!',finish:e=>e.name+' finishes '+(e.amount===2?'2nd':'3rd')};
  function who(e,plain){const h=e.hit||[];return h.length?(plain?': ':' on ')+h.slice(0,3).join(', ')+(h.length>3?' +'+(h.length-3):''):plain?'':' (shields held)';}
@@ -27,10 +30,10 @@
    text(haz?'⚠ '+e.name:e.kind==='pulse'?'ION PULSE':e.kind==='beam'?'TRACTOR BEAM':e.kind==='mines'?'MINEFIELD':'CHEQUERED FLAG',960,966,30,haz||e.kind==='win'?C.gold:C.red,'center',700);text(clip((FEED[e.kind]||(()=>''))(e),900,26,600),960,1004,26,C.text,'center',600);g.globalAlpha=1;return true;}
  function resultCard(r){const x=r.result,p=x.podium||[];g.fillStyle=scene?C.glass:C.panel;g.strokeStyle=C.gold;g.lineWidth=3;g.beginPath();g.roundRect(360,230,1200,620,14);g.fill();g.stroke();
    if(x.outcome==='empty'){text('NOBODY LINED UP THIS TIME',960,560,54,C.muted,'center',700);return;}
-   text('WINNER',960,320,34,C.gold,'center',700);g.shadowColor=C.hot;g.shadowBlur=36;text(clip(p[0]?.name||'',1080,120,700),960,450,120,'#c9f0ff','center',700);g.shadowBlur=0;
-   if(p[1])text('2ND   '+clip(p[1].name,460,40,700),660,560,40,C.silver,'center',700);if(p[2])text('3RD   '+clip(p[2].name,460,40,700),1260,560,40,C.silver,'center',700);
+   text('WINNER',960,320,34,C.gold,'center',700);plat(p[0]?.platform,960,356,24,true,'center');g.shadowColor=C.hot;g.shadowBlur=36;text(clip(p[0]?.name||'',1080,120,700),960,450,120,'#c9f0ff','center',700);g.shadowBlur=0;
+   for(const [k,cx] of [[1,660],[2,1260]]){const m=p[k];if(!m)continue;const label=(k===1?'2ND   ':'3RD   ')+clip(m.name,400,40,700);text(label,cx,560,40,C.silver,'center',700);plat(m.platform,cx,596,22,true,'center');}
    text(x.racers+' racer'+(x.racers===1?'':'s')+'  ·  '+mmss(x.seconds*1000)+'  ·  '+x.hazards+' hazard'+(x.hazards===1?'':'s')+'  ·  '+x.boosts+' boost'+(x.boosts===1?'':'s'),960,640,28,C.muted,'center',600);
-   const rest=(x.top||[]).slice(3);rest.forEach((m,i)=>{const col=i%4,row=Math.floor(i/4);text(m.place+'  '+clip(m.name,190,24,600)+(m.tickets?'  ·  '+m.tickets:''),420+col*290,712+row*36,24,C.silver,'left',600);});
+   const rest=(x.top||[]).slice(3);rest.forEach((m,i)=>{const col=i%4,row=Math.floor(i/4);const x=420+col*290,y=712+row*36;text(String(m.place),x+22,y,24,C.muted,'right',700);const w=plat(m.platform,x+32,y,20);text(clip(m.name,w?150:190,24,600)+(m.tickets?'  ·  '+m.tickets:''),x+32+(w?w+8:0),y,24,C.silver,'left',600);});
    text(x.practice?'Practice race: no tickets':x.places>0?'Giveaway tickets for the top '+x.places+':  '+(x.top||[]).filter(m=>m.tickets>0).map(m=>m.tickets).join(' · ')+(x.winnerPoints?'     MVP +'+x.winnerPoints+' Voyager points':''):'',960,812,26,C.gold,'center',700);}
  // The broadcast graphics over the 3D circuit.
  const pt={x:0,y:0};
@@ -40,15 +43,18 @@
   if(r.phase==='lobby'){text('THE GRID IS FORMING',70,150,62,C.text,'left',700);
    const lx=notch==='br'?-210:notch==='bl'?210:0; // 3.9.0: on the stage the scene window covers a bottom corner; the call to line up moves clear of it
    g.fillStyle=C.glass;g.beginPath();g.roundRect(380+lx,820,1160,190,12);g.fill();text('Type  !race  to line up',960+lx,892,64,C.gold,'center',700);text('Race starts in '+mmss(r.phaseEndsAt-now)+'  ·  three laps  ·  two free !boost each',960+lx,944,30,C.text,'center',700);
-   if(!r.practice&&r.winnerTickets>0)text('Top '+r.places+' earn giveaway tickets: '+r.winnerTickets+' for the winner, one fewer for each place after'+(r.winnerPoints?' · MVP +'+r.winnerPoints+' points':''),960+lx,986,24,C.muted,'center',600);return;}
+   if(!r.practice&&r.winnerTickets>0)text('Top '+r.places+' earn giveaway tickets: '+r.winnerTickets+' for the winner, one fewer for each place after'+(r.winnerPoints?' · MVP +'+r.winnerPoints+' points':''),960+lx,986,24,C.muted,'center',600);
+   const grid=(r.grid||[]).slice(-10).reverse();if(grid.length){const x0=44,y0=250,rh=42;g.fillStyle=C.glass;g.beginPath();g.roundRect(x0,y0-40,412,grid.length*rh+56,10);g.fill();text('ON THE GRID',x0+16,y0-8,20,C.cyan,'left',700);
+    grid.forEach((m,i)=>{const y=y0+34+i*rh,w=plat(m.platform,x0+16,y,22,true);text(clip(m.name,w?372-w:380,26,600),x0+16+(w?w+10:0),y,26,i===0?C.text:C.silver,'left',600);});}
+   return;}
   if(r.phase==='result'&&r.result){g.save();g.translate(96,262);g.scale(.9,.9);resultCard(r);g.restore();return;}
   const lanes=r.lanes||[],lead=lanes[0],lap=Math.min(LAPS,Math.floor(Math.min(.9999,lead?lead.p:0)*LAPS)+1),final=lap===LAPS&&!(lead&&lead.place);
   text(mmss(now-r.phaseAt),960,128,64,C.text,'center',700);text(lead&&lead.place?'CHEQUERED FLAG':final?'FINAL LAP':'LAP '+lap+' / '+LAPS,960,172,30,final||lead?.place?C.gold:C.cyan,'center',700);
   // timing tower
-  const n=Math.min(10,lanes.length),rh=46,x0=44,y0=214;g.fillStyle=C.glass;g.beginPath();g.roundRect(x0,y0-36,372,n*rh+22,10);g.fill();
-  for(let i=0;i<n;i++){const m=lanes[i],y=y0+i*rh,col=colOf(m,i===0),tag=tagOf(m);if(i===0){g.fillStyle='rgba(125,229,255,.12)';g.fillRect(x0,y-30,372,rh-4);}
-   text(String(m.pos),x0+44,y,28,i<3?C.gold:C.muted,'right',700);text(clip(m.name,tag?170:236,26,i===0?700:600),x0+58,y,26,m.place?C.gold:i===0?C.text:C.silver,'left',i===0?700:600);
-   if(tag)text(tag,x0+330,y-1,18,col,'right',700);for(let k=0;k<(r.boostsEach||2);k++){g.fillStyle=k<m.boosts?C.cyan:'#1b2c40';g.fillRect(x0+342+k*10,y-18,6,18);}}
+  const n=Math.min(10,lanes.length),rh=46,x0=44,y0=214;g.fillStyle=C.glass;g.beginPath();g.roundRect(x0,y0-36,412,n*rh+22,10);g.fill();
+  for(let i=0;i<n;i++){const m=lanes[i],y=y0+i*rh,col=colOf(m,i===0),tag=tagOf(m);if(i===0){g.fillStyle='rgba(125,229,255,.12)';g.fillRect(x0,y-30,412,rh-4);}
+   text(String(m.pos),x0+44,y,28,i<3?C.gold:C.muted,'right',700);const pw=plat(m.platform,x0+58,y-1,20),nx=x0+58+(pw?pw+8:0);text(clip(m.name,x0+(tag?288:364)-nx,26,i===0?700:600),nx,y,26,m.place?C.gold:i===0?C.text:C.silver,'left',i===0?700:600);
+   if(tag)text(tag,x0+370,y-1,18,col,'right',700);for(let k=0;k<(r.boostsEach||2);k++){g.fillStyle=k<m.boosts?C.cyan:'#1b2c40';g.fillRect(x0+382+k*10,y-18,6,18);}}
   if(r.racers>n)text('+ '+(r.racers-n)+' more on the track',x0+12,y0+n*rh+16,20,C.muted,'left',600);
   if(!live){const hint='Cheers (100+) slow the top three  ·  a sub tractor-beams the leader  ·  gift subs lay mines';
    if(notch==='br'){text('!boost  two free bursts each',70,964,24,C.cyan,'left',700);text(hint,70,1000,22,C.muted,'left',600);}else if(notch==='bl'){text('!boost  two free bursts each',1850,964,24,C.cyan,'right',700);text(hint,1850,1000,22,C.muted,'right',600);}
@@ -58,8 +64,8 @@
  // name tags on the first three ships: these follow the ships, so they are drawn every frame
  function tags(r){const lanes=r&&r.phase==='race'?r.lanes||[]:[];
   let ty0=-99,tx0=-999;for(let i=0;i<3;i++){const el=tagEls[i],m=lanes[i],s=m?scene.screenOf(m.n,pt):null;
-   if(!s||s.x<440||s.x>1880||s.y<210||s.y>880||(Math.abs(s.y-ty0)<34&&Math.abs(s.x-tx0)<230)){if(!el.hidden)el.hidden=true;continue;}ty0=s.y;tx0=s.x;
-   const label=m.pos+'  '+(m.name.length>18?m.name.slice(0,17)+'…':m.name);if(tagText[i]!==label){tagText[i]=label;el.firstChild.textContent=label;}
+   if(!s||s.x<480||s.x>1880||s.y<210||s.y>880||(Math.abs(s.y-ty0)<34&&Math.abs(s.x-tx0)<230)){if(!el.hidden)el.hidden=true;continue;}ty0=s.y;tx0=s.x;
+   const label=m.pos+'  '+(m.name.length>18?m.name.slice(0,17)+'…':m.name),d=PLAT[m.platform],key=label+'|'+(d?m.platform:'');if(tagText[i]!==key){tagText[i]=key;el.lastChild.textContent=label;const chip=el.firstChild;chip.textContent=d?d[0]:'';chip.className=d?m.platform:'';chip.hidden=!d;}
    el.style.transform='translate('+(ox+s.x*css).toFixed(1)+'px,'+(oy+(s.y-4)*css).toFixed(1)+'px) translate(-50%,-100%)';if(el.hidden)el.hidden=false;}
  }
  /* 3.8.2: the broadcast graphics are painted onto their own layer only when something on them changes (a new reading
@@ -83,7 +89,7 @@
    text('THE GRID IS FORMING',70,150,62,C.text,'left',700);text('Type  !race  to line up',960,470,74,C.gold,'center',700);
    text('Race starts in '+mmss(r.phaseEndsAt-now),960,560,44,C.text,'center',700);text('Two free !boost each · cheers and subs slow the leaders · the track has surprises',960,620,28,C.muted,'center',600);
    if(!r.practice&&r.winnerTickets>0)text('Top '+r.places+' earn giveaway tickets: '+r.winnerTickets+' for the winner, one fewer for each place after'+(r.winnerPoints?' · MVP +'+r.winnerPoints+' points':''),960,664,26,C.gold,'center',700);
-   const names=r.grid||[];names.slice(-24).forEach((m,i)=>{const col=i%4,row=Math.floor(i/4);text(clip(m.name,400,26,600),180+col*420,720+row*44,26,C.silver,'left',600);});
+   const names=r.grid||[];names.slice(-24).forEach((m,i)=>{const col=i%4,row=Math.floor(i/4),x=180+col*420,y=720+row*44,w=plat(m.platform,x,y,22);text(clip(m.name,w?350:400,26,600),x+(w?w+10:0),y,26,C.silver,'left',600);});
    if(!names.length)text('Nobody on the grid yet',960,760,30,C.dim,'center',600);return;}
   if(r.phase==='result'&&r.result){resultCard(r);return;}
   const lanes=r.lanes||[],x0=470,x1=1730,top=180,lh=Math.min(58,700/Math.max(lanes.length,1));
@@ -93,7 +99,7 @@
   const seen=new Set();lanes.forEach((m,i)=>{seen.add(m.n);let s=rows.get(m.n);const ty=top+i*lh+lh/2;if(!s){s={y:ty,p:m.p};rows.set(m.n,s);}s.y+=(ty-s.y)*.18;s.p+=(m.p-s.p)*.25;
    const y=s.y,x=x0+Math.min(1,s.p)*(x1-x0),lead=i===0&&!m.place,done=m.place>0,col=colOf(m,lead);
    g.strokeStyle=C.line;g.lineWidth=1;g.beginPath();g.moveTo(x0,y+lh/2);g.lineTo(x1,y+lh/2);g.stroke();
-   text(String(m.pos),96,y+9,30,i<3?C.gold:C.dim,'right',700);text(clip(m.name,300,28,lead?700:600),116,y+9,28,done?C.gold:lead?C.text:C.silver,'left',lead||done?700:600);
+   text(String(m.pos),96,y+9,30,i<3?C.gold:C.dim,'right',700);const pw=plat(m.platform,116,y+8,22);text(clip(m.name,pw?254:300,28,lead?700:600),116+(pw?pw+8:0),y+9,28,done?C.gold:lead?C.text:C.silver,'left',lead||done?700:600);
    for(let k=0;k<(r.boostsEach||2);k++){g.fillStyle=k<m.boosts?C.cyan:'#1b2c40';g.fillRect(430+k*14-28,y-8,9,16);}
    if(m.boost){const gr=g.createLinearGradient(x-170,0,x-8,0);gr.addColorStop(0,'rgba(125,229,255,0)');gr.addColorStop(1,'rgba(255,255,255,.95)');g.fillStyle=gr;g.fillRect(x-170,y-4,160,8);}
    else if(!m.slow&&!done){const gr=g.createLinearGradient(x-70,0,x-8,0);gr.addColorStop(0,'rgba(65,105,225,0)');gr.addColorStop(1,'rgba(65,105,225,.8)');g.fillStyle=gr;g.fillRect(x-70,y-2,60,4);}
@@ -117,7 +123,7 @@
  }
  // An invented race for ?preview=1, driven by the same shapes the host sends.
  function fake(){const names=['NebulaKnight','AuroraFox','StarlingVex','QuasarJo','OrbitOtter','CometCass','IonWake','LunarScout','VoidRunner','PulsarPip','DriftHawk','SolarMina','HaloTheo','KestrelAsh'];let s=5;const rnd=()=>{s=(s*1664525+1013904223)%4294967296;return s/4294967296;};
-  const LEN=Number(q.get('seconds'))||60,LOBBY=6000;let t0=Date.now(),R=null,seq=0,run=0;const ev=[];const N=Math.max(1,Math.min(200,Number(q.get('racers'))||names.length)),all=Array.from({length:N},(_,n)=>names[n%names.length]+(n<names.length?'':String(Math.floor(n/names.length)+1))),reset=()=>{t0=Date.now();seq=0;lastSeq=0;rows.clear();ev.length=0;run++;R=all.map((name,n)=>({n,name,p:Math.min(.98,Number(q.get('from'))||0),v:1/(LEN*(.94+rnd()*.14)),boosts:2,boost:0,slow:0,place:0}));};reset();
+  const LEN=Number(q.get('seconds'))||60,LOBBY=6000;let t0=Date.now(),R=null,seq=0,run=0;const ev=[];const N=Math.max(1,Math.min(200,Number(q.get('racers'))||names.length)),all=Array.from({length:N},(_,n)=>names[n%names.length]+(n<names.length?'':String(Math.floor(n/names.length)+1))),reset=()=>{t0=Date.now();seq=0;lastSeq=0;rows.clear();ev.length=0;run++;R=all.map((name,n)=>({n,name,platform:['twitch','youtube','twitch','kick','twitch','youtube'][n%6],p:Math.min(.98,Number(q.get('from'))||0),v:1/(LEN*(.94+rnd()*.14)),boosts:2,boost:0,slow:0,place:0}));};reset();
   setInterval(()=>{const now=Date.now(),e=now-t0;if(e>LOBBY+LEN*1000+34000)reset();const id='preview'+run;
    const pack=()=>[...R].sort((a,b)=>(a.place||999)-(b.place||999)||b.p-a.p).slice(0,64).map(m=>({n:m.n,name:m.name,p:m.p,f:(m.boost>now?1:0)|(m.slow>now?2:0)|(m.place?16:0)}));
    stamp++;if(e<LOBBY){data={serverAt:now,race:{id,at:now,phase:'lobby',phaseAt:t0,phaseEndsAt:t0+LOBBY,racers:R.length,grid:R,pack:pack(),practice:true,events:[],feed:[]}};return;}
@@ -126,8 +132,8 @@
    const order=[...R].sort((a,b)=>(a.place||99)-(b.place||99)||b.p-a.p);if(rnd()<.006&&!fin){const hit=order.slice(0,3);hit.forEach(m=>m.slow=now+5000);const haz=rnd()<.5;ev.push({seq:++seq,kind:haz?'hazard':'pulse',name:haz?'SOLAR FLARE':'AuroraFox',line:'A solar flare hits the front of the pack',hit:hit.map(m=>m.name),amount:300});}
    const done=fin>=10||(R.winAt&&now-R.winAt>16000);if(done&&!R.doneAt)R.doneAt=now;
    data={serverAt:now,race:{id,at:now,phase:done?'result':'race',phaseAt:done?R.doneAt:t0+LOBBY,racers:R.length,practice:true,boostsEach:2,events:ev.slice(-16),feed:ev.slice(-6),pack:pack(),
-    lanes:order.slice(0,12).map((m,i)=>({n:m.n,pos:i+1,name:m.name,p:m.p,boost:m.boost>now,slow:m.slow>now?'slow':'',lift:false,boosts:m.boosts,place:m.place})),
-    result:done?{outcome:'finished',racers:R.length,practice:true,tickets:0,places:0,top:order.slice(0,10).map((m,i)=>({place:i+1,name:m.name,tickets:0})),winnerTickets:0,seconds:Math.round(((R.winAt||now)-t0-LOBBY)/1000),hazards:3,boosts:R.reduce((a,m)=>a+2-m.boosts,0),podium:order.slice(0,3).map((m,i)=>({place:i+1,name:m.name}))}:null}};},100);}
+    lanes:order.slice(0,12).map((m,i)=>({n:m.n,pos:i+1,name:m.name,platform:m.platform,p:m.p,boost:m.boost>now,slow:m.slow>now?'slow':'',lift:false,boosts:m.boosts,place:m.place})),
+    result:done?{outcome:'finished',racers:R.length,practice:true,tickets:0,places:0,top:order.slice(0,10).map((m,i)=>({place:i+1,name:m.name,platform:m.platform,tickets:0})),winnerTickets:0,seconds:Math.round(((R.winAt||now)-t0-LOBBY)/1000),hazards:3,boosts:R.reduce((a,m)=>a+2-m.boosts,0),podium:order.slice(0,3).map((m,i)=>({place:i+1,name:m.name,platform:m.platform}))}:null}};},100);}
  async function poll(){try{const r=await fetch('/api/race/overlay'+(inStage?'?stage=1':''),{cache:'no-store'});if(r.ok){const d=await r.json(),o=(Number(d.serverAt)||Date.now())-Date.now();offset=gotAt&&Math.abs(o-offset)<250?offset+(o-offset)*.1:o;if(!d.race){rows.clear();lastSeq=0;banner=null;}data=d;stamp++;gotAt=Date.now();}}catch{if(Date.now()-gotAt>5000)data=null;}}
  addEventListener('resize',fit);fit();
  const fonts=document.fonts?.load?Promise.all([document.fonts.load(font(30,600)),document.fonts.load(font(30,700))]).catch(()=>{}):Promise.resolve();
