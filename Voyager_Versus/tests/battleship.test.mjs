@@ -78,3 +78,9 @@ test('settings are checked; the cooldown holds; with mvpFreeOnly off air-strike 
   assert.equal(g.chat(msg('Free',label(g.game.grid.findIndex(v=>!v),6))).won,true);assert.equal(g.game.result.mvp.name,'Payer','six air-strike hits beat one shot when paid help counts');
   run(RULES.result+200);assert.throws(()=>g.start(),/Cooling down/);
 });
+
+test('3.9.8 a sinking is announced on screen with "You sunk my battleship!"',async()=>{
+  const {readFile}=await import('node:fs/promises'),h=await readFile(new URL('../../Voyager_Battleship_Overlay.html',import.meta.url),'utf8');
+  assert.match(h,/banner\('YOU SUNK MY BATTLESHIP!',e\.name\.toUpperCase\(\)\+' SANK THE '\+String\(e\.extra\)\.toUpperCase\(\)\)/);assert.match(h,/feed\('☠ '\+e\.name\+' sank the '/,'the feed keeps who sank what, which fits its width');
+  assert.match(h,/banner\('ENEMY FLEET SUNK'\)/,'the victory banner is unchanged');
+});

@@ -2,6 +2,14 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.9.8 (16 December 2026)
+
+**Battleship: every sinking is announced with "You sunk my battleship!".**
+
+Changed
+- When a ship goes down the banner across the screen reads **YOU SUNK MY BATTLESHIP!**, with who sank which ship
+  under it ("NEBULAKNIGHT SANK THE CRUISER"). Before, the banner read "CRUISER SUNK · NAME". The victory banner ("ENEMY FLEET SUNK") and the chat lines are unchanged.
+
 ## 3.9.7 (15 December 2026)
 
 **Voyager Freight: changing where you start now changes the routes at once, and every route shows the flight from there.**
