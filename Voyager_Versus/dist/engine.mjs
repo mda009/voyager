@@ -212,6 +212,14 @@ export class Arena {
     if(type==='pause'){this.paused=!this.paused;return {ok:true};}
     if(type==='open'){this.open=!this.open;return {ok:true};}
     if(type==='open_arena'){if(this.phase!=='lobby'||this.caller)return {ok:false,message:'A Versus call or battle is already on.'};if(this.cooldownUntil>this.now()){this.onCooldown(0);this.cooldownUntil=0;}this.open=true;this.paused=false;return {ok:true,message:'Versus is open. The next !versus starts a call.'};}
+    // 3.10.3: a hard reset from any state, for when Versus is stuck. Straight back to an open, running lobby: no result card, no stats
+    // and no rewards for an unfinished battle (rewards a finished battle already queued are kept). resetId tells every Versus screen to reload.
+    if(type==='reset'){const was=this.phase;
+      if(was==='calling')this.emit('call_cancelled',{callId:this.callId,pilot:{...this.caller},demo:this.caller?.demo});
+      else if(was==='battle'||was==='countdown')this.emit('finish',{winner:null,reason:'Reset by the host',cancelled:true,demo:this.players.some(p=>p.demo),duration:0,rewards:[],name:null,matchId:this.matchId,players:this.players.map(p=>({...p}))});
+      this.phase='lobby';this.paused=false;this.open=true;this.caller=null;this.demoChallenger=null;this.callStarted=0;this.players=[];this.result=null;this.shots=[];this.remaining=0;this.queue=[];this.matches=[];this.invites=[];this.resetId=(this.resetId||0)+1;
+      this.emit('reset',{was});this.note('Versus was reset from Voyager Control'+(was==='lobby'?'':' (it was in '+was+')')+'. Type !versus to call a battle.','system');
+      return {ok:true,was,message:'Versus reset'+(was==='lobby'?'':' from '+was)+'. The arena is clear and open.'};}
     if(type==='cancel'){if(this.phase==='calling')this.cancelCall();else this.finish(null,'Host cancelled',true);return {ok:true};}
     if(type==='clear'){this.queue=[];this.matches=[];this.invites=[];this.cancelCall('Challenger call cleared by the host.');this.note('Waiting queue cleared.');return {ok:true};}
     if(type==='settings') {
@@ -229,5 +237,5 @@ export class Arena {
     }
     return {ok:false,message:'Unknown control.'};
   }
-  snapshot() {return JSON.parse(JSON.stringify({cooldownUntil:this.cooldownUntil,cooldownRemaining:this.cooldownRemaining(),rewardAmounts:REWARDS,time:this.time,phase:this.phase,caller:this.caller,callStarted:this.callStarted,countdownLength:this.countdownLength,paused:this.paused,open:this.open,queue:this.queue,matches:this.matches,invites:this.invites,players:this.players,round:this.round,totalBattles:this.totalBattles,remaining:Math.max(0,this.remaining),result:this.result,events:this.events,roundLength:this.roundLength,autoFire:this.autoFire,leaderboard:[...this.stats.values()].sort((a,b)=>b.wins-a.wins||a.losses-b.losses).slice(0,50)}));}
+  snapshot() {return JSON.parse(JSON.stringify({resetId:this.resetId||0,cooldownUntil:this.cooldownUntil,cooldownRemaining:this.cooldownRemaining(),rewardAmounts:REWARDS,time:this.time,phase:this.phase,caller:this.caller,callStarted:this.callStarted,countdownLength:this.countdownLength,paused:this.paused,open:this.open,queue:this.queue,matches:this.matches,invites:this.invites,players:this.players,round:this.round,totalBattles:this.totalBattles,remaining:Math.max(0,this.remaining),result:this.result,events:this.events,roundLength:this.roundLength,autoFire:this.autoFire,leaderboard:[...this.stats.values()].sort((a,b)=>b.wins-a.wins||a.losses-b.losses).slice(0,50)}));}
 }

@@ -107,3 +107,15 @@ test('Legacy pending queues, accepted matches and demo timers cannot launch live
 });
 
 test('2.55.1 a 30-second round is still available from the rules',()=>{const g=new Arena();g.control('settings',{roundLength:'30',autoFire:true});assert.equal(g.roundLength,30);g.control('settings',{roundLength:'120'});assert.equal(g.roundLength,120);});
+
+test('3.10.3 Reset Versus clears a stuck call, countdown, battle or paused arena straight to an open lobby with no rewards',()=>{
+  const events=[],paid=[];let g=new Arena({now:()=>1000000,onEvent:e=>events.push(e.type),onRewards:r=>paid.push(...r)});
+  assert.equal(g.control('reset').ok,true,'a reset in the lobby is harmless');assert.equal(g.snapshot().resetId,1);
+  g.command(user('alpha','!versus'));assert.equal(g.phase,'calling');let r=g.control('reset');assert.equal(r.was,'calling');assert.equal(g.phase,'lobby');assert.equal(g.caller,null);assert.ok(events.includes('call_cancelled'));
+  g=battle();g.onEvent=e=>events.push(e.type);g.onRewards=x=>paid.push(...x);const battles=g.totalBattles;g.control('pause');g.control('open');assert.equal(g.paused,true);assert.equal(g.open,false);
+  events.length=0;r=g.control('reset');assert.equal(r.ok,true);assert.equal(r.was,'battle');assert.match(r.message,/reset from battle/);
+  const s=g.snapshot();assert.equal(s.phase,'lobby');assert.equal(s.paused,false);assert.equal(s.open,true);assert.deepEqual(s.players,[]);assert.equal(s.result,null);assert.equal(s.remaining,0);assert.equal(s.resetId,1);
+  assert.deepEqual(events,['finish','reset','log']);assert.equal(paid.length,0,'no rewards for an unfinished battle');assert.equal(g.totalBattles,battles,'and it is not counted as a battle');
+  advance(g,30);assert.equal(g.phase,'lobby','nothing restarts by itself');g.control('reset');assert.equal(g.snapshot().resetId,2,'each reset tells the screens to reload again');
+  const c=new Arena({now:()=>1000000});c.command(user('alpha','!versus'));c.command(user('bravo','!versus'));assert.equal(c.phase,'countdown');assert.equal(c.control('reset').was,'countdown');assert.equal(c.phase,'lobby');
+});

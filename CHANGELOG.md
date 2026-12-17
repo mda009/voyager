@@ -2,6 +2,26 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.10.3 (17 December 2026)
+
+**A Reset Versus button, for when Versus is frozen or stuck on screen.**
+
+Added
+- **Reset Versus** on the Versus page (beside End battle) and on the Live deck (beside Open Versus now). Click it twice within four
+  seconds. From any state (a call, the countdown, a battle, the result card, a paused arena) it:
+  - clears the call or battle straight back to the lobby, with no result card, no win or loss recorded and no rewards for the
+    unfinished battle (rewards a finished battle had already queued are kept);
+  - resumes the arena if it was paused and reopens entries if they were closed, and empties any waiting queue;
+  - makes the game stage let go of the last Versus result and sends the stage-off cue to Streamer.bot again, so OBS goes back to the
+    normal scene;
+  - reloads the Versus screens in OBS (the Versus browser source, its copy inside the game stage, and the stage page).
+- It does not change the Versus recharge timer and does not hand back the per-stream entries the two pilots used; use Open Versus now
+  if you want the next call straight away.
+
+Notes
+- If a browser source in OBS has stopped completely (not even polling), it cannot hear the reset: right-click the source in OBS and
+  choose Refresh.
+
 ## 3.10.2 (17 December 2026)
 
 **Every game, the raffle, the quiz and the end of stream show now say which platform each viewer is on.**

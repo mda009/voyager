@@ -198,3 +198,14 @@ test('3.9.3 a second camera window beside the first, the same size',async()=>{
   st.configure({camera2:''});assert.equal(st.layout('race').camera2,null);st.configure({camera2:'Overhead',stack:['ticker']});assert.equal(st.layout('race').camera2,null);
   const cs=await fs.readFile(new URL('../../Voyager_Dreadnought_Stage.cs',import.meta.url),'utf8');assert.match(cs,/Read\("stageCam"\+n\)/);assert.match(cs,/saved\["cam"\+n\]=new JObject/);assert.match(cs,/foreach\(string n in new\[\]\{"","2"\}\)\{try\{hid\+=Cam\(scene,saved,fx,fy,n\)/);
 });
+
+test('3.10.3 Reset Versus: the stage lets go of the last Versus result and tells its page to reload',async()=>{
+  const {Stage}=await import('../local/stage.mjs'),{mkdtemp,readFile}=await import('node:fs/promises'),{tmpdir}=await import('node:os'),{join}=await import('node:path');
+  let now=1000000;const st=new Stage({dataDir:await mkdtemp(join(tmpdir(),'voyager-stage-reset-')),now:()=>now});
+  st.observeVersus({phase:'result',matchId:'m1',result:{winner:0,name:'NebulaKnight',at:now,duration:40},players:[{name:'NebulaKnight',login:'nebulaknight',userId:'1'},{name:'AuroraFox',login:'aurorafox',userId:'2'}]});
+  assert.ok(st.lastVersus,'holding the result');assert.equal(st.versusWindow(),'result');st.force(60,'versus');const before=st.overlay(null,null,{}).resetId;
+  st.release();assert.equal(st.lastVersus,null);assert.equal(st.versusWindow(),null);assert.equal(st.forcedUntil,0);assert.equal(st.overlay(null,null,{}).resetId,before+1);assert.equal(st.overlay(null,null,{}).active,false);
+  const srv=await readFile(new URL('../local/server.mjs',import.meta.url),'utf8');assert.match(srv,/type==='reset'\)\{result=game\.control\('reset'\);try\{stage\.release\(\);const cue=await stage\.resend\(\.\.\.stageState\(\)\);/);
+  const app=await readFile(new URL('../dist/app.mjs',import.meta.url),'utf8'),sj=await readFile(new URL('../../stage.js',import.meta.url),'utf8'),html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8'),cc=await readFile(new URL('../../Voyager_Command_Center.html',import.meta.url),'utf8');
+  assert.match(app,/\(overlay\|\|stagePage\)&&s&&s\.resetId!==undefined/);assert.match(app,/send\('reset'\)/);assert.match(sj,/data\.resetId!==resetSeen\)\{location\.reload\(\)/);assert.match(html,/id="reset-versus"/);assert.match(cc,/id="vs-reset"/);
+});

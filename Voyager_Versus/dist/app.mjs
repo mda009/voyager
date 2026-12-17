@@ -1,4 +1,4 @@
-import {Arena,SHIPS} from './engine.mjs?v=2.8.0';
+import {Arena,SHIPS} from './engine.mjs?v=3.10.3';
 import {fleet} from './ship-models.mjs?v=2.3.0';
 import {ArenaView,SoundFX} from './arena.mjs?v=2.17.3';
 const $=id=>document.getElementById(id);
@@ -29,7 +29,9 @@ function hud(i,p,s){
   const name=p?.name||'Awaiting pilot',h=p?.hull??100,sh=p?.shield??50,energy=p?.energy??100;
   return `<div class="pilot-top"><span class="pilot-name">${p&&!p.demo&&window.VoyagerPlatform?'<span class="vplat twitch">TW</span>':''}${esc(name)}</span><span class="pilot-tag">P${i+1}${p?.demo?' · DEMO':''}</span></div><div class="meter"><span style="width:${h/(p?.maxHull||100)*100}%"></span></div><div class="meter shield"><span style="width:${sh/(p?.maxShield||50)*100}%"></span></div><div class="hud-values"><span>HULL ${Math.ceil(h)}</span><span>SHIELD ${Math.ceil(sh)}</span></div><div class="meter energy"><span style="width:${energy}%"></span></div><div class="hud-values"><span>REACTOR</span><span>${Math.floor(energy)}%</span></div><div class="cooldowns">${['fire','missile','shield','dodge'].map(k=>{const t=Math.max(0,Math.ceil((p?.cooldowns[k]||0)-s.time));return `<span class="${t?'':'ready'}">!${k} ${t?t+'s':'✓'}</span>`;}).join('')}</div>`;
 }
+let resetSeen=null; // 3.10.3: Reset Versus reloads every Versus screen (the OBS source and the copy inside the stage)
 function render(s){
+  if((overlay||stagePage)&&s&&s.resetId!==undefined){if(resetSeen===null)resetSeen=s.resetId;else if(s.resetId!==resetSeen){location.reload();return;}}
   if(state&&s.time<state.time)view.lastId=null;
   state=s;view.update(s);
   const calling=s.phase==='calling', caller=s.caller;
@@ -107,7 +109,8 @@ const tab=name=>document.querySelector(`[data-tab="${name}"]`).click();
 $('demo').textContent=local?'Open training preview ↗':'▶ Launch training demo';
 $('test-form').closest('.simulator').hidden=local;
 $('demo').onclick=()=>local?window.open('/?demo=1','voyager-training','noopener'):send('demo');$('open-arena').onclick=()=>send('open_arena');$('pause').onclick=()=>send('pause');$('toggle-queue').onclick=()=>send('open');
-$('cancel').onclick=()=>send('cancel');$('clear-queue').onclick=()=>send('clear');
+$('cancel').onclick=()=>send('cancel');
+{const b=$('reset-versus');let armed=0;b.onclick=async()=>{if(Date.now()>armed){armed=Date.now()+4000;b.textContent='Click again to reset';setTimeout(()=>{if(Date.now()>=armed)b.textContent='Reset Versus';},4100);return;}armed=0;b.textContent='Reset Versus';b.disabled=true;await send('reset');b.disabled=false;};}$('clear-queue').onclick=()=>send('clear');
 $('sound').onclick=async()=>{try{$('sound').textContent=(await sound.toggle())?'Sound on':'Sound off';}catch{toast('Audio unavailable in this browser.');}};
 if(overlay&&params.get('sound')==='1'){
   $('overlay-sound').hidden=false;$('overlay-sound').onclick=async()=>{try{await sound.toggle();$('overlay-sound').hidden=true;}catch{}};

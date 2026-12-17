@@ -72,6 +72,7 @@ $('boss-call').onclick=()=>act($('boss-call'),'Call the Dreadnought',()=>api('/a
 $('boss-start').onclick=()=>act($('boss-start'),'Start the fight',()=>api('/api/boss/control',{action:'start'}),'Fight started.');
 $('boss-cancel').onclick=()=>{if(!confirm('Cancel the Dreadnought fight? Nobody is paid.'))return;act($('boss-cancel'),'Cancel the Dreadnought',()=>api('/api/boss/control',{action:'cancel'}),'Cancelled.');};
 $('vs-open').onclick=()=>act($('vs-open'),'Versus entries',()=>api('/api/control',{type:'open'}),()=>'Toggled.');
+{const b=$('vs-reset');let armed=0;b.onclick=()=>{if(Date.now()>armed){armed=Date.now()+4000;b.textContent='Click again to reset';setTimeout(()=>{if(Date.now()>=armed)b.textContent='Reset Versus';},4100);return;}armed=0;b.textContent='Reset Versus';act(b,'Reset Versus',()=>api('/api/control',{type:'reset'}),r=>r?.message||'Versus reset.');};} // 3.10.3
 $('vs-now').onclick=()=>act($('vs-now'),'Open Versus now',()=>api('/api/control',{type:'open_arena'}),r=>r?.message||'Versus is open.');
 $('vs-pause').onclick=()=>act($('vs-pause'),'Versus pause',()=>api('/api/control',{type:'pause'}),()=>'Toggled.');
 $('vs-clear').onclick=()=>{if(!confirm('Clear the waiting challenger call and queue?'))return;act($('vs-clear'),'Clear the Versus call',()=>api('/api/control',{type:'clear'}),'Cleared.');};

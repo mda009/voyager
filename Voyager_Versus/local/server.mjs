@@ -804,6 +804,8 @@ const server=http.createServer(async(req,res)=>{
       }
       else if(type==='ready_alert_test')result=announcements.preview();
       else if(type==='open_arena')result=openArena();
+      // 3.10.3: Reset Versus. Clears the arena, drops the stage's hold on the last battle, and sends the stage-off cue to Streamer.bot again.
+      else if(type==='reset'){result=game.control('reset');try{stage.release();const cue=await stage.resend(...stageState());result.stage=cue?.message||stage.cue.last?.message||'';}catch(e){result.stage='Stage: '+e.message;}if(result.stage)result.message+=' Stage: '+result.stage;}
       else if(type==='rewards_check'){try{result=await rewards.checkAction();}catch(e){result={ok:false,message:e.message};}}
       else if(type==='rewards_preview'){try{result=await rewards.previewRepair();}catch(e){result={ok:false,message:e.message};}}
       else if(type==='rewards_apply'){try{result=await rewards.applyRepair(value?.planId);}catch(e){result={ok:false,message:e.message};}}

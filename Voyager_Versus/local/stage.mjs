@@ -124,6 +124,9 @@ export class Stage{
   active(boss,versus,games){return !!this.mode(boss,versus,games);}
   // Winner bonuses as payables (Missions › Points owed), like the crew surge and Dreadnought rewards.
   bonusPayables(){return this.versusRewards.map(r=>({missionId:'versus-stage-'+r.id,title:'Versus champion'+(r.loser?' · beat '+r.loser:'')+(r.duration?' in '+Math.floor(r.duration/60)+':'+String(r.duration%60).padStart(2,'0'):''),reward:r.bonus,key:r.winner.key,name:r.winner.name,platform:'twitch',week:r.at,scope:'versus',label:'Versus stage',...(r.winner.key?{}:{account:false})}));}
+  // 3.10.3: Reset Versus. Forget the last Versus result (so the stage stops holding its report and winner card), end any forced
+  // stage, and tell the stage page to reload itself.
+  release(){this.lastVersus=null;this.forcedUntil=0;this.resetId=(this.resetId||0)+1;return this.resetId;}
   force(seconds,mode='dread'){const n=Math.max(0,Math.min(600,Number(seconds)||0));this.forcedUntil=n?this.now()+n*1000:0;this.forcedMode=['versus','prospect','bounty','battleship','race'].includes(mode)?mode:'dread';if(n&&!this.messages.length)this.sampleChat();return {ok:true,until:this.forcedUntil,mode:this.forcedMode};}
   // Fictional sample lines for a test showing, so the chat window is not empty before anyone has typed.
   sampleChat(){const now=this.now();[['twitch','StarNova','#9fd4ff','o7 fleet, boarding now',0,true],['youtube','Quillon','','!join',2,false],['kick','PixelDrift','','that hull bar is huge',0,false],['twitch','Ashgrove','#ffd56a','!fire !fire !fire',3,true],['twitch','Lumen_7','#7ff0b5','gifted 5 subs, torpedoes away 🚀',0,true],['youtube','Tamsin','','gg pilots',0,false]].forEach(([platform,name,color,text,role,sub],i)=>this.chat({platform,name,login:name.toLowerCase(),text,color,role,sub,messageId:'sample'+i}));}
@@ -134,7 +137,7 @@ export class Stage{
     // 3.9.3: a second camera window in the last place of the strip; it takes the whole place, so nothing else is stacked there
     if(stack.includes('camera2'))stack=['camera2'];
     return {slots,stack,pip:s.pip,layout:s.layout,geometry,camera:camKey&&s.camera?{slot:camKey,...geometry[camKey]}:null,camera2:stack[0]==='camera2'&&s.camera2?{slot:'stack',...geometry.stack}:null};}
-  overlay(boss,versus,games){const now=this.now(),mode=this.mode(boss,versus,games),s=this.settings,common={serverAt:now,version:this.version,active:!!mode,mode,forced:this.forcedUntil>now,...this.layout(mode),chat:this.chatFeed(),chatNames:s.chat.names,animationMs:s.animationMs,cue:this.cue.last};
+  overlay(boss,versus,games){const now=this.now(),mode=this.mode(boss,versus,games),s=this.settings,common={serverAt:now,version:this.version,resetId:this.resetId||0,active:!!mode,mode,forced:this.forcedUntil>now,...this.layout(mode),chat:this.chatFeed(),chatNames:s.chat.names,animationMs:s.animationMs,cue:this.cue.last};
     if(mode==='versus'){const w=this.versusWindow(),r=this.lastVersus,live=versus&&['calling','countdown','battle'].includes(versus.phase),phase=live?versus.phase:w==='winner'?'winner':w==='result'?'result':'idle',caller=versus?.caller?.name||'',players=(versus?.players||[]).map(p=>p.name||p.login).filter(Boolean);
       const amount=(r?.rewardAmount||0)+(r&&!r.demo?s.versus.winnerBonus:0);
       return {...common,phase,demo:!!(versus?.players?.some?.(p=>p.demo)||(w&&r?.demo)),splashMs:s.versus.splashSeconds*1000,splashOn:phase==='calling'||(this.forcedUntil>now&&phase==='idle'),
