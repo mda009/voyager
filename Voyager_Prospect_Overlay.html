@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voyager • OBS Prospect Run</title><link rel="stylesheet" href="voyager-game-hud.css?v=3.10.1"><link rel="icon" href="brand-assets/voyager.png">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voyager • OBS Prospect Run</title><link rel="stylesheet" href="voyager-game-hud.css?v=3.10.2"><link rel="icon" href="brand-assets/voyager.png">
 <style>
 /* Voyager Prospect Run stage (2.33.0): an OBS browser source, 1920 × 1080 (any 16:9 size works). Invisible until a run is
    started from Voyager Control › Prospect Run. Reads /api/prospect/overlay from the local host twice a second and draws the
@@ -32,7 +32,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:var(
 #price{font:700 54px/1 var(--d);font-variant-numeric:tabular-nums;margin-top:6px}
 #sold{font:700 20px/1.2 var(--d);color:var(--gold);min-height:24px;margin-top:8px}
 
-</style><script>document.documentElement.dataset.notch=new URLSearchParams(location.search).get('notch')||'';</script></head>
+</style><script src="voyager-platform.js?v=3.10.2"></script>
+<script>document.documentElement.dataset.notch=new URLSearchParams(location.search).get('notch')||'';</script></head>
 <body><div id="stage">
   <canvas id="cv" width="1280" height="720"></canvas>
   <div class="glass w" id="gauge"><div class="row"><span>LASER CHARGE</span><span id="ore">LUMENITE 0 CU</span></div><div class="track"><i id="needle"></i></div>
@@ -62,10 +63,10 @@ import * as T from './Voyager_Versus/dist/vendor/three.module.min.js';
 import {mergeVertices} from './Voyager_Versus/dist/vendor/BufferGeometryUtils.mjs';
 import {RoomEnvironment} from './Voyager_Versus/dist/vendor/RoomEnvironment.mjs';
 import {createVessel,bevelBox,strut,geometryBatch} from './fleet-vessels.mjs';
-import {Pacer,LEVELS,noiseNormalCanvas,CineCam,orbitFrom} from './game-pacer.js?v=3.10.1';
+import {Pacer,LEVELS,noiseNormalCanvas,CineCam,orbitFrom} from './game-pacer.js?v=3.10.2';
 const QUALITY=new URLSearchParams(location.search).get('quality')||'';
 const $=id=>document.getElementById(id),cv=$('cv'),preview=new URLSearchParams(location.search).has('preview'),stageIn=new URLSearchParams(location.search).get('stage')==='1';let aside=false;
-const BUILD='3.10.1'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
+const BUILD='3.10.2'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
 const PHASES=['contract','mine','haul','sell','result'];
 const TITLE={contract:['Contract accepted','Type any command to fly with the crew'],mine:['Mine','Keep the laser charge in the optimal window'],haul:['Haul','Jump the cargo home and survive the interdiction'],sell:['Sell','Agree on the peak, then sell'],result:['Payout','']};
 const HINT={contract:[['!mine','!fire','!sell'],'three commands, one per phase · anyone can join in'],mine:[['!mine'],'keeps your laser on for 10 s · not everyone at once, or it overcharges'],haul:[['!fire'],'drive off the pirates before they shoot cargo loose'],sell:[['!sell'],'enough votes sells the cargo'],result:[[],'Tickets are added to the active ticketed giveaway']};
@@ -237,7 +238,7 @@ function hud(pi,p){
     const card=$('result');card.hidden=pi!==4||!s.result;
     if(pi===4&&s.result){const x=s.result,win=x.grade!=='fail';card.className='gh-card '+(win?'win':'lost');if(win)flash();
       T('resulteyebrow',(x.practice?'PRACTICE · ':'')+(win?'★ RUN COMPLETE':'☠ CARGO LOST'));T('resulttitle',x.title);
-      $('resultmvp').hidden=!x.mvp;if(x.mvp){T('mvpname',x.mvp.name);T('mvpline',x.mvp.acts+' COMMAND'+(x.mvp.acts===1?'':'S')+(x.mvpTickets?' · +'+x.mvpTickets+' TICKET'+(x.mvpTickets===1?'':'S'):'')+(x.mvpPoints?' · +'+x.mvpPoints+' VOYAGER POINTS':''));}
+      $('resultmvp').hidden=!x.mvp;if(x.mvp){const mn=$('mvpname'),mk=x.mvp.name+'|'+x.mvp.platform;if(mn.dataset.k!==mk){mn.dataset.k=mk;if(window.VoyagerPlatform)VoyagerPlatform.name(mn,x.mvp.name,x.mvp.platform,{full:true});else mn.textContent=x.mvp.name;}T('mvpline',x.mvp.acts+' COMMAND'+(x.mvp.acts===1?'':'S')+(x.mvpTickets?' · +'+x.mvpTickets+' TICKET'+(x.mvpTickets===1?'':'S'):'')+(x.mvpPoints?' · +'+x.mvpPoints+' VOYAGER POINTS':''));}
       T('resultline',x.practice?'Practice run: no tickets. '+(win?x.cargo+' CU sold at ×'+x.price.toFixed(2)+'.':'Nothing reached the exchange.'):x.tickets?'Everyone who flew earns '+x.tickets+' giveaway ticket'+(x.tickets===1?'':'s')+(win?' · '+x.cargo+' CU sold at ×'+x.price.toFixed(2):' for taking part'):win?x.cargo+' CU sold at ×'+x.price.toFixed(2):x.ore?'The cargo never reached the exchange.':'The rock held: no ore mined.');
       const st=$('resultstats');st.textContent='';for(const [label,value] of [['CREW',x.crew],['MINED',x.ore+' CU'],['DELIVERED',x.cargo+' CU'],['HAUL SCORE',x.score]]){const d=document.createElement('div'),b=document.createElement('b');b.textContent=String(value);d.append(b,label);st.append(d);}}
   }
@@ -258,8 +259,8 @@ function hud(pi,p){
     add(TITLE[phase][1].toUpperCase());if(s.practice)add('PRACTICE · NO TICKETS','cy');else add('GOLD HAUL = '+s.tickets.gold+' TICKETS EACH','gd');if(s.over&&pi===1)add('OVERCHARGED','rage');}
   $('pclock').classList.toggle('low',left<10000);T('clocktime',mmss(left));
   T('crewn',n+' crew');T('cargol',pi===1?'LUMENITE MINED':'CARGO');T('cargon',(pi===1?s.ore:s.cargo)+' CU');T('tgold',pi>=2&&s.lost?'−'+s.lost+' LOST':'');
-  const lk=JSON.stringify(s.leaders||[]);if(lk!==leadKey){leadKey=lk;const ol=$('leaders');ol.textContent='';(s.leaders||[]).forEach((m,i)=>{const li=document.createElement('li'),r=document.createElement('span');r.className='r';r.textContent=String(i+1);const dot=document.createElement('span');dot.className='p '+m.platform;const nm=document.createElement('span');nm.className='n';nm.textContent=m.name;const d=document.createElement('span');d.className='d';d.textContent=String(m.acts);if(i===0)li.className='mvp';li.append(r,dot,nm,d);ol.append(li);});}
-  const fk=(s.feed||[]).map(f=>f.name+f.cmd).join('|')+s.feed?.length;if(fk!==feedKey){feedKey=fk;const box=$('lines');box.textContent='';(s.feed||[]).slice(-4).reverse().forEach((e,i)=>{const d=document.createElement('div');d.style.borderLeftColor=CMD[e.cmd]||'#72d8ff';if(i)d.style.animation='none';d.textContent=e.name+'  '+e.cmd;box.append(d);});}
+  const lk=JSON.stringify(s.leaders||[]);if(lk!==leadKey){leadKey=lk;const ol=$('leaders');ol.textContent='';(s.leaders||[]).forEach((m,i)=>{const li=document.createElement('li'),r=document.createElement('span');r.className='r';r.textContent=String(i+1);const dot=window.VoyagerPlatform?.mark(m.platform,{solo:true})||document.createElement('span');if(!dot.className)dot.className='p '+m.platform;const nm=document.createElement('span');nm.className='n';nm.textContent=m.name;const d=document.createElement('span');d.className='d';d.textContent=String(m.acts);if(i===0)li.className='mvp';li.append(r,dot,nm,d);ol.append(li);});}
+  const fk=(s.feed||[]).map(f=>f.name+f.cmd).join('|')+s.feed?.length;if(fk!==feedKey){feedKey=fk;const box=$('lines');box.textContent='';(s.feed||[]).slice(-4).reverse().forEach((e,i)=>{const d=document.createElement('div');d.style.borderLeftColor=CMD[e.cmd]||'#72d8ff';if(i)d.style.animation='none';d.textContent=e.name+'  '+e.cmd;const pm=window.VoyagerPlatform?.mark(e.platform);if(pm)d.prepend(pm);box.append(d);});}
   $('preview-tag').hidden=s.id!=='preview';
 }
 function frame(nowPerf){

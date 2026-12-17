@@ -76,8 +76,8 @@ export class Battleship{
   stop(){if(!this.game)return this.view();this.game=null;this.lastEndedAt=0;if(this.settings.announce)this.say('🚢 Battleship called off.');return this.view();}
   player(key,name,login,platform){const g=this.game;let m=g.players.get(key);
     if(!m){if(g.players.size>=2000)return null;m={key,name:clean(name||login,60)||'Gunner',login:clean(login,60).toLowerCase(),platform,shots:0,hits:0,sinks:0,strikeHits:0,bits:0,gifts:0,last:0,joinedAt:this.now(),n:g.players.size,first:null};g.players.set(key,m);
-      this.note('join',m.name,'');}return m;}
-  note(kind,name,cell,extra=''){const g=this.game;g.events.push({seq:++this.seq,kind,name,cell,extra,at:this.now()});if(g.events.length>30)g.events.shift();}
+      this.note('join',m.name,'','',m.platform);}return m;}
+  note(kind,name,cell,extra='',platform=''){const g=this.game;g.events.push({seq:++this.seq,kind,name,cell,extra,platform,at:this.now()});if(g.events.length>30)g.events.shift();}
   remaining(){return this.game.ships.reduce((a,s)=>a+s.len-s.hits,0);}
   // Mark one square as shot. Returns 'miss' | 'hit' | 'sunk'.
   strike(index,who){const g=this.game,i=g.at.get(index);g.contacts.delete(index);if(i===undefined){g.grid[index]=1;return 'miss';}
@@ -91,7 +91,7 @@ export class Battleship{
     if(g.grid[shot.cell.index])return {ok:true,counted:false,repeat:true}; // already shot: costs nothing, pick another square
     if(now-m.last<RULES.pace)return {ok:true,counted:false,wait:RULES.pace-(now-m.last)};
     m.last=now;m.shots++;const res=this.strike(shot.cell.index,m.name);if(m.first===null)m.first=res!=='miss';
-    if(res!=='miss')m.hits++;if(res==='sunk'){m.sinks++;this.note('sunk',m.name,shot.cell.label,g.ships[g.at.get(shot.cell.index)].name);}else this.note(res,m.name,shot.cell.label);
+    if(res!=='miss')m.hits++;if(res==='sunk'){m.sinks++;this.note('sunk',m.name,shot.cell.label,g.ships[g.at.get(shot.cell.index)].name,m.platform);}else this.note(res,m.name,shot.cell.label,'',m.platform);
     if(!this.remaining()){this.finish(true,now);return {ok:true,counted:true,result:res,won:true};}
     return {ok:true,counted:true,result:res,cell:shot.cell.label};
   }
@@ -110,13 +110,13 @@ export class Battleship{
     if(kind==='bits'){ // sonar: mark hidden ship squares as contacts
       m.bits+=amount;const want=Math.min(RULES.sonarCap,Math.floor(amount/RULES.bitsPer)),found=[];
       for(let i=0;i<want;i++){const open=[...g.at.keys()].filter(x=>!g.grid[x]&&!g.contacts.has(x));if(!open.length)break;const x=this.pick(open);g.contacts.add(x);found.push(label(x,g.size));}
-      this.note('sonar',m.name,found.join(' '),String(amount));return {ok:true,contacts:found};}
+      this.note('sonar',m.name,found.join(' '),String(amount),m.platform);return {ok:true,contacts:found};}
     m.gifts+=amount;const n=Math.min(RULES.strikeCap,amount),cells=[];
     for(let i=0;i<n;i++){ // an air strike never lands the final hit: the last ship square is left for a shot from chat
       const last=this.remaining()===1,open=g.grid.map((v,x)=>v?-1:x).filter(x=>x>=0&&!(last&&g.at.has(x)));if(!open.length)break;
       const x=this.pick(open),res=this.strike(x,m.name);if(res!=='miss')m.strikeHits++;cells.push({cell:label(x,g.size),result:res});
-      if(res==='sunk')this.note('sunk',m.name,label(x,g.size),g.ships[g.at.get(x)].name);}
-    this.note('strike',m.name,cells.map(c=>c.cell).join(' '),String(amount));return {ok:true,strikes:cells};
+      if(res==='sunk')this.note('sunk',m.name,label(x,g.size),g.ships[g.at.get(x)].name,m.platform);}
+    this.note('strike',m.name,cells.map(c=>c.cell).join(' '),String(amount),m.platform);return {ok:true,strikes:cells};
   }
   // Called every 100 ms or so by the host.
   tick(){

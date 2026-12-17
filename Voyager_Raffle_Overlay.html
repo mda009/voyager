@@ -95,16 +95,17 @@ html,body{margin:0;background:transparent;height:100%;overflow:hidden;font-famil
   <div id="winner"><b id="w-name"></b><span id="w-prize"></span></div><div id="sofar"></div></div>
  <div class="glass" id="board"><small>VOYAGER RAFFLE</small><h2 id="b-title">WINNERS</h2><div id="list"></div><p id="b-note"></p></div>
 </div>
+<script src="voyager-platform.js?v=3.10.2"></script>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id),preview=new URLSearchParams(location.search).has('preview');
-const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!==undefined)n.textContent=x;return n;};
+const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!==undefined)n.textContent=x;return n;},VP=window.VoyagerPlatform; // 3.10.2: the platform each ticket holder entered from
 let d=null,offset=0,id='',seq=0,introDone=false,queue=[],lastStub=0,cdShown=-1,revealIdx=-1,locked=[false,false,false,false],named=false,chips=0,boardFor='';
 const COL=['#ffd56a','#a7d8ff','#7ff0b5','#ff8f9c','#ffffff'];
 function confetti(x,y,n,spread){const fx=$('fx');for(let i=0;i<n;i++){const c=el('i','cf'),a=Math.random()*Math.PI*2,r=spread*(.35+Math.random());c.style.left=x+'px';c.style.top=y+'px';c.style.background=COL[i%COL.length];
     c.style.setProperty('--x',Math.round(Math.cos(a)*r)+'px');c.style.setProperty('--y',Math.round(Math.sin(a)*r*.7+spread*.6)+'px');c.style.setProperty('--r',Math.round((Math.random()-.5)*1400)+'deg');c.style.setProperty('--dur',(1.8+Math.random()*1.4)+'s');c.style.setProperty('--del',(Math.random()*.25)+'s');
     fx.append(c);setTimeout(()=>c.remove(),3800);}}
 function reset(r){id=r.id;seq=0;introDone=false;queue=[];cdShown=-1;revealIdx=-1;chips=0;boardFor='';$('stubs').textContent='';$('sofar').textContent='';$('list').textContent='';for(const k of ['draw','board','closing'])$(k).classList.remove('on');$('intro').classList.remove('go');}
-function stub(e){const s=el('div','stub'),t=el('div','ticket','#'+e.ticket),n=el('div','n');n.append(el('b','',e.name),el('small','','YOU ARE IN · TICKET '+e.seq));s.append(t,n);$('stubs').prepend(s);
+function stub(e){const s=el('div','stub'),t=el('div','ticket','#'+e.ticket),n=el('div','n');n.append(VP?VP.name(el('b'),e.name,e.platform):el('b','',e.name),el('small','','YOU ARE IN · TICKET '+e.seq));s.append(t,n);$('stubs').prepend(s);
   setTimeout(()=>{s.classList.add('out');setTimeout(()=>s.remove(),520);},4200);while($('stubs').children.length>4)$('stubs').lastChild.remove();}
 function frame(){const now=Date.now()+offset,r=d&&d.raffle;
   if(r){if(r.id!==id)reset(r);
@@ -120,21 +121,21 @@ function frame(){const now=Date.now()+offset,r=d&&d.raffle;
     // 3 · the draw
     const dr=r.drawing;$('draw').classList.toggle('on',r.phase==='drawing');
     if(r.phase==='drawing'){if(open===false)$('stubs').textContent='';
-      while(chips<r.winners.length&&chips<(dr?dr.index:r.winners.length)){const w=r.winners[chips++],c=el('div','chip');c.append(el('em','','#'+w.ticket),document.createTextNode(w.name));$('sofar').append(c);}
+      while(chips<r.winners.length&&chips<(dr?dr.index:r.winners.length)){const w=r.winners[chips++],c=el('div','chip');c.append(el('em','','#'+w.ticket));const cm=VP?.mark(w.platform);if(cm)c.append(cm);c.append(document.createTextNode(w.name));$('sofar').append(c);}
       if(dr){const t=now-dr.startedAt,digits=String(dr.ticket).padStart(4,'0').split(''),cells=[...document.querySelectorAll('#drum i')];
         if(dr.index!==revealIdx){revealIdx=dr.index;locked=[false,false,false,false];named=false;$('winner').classList.remove('show');$('w-name').textContent='';$('w-prize').textContent='';$('d-tag').textContent='WINNING TICKET '+(dr.index+1)+' OF '+r.total;$('d-sub').textContent='And the winning ticket is…';}
         cells.forEach((c,i)=>{const at=1700+i*620;if(t>=at){if(!locked[i]){locked[i]=true;c.classList.remove('spin');c.classList.remove('lock');void c.offsetWidth;c.classList.add('lock');c.textContent=digits[i];}}else{c.classList.add('spin');c.textContent=String(Math.floor(Math.random()*10));}});
-        if(t>=4300&&!named){named=true;$('w-name').textContent=dr.name;$('w-prize').textContent=r.prize?'WINS '+r.prize+' GIVEAWAY TICKETS':'WINNER';$('d-sub').textContent='Ticket #'+dr.ticket;$('winner').classList.add('show');confetti(960,520,110,700);}}}
+        if(t>=4300&&!named){named=true;$('w-name').textContent=dr.name;$('w-prize').textContent=r.prize?'WINS '+r.prize+' GIVEAWAY TICKETS':'WINNER';{const wm=VP?.mark(dr.platform,{full:true,solo:true,size:30});if(wm){wm.style.cssText+=';display:block;width:max-content;margin:14px auto 0';$('w-prize').append(wm);}}$('d-sub').textContent='Ticket #'+dr.ticket;$('winner').classList.add('show');confetti(960,520,110,700);}}}
     // final board
     $('board').classList.toggle('on',r.phase==='result');
     if(r.phase==='result'&&boardFor!==r.id){boardFor=r.id;$('stubs').textContent='';const L=$('list');L.textContent='';$('b-title').textContent=r.winners.length?(r.winners.length===1?'WINNER':'WINNERS'):'NO ENTRIES';
-      r.winners.forEach((w,i)=>{const row=el('div','win');row.style.animationDelay=(i*.18)+'s';row.append(el('span','p',String(i+1)),el('div','ticket','#'+w.ticket),el('b','',w.name),el('span','',r.prize?'+'+r.prize+' TICKETS':''));L.append(row);});
+      r.winners.forEach((w,i)=>{const row=el('div','win');row.style.animationDelay=(i*.18)+'s';row.append(el('span','p',String(i+1)),el('div','ticket','#'+w.ticket),VP?VP.name(el('b'),w.name,w.platform):el('b','',w.name),el('span','',r.prize?'+'+r.prize+' TICKETS':''));L.append(row);});
       $('b-note').textContent=r.winners.length?(r.prize?'Each winner gets '+r.prize+' tickets for the giveaway that is running. ':'')+r.count+' ticket'+(r.count===1?' was':'s were')+' in the draw.':'Nobody joined this time.';if(r.winners.length)setTimeout(()=>confetti(960,300,140,900),300);}
   }else if(id){id='';for(const k of ['draw','board','closing'])$(k).classList.remove('on');$('stubs').textContent='';$('intro').classList.remove('go');}
   requestAnimationFrame(frame);}
 async function poll(){try{const n=await(await fetch('/api/raffle/overlay',{cache:'no-store'})).json();offset=n.serverAt-Date.now();d=n;}catch{}setTimeout(poll,500);}
 // preview: a sample raffle on a loop (2 s opening, 12 s open, draw of three, board)
-function sample(){const names=['NebulaKnight','AuroraFox','StarlingVex','QuasarJo','OrbitOtter','CometCass','LunaDrift','IonWren'],t0=Date.now(),ent=names.map((n,i)=>({name:n,platform:'twitch',ticket:1000+((i*2731+417)%9000),seq:i+1}));let n=0;
+function sample(){const names=['NebulaKnight','AuroraFox','StarlingVex','QuasarJo','OrbitOtter','CometCass','LunaDrift','IonWren'],t0=Date.now(),ent=names.map((n,i)=>({name:n,platform:['twitch','youtube','twitch','kick'][i%4],ticket:1000+((i*2731+417)%9000),seq:i+1}));let n=0;
   const idv='pv'+t0;setInterval(()=>{const now=Date.now(),t=now-t0,open=7000,close=open+16000,R=7000,wn=[ent[2],ent[5],ent[0]];if(t>open&&n<ent.length&&t>open+n*1500)n++;
     const phase=t<open?'intro':t<close?'open':t<close+R*3?'drawing':'result',shown=phase==='result'?3:phase==='drawing'?Math.floor((t-close)/R):0;
     d={serverAt:now,raffle:{id:idv,phase,phaseAt:phase==='intro'?t0:t0+open,opensAt:t0+open,endsAt:t0+close,minutes:10,want:3,prize:10,count:n,recent:ent.slice(0,n).reverse(),revealAt:t0+close,revealMs:R,

@@ -86,7 +86,12 @@ canvas{position:absolute;inset:0;width:1920px;height:1080px;pointer-events:none}
  <canvas id="fx" width="1920" height="1080"></canvas><div id="flash"></div>
  <div id="tag" hidden>PREVIEW · SAMPLE NAMES</div>
 </div>
+<script src="voyager-platform.js?v=3.10.2"></script>
 <script>
+const VP=window.VoyagerPlatform; // 3.10.2: the platform each winner is on
+// A winner's name in the large type, with the platform's name beside it on the left so the name itself stays centred.
+function big(el,name,platform){el.textContent='';const pm=name&&VP?VP.mark(platform,{full:true,solo:true,size:38}):null;if(!pm){el.textContent=name;return;}const w=document.createElement('span');w.style.cssText='position:relative;display:inline-block';w.textContent=name;pm.style.cssText+=';position:absolute;right:100%;top:50%;transform:translateY(-50%);margin-right:26px';w.append(pm);el.append(w);}
+
 'use strict';
 const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),stage=$('stage'),W=1920,H=1080;
 function fit(){const s=Math.min(innerWidth/W,innerHeight/H);stage.style.transform='translate('+((innerWidth-W*s)/2)+'px,'+((innerHeight-H*s)/2)+'px) scale('+s+')';}addEventListener('resize',fit);fit();
@@ -107,19 +112,19 @@ function build(s){
   if(board){
     $('beyebrow').textContent=s.kind==='tickets'?'Giveaway tickets won in the games':'Voyager points earned this stream';$('btitle').textContent=s.title;
     $('bsub').textContent=(s.players?fmt(s.players)+' crew · ':'')+fmt(s.total)+' '+s.unit+' this stream';
-    $('drumtext').textContent=s.kind==='tickets'?'And the ticket champion is':'And your stream MVP is';$('ctag').textContent=s.kind==='tickets'?'TICKET CHAMPION':'MVP OF THE STREAM';$('cunit').textContent=s.unit.toUpperCase();$('cwho').textContent=s.rows[0].name;$('cval').textContent='0';
+    $('drumtext').textContent=s.kind==='tickets'?'And the ticket champion is':'And your stream MVP is';$('ctag').textContent=s.kind==='tickets'?'TICKET CHAMPION':'MVP OF THE STREAM';$('cunit').textContent=s.unit.toUpperCase();big($('cwho'),s.rows[0].name,s.rows[0].platform);$('cval').textContent='0';
     const box=$('rows');box.textContent='';const rest=s.rows.slice(1);
-    for(const r of rest){const d=document.createElement('div');d.className='row';const pl=document.createElement('div');pl.className='pl';pl.textContent=r.rank;const nm=document.createElement('div');nm.className='nm';nm.textContent=r.name;const vl=document.createElement('div');vl.className='vl';vl.innerHTML='<span>0</span><small></small>';vl.lastChild.textContent=s.unit.toUpperCase();d.append(pl,nm,vl);box.append(d);}
+    for(const r of rest){const d=document.createElement('div');d.className='row';const pl=document.createElement('div');pl.className='pl';pl.textContent=r.rank;const nm=document.createElement('div');nm.className='nm';VP?VP.name(nm,r.name,r.platform):(nm.textContent=r.name);const vl=document.createElement('div');vl.className='vl';vl.innerHTML='<span>0</span><small></small>';vl.lastChild.textContent=s.unit.toUpperCase();d.append(pl,nm,vl);box.append(d);}
     // the timeline, in seconds from the start: lowest place first
     const n=rest.length,gap=Math.min(1.7,Math.max(.9,(s.seconds-17)/Math.max(1,n))),t0=3.2,drum=t0+n*gap+.8,win=drum+3.1;
     steps={board:true,n,gap,t0,drum,win,rows:[...box.children],rest,fired:false,rained:0};
     box.style.setProperty('--s',String(Math.min(1,4.4/Math.max(1,n)))); // more than five places: the list is scaled to fit under the winner
   }else{
     $('glabel').textContent=s.label+(s.played?' · '+s.played+(s.game==='quiz'?' question':s.game==='versus'?' battle':s.game==='raffle'?' raffle':' game')+(s.played===1?'':'s')+' this stream':'');$('gtitle').textContent=s.title;
-    const raffle=s.game==='raffle',w=s.rows[0];$('gname').hidden=raffle;$('gtix').hidden=!raffle;$('gname').textContent=raffle?'':w.name;$('gname').style.fontSize=w.name.length>16?'120px':'';
+    const raffle=s.game==='raffle',w=s.rows[0];$('gname').hidden=raffle;$('gtix').hidden=!raffle;big($('gname'),raffle?'':w.name,raffle?'':w.platform);$('gname').style.fontSize=w.name.length>16?'120px':'';
     $('gstat').textContent=raffle?fmt(s.rows.length)+' winning ticket'+(s.rows.length===1?'':'s')+(w.value?' · '+w.value+' giveaway tickets each':''):fmt(w.value)+' '+plural(w.value,s.unit)+(w.note?' · '+w.note:'');
-    $('gruns').textContent=raffle||s.rows.length<2?'':'Runners-up: '+s.rows.slice(1).map(r=>r.name+' ('+r.value+')').join(' · ');
-    const tix=$('gtix');tix.textContent='';if(raffle)for(const r of s.rows){const d=document.createElement('div');d.className='stub';d.textContent=r.name;if(r.note){const sm=document.createElement('small');sm.textContent=r.note.toUpperCase();d.append(sm);}tix.append(d);}
+    {const gr=$('gruns');gr.textContent='';if(!raffle&&s.rows.length>1){gr.append('Runners-up: ');s.rows.slice(1).forEach((r,i)=>{if(i)gr.append(' · ');const pm=VP?.mark(r.platform);if(pm){pm.style.marginRight='.35em';gr.append(pm);}gr.append(r.name+' ('+r.value+')');});}}
+    const tix=$('gtix');tix.textContent='';if(raffle)for(const r of s.rows){const d=document.createElement('div');d.className='stub';if(VP){const pm=VP.mark(r.platform,{solo:true});if(pm)d.append(pm);d.append(r.name);}else d.textContent=r.name;if(r.note){const sm=document.createElement('small');sm.textContent=r.note.toUpperCase();d.append(sm);}tix.append(d);}
     steps={board:false,raffle,stubs:[...tix.children],fired:false};
   }
   for(const p of P)p.l=0;built=s.id;
@@ -132,7 +137,7 @@ function play(s,t,dt){
   if(steps.board){
     const b=$('board'),st=steps;b.classList.toggle('t1',t>.5);b.classList.toggle('small',t>st.t0-.5);
     // places from the bottom up
-    st.rows.forEach((row,i)=>{const at=st.t0+(st.n-1-i)*st.gap,u=(t-at)/1.1;row.classList.toggle('in',t>=at);row.querySelector('span').textContent=fmt(st.rest[i].value*ease(u));});
+    st.rows.forEach((row,i)=>{const at=st.t0+(st.n-1-i)*st.gap,u=(t-at)/1.1;row.classList.toggle('in',t>=at);row.querySelector('.vl span').textContent=fmt(st.rest[i].value*ease(u));});
     const dr=t>=st.drum&&t<st.win;$('drum').classList.toggle('on',dr);if(dr){const names=s.rows,k=Math.floor(t*14)%names.length;$('slot').textContent=names[k].name;}
     const won=t>=st.win;$('champ').classList.toggle('on',won);b.classList.toggle('won',won);stage.classList.toggle('won',won);
     if(won){$('cval').textContent=fmt(s.rows[0].value*ease((t-st.win)/1.6));
@@ -150,7 +155,7 @@ function play(s,t,dt){
 const NAMES=['NebulaKnight','AuroraFox','StarlingVex','QuasarJo','OrbitOtter'],GL={dreadnought:['The Dreadnought','Fleet MVP','MVP'],battleship:['Battleship','Top Gunner','MVP'],bounty:['Bounty Hunt','Top Hunter','MVP'],race:['Slipstream Race','Race Champion','win'],prospect:['Prospect Run','Top Prospector','MVP'],quiz:['Bridge Quiz','Quiz Master','correct answer'],versus:['Voyager Versus','Arena Champion','win'],raffle:['Raffle','Lucky Winners','']};
 function sample(kind,now){const board=kind==='points'||kind==='tickets',v=kind==='points'?[4120,3380,2740,1990,1520]:[68,54,41,33,26],sec=board?28:kind==='raffle'?16:11,G=GL[kind];
   return {id:kind+now,kind:board?kind:'game',game:board?'':kind,label:board?'':G[0],title:kind==='points'?'Stream MVP':kind==='tickets'?'Ticket Champion':G[1],unit:kind==='points'?'points':kind==='tickets'?'tickets':G[2],
-    rows:board?NAMES.map((name,i)=>({rank:i+1,name,value:v[i]})):kind==='raffle'?NAMES.map((name,i)=>({rank:i+1,name,value:10,note:'ticket #'+(4821+i*733)})):NAMES.slice(0,3).map((name,i)=>({rank:i+1,name,value:3-i,note:i?'':'3 hits · 1 sunk in one battle'})),
+    rows:board?NAMES.map((name,i)=>({rank:i+1,name,platform:['twitch','youtube','kick','twitch','youtube'][i%5],value:v[i]})):kind==='raffle'?NAMES.map((name,i)=>({rank:i+1,name,platform:['twitch','youtube','kick','twitch','youtube'][i%5],value:10,note:'ticket #'+(4821+i*733)})):NAMES.slice(0,3).map((name,i)=>({rank:i+1,name,platform:['twitch','youtube','kick','twitch','youtube'][i%5],value:3-i,note:i?'':'3 hits · 1 sunk in one battle'})),
     players:42,total:kind==='points'?18420:386,played:3,startedAt:now,endsAt:now+sec*1000,seconds:sec,preview:true};}
 const pv=q.get('preview'),PV=pv?(pv==='1'?['points','tickets',...Object.keys(GL)]:[pv]):null;let pvI=0;
 

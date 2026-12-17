@@ -48,6 +48,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 body.stage-squadron #toasts,body.stage-squadron #quiz{display:none!important}body.stage-squadron #stage{transform:none!important;width:auto;height:auto}body.stage-squadron #panel{left:0;top:0;right:auto;animation:none;width:calc(100vw - 48px)}
 </style></head>
 <body><div id="stage"><div id="toasts"></div><div id="quiz" class="glass cut"></div><div id="panel" class="glass cut"></div></div>
+<script src="/control/voyager-platform.js?v=3.10.2"></script>
 <script>
 (()=>{'use strict';
 const stage=document.getElementById('stage');function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform='scale('+s+')';}addEventListener('resize',fit);fit();
@@ -73,7 +74,7 @@ function pump(){while(showing<3&&queue.length){const t=queue.shift(),n=toastFor(
 function renderQuiz(){const box=document.getElementById('quiz');if(!quiz){box.className='glass cut';box.textContent='';return;}
  if(box.dataset.id!==quiz.id+(quiz.winner?'w':'')+(quiz.answer?'a':'')){box.dataset.id=quiz.id+(quiz.winner?'w':'')+(quiz.answer?'a':'');box.textContent='';
   box.append(emblem(['#9fe3ff','#1f5fd0'],I.quiz),el('span','eb','Bridge Quiz · first correct answer in chat wins'),el('div','q',quiz.q));
-  if(quiz.winner)box.append(el('div','win',quiz.winner.name+' got it: '+quiz.answer+' · +'+quiz.reward+' points'));
+  if(quiz.winner){const w=el('div','win',quiz.winner.name+' got it: '+quiz.answer+' · +'+quiz.reward+' points'),pm=window.VoyagerPlatform?.mark(quiz.winner.platform);if(pm)w.prepend(pm);box.append(w);}
   else if(quiz.answer)box.append(el('div','win','Time! The answer was '+quiz.answer));
   else{const bar=el('div','bar'),i=el('i');bar.append(i);const meta=el('div','meta');meta.append(el('span','','+'+quiz.reward+' VOYAGER POINTS'),el('span','left',''));box.append(bar,meta);}
   box.className='glass cut on';}

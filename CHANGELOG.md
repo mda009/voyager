@@ -2,6 +2,26 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.10.2 (17 December 2026)
+
+**Every game, the raffle, the quiz and the end of stream show now say which platform each viewer is on.**
+
+Added
+- The same small coloured mark Slipstream got in 3.10.1, everywhere a viewer is named: **TW** (Twitch, purple), **YT** (YouTube, red),
+  **KI** (Kick, green), or the platform's name in full beside a winner.
+- **Battleship** and **Prospect Run**: the crew list (in place of the coloured dot), the lines in the feed, and the MVP on the result card.
+- **Dreadnought**: the fleet list (in place of the coloured dot).
+- **Raffle**: each "you are in" ticket stub, the winner as each ticket is drawn, the winners so far and the final board; and the raffle panel.
+- **Bridge Quiz**: the winner line on the quiz card and the quiz leaderboard panel.
+- **End of stream show**: the Stream MVP and Ticket Champion (winner and the places under them), every game winner and runner-up, and
+  the raffle's lucky winners.
+- **Game stage**: the MVP celebration card after each game.
+- **Voyager Versus** takes Twitch chat only, so its pilots are marked TW.
+- One shared file, `voyager-platform.js`, draws the mark for all of these.
+
+Fixed
+- Nothing was broken; the host now also records the platform on Battleship events and the Prospect Run feed so the feed lines can show it.
+
 ## 3.10.1 (17 December 2026)
 
 **Slipstream Race: the screen shows which platform each racer joined from.**

@@ -2,6 +2,7 @@ import {Arena,SHIPS} from './engine.mjs?v=2.8.0';
 import {fleet} from './ship-models.mjs?v=2.3.0';
 import {ArenaView,SoundFX} from './arena.mjs?v=2.17.3';
 const $=id=>document.getElementById(id);
+window.VoyagerPlatform?.mark('twitch'); // 3.10.2: loads the platform mark's styles (Versus is Twitch only, so every pilot is marked TW)
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const params=new URLSearchParams(location.search),overlay=params.get('overlay')==='1',stagePage=params.get('stage')==='1';document.documentElement.dataset.notch=params.get('notch')||'';let stageUp=false; // 2.20.91: the Voyager stage shows the arena itself while it is up
 const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&params.get('demo')!=='1';
@@ -26,7 +27,7 @@ function connectBadge(status){
 const clock=n=>{const seconds=Math.max(0,Math.ceil(n-1e-8));return `${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;};
 function hud(i,p,s){
   const name=p?.name||'Awaiting pilot',h=p?.hull??100,sh=p?.shield??50,energy=p?.energy??100;
-  return `<div class="pilot-top"><span class="pilot-name">${esc(name)}</span><span class="pilot-tag">P${i+1}${p?.demo?' · DEMO':''}</span></div><div class="meter"><span style="width:${h/(p?.maxHull||100)*100}%"></span></div><div class="meter shield"><span style="width:${sh/(p?.maxShield||50)*100}%"></span></div><div class="hud-values"><span>HULL ${Math.ceil(h)}</span><span>SHIELD ${Math.ceil(sh)}</span></div><div class="meter energy"><span style="width:${energy}%"></span></div><div class="hud-values"><span>REACTOR</span><span>${Math.floor(energy)}%</span></div><div class="cooldowns">${['fire','missile','shield','dodge'].map(k=>{const t=Math.max(0,Math.ceil((p?.cooldowns[k]||0)-s.time));return `<span class="${t?'':'ready'}">!${k} ${t?t+'s':'✓'}</span>`;}).join('')}</div>`;
+  return `<div class="pilot-top"><span class="pilot-name">${p&&!p.demo&&window.VoyagerPlatform?'<span class="vplat twitch">TW</span>':''}${esc(name)}</span><span class="pilot-tag">P${i+1}${p?.demo?' · DEMO':''}</span></div><div class="meter"><span style="width:${h/(p?.maxHull||100)*100}%"></span></div><div class="meter shield"><span style="width:${sh/(p?.maxShield||50)*100}%"></span></div><div class="hud-values"><span>HULL ${Math.ceil(h)}</span><span>SHIELD ${Math.ceil(sh)}</span></div><div class="meter energy"><span style="width:${energy}%"></span></div><div class="hud-values"><span>REACTOR</span><span>${Math.floor(energy)}%</span></div><div class="cooldowns">${['fire','missile','shield','dodge'].map(k=>{const t=Math.max(0,Math.ceil((p?.cooldowns[k]||0)-s.time));return `<span class="${t?'':'ready'}">!${k} ${t?t+'s':'✓'}</span>`;}).join('')}</div>`;
 }
 function render(s){
   if(state&&s.time<state.time)view.lastId=null;

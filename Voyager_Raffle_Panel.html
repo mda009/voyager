@@ -46,6 +46,7 @@ html,body{margin:0;background:transparent;height:100%;overflow:hidden;font-famil
 <div class="rows" id="rows"></div>
 <div class="foot" id="foot"></div>
 </section>
+<script src="voyager-platform.js?v=3.10.2"></script>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),always=q.has('always'),hold=Math.max(0,Math.min(600,Number(q.get('hold'))||30))*1000,ROWS=Math.max(6,Math.min(12,Number(q.get('rows'))||8));
 const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!==undefined)n.textContent=x;return n;};
@@ -54,7 +55,7 @@ const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+'
 function rows(list,win,prize){const key=(win?'w':'e')+list.map(x=>x.ticket).join(',');if(key===listKey)return;listKey=key;const box=$('rows');box.textContent='';
   if(!list.length)box.append(el('div','none',win?'Drawing the first ticket…':'No tickets yet. Be the first: type !join in chat.'));
   for(const e of list.slice(0,ROWS)){const r=el('div','row'+(win?' win':'')),isNew=!seen.has((win?'w':'')+e.ticket);if(isNew){r.classList.add('new');seen.add((win?'w':'')+e.ticket);}
-    r.append(el('span','tk','#'+e.ticket),el('span','who',e.name),el('small','',win?(prize?'+'+prize+' tickets':'winner'):(e.seq?'no. '+e.seq:'')));box.append(r);}}
+    r.append(el('span','tk','#'+e.ticket),window.VoyagerPlatform?VoyagerPlatform.name(el('span','who'),e.name,e.platform):el('span','who',e.name),el('small','',win?(prize?'+'+prize+' tickets':'winner'):(e.seq?'no. '+e.seq:'')));box.append(r);}}
 function frame(){const now=Date.now()+offset,r=d&&d.raffle,panel=$('panel');
   const on=always||!!r||(endedAt&&now-endedAt<hold);panel.classList.toggle('on',on);
   if(r){const open=r.phase==='intro'||r.phase==='open',left=r.endsAt-now,total=r.endsAt-r.opensAt;

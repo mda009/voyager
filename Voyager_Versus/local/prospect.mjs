@@ -72,7 +72,7 @@ export class ProspectRun{
     else{if(now-m.last<RULES.pace)return {ok:true,counted:false,wait:RULES.pace-(now-m.last)};m.last=now;
       if(cmd==='mine'){m.mine++;m.mineAt=now;}
       else{m.fire++;r.pirate.hp=Math.max(0,r.pirate.hp-1);}}
-    m.acts++;r.feed.push({name:m.name,cmd:'!'+cmd,at:now});if(r.feed.length>12)r.feed.shift();
+    m.acts++;r.feed.push({name:m.name,platform:m.platform,cmd:'!'+cmd,at:now});if(r.feed.length>12)r.feed.shift();
     return {ok:true,counted:true,cmd};
   }
   // Called every 100 ms or so by the host.
@@ -133,7 +133,7 @@ export class ProspectRun{
   // What the overlay draws. No names beyond the chat feed's display names.
   overlay(){
     const r=this.run,now=this.now();if(!r||!this.settings.enabled)return {serverAt:now,run:null};const s=this.settings;
-    return {serverAt:now,run:{id:r.id,practice:r.practice,phase:r.phase,phaseAt:r.phaseAt,phaseEndsAt:r.phaseEndsAt,crew:r.crew.size,feed:r.feed.slice(-8).map(f=>({name:f.name,cmd:f.cmd})),leaders:this.leaders(5).map(({key,...x})=>x),mvpTickets:s.mvpTickets,
+    return {serverAt:now,run:{id:r.id,practice:r.practice,phase:r.phase,phaseAt:r.phaseAt,phaseEndsAt:r.phaseEndsAt,crew:r.crew.size,feed:r.feed.slice(-8).map(f=>({name:f.name,platform:f.platform||'',cmd:f.cmd})),leaders:this.leaders(5).map(({key,...x})=>x),mvpTickets:s.mvpTickets,
       charge:Math.round(r.charge*1000)/1000,window:RULES.window,crack:Math.round(r.crack*1000)/1000,cracked:r.cracked,crackedAt:r.crackedAt,ore:r.ore,oreMax:RULES.ore,over:r.over>0,
       cargo:r.cargo,lost:r.lost,spool:r.phase==='haul'?cl((now-r.phaseAt)/RULES.spool):0,pirate:r.pirate?{hp:r.pirate.hp,max:r.pirate.max}:null,interdictedAt:r.interdictedAt,killedAt:r.killedAt,
       price:r.price,series:r.series,votes:r.votes.size,need:r.need,soldAt:r.soldAt,result:r.result,tickets:{gold:s.ticketsGold,silver:s.ticketsSilver,bronze:s.ticketsBronze}}};

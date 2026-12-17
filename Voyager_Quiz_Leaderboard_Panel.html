@@ -41,6 +41,7 @@ h1{font:700 24px/1.1 var(--d);letter-spacing:.03em;margin:10px 0 2px;color:#fff}
 <div class="rows" id="rows"></div>
 <div class="foot" id="foot">First correct answer in chat scores</div>
 </section>
+<script src="voyager-platform.js?v=3.10.2"></script>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id),el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!==undefined)n.textContent=x;return n;};
 const params=new URLSearchParams(location.search),scope=params.get('scope')==='stream'?'stream':'all',rows=Math.max(3,Math.min(10,Number(params.get('rows'))||8)),always=params.get('always')==='1',hold=Math.max(5,Math.min(600,Number(params.get('hold'))||30))*1000;
@@ -49,7 +50,7 @@ async function poll(){try{const d=await(await fetch('/api/engage/quiz/board?rows
   const show=d.enabled&&(always?list.length>0:!!d.asked||(d.endedAt>0&&d.serverAt-d.endedAt<hold));$('panel').classList.toggle('on',show);$('live').hidden=!d.asked;$('sub').textContent=scope==='stream'?'This stream':'All-time';
   const k=JSON.stringify(list);if(k!==key){key=k;const box=$('rows');box.textContent='';if(!list.length)box.append(el('div','none',scope==='stream'?'No correct answers yet this stream — be the first.':'No correct answers yet — be the first.'));
    for(const r of list){const row=el('div','row');row.dataset.place=r.place;const c=el('span','c',String(r.correct));const p=el('span','p',r.points.toLocaleString());p.append(el('small','','PTS'));
-    row.append(el('span','n',String(r.place)),el('span','who',r.name),c,p);if(prev.size&&prev.get(r.name)!==undefined&&prev.get(r.name)<r.correct||prev.size&&prev.get(r.name)===undefined)row.classList.add('bump');box.append(row);}
+    row.append(el('span','n',String(r.place)),window.VoyagerPlatform?VoyagerPlatform.name(el('span','who'),r.name,r.platform):el('span','who',r.name),c,p);if(prev.size&&prev.get(r.name)!==undefined&&prev.get(r.name)<r.correct||prev.size&&prev.get(r.name)===undefined)row.classList.add('bump');box.append(row);}
    prev=new Map(list.map(r=>[r.name,r.correct]));}
  }catch{}setTimeout(poll,1500);}
 poll();})();

@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voyager • OBS Battleship</title><link rel="icon" href="brand-assets/voyager.png">
-<link rel="stylesheet" href="voyager-game-hud.css?v=3.10.1">
+<link rel="stylesheet" href="voyager-game-hud.css?v=3.10.2">
 <style>
 /* Voyager Battleship stage (3.2.0): an OBS browser source, 1920 × 1080 (any 16:9 size works). Invisible until a battle is
    started from Voyager Control › Battleship. Reads /api/battleship/overlay from the local host and draws the grid (misses,
@@ -21,7 +21,8 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 #banner small{display:block;margin-top:.45em;font-size:.42em;letter-spacing:.22em;color:#edf7ff;text-shadow:0 2px 6px #000}
 #roster .s.sunk{color:var(--red)}#roster .s.sunk i u{background:var(--red);border-color:var(--red)}
 #roster .s small{display:block;font:700 11px/1.2 var(--font);letter-spacing:2px;color:var(--muted);margin-top:3px}
-</style><script>document.documentElement.dataset.notch=new URLSearchParams(location.search).get('notch')||'';</script></head>
+</style><script src="voyager-platform.js?v=3.10.2"></script>
+<script>document.documentElement.dataset.notch=new URLSearchParams(location.search).get('notch')||'';</script></head>
 <body><div id="stage">
  <canvas id="gl" width="1920" height="1080"></canvas>
  <canvas id="cv" width="1920" height="1080"></canvas>
@@ -39,9 +40,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
  </div>
 </div>
 <script type="module">
-import {createSea} from './battleship-3d.js?v=3.10.1';
+import {createSea} from './battleship-3d.js?v=3.10.2';
 (()=>{'use strict';
-const BUILD='3.10.1'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
+const BUILD='3.10.2'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
 const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d'),q=new URLSearchParams(location.search),preview=q.has('preview'),stageIn=q.get('stage')==='1',backdrop=q.get('backdrop')!=='0',W=1920,H=1080,LETTERS='ABCDEFGHIJ';
 const BOARD={x:602,y:244,s:716}; // the grid square
 let aside=false,S=null,offset=0,phase='',gameId='',seen=0,resultAt=0,leadKey='',shipKey='',prevCells='',lastMark=-1,lastFrame=0;
@@ -55,17 +56,18 @@ const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),fmt=n=>Number(n).toLocaleString(
 const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
 function banner(text,sub){const b=$('banner');b.textContent=text;if(sub){const s=document.createElement('small');s.textContent=sub;b.append(s);}b.classList.remove('go');void b.offsetWidth;b.classList.add('go');}
 function flash(){const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');}
-function feed(text,cls){const d=document.createElement('div');d.className=cls||'';d.textContent=text;const f=$('feed');f.prepend(d);while(f.children.length>5)f.lastChild.remove();}
+const VP=window.VoyagerPlatform; // 3.10.2: which platform each player joined from
+function feed(text,cls,platform){const d=document.createElement('div');d.className=cls||'';d.textContent=text;const pm=VP?.mark(platform);if(pm)d.prepend(pm);const f=$('feed');f.prepend(d);while(f.children.length>5)f.lastChild.remove();}
 const cellSize=n=>BOARD.s/n,centre=(i,n)=>({x:BOARD.x+(i%n+.5)*cellSize(n),y:BOARD.y+(Math.floor(i/n)+.5)*cellSize(n)});
 const indexOf=(lab,n)=>{const c=LETTERS.indexOf(String(lab)[0]),r=Number(String(lab).slice(1))-1;return c<0||!(r>=0)?-1:r*n+c;};
 function events(b,now){
   for(const e of b.events||[]){if(e.seq<=seen)continue;seen=e.seq;const n=b.size||8,i=indexOf(String(e.cell).split(' ')[0],n),at=i>=0?{i,...centre(i,n)}:null;
-    if(e.kind==='join')feed(e.name+' joined the gun crew','join');
+    if(e.kind==='join')feed(e.name+' joined the gun crew','join',e.platform);
     else if(e.kind==='miss'){if(at)floats.push({text:e.name+' · '+e.cell+' · MISS',i:at.i,x:at.x,y:at.y,at:now,c:'#cfe6ff'});}
-    else if(e.kind==='hit'){if(at)floats.push({text:e.name+' · '+e.cell+' · HIT!',i:at.i,x:at.x,y:at.y,at:now,c:'#ffb060'});feed('💥 '+e.name+' hit at '+e.cell,'bits');}
-    else if(e.kind==='sunk'){if(at)floats.push({text:e.name+' SANK THE '+String(e.extra).toUpperCase(),i:at.i,x:at.x,y:at.y,at:now,c:'#ff4d5e'});feed('☠ '+e.name+' sank the '+e.extra+' at '+e.cell,'alert');banner('YOU SUNK MY BATTLESHIP!',e.name.toUpperCase()+' SANK THE '+String(e.extra).toUpperCase());flash();} // 3.10.1: the owner's line for every sinking; who and which ship sit under it
-    else if(e.kind==='sonar'){sonarAt=now;if(sea)sea.sonar();feed('⚡ '+e.name+' cheered '+fmt(e.extra)+' · sonar contact'+(String(e.cell).includes(' ')?'s':'')+' at '+(e.cell||'nothing'),'bits');banner('SONAR PING · '+e.name.toUpperCase());}
-    else if(e.kind==='strike'){for(const lab of String(e.cell).split(' ')){const k=indexOf(lab,n);if(k>=0)planes.push({to:centre(k,n),at:now+planes.length*120});}feed('★ '+e.name+' gifted '+e.extra+' sub'+(e.extra==='1'?'':'s')+' · air strike on '+e.cell,'gift');banner('AIR STRIKE · '+e.name.toUpperCase());}}
+    else if(e.kind==='hit'){if(at)floats.push({text:e.name+' · '+e.cell+' · HIT!',i:at.i,x:at.x,y:at.y,at:now,c:'#ffb060'});feed('💥 '+e.name+' hit at '+e.cell,'bits',e.platform);}
+    else if(e.kind==='sunk'){if(at)floats.push({text:e.name+' SANK THE '+String(e.extra).toUpperCase(),i:at.i,x:at.x,y:at.y,at:now,c:'#ff4d5e'});feed('☠ '+e.name+' sank the '+e.extra+' at '+e.cell,'alert',e.platform);banner('YOU SUNK MY BATTLESHIP!',e.name.toUpperCase()+' SANK THE '+String(e.extra).toUpperCase());flash();} // 3.10.2: the owner's line for every sinking; who and which ship sit under it
+    else if(e.kind==='sonar'){sonarAt=now;if(sea)sea.sonar();feed('⚡ '+e.name+' cheered '+fmt(e.extra)+' · sonar contact'+(String(e.cell).includes(' ')?'s':'')+' at '+(e.cell||'nothing'),'bits',e.platform);banner('SONAR PING · '+e.name.toUpperCase());}
+    else if(e.kind==='strike'){for(const lab of String(e.cell).split(' ')){const k=indexOf(lab,n);if(k>=0)planes.push({to:centre(k,n),at:now+planes.length*120});}feed('★ '+e.name+' gifted '+e.extra+' sub'+(e.extra==='1'?'':'s')+' · air strike on '+e.cell,'gift',e.platform);banner('AIR STRIKE · '+e.name.toUpperCase());}}
 }
 // New marks on the grid get a splash or an explosion.
 function diff(b,now){const c=b.cells||'';if(sea){if(c.length===prevCells.length){let k=0;for(let i=0;i<c.length;i++){if(c[i]===prevCells[i])continue;const hit=c[i]==='x'||(c[i]==='s'&&prevCells[i]!=='x');if(c[i]==='o'||hit){sea.shot(i,hit,k*.12,k>0);lastMark=i;k++;}}}prevCells=c;return;}
@@ -87,13 +89,13 @@ function hud(b,now){
   const low=phase==='battle'&&left<30000;$('clock').classList.toggle('low',low);setText('clocktime',phase==='battle'?mmss(left):mmss((b.result?.secondsLeft||0)*1000));
   const tk=[b.size,b.practice,low,b.tickets].join('|');if($('tags').dataset.k!==tk){$('tags').dataset.k=tk;const T=$('tags');T.textContent='';const add=(t,c)=>{const x=document.createElement('b');x.textContent=t;if(c)x.className=c;T.append(x);};
     add(b.size+' × '+b.size+' GRID · A1 TO '+LETTERS[b.size-1]+b.size);if(b.practice)add('PRACTICE · NO TICKETS','cy');else add('REWARD '+b.tickets+' TICKET'+(b.tickets===1?'':'S')+' EACH','gd');if(low)add('LAST 30 SECONDS','rage');}
-  const lk=JSON.stringify(b.leaders||[]);if(lk!==leadKey){leadKey=lk;const ol=$('leaders');ol.textContent='';(b.leaders||[]).forEach((p,i)=>{const li=document.createElement('li'),r=document.createElement('span');r.className='r';r.textContent=String(i+1);const dot=document.createElement('span');dot.className='p '+p.platform;const nm=document.createElement('span');nm.className='n';nm.textContent=p.name;const d=document.createElement('span');d.className='d';d.textContent=p.shots?p.hits+' HIT'+(p.hits===1?'':'S'):'READY';if(i===0&&p.score>0)li.className='mvp';li.append(r,dot,nm,d);ol.append(li);});}
+  const lk=JSON.stringify(b.leaders||[]);if(lk!==leadKey){leadKey=lk;const ol=$('leaders');ol.textContent='';(b.leaders||[]).forEach((p,i)=>{const li=document.createElement('li'),r=document.createElement('span');r.className='r';r.textContent=String(i+1);const dot=VP?.mark(p.platform,{solo:true})||document.createElement('span');if(!dot.className)dot.className='p '+p.platform;const nm=document.createElement('span');nm.className='n';nm.textContent=p.name;const d=document.createElement('span');d.className='d';d.textContent=p.shots?p.hits+' HIT'+(p.hits===1?'':'S'):'READY';if(i===0&&p.score>0)li.className='mvp';li.append(r,dot,nm,d);ol.append(li);});}
   const sk=JSON.stringify((b.ships||[]).map(s=>[s.name,s.len,s.sunk,s.sunkBy]));if(sk!==shipKey){shipKey=sk;const box=$('ships');box.textContent='';for(const s of b.ships||[]){const row=document.createElement('div');row.className='s'+(s.sunk?' sunk':'');const nm=document.createElement('span');nm.textContent=s.name;const st=document.createElement('small');st.textContent=s.sunk?'SUNK BY '+String(s.sunkBy).toUpperCase():s.len+' SQUARES · AFLOAT';nm.append(st);const sq=document.createElement('i');for(let j=0;j<s.len;j++)sq.append(document.createElement('u'));row.append(nm,sq);box.append(row);}}
   // The result card follows the last explosion (or a look at where the survivors were hiding).
   if(phase==='result'&&b.result&&$('result').hidden&&now-resultAt>(b.result.outcome==='victory'?2800:b.result.outcome==='defeat'?4500:300)){
     const r=b.result,win=r.outcome==='victory',card=$('result');card.className='gh-card '+(win?'win':'lost');
     setText('resulteyebrow',win?'★ VICTORY':r.outcome==='empty'?'NO GUN CREW':'☠ THE FLEET ESCAPED');setText('resulttitle',win?'Enemy fleet sunk':r.outcome==='empty'?'Nobody manned the guns':r.sunk+' of '+r.ships+' ships sunk');
-    $('resultmvp').hidden=!r.mvp;if(r.mvp){setText('mvpname',r.mvp.name);setText('mvpline',r.mvp.hits+' HIT'+(r.mvp.hits===1?'':'S')+(r.mvp.sinks?' · '+r.mvp.sinks+' SUNK':'')+(r.mvpTickets?' · +'+r.mvpTickets+' TICKET'+(r.mvpTickets===1?'':'S'):'')+(r.mvpPoints?' · +'+r.mvpPoints+' VOYAGER POINTS':''));}
+    $('resultmvp').hidden=!r.mvp;if(r.mvp){if($('mvpname').dataset.k!==r.mvp.name+'|'+r.mvp.platform){$('mvpname').dataset.k=r.mvp.name+'|'+r.mvp.platform;if(VP)VP.name($('mvpname'),r.mvp.name,r.mvp.platform,{full:true});else $('mvpname').textContent=r.mvp.name;}setText('mvpline',r.mvp.hits+' HIT'+(r.mvp.hits===1?'':'S')+(r.mvp.sinks?' · '+r.mvp.sinks+' SUNK':'')+(r.mvpTickets?' · +'+r.mvpTickets+' TICKET'+(r.mvpTickets===1?'':'S'):'')+(r.mvpPoints?' · +'+r.mvpPoints+' VOYAGER POINTS':''));}
     setText('resultline',win?(r.practice?'Practice battle: no tickets. Fine shooting.':r.tickets?'Every player who fired earns '+r.tickets+' giveaway ticket'+(r.tickets===1?'':'s'):'Fine shooting, gun crew'):r.outcome==='empty'?'The enemy fleet sails on.':'Time ran out. No tickets are awarded.');
     const st=$('resultstats');st.textContent='';for(const [lab,value] of [['PLAYERS',r.players],['SHOTS',fmt(r.shots)],['ACCURACY',r.accuracy+'%'],[win?'TIME TO SPARE':'SHIPS SUNK',win?mmss(r.secondsLeft*1000):r.sunk+' / '+r.ships]]){const x=document.createElement('div'),v=document.createElement('b');v.textContent=String(value);x.append(v,lab);st.append(x);}
     card.hidden=false;for(const id of ['plate','clock','fleet','legend','roster'])$(id).hidden=true;$('feed').textContent='';}
@@ -151,7 +153,7 @@ function sim(now){
   if(e<6000)return {id:d.id,practice:false,phase:'lobby',phaseAt:d.t0,phaseEndsAt:d.t0+6000,size:0,cells:'',ships:[],players:Math.min(DEMO.length,1+Math.floor(e/700)),hitCells:0,totalCells:12,leaders:[],events:[],result:null,tickets:5,mvpTickets:2};
   while(d.done<d.order.length&&e>=6000+(d.done+1)*1100){const i=d.order[d.done++],who=d.done%DEMO.length,s=d.ships.find(x=>x.cells.includes(i)),st=d.stats[who];st.shots++;
     if(!s){d.grid[i]='o';d.events.push({seq:++d.seq,kind:'miss',name:DEMO[who],cell:lab(i),extra:''});}
-    else{s.hits++;st.hits++;if(s.hits>=s.len){s.sunkBy=DEMO[who];st.sinks++;for(const c of s.cells)d.grid[c]='s';d.events.push({seq:++d.seq,kind:'sunk',name:DEMO[who],cell:lab(i),extra:s.name});}else{d.grid[i]='x';d.events.push({seq:++d.seq,kind:'hit',name:DEMO[who],cell:lab(i),extra:''});}}}
+    else{s.hits++;st.hits++;if(s.hits>=s.len){s.sunkBy=DEMO[who];st.sinks++;for(const c of s.cells)d.grid[c]='s';d.events.push({seq:++d.seq,kind:'sunk',name:DEMO[who],platform:['twitch','youtube','kick'][who%3],cell:lab(i),extra:s.name});}else{d.grid[i]='x';d.events.push({seq:++d.seq,kind:'hit',name:DEMO[who],platform:['twitch','youtube','kick'][who%3],cell:lab(i),extra:''});}}}
   const over=d.done>=d.order.length;if(over&&!d.resultAt)d.resultAt=now;const lead=DEMO.map((name,i)=>({name,platform:['twitch','youtube','kick'][i%3],...d.stats[i],score:d.stats[i].hits})).sort((a,b)=>b.score-a.score||b.shots-a.shots);
   const base={id:d.id,practice:false,size:d.n,cells:d.grid.join(''),ships:d.ships.map(s=>({name:s.name,len:s.len,sunk:s.hits>=s.len,sunkBy:s.sunkBy,...(s.hits>=s.len?{cells:s.cells}:{})})),players:DEMO.length,hitCells:d.ships.reduce((a,s)=>a+s.hits,0),totalCells:12,leaders:lead.slice(0,5),events:d.events.slice(-18),tickets:5,mvpTickets:2};
   if(!over||now-d.resultAt<1200)return {...base,phase:'battle',phaseAt:d.t0+6000,phaseEndsAt:now+240000-(e-6000)*4,result:null};
