@@ -25,11 +25,16 @@ const GAMES=[{key:'battleship',name:'🚢 Battleship',sub:'Chat sinks the fleet 
  {key:'race',name:'🏁 Slipstream Race',sub:'Viewers race each other · !race !boost',stop:'/api/race/stop',stopped:'Race called off. Nothing was paid.'},
  {key:'prospect',name:'⛏ Prospect Run',sub:'Mine, haul and sell · !mine !fire !sell',stop:'/api/prospect/stop',stopped:'Run called off. Nothing was paid.'},
  {key:'raffle',name:'🎟 Raffle',sub:'Ticket raffle · !raffle to enter',stop:'/api/raffle/close',stopped:'Entries closed. Drawing now.',stopWord:'close entries and draw'},
- {key:'doorframe',name:'▯ Doorframe',sub:'The clumsy-platform vote game',stop:'/api/doorframe/stop',stopped:'Round stopped.'}];
+ {key:'doorframe',name:'▯ Doorframe',sub:'The clumsy-platform vote game',stop:'/api/doorframe/stop',stopped:'Round stopped.'},
+ // 3.10.4: a Bridge Quiz round. It lives on the Chat engagement page, so it reads that page's state and uses its start and cancel routes.
+ {key:'quiz',name:'🧠 Bridge Quiz',get:'/api/engage',start:'/api/engage/quiz/round',stop:'/api/engage/quiz/cancel',stopped:'Quiz round stopped. Answers already won keep their rewards.',stopAsk:'Stop the Bridge Quiz round now? Questions already won keep their rewards.',
+  running:v=>!!(v.quiz?.round||(v.quiz?.active&&!v.quiz.active.winner&&Date.now()<v.quiz.active.endsAt)),
+  sub:v=>!v?.settings?.quiz?.enabled?'Turned off · turn it on under Chat engagement':!v.quiz?.remaining?'No unasked questions left · add more under Chat engagement':'A round of '+Math.min(v.settings.quiz.roundQuestions||10,v.quiz.remaining)+' questions · first right answer in chat wins',
+  runningSub:v=>v.quiz?.round?'Question '+Math.min(v.quiz.round.total,v.quiz.round.done+1)+' of '+v.quiz.round.total+' · press to stop':'A question is running · press to stop',started:'Quiz round started. The first question is in chat.'}];
 function renderGames(){const box=$('games');if(!box)return;box.replaceChildren();const running=[];
-  for(const g of GAMES){const v=s.games?.[g.key],on=!!v?.running,b=el('button',on?'primary':'');b.type='button';b.setAttribute('aria-pressed',String(on));b.disabled=!v;if(on)running.push(g.name.replace(/^\S+ /,''));
-    b.append(el('span','',g.name),el('small','',!v?'Not available':on?'Running · press to '+(g.stopWord||'stop'):g.sub));
-    b.onclick=()=>{if(on){if(!confirm((g.stopWord?'Close the Raffle entries and draw now?':'Stop '+g.name.replace(/^\S+ /,'')+' now? Nobody is paid.')))return;act(b,g.name,()=>api(g.stop,{}),g.stopped);}else act(b,g.name,()=>api('/api/'+g.key+'/start',{}),'Started. Watch the overlay.');};box.append(b);}
+  for(const g of GAMES){const v=s.games?.[g.key],on=!!v&&(g.running?g.running(v):!!v.running),b=el('button',on?'primary':'');b.type='button';b.setAttribute('aria-pressed',String(on));b.disabled=!v;if(on)running.push(g.name.replace(/^\S+ /,''));
+    b.append(el('span','',g.name),el('small','',!v?'Not available':on?(g.runningSub?g.runningSub(v):'Running · press to '+(g.stopWord||'stop')):typeof g.sub==='function'?g.sub(v):g.sub));
+    b.onclick=()=>{if(on){if(!confirm(g.stopAsk||(g.stopWord?'Close the Raffle entries and draw now?':'Stop '+g.name.replace(/^\S+ /,'')+' now? Nobody is paid.')))return;act(b,g.name,()=>api(g.stop,{}),g.stopped);}else act(b,g.name,()=>api(g.start||'/api/'+g.key+'/start',{}),g.started||'Started. Watch the overlay.');};box.append(b);}
   const p=$('games-pill');p.dataset.state=running.length?'ok':'wait';p.textContent=running.length?running.join(', ')+' running':'None running';}
 function stat(key,label,state,value,sub){let d=$('status').querySelector(`[data-key="${key}"]`);if(!d){d=el('div','sd-st');d.dataset.key=key;d.append(el('small','',label),el('b'),el('span'));$('status').append(d);}d.dataset.state=state;const b=d.querySelector('b');b.textContent='';b.append(el('i'),document.createTextNode(value));d.querySelector('span').textContent=sub||'';}
 const PHASE={lobby:'Lobby',calling:'Challenger call',countdown:'Countdown',battle:'Battle',result:'Result'};
@@ -57,7 +62,7 @@ function render(){
 async function refresh(){
   if(!hosted)return;
   const get=async(path,withToken=true)=>{try{return withToken?await api(path):await(await fetch(path,{cache:'no-store'})).json();}catch{return null;}};
-  const [state,boss,community,sb,site,mo,eng,lf,aw,...gv]=await Promise.all([get('/api/state',false),get('/api/boss'),get('/api/community'),get('/api/streamerbot'),get('/api/public-site'),get('/api/moments'),get('/api/engage'),get('/api/awards/stream'),get('/api/awards'),...GAMES.map(g=>get('/api/'+g.key))]);
+  const [state,boss,community,sb,site,mo,eng,lf,aw,...gv]=await Promise.all([get('/api/state',false),get('/api/boss'),get('/api/community'),get('/api/streamerbot'),get('/api/public-site'),get('/api/moments'),get('/api/engage'),get('/api/awards/stream'),get('/api/awards'),...GAMES.map(g=>get(g.get||'/api/'+g.key))]);
   s={state,boss,community,sb,site,mo,eng,lf,aw,games:Object.fromEntries(GAMES.map((g,i)=>[g.key,gv[i]]))};render();renderGames();renderMoments();renderSources();
 }
 // ---- buttons ----

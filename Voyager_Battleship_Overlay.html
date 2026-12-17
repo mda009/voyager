@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voyager • OBS Battleship</title><link rel="icon" href="brand-assets/voyager.png">
-<link rel="stylesheet" href="voyager-game-hud.css?v=3.10.3">
+<link rel="stylesheet" href="voyager-game-hud.css?v=3.10.4">
 <style>
 /* Voyager Battleship stage (3.2.0): an OBS browser source, 1920 × 1080 (any 16:9 size works). Invisible until a battle is
    started from Voyager Control › Battleship. Reads /api/battleship/overlay from the local host and draws the grid (misses,
@@ -21,7 +21,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 #banner small{display:block;margin-top:.45em;font-size:.42em;letter-spacing:.22em;color:#edf7ff;text-shadow:0 2px 6px #000}
 #roster .s.sunk{color:var(--red)}#roster .s.sunk i u{background:var(--red);border-color:var(--red)}
 #roster .s small{display:block;font:700 11px/1.2 var(--font);letter-spacing:2px;color:var(--muted);margin-top:3px}
-</style><script src="voyager-platform.js?v=3.10.3"></script>
+</style><script src="voyager-platform.js?v=3.10.4"></script>
 <script>document.documentElement.dataset.notch=new URLSearchParams(location.search).get('notch')||'';</script></head>
 <body><div id="stage">
  <canvas id="gl" width="1920" height="1080"></canvas>
@@ -40,9 +40,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
  </div>
 </div>
 <script type="module">
-import {createSea} from './battleship-3d.js?v=3.10.3';
+import {createSea} from './battleship-3d.js?v=3.10.4';
 (()=>{'use strict';
-const BUILD='3.10.3'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
+const BUILD='3.10.4'; // when Voyager is updated the page reloads itself under a new address, so OBS does not keep a cached copy
 const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d'),q=new URLSearchParams(location.search),preview=q.has('preview'),stageIn=q.get('stage')==='1',backdrop=q.get('backdrop')!=='0',W=1920,H=1080,LETTERS='ABCDEFGHIJ';
 const BOARD={x:602,y:244,s:716}; // the grid square
 let aside=false,S=null,offset=0,phase='',gameId='',seen=0,resultAt=0,leadKey='',shipKey='',prevCells='',lastMark=-1,lastFrame=0;
@@ -56,7 +56,7 @@ const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),fmt=n=>Number(n).toLocaleString(
 const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
 function banner(text,sub){const b=$('banner');b.textContent=text;if(sub){const s=document.createElement('small');s.textContent=sub;b.append(s);}b.classList.remove('go');void b.offsetWidth;b.classList.add('go');}
 function flash(){const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');}
-const VP=window.VoyagerPlatform; // 3.10.3: which platform each player joined from
+const VP=window.VoyagerPlatform; // 3.10.4: which platform each player joined from
 function feed(text,cls,platform){const d=document.createElement('div');d.className=cls||'';d.textContent=text;const pm=VP?.mark(platform);if(pm)d.prepend(pm);const f=$('feed');f.prepend(d);while(f.children.length>5)f.lastChild.remove();}
 const cellSize=n=>BOARD.s/n,centre=(i,n)=>({x:BOARD.x+(i%n+.5)*cellSize(n),y:BOARD.y+(Math.floor(i/n)+.5)*cellSize(n)});
 const indexOf=(lab,n)=>{const c=LETTERS.indexOf(String(lab)[0]),r=Number(String(lab).slice(1))-1;return c<0||!(r>=0)?-1:r*n+c;};
@@ -65,7 +65,7 @@ function events(b,now){
     if(e.kind==='join')feed(e.name+' joined the gun crew','join',e.platform);
     else if(e.kind==='miss'){if(at)floats.push({text:e.name+' · '+e.cell+' · MISS',i:at.i,x:at.x,y:at.y,at:now,c:'#cfe6ff'});}
     else if(e.kind==='hit'){if(at)floats.push({text:e.name+' · '+e.cell+' · HIT!',i:at.i,x:at.x,y:at.y,at:now,c:'#ffb060'});feed('💥 '+e.name+' hit at '+e.cell,'bits',e.platform);}
-    else if(e.kind==='sunk'){if(at)floats.push({text:e.name+' SANK THE '+String(e.extra).toUpperCase(),i:at.i,x:at.x,y:at.y,at:now,c:'#ff4d5e'});feed('☠ '+e.name+' sank the '+e.extra+' at '+e.cell,'alert',e.platform);banner('YOU SUNK MY BATTLESHIP!',e.name.toUpperCase()+' SANK THE '+String(e.extra).toUpperCase());flash();} // 3.10.3: the owner's line for every sinking; who and which ship sit under it
+    else if(e.kind==='sunk'){if(at)floats.push({text:e.name+' SANK THE '+String(e.extra).toUpperCase(),i:at.i,x:at.x,y:at.y,at:now,c:'#ff4d5e'});feed('☠ '+e.name+' sank the '+e.extra+' at '+e.cell,'alert',e.platform);banner('YOU SUNK MY BATTLESHIP!',e.name.toUpperCase()+' SANK THE '+String(e.extra).toUpperCase());flash();} // 3.10.4: the owner's line for every sinking; who and which ship sit under it
     else if(e.kind==='sonar'){sonarAt=now;if(sea)sea.sonar();feed('⚡ '+e.name+' cheered '+fmt(e.extra)+' · sonar contact'+(String(e.cell).includes(' ')?'s':'')+' at '+(e.cell||'nothing'),'bits',e.platform);banner('SONAR PING · '+e.name.toUpperCase());}
     else if(e.kind==='strike'){for(const lab of String(e.cell).split(' ')){const k=indexOf(lab,n);if(k>=0)planes.push({to:centre(k,n),at:now+planes.length*120});}feed('★ '+e.name+' gifted '+e.extra+' sub'+(e.extra==='1'?'':'s')+' · air strike on '+e.cell,'gift',e.platform);banner('AIR STRIKE · '+e.name.toUpperCase());}}
 }

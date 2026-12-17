@@ -2,6 +2,17 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.10.4 (17 December 2026)
+
+**Live: start a Bridge Quiz round from Start a game.**
+
+Added
+- A **Bridge Quiz** button in the Start a game row on the Live page. One press starts a quiz round (the number of questions set under
+  Chat engagement, ten by default); the button shows "Question 3 of 10" while it runs, and a second press stops the round. Answers
+  already won keep their rewards.
+- The button says why when it cannot start: the quiz is turned off, or every question has been asked.
+- It will not start while another game is running, the same rule as starting a round from the Chat engagement page.
+
 ## 3.10.3 (17 December 2026)
 
 **A Reset Versus button, for when Versus is frozen or stuck on screen.**
