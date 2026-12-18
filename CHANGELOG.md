@@ -2,6 +2,22 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.10.5 (19 December 2026)
+
+**The on-screen chat box leaves out game commands while a game is running.**
+
+Changed
+- While a game is on, the commands for that game still count but no longer appear in the stage's chat box, so real chat stays
+  readable: Battleship shots (`!fire B4`, or a bare square such as `B4`), Slipstream `!race` / `!join` / `!boost`, Prospect Run
+  `!mine` / `!fire` / `!sell`, Raffle entries, Doorframe votes, Dreadnought `!join` / `!fire` / `!shoot`, and Versus commands on Twitch
+  while a call or battle is on.
+- This works whether or not **Show !commands** is ticked. That setting still decides every other `!` line.
+- New setting on the Dreadnought page, Chat window: **Show game commands during a game** (off by default) brings them back.
+
+Notes
+- Bridge Quiz answers are ordinary sentences, so they stay in the chat box.
+- Nothing about how commands are heard or scored has changed; only what the chat box shows.
+
 ## 3.10.4 (17 December 2026)
 
 **Live: start a Bridge Quiz round from Start a game.**

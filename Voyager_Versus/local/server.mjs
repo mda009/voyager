@@ -166,18 +166,25 @@ if(rotation.seeded&&!rotation.settings.items.length){rotation.configure({items:[
 // that is asking, so an OBS source still running an older cached copy of the overlay steps aside too.
 const fromStage=req=>/[?&]stage=1(&|$)/.test(String(req.headers.referer||''));
 const stageState=()=>[boss.overlay(),{phase:game.phase,matchId:game.matchId,caller:game.caller,players:game.players,result:game.result},(()=>{try{return {prospect:prospect.overlay().run,bounty:bounty.overlay().hunt,battleship:battleship.overlay().battle,race:race.overlay().race};}catch{return {};}})()]; // 2.38.0: Prospect Run and Bounty Hunt use the stage too
+// 3.10.5 (asked for): the on-screen chat box leaves out commands for a game that is running, so real chat stays readable.
+// The command still counts: this only decides what the chat box shows. A line is a game command when a running game took it
+// (each game's chat() answers non-null only for its own words while it is on), or it is a Dreadnought or Versus word while
+// that fight is on. Quiz answers are ordinary sentences and stay in the chat box.
+const VERSUS_WORDS=new Set(['!versus','!leave','!ship','!fire','!missile','!shield','!dodge','!help']),BOSS_WORDS=new Set(['!join','!fire','!shoot']);
+const fightCommand=(chat,twitch)=>{const word=String(chat?.text||'').trim().toLowerCase().split(/\s+/)[0];try{if(boss.active()&&BOSS_WORDS.has(word))return true;if(twitch&&game.phase!=='lobby'&&VERSUS_WORDS.has(word))return true;}catch{}return false;};
 const fleetCamera=new FleetCamera({run:args=>actions.doAction('Voyager - Fleet Alerts',args),log:m=>console.log('[fleet] '+m)});
 const bot=new StreamerBot({onOtherChat:chat=>{
-  try{stage.chat(chat);}catch{}
+  let gameLine=fightCommand(chat,false); // 3.10.5: set by any running game that takes this line; the stage hears it last
   try{medals.chatSeen(chat);}catch{}
   try{engage.chat(chat);}catch{}
   try{intel.chat(chat);}catch{}
-  try{doorframe.chat(chat);}catch{}
-  try{prospect.chat(chat);}catch{}
-  try{bounty.chat(chat);}catch{}
-  let raced=null;try{raced=race.chat(chat);}catch{} // 3.7.0: !race lines up for a race that is forming; it only calls a new one when none is on
-  try{battleship.chat(chat);}catch{}
-  try{raffle.chat(chat);}catch{}
+  try{if(doorframe.chat(chat))gameLine=true;}catch{}
+  try{if(prospect.chat(chat))gameLine=true;}catch{}
+  try{if(bounty.chat(chat))gameLine=true;}catch{}
+  let raced=null;try{raced=race.chat(chat);if(raced)gameLine=true;}catch{} // 3.7.0: !race lines up for a race that is forming; it only calls a new one when none is on
+  try{if(battleship.chat(chat))gameLine=true;}catch{}
+  try{if(raffle.chat(chat))gameLine=true;}catch{}
+  try{stage.chat({...chat,game:gameLine});}catch{}
   if(!raced)try{gameCalls.chat(chat);}catch{}
   // Kick and YouTube (2.20.8): same direct commands as Twitch, except Voyager Versus (Twitch only).
   const word=chat.text.trim().toLowerCase().split(/\s+/)[0];
@@ -198,16 +205,17 @@ onStats:p=>{try{const m=p?.metrics?.twitch?.subscriptions;if(p?.ok!==false&&m&&m
   boss.receive(ev);
 },onChat:chat=>{
   lastChatAt=Date.now();if(/^!/.test(String(chat.text||'')))try{moments.commandSeen();}catch{}
-  try{stage.chat({...chat,platform:'twitch'});}catch{}
+  let gameLine=fightCommand(chat,true); // 3.10.5
   try{medals.chatSeen({...chat,platform:chat.platform||'twitch'});}catch{}
   try{engage.chat({...chat,platform:chat.platform||'twitch'});}catch{}
   try{intel.chat({...chat,platform:chat.platform||'twitch'});}catch{}
-  try{doorframe.chat({...chat,platform:chat.platform||'twitch'});}catch{}
-  try{prospect.chat({...chat,platform:chat.platform||'twitch'});}catch{}
-  try{bounty.chat({...chat,platform:chat.platform||'twitch'});}catch{}
-  let raced=null;try{raced=race.chat({...chat,platform:chat.platform||'twitch'});}catch{}
-  try{battleship.chat({...chat,platform:chat.platform||'twitch'});}catch{}
-  try{raffle.chat({...chat,platform:chat.platform||'twitch'});}catch{}
+  try{if(doorframe.chat({...chat,platform:chat.platform||'twitch'}))gameLine=true;}catch{}
+  try{if(prospect.chat({...chat,platform:chat.platform||'twitch'}))gameLine=true;}catch{}
+  try{if(bounty.chat({...chat,platform:chat.platform||'twitch'}))gameLine=true;}catch{}
+  let raced=null;try{raced=race.chat({...chat,platform:chat.platform||'twitch'});if(raced)gameLine=true;}catch{}
+  try{if(battleship.chat({...chat,platform:chat.platform||'twitch'}))gameLine=true;}catch{}
+  try{if(raffle.chat({...chat,platform:chat.platform||'twitch'}))gameLine=true;}catch{}
+  try{stage.chat({...chat,platform:'twitch',game:gameLine});}catch{}
   if(!raced)try{gameCalls.chat({...chat,platform:chat.platform||'twitch'});}catch{}
   // Dreadnought (2.20.3): Twitch !join and !fire also work straight from chat, so a missing Streamer.bot command trigger
   // can't stop the fight. The action's copy of the same message is ignored (already boarded / !fire cooldown).

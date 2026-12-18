@@ -13,7 +13,7 @@ export const STACK_KINDS={bucket:'Giveaway goals strip',ticker:'Right now ticker
 export const SLOTS=['left','right','bottomLeft'];
 export const LAYOUTS={wide:'Big game window: the game fills most of the screen, your scene is larger, panels are small',classic:'Classic: game in the middle, a column either side'};
 export const FITS={screen:'Same view as on stream: fills the window',source:'Whole source shrunk to fit (as before 3.9.1)'};
-export const STAGE_DEFAULTS={enabled:true,layout:'wide',fit:'screen',trimTop:0,trimBottom:0,camera:'',camera2:'',slots:{left:'leaderboard',right:'helpers',bottomLeft:'chat'},stack:['bucket','ticker','moments'],pip:'br',scene:'',source:'',hide:[],resultSeconds:20,splashSeconds:6,mvpSeconds:10,animationMs:1200,chat:{twitch:true,youtube:true,kick:true,commands:false,names:true},versus:{enabled:true,splashSeconds:6,winnerSeconds:10,winnerBonus:0,slots:{left:'pilots',right:'',bottomLeft:''}},games:{prospect:true,bounty:true,battleship:true,race:true}}; // 2.38.0: the same takeover for Prospect Run and Bounty Hunt // 2.21.9: versus.slots override the panels while Versus is on ('' = same as the Dreadnought stage); top pilots top-left by default // 2.20.92: a Versus win stays 50 points; the champion bonus is off unless set
+export const STAGE_DEFAULTS={enabled:true,layout:'wide',fit:'screen',trimTop:0,trimBottom:0,camera:'',camera2:'',slots:{left:'leaderboard',right:'helpers',bottomLeft:'chat'},stack:['bucket','ticker','moments'],pip:'br',scene:'',source:'',hide:[],resultSeconds:20,splashSeconds:6,mvpSeconds:10,animationMs:1200,chat:{twitch:true,youtube:true,kick:true,commands:false,game:false,names:true},versus:{enabled:true,splashSeconds:6,winnerSeconds:10,winnerBonus:0,slots:{left:'pilots',right:'',bottomLeft:''}},games:{prospect:true,bounty:true,battleship:true,race:true}}; // 2.38.0: the same takeover for Prospect Run and Bounty Hunt // 2.21.9: versus.slots override the panels while Versus is on ('' = same as the Dreadnought stage); top pilots top-left by default // 2.20.92: a Versus win stays 50 points; the champion bonus is off unless set
 const CHAT_MAX=80,CHAT_SHOW=40;
 const clean=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,n);
 export function normalizeSettings(raw={},prev=STAGE_DEFAULTS){
@@ -34,7 +34,7 @@ export function normalizeSettings(raw={},prev=STAGE_DEFAULTS){
   if(r.splashSeconds!==undefined){const n=Number(r.splashSeconds);if(!Number.isFinite(n)||n<0||n>30)throw new Error('Splash hold must be 0 to 30 seconds.');s.splashSeconds=Math.round(n);}
   if(r.mvpSeconds!==undefined){const n=Number(r.mvpSeconds);if(!Number.isFinite(n)||n<0||n>60)throw new Error('MVP celebration must be 0 to 60 seconds.');s.mvpSeconds=Math.round(n);}
   if(r.animationMs!==undefined){const n=Number(r.animationMs);if(!Number.isFinite(n)||n<200||n>4000)throw new Error('Animation must be 200 to 4000 ms.');s.animationMs=Math.round(n);}
-  if(r.chat&&typeof r.chat==='object')for(const k of ['twitch','youtube','kick','commands','names'])if(r.chat[k]!==undefined)s.chat[k]=!!r.chat[k];
+  if(r.chat&&typeof r.chat==='object')for(const k of ['twitch','youtube','kick','commands','game','names'])if(r.chat[k]!==undefined)s.chat[k]=!!r.chat[k];
   if(r.versus&&typeof r.versus==='object'){const v=r.versus;if(v.enabled!==undefined)s.versus.enabled=!!v.enabled;
     for(const [k,min,max,label] of [['splashSeconds',0,30,'Versus splash hold'],['winnerSeconds',0,60,'Versus winner celebration'],['winnerBonus',0,100000,'Versus winner bonus']])if(v[k]!==undefined){const n=Number(v[k]);if(!Number.isFinite(n)||n<min||n>max)throw new Error(label+' must be '+min+' to '+max+'.');s.versus[k]=Math.round(n);}
     if(v.slots&&typeof v.slots==='object')for(const k of SLOTS)if(v.slots[k]!==undefined){const kind=String(v.slots[k]||'');if(kind&&!SLOT_KINDS[kind])throw new Error('Unknown panel "'+kind+'" for the Versus '+k+' slot.');s.versus.slots[k]=kind;}}
@@ -69,13 +69,14 @@ export class Stage{
   persist(){const data=JSON.stringify({schema:2,settings:this.settings,revision:this.revision,versusRewards:this.versusRewards});this.saving=this.saving.then(async()=>{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,data);await rename(tmp,this.file);}).catch(e=>this.log('stage save failed: '+e.message));return this.saving;}
   configure(raw){this.settings=normalizeSettings(raw,this.settings);this.revision++;void this.persist();return this.view();}
   // Chat feed for the chat slot: every platform the host already hears from Streamer.bot.
-  chat({platform='twitch',userId='',login='',name='',text='',color='',role=0,sub=false,messageId=null}={}){
+  chat({platform='twitch',userId='',login='',name='',text='',color='',role=0,sub=false,messageId=null,game=false}={}){
     const t=clean(text,400);if(!t||!clean(name,60))return null;
-    const m={id:messageId?String(messageId).slice(0,80):'m'+this.now().toString(36)+Math.random().toString(36).slice(2,6),at:this.now(),platform:['twitch','youtube','kick'].includes(platform)?platform:'twitch',userId:clean(userId,64),login:clean(login,60).toLowerCase(),name:clean(name,60),text:t,color:/^#[0-9a-f]{6}$/i.test(String(color||''))?String(color).toLowerCase():'',role:Math.max(0,Math.min(4,Number(role)||0)),sub:!!sub};
+    const m={id:messageId?String(messageId).slice(0,80):'m'+this.now().toString(36)+Math.random().toString(36).slice(2,6),at:this.now(),platform:['twitch','youtube','kick'].includes(platform)?platform:'twitch',userId:clean(userId,64),login:clean(login,60).toLowerCase(),name:clean(name,60),text:t,color:/^#[0-9a-f]{6}$/i.test(String(color||''))?String(color).toLowerCase():'',role:Math.max(0,Math.min(4,Number(role)||0)),sub:!!sub};if(game)m.game=true; // 3.10.5: a command for a game that was running
     if(this.messages.some(x=>x.id===m.id))return null;
     this.messages.push(m);if(this.messages.length>CHAT_MAX)this.messages.splice(0,this.messages.length-CHAT_MAX);return m;
   }
-  chatFeed(){const c=this.settings.chat;return this.messages.filter(m=>c[m.platform]!==false&&(c.commands||!/^!/.test(m.text))).slice(-CHAT_SHOW);}
+  // 3.10.5: commands for a running game are left out unless "Show game commands" is ticked, whatever "Show !commands" says.
+  chatFeed(){const c=this.settings.chat;return this.messages.filter(m=>c[m.platform]!==false&&(c.game||!m.game)&&(c.commands||m.game||!/^!/.test(m.text))).slice(-CHAT_SHOW).map(({game,...m})=>m);}
   // Up while the fight is being boarded, fought and reported (the report for resultSeconds), or forced from the control page.
   // Remember the battle report (the boss overlay goes idle before the MVP celebration is over).
   observe(boss){if(boss&&boss.phase==='result'){const id=String(boss.id||('r'+(boss.endedAt||0)));if(this.lastResult&&this.lastResult.id===id)return;const top=boss.leaders?.[0]||null;

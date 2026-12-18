@@ -209,3 +209,21 @@ test('3.10.3 Reset Versus: the stage lets go of the last Versus result and tells
   const app=await readFile(new URL('../dist/app.mjs',import.meta.url),'utf8'),sj=await readFile(new URL('../../stage.js',import.meta.url),'utf8'),html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8'),cc=await readFile(new URL('../../Voyager_Command_Center.html',import.meta.url),'utf8');
   assert.match(app,/\(overlay\|\|stagePage\)&&s&&s\.resetId!==undefined/);assert.match(app,/send\('reset'\)/);assert.match(sj,/data\.resetId!==resetSeen\)\{location\.reload\(\)/);assert.match(html,/id="reset-versus"/);assert.match(cc,/id="vs-reset"/);
 });
+
+test('3.10.5 the chat box leaves out commands for a running game but keeps real chat; the commands setting still rules other ! lines',async()=>{
+  const {Stage}=await import('../local/stage.mjs'),{mkdtemp,readFile}=await import('node:fs/promises'),{tmpdir}=await import('node:os'),{join}=await import('node:path');
+  let now=1000000;const st=new Stage({dataDir:await mkdtemp(join(tmpdir(),'voyager-stage-chat-')),now:()=>++now});
+  const say=(name,text,game=false,platform='twitch')=>st.chat({platform,userId:name,login:name.toLowerCase(),name,text,game});
+  say('NebulaKnight','o7 everyone');say('AuroraFox','!fire B4',true,'youtube');say('StarlingVex','B4',true,'kick');say('QuasarJo','!discord');say('OrbitOtter','that was close');say('CometCass','!boost',true);
+  const shown=()=>st.chatFeed().map(m=>m.text);
+  assert.deepEqual(shown(),['o7 everyone','that was close'],'defaults: no game commands, no other ! lines');assert.ok(st.chatFeed().every(m=>!('game' in m)),'the flag is not sent to the page');
+  st.configure({chat:{commands:true}});assert.deepEqual(shown(),['o7 everyone','!discord','that was close'],'Show !commands brings back ordinary commands, not the game ones');
+  st.configure({chat:{game:true}});assert.deepEqual(shown(),['o7 everyone','!fire B4','B4','!discord','that was close','!boost']);
+  st.configure({chat:{commands:false}});assert.deepEqual(shown(),['o7 everyone','!fire B4','B4','that was close','!boost'],'game commands on their own switch');
+  assert.equal(st.messages.length,6,'every line is still kept and counted');
+  const srv=await readFile(new URL('../local/server.mjs',import.meta.url),'utf8');
+  for(const g of ['doorframe','prospect','bounty','battleship','raffle']){assert.match(srv,new RegExp("if\\("+g+"\\.chat\\(chat\\)\\)gameLine=true;"),g+' other platforms');assert.match(srv,new RegExp("if\\("+g+"\\.chat\\(\\{\\.\\.\\.chat,platform:chat\\.platform\\|\\|'twitch'\\}\\)\\)gameLine=true;"),g+' twitch');}
+  assert.equal((srv.match(/raced=race\.chat\([^;]*\);if\(raced\)gameLine=true;/g)||[]).length,2);assert.match(srv,/stage\.chat\(\{\.\.\.chat,game:gameLine\}\)/);assert.match(srv,/stage\.chat\(\{\.\.\.chat,platform:'twitch',game:gameLine\}\)/);
+  assert.match(srv,/boss\.active\(\)&&BOSS_WORDS\.has\(word\)/);assert.match(srv,/twitch&&game\.phase!=='lobby'&&VERSUS_WORDS\.has\(word\)/);
+  assert.match(await readFile(new URL('../../Voyager_Dreadnought.html',import.meta.url),'utf8'),/name="chat\.game"> Show game commands during a game/);
+});
