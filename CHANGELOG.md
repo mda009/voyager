@@ -2,6 +2,36 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.11.0 (19 December 2026)
+
+**Points payments reviewed: one guarded queue, no double payments, and system problems no longer marked as failed rewards.**
+
+Why payments kept failing (from the payout records: 405 failed rows)
+- "Pay all owed now" ran in the page, outside auto-pay's queue and without its guards. A slow answer from the Points Ledger was
+  recorded as a failure and the reward paid again later (the daily muster was paid two and three times on 17 December).
+- Each unanswered preview stayed open in the Points Ledger. At twenty open previews it refuses new ones for five minutes, so every
+  remaining row failed with "Several previews are already open" (234 rows).
+- Streamer.bot not being connected, or not answering, was written on each member's row as that reward failing.
+
+Changed
+- **One queue.** Pay all owed now (Missions and Dreadnought pages) now runs in Voyager's own queue, the same one auto-pay uses, one
+  reward at a time. It works with auto-pay off, follows progress on the page, and two open pages can no longer pay the same list.
+- **Nothing is paid twice.** Before a reward is paid, Voyager reads the Points Ledger: if the member already has that reward, the row
+  is marked paid and no points move. Rewards the page paid under its older wording are recognised too.
+- **A payment with no answer is not repeated blind.** Voyager keeps its preview and asks the ledger what became of it before trying
+  that reward again, including after a restart.
+- **System problems wait instead of failing.** Not connected, no answer, too many previews open, or an upgrade running: the run stops,
+  the rewards stay owed, and it carries on by itself (after five minutes when previews need to clear).
+- **Checked before sending.** A reward must be a whole number of points above zero with a valid reason; anything else is refused
+  with a plain message and never sent.
+- **Live page:** a Points payments tile shows paying, waiting, up to date, or "Auto-pay OFF" with what is owed.
+- **Missions page:** the auto-pay line says when rewards are owed and auto-pay is off, why it is waiting, and what it found already paid.
+- The record of what has been paid now has a spare copy, so a damaged file no longer wipes it.
+
+Notes
+- Hand payments skip the daily limits (you asked for those rewards); every other guard applies.
+- Tier credit and the one-off corrections still talk to the Points Ledger directly; they were not part of this change.
+
 ## 3.10.5 (19 December 2026)
 
 **The on-screen chat box leaves out game commands while a game is running.**

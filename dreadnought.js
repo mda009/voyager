@@ -68,24 +68,18 @@ function renderOwed(){
   const due=owed.filter(p=>p.status!=='paid'&&p.payable),total=due.reduce((a,p)=>a+p.reward,0);
   $('pay-summary').textContent=due.length?due.length+' pilot'+(due.length===1?'':'s')+' · '+total.toLocaleString()+' points':'All paid';
   $('pay-all').textContent=due.length?'Pay '+due.length+' pilot'+(due.length===1?'':'s')+' ('+total.toLocaleString()+' points)':'Pay victory points';
-  $('pay-all').disabled=paying||!due.length||!points?.transportReady;
+  $('pay-all').disabled=paying||!due.length;
 }
+// 3.11.0: paid through Voyager's one guarded queue (see missions.js), not from this page.
 $('pay-all').onclick=async()=>{
   const due=owed.filter(p=>p.status!=='paid'&&p.payable);if(!due.length)return;
-  if(!confirm('Pay '+due.length+' pilots their Dreadnought victory points ('+due.reduce((a,p)=>a+p.reward,0).toLocaleString()+' points)?'))return;
-  paying=true;renderOwed();let ok=0,bad=0;
-  for(const p of due){
-    const reason=('Voyager Dreadnought: '+p.title+' ('+new Date(p.week).toLocaleDateString()+')').slice(0,200);
-    try{
-      const plan=await points.call('admin_preview',{adminTask:'points',adminUserKey:p.key,adminTwitchLogin:'',adminDelta:String(p.reward),adminReason:reason});
-      if(!plan?.planId)throw new Error(plan?.error||'No preview returned.');
-      const result=await points.call('admin_apply',{adminPlanId:plan.planId,adminConfirm:'APPLY',adminClearConfirm:''});
-      if(result?.ok===false)throw new Error(result.error||'Not applied.');
-      await api('/api/community/payout',{week:p.week,missionId:p.missionId,key:p.key,status:'paid',note:reason});ok++;
-    }catch(e){bad++;await api('/api/community/payout',{week:p.week,missionId:p.missionId,key:p.key,status:'failed',note:e.message}).catch(()=>{});}
-    notice('Paying pilots… '+(ok+bad)+' of '+due.length);
-  }
-  paying=false;notice(bad?ok+' paid, '+bad+' failed. Hover a failed pilot to see why, then press Pay again.':'All '+ok+' pilots paid. The points show in Points history.',bad>0);await loadOwed();
+  if(!confirm('Pay '+due.length+' pilots their Dreadnought victory points ('+due.reduce((a,p)=>a+p.reward,0).toLocaleString()+' points)? Anything the ledger shows as already paid is skipped.'))return;
+  try{const r=await api('/api/community/pay-now',{scope:'boss'});notice(r.message);if(!r.started&&!r.autoPay?.busy){await loadOwed();return;}
+    paying=true;renderOwed();for(let i=0;i<900;i++){await new Promise(x=>setTimeout(x,1500));const c=await api('/api/community');owed=(c.payables||[]).filter(p=>p.scope==='boss');const ap=c.autoPay,pr=ap?.progress;
+      if(pr&&!ap.busy){const left=pr.total-pr.paid-pr.already-pr.failed;notice('Pilots: '+pr.paid+' paid'+(pr.already?', '+pr.already+' already in the ledger (not paid again)':'')+(pr.failed?', '+pr.failed+' failed':'')+(left>0?', '+left+' waiting':'')+'.'+(ap.waitWhy?' '+ap.waitWhy:''),pr.failed>0||left>0);break;}
+      if(pr)notice('Paying pilots… '+pr.done+' of '+pr.total);renderOwed();}
+  }catch(e){notice(e.message,true);}
+  paying=false;await loadOwed();
 };
 if(window.VoyagerPointsConnection&&hosted){
   points=new window.VoyagerPointsConnection(window.VOYAGER_CONFIG||{});

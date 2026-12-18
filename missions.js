@@ -62,7 +62,7 @@ function render(){
   $('sub-status').textContent=!sup.updatedAt?'Subscriber missions are waiting for data. Install Voyager - Community Tracker, update Voyager - Stream Stats to v6 and keep Voyager running (it reads subs through the Public website publisher).':sup.tracked+' recent subscribers and gifters tracked · last read '+new Date(sup.updatedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.';
   const due=rows.filter(p=>p.status!=='paid'&&p.payable);
   $('pay-summary').textContent=due.length?due.length+' payments · '+due.reduce((a,p)=>a+p.reward,0).toLocaleString()+' points':'All paid';
-  $('pay-all').disabled=paying||!due.length||!points?.transportReady;
+  $('pay-all').disabled=paying||!due.length||!!view.autoPay?.busy;
   // 2.21.12 auto-pay status
   const ap=view.autoPay,cb=$('autopay'),pill=$('autopay-pill');if(ap&&cb){if(document.activeElement!==cb)cb.checked=!!ap.enabled;
     const ago=at=>at?Math.max(0,Math.round((Date.now()-at)/60000))+' min ago':'';
@@ -70,10 +70,13 @@ function render(){
     const gn=$('guard-note');if(gn){const parts=[];if(ap.pausedBy&&!ap.enabled)parts.push('Auto-pay was switched off by the points check ('+ago(ap.pausedAt)+'): '+ap.pausedBy+' Tick Pay automatically to switch it back on once you have looked.');
       if(ap.held?.length)parts.push('Held, over the daily limit: '+ap.held.slice(0,6).map(h=>h.name+' '+h.reward+' ('+h.title+')').join('; ')+(ap.held.length>6?' and '+(ap.held.length-6)+' more':'')+'. They stay owed; pay by hand if they are right.');
       if(ap.stopped?.length)parts.push('Repeat payments stopped: '+ap.stopped.slice(0,4).map(h=>h.name+' '+h.reward+' ('+h.title+')').join('; ')+'.');
+      if(ap.waitWhy)parts.unshift(ap.waitWhy+' Nothing has been marked failed.');if(ap.unanswered)parts.push(ap.unanswered+' payment'+(ap.unanswered===1?' has':'s have')+' had no answer yet; Voyager is checking with the ledger before trying again, so nothing is paid twice.');
+      if(ap.found?.length)parts.push('Not paid again, already in the ledger: '+ap.found.slice(0,4).map(h=>h.name+' '+h.reward+' ('+h.title+')').join('; ')+(ap.found.length>4?' and more':'')+'.');
       gn.hidden=!parts.length;gn.textContent=parts.join(' ');
       if(ap.guard){if(document.activeElement!==$('guard-member'))$('guard-member').value=ap.guard.memberDayLimit;if(document.activeElement!==$('guard-day'))$('guard-day').value=ap.guard.dayLimit;}}
-    if(!ap.enabled){pill.dataset.state='';pill.textContent='Off · pay by hand';}
-    else if(ap.busy){pill.dataset.state='wait';pill.textContent='Paying…';}
+    if(ap.busy){pill.dataset.state='wait';pill.textContent='Paying… '+(ap.progress?ap.progress.done+' of '+ap.progress.total:'');}
+    else if(ap.waitWhy){pill.dataset.state='warn';pill.textContent='Waiting · '+ap.waitWhy.slice(0,90);}
+    else if(!ap.enabled){pill.dataset.state=ap.pending?'warn':'';pill.textContent=ap.pending?'OFF · '+ap.pending+' rewards owed are not being paid':'Off · pay by hand';}
     else if(ap.last?.failed){pill.dataset.state='warn';pill.textContent=ap.last.failed+' failed '+ago(ap.last.at)+(ap.last.message?' · '+ap.last.message.slice(0,80):'');}
     else if(ap.pending){pill.dataset.state='wait';pill.textContent=ap.pending+' waiting · pays when Streamer.bot is connected';}
     else{pill.dataset.state='ok';pill.textContent='On · '+(ap.last?.at?'last paid '+ago(ap.last.at):'nothing owed');}}
@@ -97,22 +100,16 @@ function renderIdeas(){
 (async()=>{try{if(!hosted)return;const r=await fetch('/api/admin');token=token||(await r.json()).token;const m=await(await fetch('/api/medals',{headers:{'X-Voyager-Token':token}})).json();medalNames=Object.fromEntries((m.catalogue||[]).map(x=>[x.id,x.name]));if(view)render();}catch{}})();
 $('save-missions').onclick=async()=>{try{view=await api('/api/community/missions',{missions});missions=view.missions.map(({id,title,type,target,reward,platform,enabled})=>({id,title,type,target,reward,platform,enabled}));notice('Missions saved.');render();}catch(e){notice(e.message,true);}};
 $('autopay').onchange=async()=>{try{const r=await api('/api/community/autopay',{enabled:$('autopay').checked});view.autoPay=r.autoPay;render();notice($('autopay').checked?'Auto-pay on: owed points are paid as they come.':'Auto-pay off: use Pay all owed now.');}catch(e){notice(e.message,true);}};
+// 3.11.0: Pay all owed now runs in Voyager's own guarded queue (the same one auto-pay uses). This page no longer pays through its
+// own connection, so a slow answer cannot pay a reward twice and two open pages cannot pay the same list at once.
+async function followPay(reload,label){paying=true;for(let i=0;i<900;i++){await new Promise(r=>setTimeout(r,1500));const v=await reload();const ap=v?.autoPay||v;const pr=ap?.progress;if(pr&&!ap.busy){paying=false;
+    const bits=[pr.paid+' paid'];if(pr.already)bits.push(pr.already+' already in the ledger (not paid again)');if(pr.failed)bits.push(pr.failed+' failed');const left=pr.total-pr.paid-pr.already-pr.failed;if(left>0)bits.push(left+' waiting');
+    notice(label+': '+bits.join(', ')+'.'+(ap.waitWhy?' '+ap.waitWhy:pr.failed?' Hover a failed row to see why.':''),pr.failed>0||left>0);await reload();return;}
+    if(pr)notice(label+'… '+pr.done+' of '+pr.total);}paying=false;}
 $('pay-all').onclick=async()=>{
   const due=view.payables.filter(p=>p.status!=='paid'&&p.payable);if(!due.length)return;
-  if(!confirm('Pay '+due.length+' mission rewards ('+due.reduce((a,p)=>a+p.reward,0).toLocaleString()+' points)?'))return;
-  paying=true;render();let ok=0,bad=0;
-  for(const p of due){
-    const reason=(p.scope==='boss'?'Voyager Dreadnought: '+p.title+' ('+new Date(p.week).toLocaleDateString()+')':p.scope==='season'?p.title+' ('+p.label+')':p.scope==='surge'?p.title+' ('+p.label+')':'Mission: '+p.title+' (week of '+new Date(p.week).toLocaleDateString()+')').slice(0,200);
-    try{
-      const plan=await points.call('admin_preview',{adminTask:'points',adminUserKey:p.key,adminTwitchLogin:'',adminDelta:String(p.reward),adminReason:reason});
-      if(!plan?.planId)throw new Error(plan?.error||'No preview returned.');
-      const result=await points.call('admin_apply',{adminPlanId:plan.planId,adminConfirm:'APPLY',adminClearConfirm:''});
-      if(result?.ok===false)throw new Error(result.error||'Not applied.');
-      await api('/api/community/payout',{week:p.week,missionId:p.missionId,key:p.key,status:'paid',note:reason});ok++;
-    }catch(e){bad++;await api('/api/community/payout',{week:p.week,missionId:p.missionId,key:p.key,status:'failed',note:e.message}).catch(()=>{});}
-    notice('Paying… '+(ok+bad)+' of '+due.length);
-  }
-  paying=false;notice(bad?ok+' paid, '+bad+' failed. Hover a failed row to see why, then try again.':'All '+ok+' rewards paid. They show in Points history.',bad>0);await load();
+  if(!confirm('Pay '+due.length+' rewards ('+due.reduce((a,p)=>a+p.reward,0).toLocaleString()+' points)? Anything the ledger shows as already paid is skipped.'))return;
+  try{const r=await api('/api/community/pay-now',{});notice(r.message);if(r.autoPay)view.autoPay=r.autoPay;if(!r.started&&!r.autoPay?.busy){await load();return;}render();await followPay(async()=>{await load();return view;},'Paying');}catch(e){paying=false;notice(e.message,true);render();}
 };
 // 2.16.1: subscriber rewards follow the Currency System's own sub and gift points (read from Points history).
 const GIFT_EVENTS=['TwitchGiftSub','KickGiftSubscription','YouTubeMembershipGift'],SUB_EVENTS=['TwitchSub','TwitchReSub','KickSubscription','KickResubscription','YouTubeNewSponsor','YouTubeMemberMileStone'];

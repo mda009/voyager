@@ -29,7 +29,7 @@ import {Rotation} from './rotation.mjs';
 import {Payer} from './payer.mjs';
 import {MvpCorrection} from './mvp-correction.mjs';
 import {TierCredit,tierPrice} from './tier-credit.mjs';
-import {ledgerFolder as tierLedgerFolder} from './points-audit.mjs';
+import {ledgerFolder as tierLedgerFolder,readMovements as readLedgerMovements} from './points-audit.mjs';
 import {scanTierSubs,TIER_REASON} from './tier-sub-correction.mjs';
 import {PointsAudit} from './points-audit.mjs';
 import {StreamAwards} from './awards.mjs';
@@ -370,7 +370,7 @@ if(community){
 if(community&&!community.state.payKeyFix2481){try{let n=0;for(const p of community.payables()){if(p.status==='paid')continue;const old=community.state.payouts['null|'+String(p.missionId).slice(0,32)+'|'+p.key];
   if(old?.status==='paid'){community.state.payouts[community.payKey(p.week,p.missionId,p.key)]={status:'paid',at:old.at,note:'Already paid (recorded by the 2.48.1 repeat-payment fix)'};n++;}}
   community.state.payKeyFix2481=true;community.persist();console.log('[auto-pay] 2.48.1 fix: '+n+' reward(s) marked as already paid');}catch(e){console.error('[auto-pay] 2.48.1 fix failed',e?.message);}}
-const payer=community?await new Payer({dataDir,community,run:args=>actions.doAction('Voyager - Points Ledger',args),uuid:randomUUID,log:m=>console.log('[auto-pay] '+m)}).load():null;
+const payer=community?await new Payer({dataDir,community,ledger:from=>readLedgerMovements(tierLedgerFolder(),from),run:args=>actions.doAction('Voyager - Points Ledger',args),uuid:randomUUID,log:m=>console.log('[auto-pay] '+m)}).load():null;
 // 2.49.0: end-of-stream points check (reads the Points Ledger's own files; reports only).
 const AUDIT_BUCKETS=/^mdavoyager(silver|gold|platinum)$/i;
 function auditGames(){const out=[],add=(game,list,at)=>{for(const h of list||[]){const t=Number(at(h))||0;if(t)out.push({game,at:t,mvpPoints:Number(h.mvpPoints??h.mvpBonus)||0,practice:!!h.practice});}};
@@ -641,6 +641,8 @@ const server=http.createServer(async(req,res)=>{
         if(url.pathname==='/api/community/tier-credit'){if(input?.add)tierCreditAdd(input.add);else tierCredit.configure(input||{});await tierCredit.tick();tierCreditBoard();response(res,200,{ok:true,...tierCredit.view()});return;}
         if(url.pathname==='/api/community/tier-correction'){if(!bot.status.connected&&(await tierFix.plan()).toTake>0)throw new Error('Voyager is not connected to Streamer.bot, so the Points Ledger cannot be reached.');if(input?.confirm!=='REMOVE')throw new Error('Not confirmed.');const out=await tierFix.apply({lifetime:input?.lifetime!==false});try{await correctionOnBalances();}catch{}response(res,200,out);return;}
         if(url.pathname==='/api/community/autopay'){response(res,200,{ok:true,autoPay:payer?payer.configure(input||{}):null});return;}
+        // 3.11.0: Pay all owed now runs in the host's one guarded queue (the pages no longer pay through their own connection).
+        if(url.pathname==='/api/community/pay-now'){if(!payer)throw new Error('The Points Ledger is not available.');const r=payer.payNow({connected:bot.status.connected,scope:['boss'].includes(input?.scope)?input.scope:''});response(res,200,{...r,autoPay:payer.view()});return;}
         response(res,404,{message:'Not found.'});
       }catch(e){response(res,400,{ok:false,message:e.message});}
       return;

@@ -32,7 +32,7 @@ test('Auto-pay: a refused row is marked failed with the reason and retried after
   const p=new Payer({dataDir:await dir(),community:c,now:()=>now,uuid:()=>'r'+(++n),run:async a=>{sent.push(a);if(mode==='down')return {ok:false,message:'Voyager is not connected to Streamer.bot.'};setTimeout(()=>p.resolve(mode==='refuse'?{requestId:a.requestId,ok:false,error:'Unknown user.'}:a.pointsOperation==='admin_preview'?{requestId:a.requestId,ok:true,planId:'p'}:{requestId:a.requestId,ok:true}),1);return {ok:true};}});
   let r=await p.tick({connected:true});assert.equal(r.failed,2);assert.equal(c.payouts['1|a|twitch:1'].status,'failed');assert.match(c.payouts['1|a|twitch:1'].note,/Unknown user/);
   assert.equal(p.view().pending,0,'not retried straight away');now+=RETRY();assert.equal(p.view().pending,2,'retried after 10 minutes');
-  mode='down';sent.length=0;r=await p.tick({connected:true});assert.equal(r.failed,1,'stops after the first row when Streamer.bot cannot be reached');assert.equal(sent.length,1);
+  mode='down';sent.length=0;r=await p.tick({connected:true});assert.equal(r.failed,0,'3.11.0: Streamer.bot being down is not this row\'s failure');assert.equal(r.waiting,2,'both rows stay owed');assert.equal(sent.length,1,'stops after the first row when Streamer.bot cannot be reached');assert.match(p.view().waitWhy,/Waiting for Streamer\.bot/);assert.equal(await p.tick({connected:true}),null,'and waits a minute before trying again');
   now+=RETRY();mode='ok';r=await p.tick({connected:true});assert.equal(r.paid,2);
   assert.equal(await p.tick({connected:false}),null,'offline: nothing');
   p.configure({enabled:false});assert.equal(p.view().enabled,false);await p.saving;const again=await new Payer({dataDir:p.dataDir,community:c,now:()=>now}).load();assert.equal(again.enabled,false,'the switch persists');
@@ -79,4 +79,64 @@ test('2.50.0 guard: a reward is not paid twice even after a restart and lost boo
   // a check can switch auto-pay off; it stays off, with the reason, until you switch it back on
   assert.equal(p.pause('The points check found 1 reward paid too often.'),true);await p.saving;const q=await make();assert.equal(q.view().enabled,false);assert.match(q.view().pausedBy,/paid too often/);assert.equal(await q.tick({connected:true}),null);assert.equal(q.pause('again'),false);
   q.configure({enabled:true});assert.equal(q.view().pausedBy,'');
+});
+
+// ---- 3.11.0 payment review ----
+const row=(i,o={})=>({week:100,missionId:'muster-'+i,key:'twitch:'+i,name:'Pilot'+i,reward:2,title:'Daily muster',label:'18 Dec',scope:'engage',payable:true,...o});
+function ledgerBot(p,{sent,lose=()=>false,applied=new Set(),refuse=null}){return async a=>{sent.push(a);const op=a.pointsOperation;
+  if(refuse&&op==='admin_preview'){setTimeout(()=>p.resolve({requestId:a.requestId,ok:false,error:refuse()}),1);return {ok:true};}
+  if(op==='admin_preview'){setTimeout(()=>p.resolve({requestId:a.requestId,ok:true,planId:'plan'+a.adminUserKey.replace(/\D/g,'')}),1);return {ok:true};}
+  if(op==='admin_apply'){applied.add(a.adminPlanId);if(lose(a))return {ok:false,message:'No answer from the Points Ledger in 150 s.'};setTimeout(()=>p.resolve({requestId:a.requestId,ok:true,operation:'admin_result'}),1);return {ok:true};}
+  if(op==='admin_status'){setTimeout(()=>p.resolve(applied.has(a.adminPlanId)?{requestId:a.requestId,ok:true,operation:'admin_result',status:'completed'}:{requestId:a.requestId,ok:true,operation:'admin_status',status:'not_started'}),1);return {ok:true};}
+  return {ok:true};};}
+test('3.11.0 a reward already in the ledger is marked paid and no points move, even with no record of having paid it',async()=>{
+  let now=50000,n=0;const sent=[],c=fakeCommunity([row(1),row(2)]);
+  const ledger=async()=>[{key:'twitch:1',delta:2,label:'Voyager control / Daily muster (18 Dec)',at:now-1000},{key:'twitch:2',delta:5,label:'Voyager control / Daily muster (18 Dec)',at:now-1000},{key:'twitch:2',delta:1,label:'Watchtime / 1 point per 10 minutes',at:now}];
+  const p=new Payer({dataDir:await dir(),community:c,now:()=>now,uuid:()=>'r'+(++n),ledger});p.run=ledgerBot(p,{sent});
+  const r=await p.tick({connected:true});assert.equal(r.paid,1,'only the member the ledger has not paid');assert.equal(r.already,1);assert.equal(r.failed,0);
+  assert.match(c.payouts['100|muster-1|twitch:1'].note,/Already in the ledger · not paid again/);assert.equal(c.payouts['100|muster-1|twitch:1'].status,'paid');
+  assert.deepEqual(sent.map(a=>a.pointsOperation+' '+(a.adminUserKey||a.adminPlanId)),['admin_preview twitch:2','admin_apply plan2'],'a different amount under the same reason is not mistaken for this reward');
+  assert.equal(p.view().found[0].how,'in the ledger');
+});
+test('3.11.0 an apply that is never answered is not paid again: the ledger is asked what became of it',async()=>{
+  let now=50000,n=0;const sent=[],applied=new Set(),c=fakeCommunity([row(1),row(2)]);let lost=true;
+  const p=new Payer({dataDir:await dir(),community:c,now:()=>now,uuid:()=>'r'+(++n)});p.run=ledgerBot(p,{sent,applied,lose:a=>lost&&a.adminPlanId==='plan1'});
+  let r=await p.tick({connected:true});assert.equal(r.paid,0);assert.equal(r.failed,0,'a lost answer is a system problem, not a failed row');assert.ok(r.waiting>=1);assert.equal(c.payouts['100|muster-1|twitch:1'],undefined,'the row is not marked failed');
+  assert.equal(p.view().unanswered,1);assert.equal(JSON.parse(await (await import('node:fs/promises')).readFile(p.file,'utf8')).pendingPlans['100|muster-1|twitch:1'].planId,'plan1','kept on disk, so a restart still knows');
+  lost=false;now+=61000;sent.length=0;r=await p.tick({connected:true});assert.equal(r.paid,2);assert.equal(r.failed,0);
+  assert.deepEqual(sent.map(a=>a.pointsOperation),['admin_status','admin_preview','admin_apply'],'member 1: status only, no second apply; member 2: paid normally');
+  assert.match(c.payouts['100|muster-1|twitch:1'].note,/confirmed with the ledger after a slow answer/);assert.equal([...applied].filter(x=>x==='plan1').length,1);assert.equal(p.view().unanswered,0);
+});
+test('3.11.0 too many open previews stops the run for five minutes instead of failing every row',async()=>{
+  let now=50000,n=0;const sent=[],c=fakeCommunity([row(1),row(2),row(3)]);let msg='Several previews are already open. Wait five minutes or close the other control pages.';
+  const p=new Payer({dataDir:await dir(),community:c,now:()=>now,uuid:()=>'r'+(++n)});p.run=ledgerBot(p,{sent,refuse:()=>msg});
+  let r=await p.tick({connected:true});assert.equal(r.failed,0);assert.equal(r.waiting,3);assert.equal(sent.length,1,'one try, then it stops');assert.equal(Object.keys(c.payouts).length,0,'no row is marked failed');
+  assert.match(p.view().waitWhy,/too many unanswered previews/);now+=4*60000;assert.equal(await p.tick({connected:true}),null,'still waiting at four minutes');
+  now+=90000;p.run=ledgerBot(p,{sent});r=await p.tick({connected:true});assert.equal(r.paid,3);
+});
+test('3.11.0 Pay all owed now uses the same guarded queue: works with auto-pay off, skips the daily limit, keeps the ledger check, can be narrowed to the Dreadnought',async()=>{
+  let now=50000,n=0;const sent=[],c=fakeCommunity([row(1,{reward:3000}),row(2),{week:100,missionId:'boss',key:'twitch:9',name:'Rook',reward:100,title:'Dreadnought victory',label:'x',scope:'boss',payable:true},row(4,{reward:2.5}),row(5,{payable:false})]);
+  const p=new Payer({dataDir:await dir(),community:c,now:()=>now,uuid:()=>'r'+(++n),ledger:async()=>[]});p.run=ledgerBot(p,{sent});p.configure({enabled:false});
+  assert.equal(await p.tick({connected:true}),null,'auto-pay is off');assert.throws(()=>p.payNow({connected:false}),/Streamer\.bot is not connected/);
+  let s=p.payNow({connected:true,scope:'boss'});assert.equal(s.started,true);assert.equal(s.rows,1);assert.equal(p.payNow({connected:true}).started,false,'one run at a time');
+  while(p.busy)await new Promise(r=>setTimeout(r,5));assert.equal(c.payouts['100|boss|twitch:9'].status,'paid');assert.equal(Object.keys(c.payouts).length,1);
+  s=p.payNow({connected:true});assert.equal(s.rows,3);while(p.busy)await new Promise(r=>setTimeout(r,5));
+  assert.equal(c.payouts['100|muster-1|twitch:1'].status,'paid','3,000 is over the 2,500 auto-pay limit, but you asked for it');assert.equal(c.payouts['100|muster-2|twitch:2'].status,'paid');
+  assert.equal(c.payouts['100|muster-4|twitch:4'].status,'failed');assert.match(c.payouts['100|muster-4|twitch:4'].note,/whole number of points above zero/);assert.equal(sent.filter(a=>a.adminUserKey==='twitch:4').length,0,'never sent');
+  assert.equal(c.payouts['100|muster-5|twitch:5'],undefined);const v=p.view();assert.equal(v.progress.manual,true);assert.equal(v.progress.paid,2);assert.equal(v.progress.failed,1);assert.ok(v.progress.endedAt);
+});
+test('3.11.0 a damaged payer.json falls back to its spare copy, so the record of what was paid survives',async()=>{
+  let now=50000,n=0;const sent=[],c=fakeCommunity([row(1)]);const p=new Payer({dataDir:await dir(),community:c,now:()=>now,uuid:()=>'r'+(++n)});p.run=ledgerBot(p,{sent});
+  await p.tick({connected:true});await p.persist();const fs=await import('node:fs/promises');await fs.writeFile(p.file,'{"schema":3,"enab');
+  const again=await new Payer({dataDir:p.dataDir,community:c,now:()=>now}).load();assert.equal(Object.keys(again.paid).length,1);assert.equal(again.enabled,true);
+});
+
+test('3.11.0 a reward the page paid under its old wording is recognised in the ledger and not paid again',async()=>{
+  const week=Date.UTC(2026,11,18),now0=week+13*3600000;let now=now0,n=0;const sent=[];
+  const c=fakeCommunity([row(1,{week}),row(2,{week}),row(3,{week,title:'Hold the Line'})]);
+  const ledger=async()=>[{key:'twitch:1',delta:2,label:'Voyager control / Mission: Daily muster (week of 12/18/2026)',at:now0-600000},
+    {key:'twitch:2',delta:2,label:'Voyager control / Mission: Daily muster (week of 12/9/2026)',at:week-9*86400000},   // an earlier week: not this reward
+    {key:'twitch:3',delta:2,label:'Voyager control / Mission: Daily muster (week of 12/18/2026)',at:now0-600000}];     // another mission's title: not this reward
+  const p=new Payer({dataDir:await dir(),community:c,now:()=>now,uuid:()=>'r'+(++n),ledger});p.run=ledgerBot(p,{sent});
+  const r=await p.tick({connected:true});assert.equal(r.already,1);assert.equal(r.paid,2);assert.deepEqual(sent.filter(a=>a.pointsOperation==='admin_preview').map(a=>a.adminUserKey),['twitch:2','twitch:3']);
 });

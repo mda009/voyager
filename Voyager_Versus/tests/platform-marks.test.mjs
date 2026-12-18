@@ -41,6 +41,6 @@ test('3.10.4 the Live deck can start and stop a Bridge Quiz round from Start a g
   const deck=await read('stream-deck.js'),pages=await read('stream-pages.js'),srv=await read('Voyager_Versus/local/server.mjs'),html=await read('Voyager_Command_Center.html');
   assert.match(deck,/\{key:'quiz',name:'🧠 Bridge Quiz',get:'\/api\/engage',start:'\/api\/engage\/quiz\/round',stop:'\/api\/engage\/quiz\/cancel'/);
   assert.match(deck,/GAMES\.map\(g=>get\(g\.get\|\|'\/api\/'\+g\.key\)\)/);assert.match(deck,/api\(g\.start\|\|'\/api\/'\+g\.key\+'\/start',\{\}\)/);assert.match(deck,/on=!!v&&\(g\.running\?g\.running\(v\):!!v\.running\)/);
-  assert.match(pages,/stream-deck\.js\?v=3\.10\.4/);assert.match(html,/<a href="Voyager_Engage\.html">Bridge Quiz<\/a>/);
+  assert.match(pages,/stream-deck\.js\?v=3\.1[01]\.\d+/);assert.match(html,/<a href="Voyager_Engage\.html">Bridge Quiz<\/a>/);
   for(const route of ['/api/engage/quiz/round','/api/engage/quiz/cancel'])assert.ok(srv.includes("url.pathname==='"+route+"'"),route);
 });

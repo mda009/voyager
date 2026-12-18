@@ -47,6 +47,11 @@ function render(){
   stat('vs','Voyager Versus',g.paused?'off':g.phase&&g.phase!=='lobby'?'warn':'ok',g.paused?'Paused':PHASE[g.phase]||g.phase||'—',(g.open===false?'Entries closed':'Entries open')+(g.queue?.length?' · '+g.queue.length+' waiting':''));
   stat('goal','Community goal',cg.active?'ok':'off',cg.active?cg.name:'None running',cg.active&&cg.endsAt?'due '+new Date(cg.endsAt).toLocaleDateString('en-AU',{day:'numeric',month:'short'}):'Start one on Community goals');
   stat('fx','Goal FX overlay',fx.polling?'ok':'warn',fx.polling?'Open in OBS':'Not polling',fx.polling?'Ready for celebrations':'Refresh the OBS source');
+  // 3.11.0: points payments at a glance, so owed rewards that are not being paid are seen during the stream, not after it
+  {const ap=s.community?.autoPay;if(ap){const owed=ap.pending||0,pts=(ap.pendingPoints||0).toLocaleString();
+    stat('pay','Points payments',ap.busy?'ok':ap.waitWhy?'warn':!ap.enabled&&owed?'off':ap.last?.failed?'warn':'ok',
+      ap.busy?'Paying'+(ap.progress?' '+ap.progress.done+' of '+ap.progress.total:''):ap.waitWhy?'Waiting':!ap.enabled?(owed?'Auto-pay OFF':'Auto-pay off'):owed?owed+' owed':'Up to date',
+      ap.waitWhy?ap.waitWhy.slice(0,110):!ap.enabled?(ap.pausedBy?'Switched off by the points check: '+ap.pausedBy.slice(0,90):owed?owed+' rewards ('+pts+' points) owed · pay on Missions':'Nothing owed'):ap.last?.failed?ap.last.failed+' failed last run · see Missions':owed?pts+' points · paying shortly':'Everything owed has been paid');}}
   stat('site','voyagercommand.com',site.enabled?(site.lastError?'off':'ok'):'warn',site.enabled?(site.lastError?'Last push failed':'Publishing'):'Publishing off',site.lastOkAt?'last push '+when(site.lastOkAt):'');
   $('sb-pill').dataset.state=c.connected?'ok':'error';$('sb-pill').textContent=c.connected?'Connected':'Disconnected';$('sb-text').textContent=c.message||'';$('connect').hidden=!!c.connected;$('disconnect').hidden=!c.connected;
   const bp=$('boss-pill');bp.dataset.state=b.phase==='battle'?'error':b.phase==='lobby'?'ok':'wait';bp.textContent=b.phase==='idle'||!b.phase?'Idle':b.phase==='lobby'?'Boarding':b.phase==='battle'?'Fighting':b.phase;
