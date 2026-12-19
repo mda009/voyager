@@ -13,7 +13,9 @@ export const STACK_KINDS={bucket:'Giveaway goals strip',ticker:'Right now ticker
 export const SLOTS=['left','right','bottomLeft'];
 export const LAYOUTS={wide:'Big game window: the game fills most of the screen, your scene is larger, panels are small',classic:'Classic: game in the middle, a column either side'};
 export const FITS={screen:'Same view as on stream: fills the window',source:'Whole source shrunk to fit (as before 3.9.1)'};
-export const STAGE_DEFAULTS={enabled:true,layout:'wide',fit:'screen',trimTop:0,trimBottom:0,camera:'',camera2:'',slots:{left:'leaderboard',right:'helpers',bottomLeft:'chat'},stack:['bucket','ticker','moments'],pip:'br',scene:'',source:'',hide:[],resultSeconds:20,splashSeconds:6,mvpSeconds:10,animationMs:1200,chat:{twitch:true,youtube:true,kick:true,commands:false,game:false,names:true},versus:{enabled:true,splashSeconds:6,winnerSeconds:10,winnerBonus:0,slots:{left:'pilots',right:'',bottomLeft:''}},games:{prospect:true,bounty:true,battleship:true,race:true}}; // 2.38.0: the same takeover for Prospect Run and Bounty Hunt // 2.21.9: versus.slots override the panels while Versus is on ('' = same as the Dreadnought stage); top pilots top-left by default // 2.20.92: a Versus win stays 50 points; the champion bonus is off unless set
+// 3.11.1 (asked for): the stage waits for both Versus pilots. While a call is open a small card says who is calling.
+export const CALL_MODES=['card','stage','none'],CALL_CORNERS=['top','tl','tr','bl','br'];
+export const STAGE_DEFAULTS={enabled:true,layout:'wide',fit:'screen',trimTop:0,trimBottom:0,camera:'',camera2:'',slots:{left:'leaderboard',right:'helpers',bottomLeft:'chat'},stack:['bucket','ticker','moments'],pip:'br',scene:'',source:'',hide:[],resultSeconds:20,splashSeconds:6,mvpSeconds:10,animationMs:1200,chat:{twitch:true,youtube:true,kick:true,commands:false,game:false,names:true},versus:{enabled:true,onCall:'card',callCorner:'top',splashSeconds:6,winnerSeconds:10,winnerBonus:0,slots:{left:'pilots',right:'',bottomLeft:''}},games:{prospect:true,bounty:true,battleship:true,race:true}}; // 2.38.0: the same takeover for Prospect Run and Bounty Hunt // 2.21.9: versus.slots override the panels while Versus is on ('' = same as the Dreadnought stage); top pilots top-left by default // 2.20.92: a Versus win stays 50 points; the champion bonus is off unless set
 const CHAT_MAX=80,CHAT_SHOW=40;
 const clean=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,n);
 export function normalizeSettings(raw={},prev=STAGE_DEFAULTS){
@@ -36,6 +38,9 @@ export function normalizeSettings(raw={},prev=STAGE_DEFAULTS){
   if(r.animationMs!==undefined){const n=Number(r.animationMs);if(!Number.isFinite(n)||n<200||n>4000)throw new Error('Animation must be 200 to 4000 ms.');s.animationMs=Math.round(n);}
   if(r.chat&&typeof r.chat==='object')for(const k of ['twitch','youtube','kick','commands','game','names'])if(r.chat[k]!==undefined)s.chat[k]=!!r.chat[k];
   if(r.versus&&typeof r.versus==='object'){const v=r.versus;if(v.enabled!==undefined)s.versus.enabled=!!v.enabled;
+    // 3.11.1: what shows while a !versus call waits for a challenger: a small card (default), the full stage as before, or nothing
+    if(v.onCall!==undefined){if(!CALL_MODES.includes(v.onCall))throw new Error('Unknown choice for the Versus call: '+v.onCall);s.versus.onCall=v.onCall;}
+    if(v.callCorner!==undefined){if(!CALL_CORNERS.includes(v.callCorner))throw new Error('Unknown place for the Versus call card: '+v.callCorner);s.versus.callCorner=v.callCorner;}
     for(const [k,min,max,label] of [['splashSeconds',0,30,'Versus splash hold'],['winnerSeconds',0,60,'Versus winner celebration'],['winnerBonus',0,100000,'Versus winner bonus']])if(v[k]!==undefined){const n=Number(v[k]);if(!Number.isFinite(n)||n<min||n>max)throw new Error(label+' must be '+min+' to '+max+'.');s.versus[k]=Math.round(n);}
     if(v.slots&&typeof v.slots==='object')for(const k of SLOTS)if(v.slots[k]!==undefined){const kind=String(v.slots[k]||'');if(kind&&!SLOT_KINDS[kind])throw new Error('Unknown panel "'+kind+'" for the Versus '+k+' slot.');s.versus.slots[k]=kind;}}
   return s;
@@ -114,7 +119,7 @@ export class Stage{
   mode(boss,versus,games){
     this.observe(boss);this.observeVersus(versus);const s=this.settings,now=this.now(),pr=games?.prospect||null,bh=games?.bounty||null,bs=games?.battleship||null,rc=games?.race||null;if(games){this.observeGame('prospect',pr);this.observeGame('bounty',bh);this.observeGame('battleship',bs);this.observeGame('race',rc);}
     if(s.enabled&&((boss&&(boss.phase==='lobby'||boss.phase==='battle'))||this.window()))return 'dread';
-    if(s.versus.enabled&&versus&&(['calling','countdown','battle'].includes(versus.phase)||this.versusWindow()))return 'versus';
+    if(s.versus.enabled&&versus&&((s.versus.onCall==='stage'?['calling','countdown','battle']:['countdown','battle']).includes(versus.phase)||this.versusWindow()))return 'versus';
     if(s.games.prospect&&(pr||this.gameWindow('prospect')))return 'prospect';
     if(s.games.bounty&&(bh||this.gameWindow('bounty')))return 'bounty';
     if(s.games.battleship&&(bs||this.gameWindow('battleship')))return 'battleship';
@@ -138,10 +143,12 @@ export class Stage{
     // 3.9.3: a second camera window in the last place of the strip; it takes the whole place, so nothing else is stacked there
     if(stack.includes('camera2'))stack=['camera2'];
     return {slots,stack,pip:s.pip,layout:s.layout,geometry,camera:camKey&&s.camera?{slot:camKey,...geometry[camKey]}:null,camera2:stack[0]==='camera2'&&s.camera2?{slot:'stack',...geometry.stack}:null};}
-  overlay(boss,versus,games){const now=this.now(),mode=this.mode(boss,versus,games),s=this.settings,common={serverAt:now,version:this.version,resetId:this.resetId||0,active:!!mode,mode,forced:this.forcedUntil>now,...this.layout(mode),chat:this.chatFeed(),chatNames:s.chat.names,animationMs:s.animationMs,cue:this.cue.last};
+  overlay(boss,versus,games){const now=this.now(),mode=this.mode(boss,versus,games),s=this.settings,common={serverAt:now,version:this.version,resetId:this.resetId||0,active:!!mode,mode,forced:this.forcedUntil>now,...this.layout(mode),chat:this.chatFeed(),chatNames:s.chat.names,animationMs:s.animationMs,cue:this.cue.last,
+      // 3.11.1: the small call card, only while the stage itself is down
+      call:!mode&&s.versus.enabled&&s.versus.onCall==='card'&&versus?.phase==='calling'&&versus.caller?{name:String(versus.caller.name||versus.caller.login||'A pilot').slice(0,40),platform:'twitch',demo:!!versus.caller.demo,corner:s.versus.callCorner}:null};
     if(mode==='versus'){const w=this.versusWindow(),r=this.lastVersus,live=versus&&['calling','countdown','battle'].includes(versus.phase),phase=live?versus.phase:w==='winner'?'winner':w==='result'?'result':'idle',caller=versus?.caller?.name||'',players=(versus?.players||[]).map(p=>p.name||p.login).filter(Boolean);
       const amount=(r?.rewardAmount||0)+(r&&!r.demo?s.versus.winnerBonus:0);
-      return {...common,phase,demo:!!(versus?.players?.some?.(p=>p.demo)||(w&&r?.demo)),splashMs:s.versus.splashSeconds*1000,splashOn:phase==='calling'||(this.forcedUntil>now&&phase==='idle'),
+      return {...common,phase,demo:!!(versus?.players?.some?.(p=>p.demo)||(w&&r?.demo)),splashMs:(phase==='countdown'?Math.min(s.versus.splashSeconds,4):s.versus.splashSeconds)*1000,splashOn:phase==='calling'||phase==='countdown'||(this.forcedUntil>now&&phase==='idle'),
         main:{url:'/index.html?overlay=1&stage=1&hideIdle=0',label:'VOYAGER VERSUS · LIVE',accent:'#7de0ff'},
         splash:{eyebrow:'⚔ VERSUS CHALLENGE',title:caller?caller.toUpperCase()+' CALLS':players.length===2?players[0].toUpperCase()+' VS '+players[1].toUpperCase():'VERSUS CALLED',chips:['!VERSUS']},
         celebrate:w==='winner'&&r?.winner?{eyebrow:'★ VERSUS CHAMPION ★',name:r.winner.name,platform:'twitch',line:(r.loser?'DEFEATED '+r.loser.toUpperCase():'VICTORY')+(r.duration?' · '+Math.floor(r.duration/60)+':'+String(r.duration%60).padStart(2,'0'):''),points:amount,pointsLabel:'VOYAGER POINTS',sub:(r.reason||'Hull destroyed')+(r.demo?' · training battle, no points':s.versus.winnerBonus&&r.rewardAmount?' · '+r.rewardAmount+' winner reward + '+s.versus.winnerBonus+' champion bonus':r.rewardAmount?' · Versus winner reward':''),until:r.endedAt+8000+s.versus.winnerSeconds*1000}:null};}
@@ -175,7 +182,7 @@ export class Stage{
   async tick(boss,versus,games){
     const mode=this.mode(boss,versus,games),want=!!mode,s=this.settings;if(want===this.cue.on||this.cue.sending)return null;
     // Coming up: wait out the splash first, so the game shrinks when the panels arrive, not under the "called" slam.
-    if(want){if(!this.cue.dueAt)this.cue.dueAt=this.now()+(mode==='versus'?s.versus.splashSeconds:s.splashSeconds)*1000;if(this.now()<this.cue.dueAt)return null;}
+    if(want){if(!this.cue.dueAt)this.cue.dueAt=this.now()+(mode==='versus'?(versus?.phase==='calling'?s.versus.splashSeconds:versus?.phase==='countdown'?Math.min(s.versus.splashSeconds,4):0):s.splashSeconds)*1000;if(this.now()<this.cue.dueAt)return null;}
     this.cue.dueAt=0;this.cue.on=want;if(!this.run||!s.scene||!s.source)return null;
     this.cue.sending=true;const pip=geometryFor(s.layout,s.pip).pip;
     try{const args={stagePhase:want?'on':'off',stageScene:s.scene,stageSource:s.source,stageX:pip.x,stageY:pip.y,stageW:pip.w,stageH:pip.h,stageFit:s.fit,...windowView(s),...(()=>{const c=want?this.layout(mode).camera:null;return c?{stageCam:s.camera,stageCamX:c.x,stageCamY:c.y,stageCamW:c.w,stageCamH:c.h}:{stageCam:''};})(),...(()=>{const c=want?this.layout(mode).camera2:null;return c?{stageCam2:s.camera2,stageCam2X:c.x,stageCam2Y:c.y,stageCam2W:c.w,stageCam2H:c.h}:{stageCam2:''};})(),stageMs:s.animationMs,stageHide:JSON.stringify(s.hide),requestId:this.uuid()};

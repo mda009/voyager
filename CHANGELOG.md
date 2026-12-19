@@ -2,6 +2,20 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.11.1 (19 December 2026)
+
+**Versus: the game stage waits for both pilots; a small card shows the call.**
+
+Changed
+- When someone calls `!versus`, the game stage no longer takes over the screen. Your normal scene stays as it is, and OBS is not
+  touched, for as long as the call waits. A call that nobody answers, or that is cancelled, never raises the stage.
+- While the call waits, a **small card** shows who is calling and how to accept ("Type !versus in Twitch chat to accept"). It leaves
+  when a challenger accepts or the call ends.
+- Once both pilots are in, the stage comes up with a short "PILOT VS PILOT" splash (up to four seconds, so the launch countdown is
+  still running when the stage is built), then the battle and the result as before.
+- Settings (Voyager Dreadnought, Stage, Versus): **While a call waits for a challenger** = small call card (default), nothing, or the
+  full stage straight away as before; and where the card sits (top centre, or any corner).
+
 ## 3.11.0 (19 December 2026)
 
 **Points payments reviewed: one guarded queue, no double payments, and system problems no longer marked as failed rewards.**

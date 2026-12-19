@@ -69,8 +69,11 @@ test('Voyager Versus takeover (2.20.91): call, battle and result put the stage u
   let now=50000;const st=await new Stage({dataDir:await dir(),now:()=>now}).load();st.configure({versus:{winnerBonus:25}}); // bonus is off by default (2.20.92): a win is the 50-point reward
   const idle={phase:'idle'};
   assert.equal(st.mode(idle,{phase:'lobby'}),'','nothing on');
+  // 3.11.1: a call on its own no longer puts the stage up; "the full stage straight away" restores that
+  assert.equal(st.mode(idle,{phase:'calling',caller:{name:'StarNova'}}),'','the stage waits for a challenger');st.configure({versus:{onCall:'stage'}});
   assert.equal(st.mode(idle,{phase:'calling',caller:{name:'StarNova'}}),'versus');
-  let o=st.overlay(idle,{phase:'calling',caller:{name:'StarNova'}});assert.equal(o.mode,'versus');assert.equal(o.splashOn,true);assert.match(o.splash.title,/STARNOVA CALLS/);assert.match(o.main.url,/index\.html\?overlay=1&stage=1/);
+  let o=st.overlay(idle,{phase:'calling',caller:{name:'StarNova'}});assert.equal(o.mode,'versus');assert.equal(o.splashOn,true);assert.match(o.splash.title,/STARNOVA CALLS/);assert.match(o.main.url,/index\.html\?overlay=1&stage=1/);assert.equal(o.call,null,'no card when the stage itself is up');
+  st.configure({versus:{onCall:'card'}});
   o=st.overlay(idle,{phase:'battle',players:[{name:'StarNova'},{name:'Quillon'}]});assert.equal(o.splashOn,false);assert.equal(o.phase,'battle');
   const result={phase:'result',matchId:'m1',players:[{name:'StarNova',login:'starnova',userId:'123'},{name:'Quillon',login:'quillon',userId:'456'}],result:{winner:0,reason:'Hull destroyed',cancelled:false,demo:false,duration:42,rewards:[{role:'winner',amount:50},{role:'runnerUp',amount:0}]}};
   assert.equal(st.mode(idle,result),'versus');assert.equal(st.overlay(idle,result).phase,'result');
@@ -226,4 +229,26 @@ test('3.10.5 the chat box leaves out commands for a running game but keeps real 
   assert.equal((srv.match(/raced=race\.chat\([^;]*\);if\(raced\)gameLine=true;/g)||[]).length,2);assert.match(srv,/stage\.chat\(\{\.\.\.chat,game:gameLine\}\)/);assert.match(srv,/stage\.chat\(\{\.\.\.chat,platform:'twitch',game:gameLine\}\)/);
   assert.match(srv,/boss\.active\(\)&&BOSS_WORDS\.has\(word\)/);assert.match(srv,/twitch&&game\.phase!=='lobby'&&VERSUS_WORDS\.has\(word\)/);
   assert.match(await readFile(new URL('../../Voyager_Dreadnought.html',import.meta.url),'utf8'),/name="chat\.game"> Show game commands during a game/);
+});
+
+test('3.11.1 a Versus call shows a small card and the stage waits until both pilots are in',async()=>{
+  const {Stage}=await import('../local/stage.mjs'),{mkdtemp,readFile}=await import('node:fs/promises'),{tmpdir}=await import('node:os'),{join}=await import('node:path');
+  let now=1000000;const cues=[],st=new Stage({dataDir:await mkdtemp(join(tmpdir(),'voyager-stage-call-')),now:()=>now,run:async a=>{cues.push(a.stagePhase);return {ok:true,message:'sent'};}});st.configure({scene:'Scene',source:'GAME'});
+  const idle={phase:'idle'},call={phase:'calling',caller:{name:'NebulaKnight',login:'nebulaknight'}},pilots=[{name:'NebulaKnight'},{name:'AuroraFox'}];
+  let o=st.overlay(idle,call,{});assert.equal(o.active,false,'stage stays down during the call');assert.deepEqual(o.call,{name:'NebulaKnight',platform:'twitch',demo:false,corner:'top'});
+  assert.equal(await st.tick(idle,call,{}),null);now+=60000;assert.equal(await st.tick(idle,call,{}),null);assert.deepEqual(cues,[],'OBS is not touched while waiting, however long');
+  // challenger accepts: countdown
+  const cd={phase:'countdown',players:pilots};o=st.overlay(idle,cd,{});assert.equal(o.active,true);assert.equal(o.mode,'versus');assert.equal(o.call,null,'the card leaves as the stage arrives');
+  assert.equal(o.splashOn,true);assert.equal(o.splashMs,4000,'a short splash so the countdown is still running when the stage is built');assert.match(o.splash.title,/NEBULAKNIGHT VS AURORAFOX/);
+  assert.equal(await st.tick(idle,cd,{}),null,'the scene moves after the splash');now+=4001;assert.equal((await st.tick(idle,cd,{})).phase,'on');assert.deepEqual(cues,['on']);
+  // a call that is cancelled never raised the stage
+  const st2=new Stage({dataDir:await mkdtemp(join(tmpdir(),'voyager-stage-call2-')),now:()=>now,run:async a=>{cues.push('x');return {ok:true};}});st2.configure({scene:'Scene',source:'GAME'});
+  st2.overlay(idle,call,{});assert.equal(st2.overlay(idle,{phase:'lobby'},{}).call,null);assert.equal(st2.overlay(idle,{phase:'lobby'},{}).active,false);
+  // settings
+  st2.configure({versus:{onCall:'none'}});assert.equal(st2.overlay(idle,call,{}).call,null);assert.equal(st2.overlay(idle,call,{}).active,false);
+  st2.configure({versus:{onCall:'card',callCorner:'br'}});assert.equal(st2.overlay(idle,call,{}).call.corner,'br');
+  st2.configure({versus:{enabled:false}});assert.equal(st2.overlay(idle,call,{}).call,null,'Versus takeover off: no card either');
+  assert.throws(()=>st2.configure({versus:{onCall:'big'}}),/Unknown choice/);assert.throws(()=>st2.configure({versus:{callCorner:'middle'}}),/Unknown place/);
+  const html=await readFile(new URL('../../stage.html',import.meta.url),'utf8'),js=await readFile(new URL('../../stage.js',import.meta.url),'utf8'),set=await readFile(new URL('../../Voyager_Dreadnought.html',import.meta.url),'utf8');
+  assert.match(html,/id="callcard" hidden/);assert.match(js,/callCard\(fresh&&!want&&q\.get\('nocall'\)!=='1'\?d\.call\|\|null:null\)/);assert.match(set,/name="versus\.onCall"/);assert.match(set,/name="versus\.callCorner"/);
 });

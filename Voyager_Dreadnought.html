@@ -142,8 +142,8 @@
 <label>MVP celebration after the report (seconds)<input name="mvpSeconds" type="number" min="0" max="60"></label>
 <label>Battle report stays on (seconds)<input name="resultSeconds" type="number" min="5" max="60"></label>
 <div class="group"><b>Prospect Run, Slipstream Race and Battleship takeover</b><label><input type="checkbox" name="games.prospect"> Take over the screen for a Prospect Run</label><label><input type="checkbox" name="games.race"> Take over the screen for a Slipstream Race</label><label><input type="checkbox" name="games.battleship"> Take over the screen for Battleship</label></div>
-<div class="group"><b>Voyager Versus takeover</b><label><input type="checkbox" name="versus.enabled"> Take over the screen for Versus calls and battles</label></div>
-<label>Versus splash holds (seconds)<input name="versus.splashSeconds" type="number" min="0" max="30"></label>
+<div class="group"><b>Voyager Versus takeover</b><label><input type="checkbox" name="versus.enabled"> Take over the screen for Versus battles</label></div>
+<label title="The stage now waits until both pilots are in. This is what viewers see while a !versus call is still waiting for a challenger.">While a call waits for a challenger<select name="versus.onCall"><option value="card">Small call card (stage comes up when both pilots are in)</option><option value="none">Nothing (stage comes up when both pilots are in)</option><option value="stage">The full stage straight away (as before 3.11.1)</option></select></label><label>Call card sits<select name="versus.callCorner"><option value="top">Top centre</option><option value="tl">Top left</option><option value="tr">Top right</option><option value="bl">Bottom left</option><option value="br">Bottom right</option></select></label><label>Versus splash holds (seconds)<input name="versus.splashSeconds" type="number" min="0" max="30"></label>
 <label>Champion celebration after the result (seconds)<input name="versus.winnerSeconds" type="number" min="0" max="60"></label>
 <label>Champion bonus (points on top of the 50-point win; 0 = none)<input name="versus.winnerBonus" type="number" min="0" max="100000"></label>
 <label>During Versus · left column<select name="versus.left"></select></label>
@@ -176,8 +176,8 @@
 <script src="giveaway-connection.js"></script>
 <script src="points-model.js?v=4.4"></script>
 <script src="points-connection.js?v=4.4"></script>
-<script src="dreadnought.js?v=3.11.0"></script>
-<script src="voyager-shell.js?v=3.11.0"></script>
+<script src="dreadnought.js?v=3.11.1"></script>
+<script src="voyager-shell.js?v=3.11.1"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>
