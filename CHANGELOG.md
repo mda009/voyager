@@ -2,6 +2,28 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.12.0 (19 December 2026)
+
+**Stage: a Balanced layout. The game is the largest thing on screen, your gaming scene the next largest.**
+
+Added
+- **Balanced** layout (Voyager Dreadnought, Stage, Layout). It applies to every game that uses the stage: the Dreadnought, Versus,
+  Slipstream Race, Battleship and Prospect Run.
+  - Game window 1120 × 630, top left (still the largest).
+  - Your scene 1004 × 565, bottom right: 1.7 times the area it has in the Big game window layout, and about 440 px wide on a phone
+    held sideways (was about 340).
+  - Scoreboard top right, drawn larger than before.
+  - Two equal camera windows (438 × 246, 16:9) side by side under the game, for two named camera sources, and the chat strip
+    beneath them.
+- Your scene window, camera windows and hidden sources work as before: the settings (scene, source, Camera source, second camera,
+  sources to hide) are unchanged and need no new Streamer.bot action.
+
+Notes
+- The layout is not switched on by itself. Choose **Balanced** under Layout and save.
+- Your scene is 1004 × 565 rather than the mock-up's 1040 × 585, so it covers no more of the game window's corner than today and
+  every game's on-screen graphics stay clear of it.
+- Big game window and Classic are unchanged.
+
 ## 3.11.1 (19 December 2026)
 
 **Versus: the game stage waits for both pilots; a small card shows the call.**

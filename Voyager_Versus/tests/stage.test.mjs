@@ -144,7 +144,7 @@ test('2.40.0 Battleship takes over the stage like the other games: splash, the b
 });
 
 test('3.9.0 big game window: the game fills most of the screen, your scene is larger, nothing else overlaps',()=>{
-  assert.deepEqual(Object.keys(LAYOUTS),['wide','classic']);assert.equal(STAGE_DEFAULTS.layout,'wide');assert.equal(normalizeSettings({slots:{left:'chat'}}).layout,'wide','settings saved before 3.9.0 get the new layout');
+  assert.deepEqual(Object.keys(LAYOUTS),['balanced','wide','classic']);assert.equal(STAGE_DEFAULTS.layout,'wide');assert.equal(normalizeSettings({slots:{left:'chat'}}).layout,'wide','settings saved before 3.9.0 get the new layout');
   assert.throws(()=>normalizeSettings({layout:'huge'}),/layout/);assert.equal(normalizeSettings({layout:'classic'}).layout,'classic');
   const hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y,area=r=>r.w*r.h,old=geometryFor('classic','br');
   for(const corner of ['br','bl']){const g=geometryFor('wide',corner),all=Object.entries(g);
@@ -251,4 +251,28 @@ test('3.11.1 a Versus call shows a small card and the stage waits until both pil
   assert.throws(()=>st2.configure({versus:{onCall:'big'}}),/Unknown choice/);assert.throws(()=>st2.configure({versus:{callCorner:'middle'}}),/Unknown place/);
   const html=await readFile(new URL('../../stage.html',import.meta.url),'utf8'),js=await readFile(new URL('../../stage.js',import.meta.url),'utf8'),set=await readFile(new URL('../../Voyager_Dreadnought.html',import.meta.url),'utf8');
   assert.match(html,/id="callcard" hidden/);assert.match(js,/callCard\(fresh&&!want&&q\.get\('nocall'\)!=='1'\?d\.call\|\|null:null\)/);assert.match(set,/name="versus\.onCall"/);assert.match(set,/name="versus\.callCorner"/);
+});
+
+test('3.12.0 balanced layout: the game is largest, your scene next, two equal camera windows, and the scene covers no more of the game than before',async()=>{
+  const {Stage,geometryFor,normalizeSettings}=await import('../local/stage.mjs'),{mkdtemp}=await import('node:fs/promises'),{tmpdir}=await import('node:os'),{join}=await import('node:path');
+  const hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y,area=r=>r.w*r.h,wide=geometryFor('wide','br');
+  assert.equal(normalizeSettings({layout:'balanced'}).layout,'balanced');
+  for(const corner of ['br','bl']){const g=geometryFor('balanced',corner),all=Object.entries(g);
+    const sizes=all.map(([k,r])=>[k,area(r)]).sort((a,b)=>b[1]-a[1]);assert.deepEqual(sizes.slice(0,2).map(x=>x[0]),['main','pip'],'game first, scene second');
+    assert.ok(area(g.pip)>area(wide.pip)*1.7,'your scene is over 1.7 times its size in the big-game layout');assert.ok(area(g.pip)>area(g.main)*.75,'and close to the game in size');
+    assert.equal(Math.round(g.main.w/g.main.h*100),178);assert.equal(Math.round(g.pip.w/g.pip.h*100),178);
+    assert.ok(g.pip.w/1920*844>=440,'on a phone held sideways (844 px) the scene is at least 440 px wide');
+    assert.deepEqual([g.bottomLeft.w,g.bottomLeft.h],[g.stack.w,g.stack.h],'the two camera windows are the same size');assert.equal(g.bottomLeft.y,g.stack.y,'side by side');assert.equal(Math.round(g.stack.w/g.stack.h*100),178,'16:9');
+    for(const [k,r] of all){assert.ok(r.x>=0&&r.y>=0&&r.x+r.w<=1920&&r.y+r.h<=1080,k+' on the screen');for(const [k2,r2] of all)if(k<k2&&!(k==='main'&&k2==='pip'))assert.ok(!hit(r,r2),k+' and '+k2+' do not overlap ('+corner+')');}
+    assert.ok(g.left.y+g.left.h<=g.pip.y-30,'room for the label of the scene window under the scoreboard');
+    // the corner cut out of the game window, in the game's own 1920 x 1080: no bigger than the big-game layout's, so each game's clearance still fits
+    const cut=q=>{const cx=corner==='br'?q.pip.x-12-q.main.x:q.main.w-(q.pip.x+q.pip.w+12-q.main.x),cy=q.pip.y-30-q.main.y,k=1920/q.main.w;return [(q.main.w-cx)*k,(q.main.h-cy)*k];},now=cut(g),was=cut(geometryFor('wide',corner));
+    assert.ok(now[0]<=was[0]+1&&now[1]<=was[1]+1,'cut '+now.map(Math.round)+' fits inside '+was.map(Math.round));}
+  // the owner's set-up: scoreboard, chat, Brio camera, dog camera
+  let now=1000000;const cues=[],st=new Stage({dataDir:await mkdtemp(join(tmpdir(),'voyager-stage-bal-')),now:()=>now,run:async a=>{cues.push(a);return {ok:true};}});
+  st.configure({layout:'balanced',scene:'MDA Solo',source:'GAME',camera:'BRIO CAM',camera2:'DOG CAM',slots:{left:'dread',right:'chat',bottomLeft:'camera'},stack:['dread','camera2'],hide:['MDA CAM Link']});
+  const boss={phase:'battle',battleId:7,startedAt:now},o=st.overlay(boss,null,{});assert.equal(o.layout,'balanced');assert.deepEqual(o.camera,{slot:'bottomLeft',x:8,y:666,w:438,h:246});assert.deepEqual(o.camera2,{slot:'stack',x:454,y:666,w:438,h:246});assert.deepEqual(o.stack,['camera2']);
+  await st.tick(boss,null,{});now+=7000;await st.tick(boss,null,{});const c=cues.find(a=>a.stagePhase==='on');assert.ok(c,'cue sent');
+  assert.deepEqual([c.stageX,c.stageY,c.stageW,c.stageH],[908,507,1004,565]);assert.equal(c.stageCam,'BRIO CAM');assert.deepEqual([c.stageCamX,c.stageCamY,c.stageCamW,c.stageCamH],[8,666,438,246]);assert.equal(c.stageCam2,'DOG CAM');assert.deepEqual([c.stageCam2X,c.stageCam2Y,c.stageCam2W,c.stageCam2H],[454,666,438,246]);
+  assert.match(String(c.stageHide),/MDA CAM Link/,'the camera inside the scene is hidden, so the scene window shows the game only');
 });

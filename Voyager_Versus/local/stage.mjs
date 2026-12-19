@@ -11,7 +11,7 @@ import {randomUUID} from 'node:crypto';
 export const SLOT_KINDS={none:'Nothing',leaderboard:'Leaderboard panel',pilots:'Voyager Versus top pilots',standings:'Community goal standings',goals:'Community goals',bar:'Goal progress bar (compact)',helpers:'Community goal contributors',hall:'Hall of Fame',missions:"This week's missions",christmas:'Christmas goal panel',chat:'Chat (Twitch · YouTube · Kick)',squadron:'Squadron war panel',dread:'Game leaderboard HUD (Dreadnought damage · Prospect Run crew · Bounty Hunt hunters)',camera:'Camera window (transparent)'};
 export const STACK_KINDS={bucket:'Giveaway goals strip',ticker:'Right now ticker',moments:'Command hints & medal toasts',dread:'Dreadnought damage HUD',camera2:'Second camera window (takes the whole place)'};
 export const SLOTS=['left','right','bottomLeft'];
-export const LAYOUTS={wide:'Big game window: the game fills most of the screen, your scene is larger, panels are small',classic:'Classic: game in the middle, a column either side'};
+export const LAYOUTS={balanced:'Balanced: the game is the largest thing on screen and your scene the next largest (clear on a phone), with two camera windows',wide:'Big game window: the game fills most of the screen, your scene is larger, panels are small',classic:'Classic: game in the middle, a column either side'};
 export const FITS={screen:'Same view as on stream: fills the window',source:'Whole source shrunk to fit (as before 3.9.1)'};
 // 3.11.1 (asked for): the stage waits for both Versus pilots. While a call is open a small card says who is calling.
 export const CALL_MODES=['card','stage','none'],CALL_CORNERS=['top','tl','tr','bl','br'];
@@ -56,9 +56,17 @@ export const GEOMETRY={main:{x:384,y:20,w:1152,h:648},pip:{w:640,h:360,y:704,br:
 // 3.9.3: the three places in the bottom strip are the same size (368 x 226), so two camera windows side by side match.
 const WIDE={main:{x:8,y:8,w:1440,h:810},pip:{x:1144,y:640,w:768,h:432},left:{x:1460,y:8,w:452,h:606},right:{x:8,y:846,w:368,h:226},bottomLeft:{x:384,y:846,w:368,h:226},stack:{x:760,y:846,w:368,h:226}};
 // Every window's rectangle for a layout and a corner; "bl" is the mirror image of "br".
+/* 3.12.0 (asked for, from the owner's approved mock-up): "the stage game should be the largest on screen however my gaming scene
+   should be the next largest and be clearly viewable on mobile", "add all my camera sources the same as the old version".
+   The "balanced" layout: game 1120 x 630 (still the largest), your scene 1004 x 565 (1.7 times the area it has in "wide"; about
+   440 px wide on a phone held sideways), the scoreboard top right, two equal 16:9 camera windows side by side under the game and
+   chat beneath them. The scene sits over the game's bottom corner by no more than "wide" does (398 x 276 in the game's own
+   1920 x 1080), so every game's ?notch= clearance still fits. Same slot names as "wide": left = scoreboard, bottomLeft and stack =
+   the two camera places, right = the wide strip under them. */
+const BALANCED={main:{x:8,y:8,w:1120,h:630},pip:{x:908,y:507,w:1004,h:565},left:{x:1136,y:8,w:776,h:469},bottomLeft:{x:8,y:666,w:438,h:246},stack:{x:454,y:666,w:438,h:246},right:{x:8,y:920,w:884,h:152}};
 export function geometryFor(layout='wide',pip='br'){
   if(layout==='classic'){const g=GEOMETRY;return {main:{...g.main},pip:{x:g.pip[pip].x,y:g.pip.y,w:g.pip.w,h:g.pip.h},left:{x:g.columns.left,y:g.columns.y,w:g.columns.w,h:g.columns.h},right:{x:g.columns.right,y:g.columns.y,w:g.columns.w,h:g.columns.h},bottomLeft:{x:g.bottomLeft[pip].x,y:g.bottomLeft.y,w:g.bottomLeft.w,h:g.bottomLeft.h},stack:{...g.stack}};}
-  const out={};for(const [k,r] of Object.entries(WIDE))out[k]={x:pip==='bl'?1920-r.x-r.w:r.x,y:r.y,w:r.w,h:r.h};return out;
+  const out={};for(const [k,r] of Object.entries(layout==='balanced'?BALANCED:WIDE))out[k]={x:pip==='bl'?1920-r.x-r.w:r.x,y:r.y,w:r.w,h:r.h};return out;
 }
 // 3.9.1: trimming t% off the top and b% off the bottom of the streamer's screen = zooming the view by 1/(1-t-b) about the middle of what is kept.
 export function windowView(s){const t=(Number(s.trimTop)||0)/100,b=(Number(s.trimBottom)||0)/100;return {stageZoom:Math.round(1/(1-t-b)*1e4)/1e4,stageShift:Math.round((t-b)/2*1e4)/1e4};}
