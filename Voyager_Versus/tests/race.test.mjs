@@ -86,7 +86,7 @@ test('3.7.0 hazards upset the race at random, and the settings are checked',asyn
   const seen=new Set();for(const seed of [1,2,3,4,5,6,7,8]){const t=await make(seed),{r}=t;r.start({practice:true});for(let i=0;i<12;i++)t.chat(i,'!race');t.run(30000);
     while(r.race&&r.race.phase==='race'){t.add(100);r.tick();for(const e of r.race.events)if(e.kind==='hazard')seen.add(e.hazard);}
     assert.equal(t.tickets.length,0,'a practice race pays nothing');assert.equal(r.race.result.places,0);assert.equal(r.race.result.winnerPoints,0);assert.equal(r.history.length,0);assert.match(t.said.at(-1),/Practice race, no tickets/);}
-  assert.deepEqual([...seen].sort(),HAZARDS.map(h=>h.key).sort(),'all five hazards turn up');
+  assert.deepEqual([...seen].sort(),HAZARDS.map(h=>h.key).sort(),'every hazard turns up');
   const e=await make(1);e.r.start({});e.run(31000);assert.equal(e.r.race.result.outcome,'empty');assert.match(e.said.at(-1),/Nobody lined up/);e.run(9000);assert.equal(e.r.race,null);
   assert.throws(()=>normalizeRaceSettings({raceSeconds:30}),/Race seconds must be 60 to 300/);assert.throws(()=>normalizeRaceSettings({winnerTickets:1.5}),/Tickets for the winner/);assert.throws(()=>normalizeRaceSettings({places:0}),/Places that earn tickets must be 1 to 50/);
   const off=await make(1);off.r.configure({enabled:false});assert.throws(()=>off.r.start({}),/Turn Slipstream Race on first/);assert.equal(off.r.overlay().race,null);
@@ -119,5 +119,20 @@ test('3.10.1 the overlay is told which platform each racer joined from, in the l
   const byName=Object.fromEntries(o.lanes.map(m=>[m.name,m.platform]));assert.deepEqual(byName,{NebulaKnight:'twitch',AuroraFox:'youtube',StarlingVex:'kick',QuasarJo:'youtube'});
   t.run(400000);const x=t.results[0];assert.ok(x&&x.podium.length===3);for(const m of [...x.podium,...x.top])assert.ok(from.includes(m.platform),m.name);
   const {readFile}=await import('node:fs/promises'),o2=await readFile(new URL('../../race-overlay.js',import.meta.url),'utf8'),h=await readFile(new URL('../../Voyager_Race_Overlay.html',import.meta.url),'utf8');
-  assert.match(o2,/const PLAT=\{twitch:\['TW','TWITCH'/);assert.match(o2,/plat\(m\.platform,x0\+58/);assert.match(o2,/ON THE GRID/);assert.match(h,/#tags i\.youtube\{/);assert.match(h,/race-overlay\.js\?v=3\.10\.1/);
+  assert.match(o2,/const PLAT=\{twitch:\['TW','TWITCH'/);assert.match(o2,/plat\(m\.platform,x0\+58/);assert.match(o2,/ON THE GRID/);assert.match(h,/#tags i\.youtube\{/);assert.match(h,/race-overlay\.js\?v=3\.13\.0/);
+});
+
+test('3.13.0 hazards: no wormhole, turret fire hits the leaders, a debris field and an asteroid shower, never the same one twice running',async()=>{
+  assert.deepEqual(HAZARDS.map(h=>h.key),['turrets','debris','asteroids','flare','stall','tailwind']);assert.ok(!HAZARDS.some(h=>/wormhole/i.test(h.key+h.label+h.line)));
+  const kinds=[],byKind={};for(const seed of [11,12,13,14,15,16]){const t=await make(seed),{r}=t;r.start({practice:true});for(let i=0;i<24;i++)t.chat(i,'!race');t.run(30000);let last=0,prev='';
+    while(r.race&&r.race.phase==='race'){const before=new Map([...r.race.racers.values()].map(m=>[m.name,m.p]));t.add(100);r.tick();
+      for(const e of r.race.events)if(e.kind==='hazard'&&e.seq>last){last=e.seq;kinds.push(e.hazard);assert.notEqual(e.hazard,prev,'not the same hazard twice running');prev=e.hazard;(byKind[e.hazard]||(byKind[e.hazard]=[])).push(e);
+        assert.ok(Array.isArray(e.targets)&&e.targets.length>=e.hit.length&&e.targets.length<=16,'the screen is told who was hit');
+        for(const m of r.race.racers.values())assert.ok(m.p-before.get(m.name)<.02,'nobody is thrown forward by a hazard');}}}
+  assert.deepEqual([...new Set(kinds)].sort(),['asteroids','debris','flare','stall','tailwind','turrets']);
+  for(const e of byKind.turrets){assert.ok(e.targets.length>=1&&e.targets.length<=4,'one to four ships');assert.equal(e.amount,e.targets.length);}
+  for(const e of byKind.asteroids)assert.ok(e.targets.length<=Math.ceil(24/3)+1,'only the middle of the pack');
+  const {readFile}=await import('node:fs/promises'),s3=await readFile(new URL('../../race-3d.js',import.meta.url),'utf8'),ov=await readFile(new URL('../../race-overlay.js',import.meta.url),'utf8'),h=await readFile(new URL('../../Voyager_Race_Overlay.html',import.meta.url),'utf8');
+  assert.match(s3,/function hazardStart\(kind,list\)/);assert.match(s3,/event\(kind,list,hazard='',targets=null\)/);for(const k of ['tBase.count=tGun.count=0','junk.count=0','rock.count=0'])assert.ok(s3.includes(k),k+': hidden when its hazard is over');
+  assert.match(ov,/scene\.event\(e\.kind,e\.kind==='boost'\|\|e\.kind==='win'\?\[e\.name\]:e\.hit,e\.hazard\|\|'',e\.targets\|\|null\)/);assert.match(ov,/function flareWash\(now\)/);assert.match(ov,/race-3d\.js\?v=3\.13\.0/);assert.match(h,/race-overlay\.js\?v=3\.13\.0/);
 });

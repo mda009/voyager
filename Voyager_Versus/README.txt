@@ -1,4 +1,4 @@
-VOYAGER VERSUS v3.12.0 - DATA IN YOUR USER FOLDER
+VOYAGER VERSUS v3.13.0 - DATA IN YOUR USER FOLDER
 
 Live rankings, rewards and entries now save in %APPDATA%\Voyager\data
 (copied automatically from local/data on first start). See CHANGELOG.md in

@@ -2,6 +2,28 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.13.0 (20 December 2026)
+
+**Slipstream Race: new random events you can see on the circuit. The wormhole is gone.**
+
+Removed
+- The **wormhole** that threw a back-marker forward. No hazard moves anyone up the track any more.
+
+Added
+- **Turret fire:** turrets rise beside the track ahead of the leaders and fire on them as they run the gauntlet. The first one to
+  four ships (by the size of the field) are slowed for five seconds.
+- **Debris field:** wreckage tumbles on the course ahead of the pack; about a third of the racers are slowed picking their way through.
+- **Asteroid shower** (was "asteroid field"): rocks cross the track and catch the middle third of the pack.
+- **Solar flare:** a hot wash sweeps the whole picture as it hits the front of the pack.
+
+Changed
+- The same hazard never comes twice running, so one race shows more of them.
+- The turrets, wreckage and rocks are built when the race source loads and drawn only while their hazard is on.
+
+Unchanged
+- Engine stall and slipstream surge, how often hazards come, the six-second shield after being slowed, and everything cheers and
+  subs do.
+
 ## 3.12.0 (19 December 2026)
 
 **Stage: a Balanced layout. The game is the largest thing on screen, your gaming scene the next largest.**

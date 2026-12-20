@@ -76,12 +76,13 @@ export async function createCircuit(canvas,{quality=''}={}){
    const ct=new T.CanvasTexture(cc);ct.colorSpace=T.SRGBColorSpace;const stripe=new T.Mesh(new T.PlaneGeometry(HALF*2,5),new T.MeshBasicMaterial({map:ct,transparent:true,opacity:.9,toneMapped:false,side:T.DoubleSide}));
    at(0,0,.15);stripe.position.set(tmp.x,tmp.y,tmp.z);stripe.rotation.set(-Math.PI/2,0,0);stripe.rotateZ(-Math.atan2(tmp.tz,tmp.tx)+Math.PI/2);scene.add(stripe);}
   // asteroids around (never on) the circuit
+  let rockGeo=null,rockMat=null; // 3.13.0: the asteroid shower uses the same rock
   {const g=new T.IcosahedronGeometry(1,2),p=g.attributes.position,v=new T.Vector3(),r=rng(3),bumps=Array.from({length:9},()=>[new T.Vector3(r()-.5,r()-.5,r()-.5).normalize(),.18+r()*.3,(r()<.6?-1:1)*(.08+r()*.2)]);
    for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).normalize();let d=1;for(const [c,w,h] of bumps){const k=Math.max(0,1-v.distanceTo(c)/(w*2.4));d+=h*k*k;}p.setXYZ(i,v.x*d,v.y*d*.82,v.z*d);}
    g.computeVertexNormals();const mat=new T.MeshStandardMaterial({color:0x6b6258,roughness:.96,metalness:.05,normalMap:noiseNormal(256),normalScale:new T.Vector2(1.6,1.6),envMapIntensity:.5});
    const N=150,im=new T.InstancedMesh(g,mat,N),d=new T.Object3D(),col=new T.Color();
    for(let i=0;i<N;i++){const u=r(),side=(r()<.5?-1:1)*(70+r()*r()*300),h=-46+r()*70-(r()<.4?60:0);at(u,side,h);const s=1.5+r()*r()*13;d.position.set(tmp.x,tmp.y,tmp.z);d.scale.set(s,s*(.7+r()*.5),s*(.8+r()*.4));d.rotation.set(r()*6,r()*6,r()*6);d.updateMatrix();im.setMatrixAt(i,d.matrix);col.setHSL(.07+r()*.04,.08+r()*.1,.3+r()*.22);im.setColorAt(i,col);}
-   im.frustumCulled=false;scene.add(im);}
+   im.frustumCulled=false;scene.add(im);rockGeo=g;rockMat=mat;}
 
   // ships: one instanced fighter
   const src=createShip('interceptor').children[0],ships=new T.InstancedMesh(src.geometry,src.material,MAX);ships.count=0;ships.frustumCulled=false;scene.add(ships);
@@ -89,6 +90,37 @@ export async function createCircuit(canvas,{quality=''}={}){
   const dummy=new T.Object3D(),prj=new T.Vector3(),SC=.023,slot=new Map(),sp_=new Float32Array(MAX),coast=new Float32Array(MAX),pos=new Float32Array(MAX*3),nOf=new Int32Array(MAX).fill(-1),names=new Array(MAX).fill(''),lat=new Float32Array(MAX),motion=new Motion(MAX),raw=new Float32Array(MAX),lastSeen=new Int32Array(MAX),free=[],gone=new T.Matrix4().makeScale(0,0,0);
   let frameNo=0,half=false,shown=0,t=0,raceId='',level=LEVELS.findIndex(l=>l.name===quality);const pinned=level>=0;if(level<0)level=0;const pacer=new Pacer({level,pinned});
   function size(){const L=LEVELS[level];renderer.setSize(L.w,L.h,false);camera.aspect=16/9;camera.updateProjectionMatrix();const sc=L.h/(2*Math.tan(camera.fov*Math.PI/360));trail.m.uniforms.scale.value=sparks.m.uniforms.scale.value=sc;}
+  // ---- 3.13.0 hazards you can see (asked for): turrets beside the track that fire on the leaders, wreckage lying on the course,
+  // and asteroids tumbling across it. Display only: the host has already decided who is slowed. Each set is one instanced mesh made
+  // and compiled at load and drawn only while its hazard is on (count 0 otherwise); nothing is allocated in the frame loop.
+  const NT=8,ND=40,NR=14,HAZ={turrets:{at:-99,len:6.5},debris:{at:-99,len:10},rocks:{at:-99,len:8}},aim=new T.Vector3(),hitI=new Int32Array(16).fill(-1);let hitN=0,bolts=0;
+  const metal=new T.MeshStandardMaterial({color:0x4b5563,roughness:.5,metalness:.85,envMapIntensity:.9}),hot=new T.MeshStandardMaterial({color:0x1c2027,roughness:.45,metalness:.9,emissive:0xff2a1c,emissiveIntensity:.35});
+  const tBase=new T.InstancedMesh(new T.CylinderGeometry(1.5,2.3,2.6,10),metal,NT),tGun=new T.InstancedMesh(new T.BoxGeometry(.6,.6,6.4).translate(0,0,3.2),hot,NT),tPos=new Float32Array(NT*3),tNext=new Float32Array(NT);
+  const junk=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({color:0x565e69,roughness:.6,metalness:.75,emissive:0xff6a1a,emissiveIntensity:.06,envMapIntensity:.8}),ND),jU=new Float32Array(ND),jL=new Float32Array(ND),jH=new Float32Array(ND),jS=new Float32Array(ND*3),jR=new Float32Array(ND*3);
+  const rock=new T.InstancedMesh(rockGeo,rockMat,NR),rU=new Float32Array(NR),rD=new Float32Array(NR),rH=new Float32Array(NR),rS=new Float32Array(NR),rT=new Float32Array(NR);
+  for(const m of [tBase,tGun,junk,rock]){m.frustumCulled=false;m.count=0;scene.add(m);}
+  // ease a prop in over half a second and out over the last second of its time
+  const life=(h)=>{const a=t-h.at;return a<0||a>h.len?0:Math.min(1,a/.5)*Math.min(1,(h.len-a)/1);};
+  function hazardStart(kind,list){hitN=0;let front=-1,mean=0;for(const name of list||[]){const i=names.indexOf(name);if(i<0||i>=shown||hitN>=16)continue;hitI[hitN++]=i;const u=trackU(sp_[i],coast[i]);mean+=u;if(front<0||((u-front+1.5)%1)-.5>0)front=u;}
+    if(!hitN)return;mean/=hitN;const g=rng((frameNo*2654435761)>>>0||7);
+    if(kind==='turrets'){HAZ.turrets.at=t;for(let k=0;k<NT;k++){at(front+.012+k*.0125,(k%2?1:-1)*(HALF+4.5),1.3);tPos[k*3]=tmp.x;tPos[k*3+1]=tmp.y;tPos[k*3+2]=tmp.z;tNext[k]=0;}}
+    else if(kind==='debris'){HAZ.debris.at=t;for(let k=0;k<ND;k++){jU[k]=front+.012+g()*.075;jL[k]=(g()*2-1)*(HALF-1.2);jH[k]=.7+g()*2.8;const big=g()<.25;jS[k*3]=(big?3.2:.6)+g()*1.6;jS[k*3+1]=.25+g()*.7;jS[k*3+2]=(big?.5:.6)+g()*1.8;jR[k*3]=g()*6;jR[k*3+1]=g()*6;jR[k*3+2]=(g()-.5)*2.4;}}
+    else if(kind==='asteroids'){HAZ.rocks.at=t;for(let k=0;k<NR;k++){rU[k]=front+.008+g()*.06;rD[k]=g()<.5?1:-1;rH[k]=1.2+g()*4;rS[k]=1+g()*1.7;rT[k]=g()*2.2;}}}
+  function hazards(dt){let a=life(HAZ.turrets);
+    if(a>0){tBase.count=tGun.count=NT;for(let k=0;k<NT;k++){const x=tPos[k*3],y=tPos[k*3+1],z=tPos[k*3+2];dummy.position.set(x,y,z);dummy.rotation.set(0,0,0);dummy.scale.setScalar(a);dummy.updateMatrix();tBase.setMatrixAt(k,dummy.matrix);
+        let best=-1,bd=70*70;for(let q=0;q<hitN;q++){const i=hitI[q];if(nOf[i]<0)continue;const dx=pos[i*3]-x,dy=pos[i*3+1]-y,dz=pos[i*3+2]-z,d=dx*dx+dy*dy+dz*dz;if(d<bd){bd=d;best=i;}}
+        dummy.position.set(x,y+1.9,z);if(best>=0){aim.set(pos[best*3],pos[best*3+1],pos[best*3+2]);dummy.lookAt(aim);}else dummy.rotation.set(-.5,t*.8+k,0);dummy.updateMatrix();tGun.setMatrixAt(k,dummy.matrix);
+        if(best>=0&&a>.9&&t>=tNext[k]){tNext[k]=t+.07+R()*.05;bolts++;const d=Math.sqrt(bd)||1,v=260,dx=(pos[best*3]-x)/d,dy=(pos[best*3+1]-y-1.9)/d,dz=(pos[best*3+2]-z)/d; // a bolt: fast, bright, gone when it arrives
+          sparks.spawn(x+dx*6,y+1.9+dy*6,z+dz*6,dx*v,dy*v,dz*v,0,Math.max(.05,(d-6)/v),3.4,2.2,1,1,.35,.25,1,.8,.3);
+          if(R()<.5)sparks.spawn(pos[best*3],pos[best*3+1],pos[best*3+2],(R()-.5)*14,R()*9,(R()-.5)*14,0,.35,2,.2,1,1,.7,.3,1,.2,.05);}}
+      tBase.instanceMatrix.needsUpdate=tGun.instanceMatrix.needsUpdate=true;}else if(tBase.count){tBase.count=tGun.count=0;}
+    a=life(HAZ.debris);
+    if(a>0){junk.count=ND;for(let k=0;k<ND;k++){at(jU[k],jL[k],jH[k]+Math.sin(t*1.3+k)*.25);dummy.position.set(tmp.x,tmp.y,tmp.z);dummy.rotation.set(jR[k*3]+t*jR[k*3+2],jR[k*3+1]+t*jR[k*3+2]*.7,t*jR[k*3+2]*.4);dummy.scale.set(jS[k*3]*a,jS[k*3+1]*a,jS[k*3+2]*a);dummy.updateMatrix();junk.setMatrixAt(k,dummy.matrix);}
+      junk.instanceMatrix.needsUpdate=true;}else if(junk.count)junk.count=0;
+    a=life(HAZ.rocks);
+    if(a>0){rock.count=NR;const age=t-HAZ.rocks.at;for(let k=0;k<NR;k++){const f=cl((age-rT[k])/4.2,0,1),l=rD[k]*(-(HALF+46)+f*(HALF+46)*2),sc=f<=0||f>=1?0:rS[k]*a;at(rU[k],l,rH[k]+Math.sin(f*Math.PI)*3);dummy.position.set(tmp.x,tmp.y,tmp.z);dummy.rotation.set(age*1.7+k,age*1.1+k*2,k);dummy.scale.set(sc,sc*.8,sc*.9);dummy.updateMatrix();rock.setMatrixAt(k,dummy.matrix);
+        if(sc&&R()<dt*14)trail.spawn(tmp.x,tmp.y,tmp.z,(R()-.5)*3,(R()-.5)*3,(R()-.5)*3,0,.7,2.6,.3,.55,.9,.6,.4,.5,.3,.2);}
+      rock.instanceMatrix.needsUpdate=true;}else if(rock.count)rock.count=0;}
   // The director: which shot is on, and since when. Cuts are hard, like television; inside a shot the camera eases.
   const SHOTS=['chase','side','nose','heli','battle','chase','wide','side'],cam={shot:'grid',at:0,len:7,i:0,x:0,y:60,z:260,lx:0,ly:0,lz:150,anchor:0,fresh:true,shake:0,sub:-1},A={...tmp},B={...tmp};
   function cut(shot,len){cam.shot=shot;cam.at=t;cam.len=len;cam.fresh=true;}
@@ -119,18 +151,21 @@ export async function createCircuit(canvas,{quality=''}={}){
     cam.shake*=Math.pow(.04,dt);const sh=cam.shake;camera.position.set(cam.x+(R()-.5)*sh,cam.y+(R()-.5)*sh,cam.z+(R()-.5)*sh);camera.lookAt(cam.lx,cam.ly,cam.lz);camera.updateMatrixWorld();}
   const toScreen=(x,y,z,out)=>{prj.set(x,y,z).project(camera);if(prj.z>1||prj.z<-1)return null;out.x=(prj.x*.5+.5)*1920;out.y=(-prj.y*.5+.5)*1080;return out;};
   size();camera.position.set(0,60,260);camera.lookAt(0,0,150);
-  {ships.count=1;dummy.position.set(0,2,150);dummy.scale.setScalar(SC);dummy.updateMatrix();ships.setMatrixAt(0,dummy.matrix);trail.spawn(0,2,150,0,0,0,0,.1,1,1,1,1,1,1,1,1,1);renderer.compile(scene,camera);renderer.render(scene,camera);ships.count=0;trail.clear();renderer.clear();}
+  {ships.count=1;dummy.position.set(0,2,150);dummy.scale.setScalar(SC);dummy.updateMatrix();ships.setMatrixAt(0,dummy.matrix);for(const m of [tBase,tGun,junk,rock]){m.setMatrixAt(0,dummy.matrix);m.count=1;}trail.spawn(0,2,150,0,0,0,0,.1,1,1,1,1,1,1,1,1,1);renderer.compile(scene,camera);renderer.render(scene,camera);ships.count=0;for(const m of [tBase,tGun,junk,rock])m.count=0;trail.clear();renderer.clear();}
 
   return {
     get level(){return LEVELS[level].name;},get shot(){return cam.shot;},
     // 3.9.6: true once the picture is at its lowest resolution and frames are still late: the page then draws every other frame, which is steadier than uneven ones
     get half(){return half;},
+    get props(){return {turrets:tBase.count,debris:junk.count,rocks:rock.count,bolts};},
     info(){const r=renderer.info.render;return {ships:slot.size,calls:r.calls,triangles:r.triangles,level:LEVELS[level].name,half};},
-    reset(){slot.clear();free.length=0;lastSeen.fill(0);nOf.fill(-1);names.fill('');sp_.fill(0);coast.fill(0);motion.clear();raw.fill(0);cam.sub=-1;shown=0;trail.clear();sparks.clear();flash.intensity=0;raceId='';cam.shot='';cam.i=0;},
+    reset(){for(const k in HAZ)HAZ[k].at=-99;tBase.count=tGun.count=junk.count=rock.count=0;slot.clear();free.length=0;lastSeen.fill(0);nOf.fill(-1);names.fill('');sp_.fill(0);coast.fill(0);motion.clear();raw.fill(0);cam.sub=-1;shown=0;trail.clear();sparks.clear();flash.intensity=0;raceId='';cam.shot='';cam.i=0;},
     // Where racer n is on screen (for the name tags), or null when it is off screen.
     screenOf(n,out){const i=slot.get(n);if(i===undefined||i>=shown)return null;return toScreen(pos[i*3],pos[i*3+1]+3.2,pos[i*3+2],out);},
     // Something happened to these racers (by name): a hazard, an ion pulse, a tractor beam, mines, a boost.
-    event(kind,list){const red=kind==='pulse'||kind==='beam'||kind==='mines',gold=kind==='hazard';if(red||gold)cam.shake=Math.max(cam.shake,red?.9:1.3);
+    // hazard = which random hazard (turrets, debris, asteroids, flare, stall, tailwind); targets = everyone it hit.
+    event(kind,list,hazard='',targets=null){const red=kind==='pulse'||kind==='beam'||kind==='mines',gold=kind==='hazard';if(red||gold)cam.shake=Math.max(cam.shake,red?.9:hazard==='turrets'?.7:1.3);
+      if(gold&&(hazard==='turrets'||hazard==='debris'||hazard==='asteroids')){hazardStart(hazard,targets||list);if(hazard==='turrets')return;} // the turrets' own bolts and hits are the picture; no burst on top
       for(const name of list||[]){const i=names.indexOf(name);if(i<0||i>=shown)continue;const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2];flash.position.set(x,y+6,z);flash.color.set(red?0xff4050:gold?0xffb060:0x9fe6ff);flash.intensity=red||gold?1400:600;
         for(let k=0;k<(kind==='boost'?26:44);k++){const a=R()*6.283,e=(R()-.5)*2,v=5+R()*20;sparks.spawn(x,y,z,Math.cos(a)*v,e*v*.6,Math.sin(a)*v,0,.5+R()*.7,2.2,.3,1,red?1:gold?1:.6,red?.3:gold?.75:.9,red?.3:gold?.35:1,1,.3,.1);}}},
     // One frame. r is the race as the host sends it (pack: [{n,name,p,f}]); since = milliseconds into the result phase.
@@ -153,7 +188,7 @@ export async function createCircuit(canvas,{quality=''}={}){
       // 3.9.6: a racer the host no longer sends gives its place up at once (its ship used to stay frozen on the track)
       if(slot.size>seen)for(const [n,i] of slot)if(lastSeen[i]!==frameNo){slot.delete(n);nOf[i]=-1;names[i]='';raw[i]=-1;ships.setMatrixAt(i,gone);free.push(i);}
       ships.count=shown;if(shown)ships.instanceMatrix.needsUpdate=true;
-      direct(dt,phase,leadI,midI,since);
+      direct(dt,phase,leadI,midI,since);hazards(dt);
       flash.intensity*=Math.pow(.02,dt);trail.step(dt);sparks.step(dt);renderer.render(scene,camera);
       const lv=pacer.push(frameMs,performance.now()-t0);if(lv!==level){level=lv;size();}else if(!pinned&&!half&&level===LEVELS.length-1&&pacer.bad>=3)half=true;
     },

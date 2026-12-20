@@ -8,7 +8,7 @@
 (()=>{'use strict';
  const q=new URLSearchParams(location.search),preview=q.get('preview')==='1',inStage=q.get('stage')==='1',notch=q.get('notch')||'',canvas=document.getElementById('stage'),world=document.getElementById('world'),screen=canvas.getContext('2d');let g=screen;
  const C={ink:'rgba(2,9,20,.86)',panel:'rgba(7,19,33,.9)',glass:'rgba(4,13,26,.72)',cyan:'#7de5ff',hot:'#00d8ff',blue:'#4169e1',text:'#edf7ff',silver:'#d9e5ef',muted:'#9dbbd1',dim:'#4d6478',gold:'#ffc249',red:'#ff5468',green:'#53fc18',line:'rgba(125,229,255,.16)'};
- const font=(s,w=600)=>w+' '+s+'px Rajdhani,"Segoe UI",sans-serif',LAPS=3;let scale=1,data=null,offset=0,rows=new Map(),stars=null,lastSeq=0,banner=null,gotAt=0,scene=null,lastFrame=0,shownId='',stamp=0,hudKey='',skip=false,owed=0;
+ const font=(s,w=600)=>w+' '+s+'px Rajdhani,"Segoe UI",sans-serif',LAPS=3;let scale=1,data=null,offset=0,rows=new Map(),stars=null,lastSeq=0,flareAt=0,banner=null,gotAt=0,scene=null,lastFrame=0,shownId='',stamp=0,hudKey='',skip=false,owed=0;
  const tagBox=document.getElementById('tags'),tagEls=[...tagBox.children],tagText=['','',''],statsEl=q.get('stats')==='1'?document.getElementById('stats'):null,fps30=q.get('fps')==='30';let css=1,ox=0,oy=0,sN=0,sT=0,sWorst=0;
  function text(s,x,y,size,color,align='left',weight=600){g.font=font(size,weight);g.fillStyle=color;g.textAlign=align;g.fillText(s,x,y);}
  function clip(s,max,size,weight){g.font=font(size,weight);if(g.measureText(s).width<=max)return s;const a=Array.from(s);while(a.length>1&&g.measureText(a.join('')+'…').width>max)a.pop();return a.join('')+'…';}
@@ -25,7 +25,8 @@
  const tagOf=m=>m.place>0?(m.place===1?'WINNER':m.place===2?'2ND':m.place===3?'3RD':'FINISHED'):m.slow==='stall'?'STALLED':m.slow?'SLOWED':m.boost?'BOOST':m.lift?'SURGE':'';
  const colOf=(m,lead)=>m.place>0?C.gold:m.slow==='stall'?C.dim:m.slow?C.red:m.boost?'#ffffff':m.lift?C.green:lead?C.cyan:'#9cc8ff';
  function events(r,now){for(const e of r.events||[])if(e.seq>lastSeq){lastSeq=e.seq;if(['hazard','pulse','beam','mines','win'].includes(e.kind))banner={e,at:now};
-   if(scene)try{scene.event(e.kind,e.kind==='boost'||e.kind==='win'?[e.name]:e.hit);}catch{}}}
+   if(e.kind==='hazard'&&e.hazard==='flare')flareAt=now; // 3.13.0: a solar flare washes the whole picture
+   if(scene)try{scene.event(e.kind,e.kind==='boost'||e.kind==='win'?[e.name]:e.hit,e.hazard||'',e.targets||null);}catch{}}}
  function bannerBox(now){if(!(banner&&now-banner.at<4200))return false;const e=banner.e,a=Math.min(1,(now-banner.at)/200)*Math.min(1,(4200-(now-banner.at))/400),haz=e.kind==='hazard';g.globalAlpha=a;g.fillStyle=C.panel;g.strokeStyle=haz||e.kind==='win'?C.gold:C.red;g.lineWidth=3;g.beginPath();g.roundRect(480,930,960,96,10);g.fill();g.stroke();
    text(haz?'⚠ '+e.name:e.kind==='pulse'?'ION PULSE':e.kind==='beam'?'TRACTOR BEAM':e.kind==='mines'?'MINEFIELD':'CHEQUERED FLAG',960,966,30,haz||e.kind==='win'?C.gold:C.red,'center',700);text(clip((FEED[e.kind]||(()=>''))(e),900,26,600),960,1004,26,C.text,'center',600);g.globalAlpha=1;return true;}
  function resultCard(r){const x=r.result,p=x.podium||[];g.fillStyle=scene?C.glass:C.panel;g.strokeStyle=C.gold;g.lineWidth=3;g.beginPath();g.roundRect(360,230,1200,620,14);g.fill();g.stroke();
@@ -71,11 +72,13 @@
  /* 3.8.2: the broadcast graphics are painted onto their own layer only when something on them changes (a new reading
     from the host, the clock's second, a banner starting or ending) and that layer is copied to the screen each frame.
     Before, every word, gradient and glow was drawn again sixty times a second on top of the 3D picture. */
+ // 3.13.0: a solar flare. A hot wash sweeps in from the sun's side of the picture and fades in a second and a half; drawn under the graphics.
+ function flareWash(now){const a=now-flareAt;if(a<0||a>1600)return;const k=a<160?a/160:1-(a-160)/1440,gr=g.createRadialGradient(240,160,40,240,160,1900);gr.addColorStop(0,'rgba(255,236,190,'+(.85*k).toFixed(3)+')');gr.addColorStop(.35,'rgba(255,170,70,'+(.5*k).toFixed(3)+')');gr.addColorStop(1,'rgba(255,110,40,'+(.12*k).toFixed(3)+')');g.fillStyle=gr;g.fillRect(0,0,1920,1080);}
  function hud3d(r,now){
   // 3.9.6: the graphics canvas itself is the layer. It is repainted on a new reading from the host, on the clock's second and
   // while a banner fades in or out (20 times a second for those few tenths of a second); otherwise it is left alone.
-  const age=banner?now-banner.at:1e9,live=r.phase==='race'&&age<4200,fading=live&&(age<250||age>3750),key=r.phase==='result'?r.id+':result':r.phase+':'+Math.floor(now/1000)+':'+(live?1:0)+':'+(fading?Math.floor(now/50):0)+':'+(r.phase==='race'?stamp:r.racers);
-  if(key!==hudKey){hudKey=key;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);g.setTransform(scale,0,0,scale,(canvas.width-1920*scale)/2,(canvas.height-1080*scale)/2);hudStatic(r,now,live);if(live)bannerBox(now);}
+  const age=banner?now-banner.at:1e9,live=r.phase==='race'&&age<4200,fading=live&&(age<250||age>3750),key=r.phase==='result'?r.id+':result':r.phase+':'+Math.floor(now/1000)+':'+(live?1:0)+':'+(fading?Math.floor(now/50):0)+':'+(r.phase==='race'?stamp:r.racers)+':'+(now-flareAt<1600?Math.floor(now/50):0);
+  if(key!==hudKey){hudKey=key;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);g.setTransform(scale,0,0,scale,(canvas.width-1920*scale)/2,(canvas.height-1080*scale)/2);flareWash(now);hudStatic(r,now,live);if(live)bannerBox(now);}
   tags(r);
  }
  function stats(frameMs){sN++;sT+=frameMs;if(frameMs>sWorst)sWorst=frameMs;if(sT<1000)return;const i=scene?scene.info():null;
@@ -109,6 +112,7 @@
   if(!bannerBox(now)){text('!boost  two free bursts each',70,1000,24,C.cyan,'left',700);text('Cheers (100+) slow the top three  ·  a sub tractor-beams the leader  ·  gift subs lay mines',1850,1000,22,C.muted,'right',600);}
   const feed=(r.feed||[]).filter(e=>FEED[e.kind]).slice(-3);feed.forEach((e,i)=>{g.globalAlpha=.5+.2*i;text(clip(FEED[e.kind](e),620,20,600),1850,112+i*22,20,C.muted,'right',600);});g.globalAlpha=1;
  }
+ window.__raceProps=()=>scene?{...scene.props,flare:Date.now()+offset-flareAt<1600,shot:scene.shot}:null; // for checking the hazard visuals
  function draw(ts){
   requestAnimationFrame(draw);const r=data?.race;let frameMs=lastFrame?ts-lastFrame:16.7;lastFrame=ts;canvas.hidden=!r;world.hidden=!r||!scene;
   if(!r){if(shownId){if(scene){try{scene.reset();scene.clear();}catch{}}tags(null);hudKey='';}shownId='';return;}shownId=r.id||'race';
@@ -129,7 +133,7 @@
    stamp++;if(e<LOBBY){data={serverAt:now,race:{id,at:now,phase:'lobby',phaseAt:t0,phaseEndsAt:t0+LOBBY,racers:R.length,grid:R,pack:pack(),practice:true,events:[],feed:[]}};return;}
    let fin=R.filter(m=>m.place).length;const was=fin;for(const m of R){if(m.place)continue;if(rnd()<.004&&m.boosts){m.boosts--;m.boost=now+5000;ev.push({seq:++seq,kind:'boost',name:m.name,amount:m.boosts});}
     m.p+=m.v*.1*(m.boost>now?1.7:1)*(m.slow>now?.5:1);if(m.p>=1){m.p=1;m.place=++fin;if(fin===1){ev.push({seq:++seq,kind:'win',name:m.name});R.winAt=now;}}}
-   const order=[...R].sort((a,b)=>(a.place||99)-(b.place||99)||b.p-a.p);if(rnd()<.006&&!fin){const hit=order.slice(0,3);hit.forEach(m=>m.slow=now+5000);const haz=rnd()<.5;ev.push({seq:++seq,kind:haz?'hazard':'pulse',name:haz?'SOLAR FLARE':'AuroraFox',line:'A solar flare hits the front of the pack',hit:hit.map(m=>m.name),amount:300});}
+   const order=[...R].sort((a,b)=>(a.place||99)-(b.place||99)||b.p-a.p);if((now-(R.hazAt||t0+LOBBY-4000)>9000)&&!fin&&e>LOBBY+3000){R.hazAt=now;const H=[['turrets','TURRET FIRE','Trackside turrets open fire on the leaders',order.slice(0,3)],['debris','DEBRIS FIELD','Wreckage across the track: some of the pack is picking its way through',order.filter((m,i)=>i%3===0)],['asteroids','ASTEROID SHOWER','Asteroids tumble across the track into the middle of the pack',order.slice(Math.floor(order.length/3),Math.ceil(order.length*2/3))],['flare','SOLAR FLARE','A solar flare hits the front of the pack',order.slice(0,Math.ceil(order.length/3))]],want=q.get('hazard'),h=H.find(x=>x[0]===want)||H[(R.hazN=(R.hazN||0)+1)%H.length-0]||H[0],hit=h[3];hit.forEach(m=>m.slow=now+5000);ev.push({seq:++seq,kind:'hazard',name:h[1],hazard:h[0],line:h[2],hit:hit.map(m=>m.name).slice(0,5),targets:hit.map(m=>m.name).slice(0,16),amount:hit.length});}
    const done=fin>=10||(R.winAt&&now-R.winAt>16000);if(done&&!R.doneAt)R.doneAt=now;
    data={serverAt:now,race:{id,at:now,phase:done?'result':'race',phaseAt:done?R.doneAt:t0+LOBBY,racers:R.length,practice:true,boostsEach:2,events:ev.slice(-16),feed:ev.slice(-6),pack:pack(),
     lanes:order.slice(0,12).map((m,i)=>({n:m.n,pos:i+1,name:m.name,platform:m.platform,p:m.p,boost:m.boost>now,slow:m.slow>now?'slow':'',lift:false,boosts:m.boosts,place:m.place})),
@@ -138,6 +142,6 @@
  addEventListener('resize',fit);fit();
  const fonts=document.fonts?.load?Promise.all([document.fonts.load(font(30,600)),document.fonts.load(font(30,700))]).catch(()=>{}):Promise.resolve();
  // The 3D circuit loads beside the fonts; if it cannot start (no WebGL, a file missing) the flat lanes are used instead.
- const three=q.get('flat')==='1'?Promise.resolve():import('./race-3d.js?v=3.9.6').then(m=>m.createCircuit(world,{quality:q.get('quality')||''})).then(s=>{scene=s;}).catch(e=>{console.warn('[race] 3D circuit unavailable, using the flat view:',e?.message||e);scene=null;});
+ const three=q.get('flat')==='1'?Promise.resolve():import('./race-3d.js?v=3.13.0').then(m=>m.createCircuit(world,{quality:q.get('quality')||''})).then(s=>{scene=s;}).catch(e=>{console.warn('[race] 3D circuit unavailable, using the flat view:',e?.message||e);scene=null;});
  Promise.all([fonts,three]).then(()=>{if(preview)fake();else{poll();setInterval(poll,200);}requestAnimationFrame(draw);});
 })();

@@ -3,7 +3,7 @@
      FREE      !boost   a five-second burst of speed, twice a race for each racer
      CHEERS    bits     an ion pulse that slows the leaders
      SUBS      a sub or resub puts a tractor beam on the leader; gifted subs lay a minefield across the front of the pack
-     HAZARDS   every twenty seconds or so something upsets the race: asteroids, a solar flare, a wormhole, stalled engines, a tailwind
+     HAZARDS   every twenty seconds or so something upsets the race: turret fire, a debris field, an asteroid shower, a solar flare, stalled engines, a tailwind
    A race takes about two and a half minutes (raceSeconds). The first across the line wins.
    Tickets (3.7.2, the owner's rule): only the first ten finishers are paid, by place: the winner `winnerTickets` (10),
    second one fewer (9), and so on down to 1 for tenth (`places`). The winner is the race's MVP and also earns
@@ -22,9 +22,11 @@ export const RULES={pace:1.06,boosts:2,boostSeconds:5,boostFactor:1.7,formEvery:
   bitsMin:100,bitsTargets:3,bitsFactor:.55,bitsBase:4,bitsPer:2,bitsCap:12,subFactor:.35,subSeconds:8,giftFactor:.5,giftSeconds:8,giftCap:5,
   shield:6000,hazardFirst:[18000,28000],hazardEvery:[16000,26000],hazardStop:15000,finishTail:20000,overtime:30000,result:25000,maxRacers:2000};
 export const HAZARDS=[
-  {key:'asteroids',label:'ASTEROID FIELD',line:'Asteroids across the track: some of the pack is picking its way through'},
+  // 3.13.0 (asked for): the wormhole is gone; turret fire and a debris field are new, and every hazard is now drawn on the circuit.
+  {key:'turrets',label:'TURRET FIRE',line:'Trackside turrets open fire on the leaders'},
+  {key:'debris',label:'DEBRIS FIELD',line:'Wreckage across the track: some of the pack is picking its way through'},
+  {key:'asteroids',label:'ASTEROID SHOWER',line:'Asteroids tumble across the track into the middle of the pack'},
   {key:'flare',label:'SOLAR FLARE',line:'A solar flare hits the front of the pack'},
-  {key:'wormhole',label:'WORMHOLE',line:'A wormhole opens at the back of the field'},
   {key:'stall',label:'ENGINE STALL',line:'Engines cut out'},
   {key:'tailwind',label:'SLIPSTREAM SURGE',line:'A surge lifts the back half of the field'}];
 const LIMITS={lobbySeconds:[10,120],raceSeconds:[60,300],cooldownSeconds:[0,3600],winnerTickets:[0,100],places:[1,50],winnerPoints:[0,100000]};
@@ -98,13 +100,15 @@ export class SlipstreamRace{
     return {ok:true,kind:label,hit:hit.length,seconds};
   }
   hazard(now){
-    const r=this.race,front=this.order();if(!front.length)return null;const h=HAZARDS[Math.min(HAZARDS.length-1,Math.floor(this.random()*HAZARDS.length))],n=front.length,hit=[];
-    if(h.key==='asteroids'){for(const m of front)if(this.random()<.35&&this.slowDown(m,.5,5,now))hit.push(m);if(!hit.length&&this.slowDown(front[0],.5,5,now))hit.push(front[0]);}
+    // 3.13.0: the same hazard never comes twice running, so a race shows more of them
+    const r=this.race,front=this.order();if(!front.length)return null;const pool=HAZARDS.filter(x=>x.key!==r.lastHazard),h=pool[Math.min(pool.length-1,Math.floor(this.random()*pool.length))],n=front.length,hit=[];r.lastHazard=h.key;
+    if(h.key==='turrets'){for(const m of front.slice(0,Math.min(4,Math.max(1,Math.ceil(n/6)))))if(this.slowDown(m,.55,5,now))hit.push(m);} // the first one to four ships, by the size of the field
+    else if(h.key==='debris'){for(const m of front)if(this.random()<.35&&this.slowDown(m,.5,5,now))hit.push(m);if(!hit.length&&this.slowDown(front[0],.5,5,now))hit.push(front[0]);}
+    else if(h.key==='asteroids'){const a=Math.floor(n/3),mid=front.slice(a,Math.max(a+1,Math.ceil(n*2/3)));for(const m of mid)if(this.slowDown(m,.5,5,now))hit.push(m);}
     else if(h.key==='flare'){for(const m of front.slice(0,Math.max(1,Math.ceil(n/3))))if(this.slowDown(m,.6,6,now))hit.push(m);}
-    else if(h.key==='wormhole'){const back=front.slice(Math.floor(n/2)),m=back[Math.min(back.length-1,Math.floor(this.random()*back.length))];if(m){m.p=Math.min(.97,m.p+.07);hit.push(m);}}
     else if(h.key==='stall'){const k=Math.min(n,1+Math.floor(this.random()*3));for(const m of [...front].sort(()=>this.random()-.5).slice(0,k))if(this.slowDown(m,0,3.5,now))hit.push(m);}
     else{for(const m of front.slice(Math.floor(n/2))){m.liftUntil=now+6000;hit.push(m);}}
-    r.hazards++;this.stats.hazards++;this.note('hazard',h.label,hit.length,{hazard:h.key,line:h.line,hit:hit.map(m=>m.name).slice(0,5)});return h.key;
+    r.hazards++;this.stats.hazards++;this.note('hazard',h.label,hit.length,{hazard:h.key,line:h.line,hit:hit.map(m=>m.name).slice(0,5),targets:hit.map(m=>m.name).slice(0,16)});return h.key;
   }
   // Called every 100 ms or so by the host.
   tick(){
