@@ -2,6 +2,11 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.13.1 (20 December 2026)
+
+Fixed
+- The website's Slipstream Race help and the app's menu search still mentioned wormholes. They now list the current hazards.
+
 ## 3.13.0 (20 December 2026)
 
 **Slipstream Race: new random events you can see on the circuit. The wormhole is gone.**
