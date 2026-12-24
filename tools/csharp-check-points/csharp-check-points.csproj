@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles and runs the Points Ledger (Voyager_Points_Engine.cs) against a small stand-in for Streamer.bot. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>CS0168;CS0219;CS0162;CS8632;CS0649;CS0414</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- LocalJson=path/to/Newtonsoft.Json.dll builds without NuGet (offline). CI uses the package. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" Condition="'$(LocalJson)' == ''" />
+    <Reference Include="Newtonsoft.Json" Condition="'$(LocalJson)' != ''"><HintPath>$(LocalJson)</HintPath></Reference>
+    <Compile Include="Stub.cs;Test.cs;generated/*.cs" />
+  </ItemGroup>
+</Project>

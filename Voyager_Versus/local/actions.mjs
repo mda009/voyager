@@ -13,6 +13,7 @@ const platform=v=>PLATFORMS.includes(String(v||'').toLowerCase())?String(v).toLo
 // 2.21.1: every Voyager C# action, its file in the Voyager folder and what it is for — the install hub on Settings & Streamer.bot.
 export const INSTALL=[
   {action:'Voyager - Points Ledger',file:'Voyager_Points_Engine.cs',purpose:'Points ledger: tier groups, and paying points for missions, goals, the Dreadnought and Versus',guide:'POINTS_SETUP.html'},
+  {action:'Currency System • Events',file:'Voyager_Currency_Events.cs',purpose:'StreamUP currency events with Voyager watch time: 1 point per 10 minutes, labelled in the ledger',guide:'WATCHTIME_SETUP.html'},
   {action:'Voyager - Medals',file:'Voyager_Medals.cs',purpose:'Medal unlocks, and every chat reply Voyager posts (Twitch · YouTube · Kick)',guide:'MEDALS_SETUP.html'},
   {action:'Voyager - Membership Card',file:'Voyager_Membership_Card.cs',purpose:'Membership cards, promotions and !voyager',guide:'MEMBERSHIP_CARD_SETUP.html'},
   {action:'Voyager - Fleet Alerts',file:'Voyager_Fleet_Alerts.cs',purpose:'Follows, subs, gifts, bits and raids into alerts and the camera spotlight',guide:'FLEET_ALERTS_SETUP.html'},

@@ -1,3 +1,5 @@
+// Currency System • Events with Voyager watchtime v1.1. Named Execute C# Code: Currency System • Events.
+// v1.1: watchtime labels are settled once per batch by Points Ledger v4.5 (DeferMovement / FlushMovements).
 using System;
 using System.Collections.Generic;
 using StreamUP;
@@ -200,10 +202,14 @@ public class CPHInline
                     }
                     finally
                     {
-                        try { CPH.ExecuteMethod("Voyager Points Ledger", "EndMovement"); }
+                        // Ledger v4.5 settles the whole batch with one read of the member list (FlushMovements below).
+                        // An older ledger has no DeferMovement, so each label is settled at once as before.
+                        try { if (!CPH.ExecuteMethod("Voyager Points Ledger", "DeferMovement")) CPH.ExecuteMethod("Voyager Points Ledger", "EndMovement"); }
                         catch (Exception auditError) { CPH.LogWarn("[Voyager Watchtime] Label end: " + auditError.Message); }
                     }
                 }
+                try { if (due.Count > 0) CPH.ExecuteMethod("Voyager Points Ledger", "FlushMovements"); }
+                catch (Exception auditError) { CPH.LogWarn("[Voyager Watchtime] Label batch: " + auditError.Message); }
                 return true;
             }
             catch (Exception error)

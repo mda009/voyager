@@ -39,3 +39,5 @@ jobs:
         run: node tools/csharp-check/prepare.mjs Voyager_Giveaway_Engine.cs Voyager_Command_Manager.cs Voyager_Stream_Stats.cs Voyager_Dreadnought.cs Voyager_Medals.cs Voyager_Membership_Card.cs
       - name: Compile and run checks
         run: dotnet run --project tools/csharp-check/csharp-check.csproj
+      - name: Points Ledger checks
+        run: node tools/csharp-check-points/prepare.mjs && dotnet run --project tools/csharp-check-points/csharp-check-points.csproj

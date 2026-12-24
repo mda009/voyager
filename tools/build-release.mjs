@@ -14,7 +14,7 @@ export const EXCLUDE=[
   /^\.git(\/|$)/,/(^|\/)node_modules(\/|$)/,/^dist-release(\/|$)/,
   /^desktop\/release(\/|$)/,/^Voyager_Versus\/local\/data(\/|$)/,
   / - Copy(\.[^/]*)?$/i,/(^|\/)(Thumbs\.db|desktop\.ini|\.DS_Store)$/i,/\.(log|tmp)$/i,
-  /^Voyager_Versus\/dist\/Voyager-Versus\.zip$/,/^tools\/csharp-check\/(generated|bin|obj)(\/|$)/,
+  /^Voyager_Versus\/dist\/Voyager-Versus\.zip$/,/^tools\/csharp-check(-points)?\/(generated|bin|obj)(\/|$)/,
   // Voyager Flight: the recorder's own settings hold the flight key, and its session file is that PC's play session.
   /^Voyager_Flight\/flight-(config|session)\.json$/
 ];

@@ -1,4 +1,4 @@
-// Voyager Points Ledger v4.4.1. Named Execute C# Code: Voyager Points Ledger.
+// Voyager Points Ledger v4.5.0. Named Execute C# Code: Voyager Points Ledger.
 // Action: Voyager - Points Ledger. Timer: 120 seconds, Lines 0, Repeat + Enabled.
 // Timer scans remain read-only. Explicit administrator previews/apply can adjust points and groups.
 using System;
@@ -659,29 +659,85 @@ public class CPHInline
             JObject capture = JObject.Parse(raw); int p = PlatformIndex((string)capture["platform"]);
             if (PointsFields[p] != (string)capture["field"]) return true;
             // LastWrite binds the label to one actual stored update, not a nearby scan.
-            JObject sample = ReadWrittenUser(p, (string)capture["id"]);
-            decimal after; if (sample == null || !Number(sample["points"], out after)) return true;
-            decimal before = (decimal)capture["before"], expected = (decimal)capture["expected"];
-            long ticks = (long?)sample["writtenTicks"] ?? 0L, start = (long)capture["startedTicks"];
-            if (after - before != expected || expected == 0 || ticks / 10000L < start / 10000L || ticks > DateTime.UtcNow.Ticks || DateTime.UtcNow.Ticks - start > TimeSpan.FromMinutes(1).Ticks)
-            { CPH.LogWarn("[Voyager Points] Label did not match one expected write; movement stays unclassified."); return true; }
-            string eventId = Fingerprint((string)capture["key"], PointsFields[p], ticks, before, after);
-            lock (LedgerLock)
-            {
-                string folder = Folder(); JObject state = Load(folder);
-                JObject label = new JObject { ["eventId"] = eventId, ["reason"] = capture["reason"], ["actionLabel"] = capture["actionLabel"], ["transactionId"] = capture["transactionId"] };
-                StoreLabel(state, folder, label, (string)capture["key"]);
-                // Record an already verified write when its native delivery is absent.
-                // This path only changes the audit ledger, never the currency balance.
-                if (EquivalentId((JObject)state["movementReceipts"], eventId) == null &&
-                    !NearbyTransition((JObject)state["movementReceipts"], eventId) &&
-                    !OtherWriteInWindow((JObject)state["movementReceipts"], eventId, start, ticks))
-                    RecordVerifiedWrite(state, folder, label, "verified currency hook", false);
-                SaveOccasionally(state, folder);
-            }
+            SettleMovement(capture, p, ReadWrittenUser(p, (string)capture["id"]), TimeSpan.FromMinutes(1).Ticks);
         }
         catch (Exception ex) { CaptureError(ex); }
         return true;
+    }
+    // v4.5: batch labels. An action that writes many balances in a row (watchtime) defers each label and
+    // settles them together with ONE read of the member list, instead of one full read per write.
+    // Nothing here writes a balance; a label that is never settled leaves its movement unclassified.
+    private static readonly List<JObject> DeferredCaptures = new List<JObject>();
+    private const int DeferredLimit = 5000;
+    private static readonly long DeferredLifetimeTicks = TimeSpan.FromMinutes(5).Ticks;
+    public bool DeferMovement()
+    {
+        try
+        {
+            string raw = Arg("voyagerMovementCapture"); CPH.SetArgument("voyagerMovementCapture", "");
+            if (raw.Length == 0) return true;
+            JObject capture = JObject.Parse(raw);
+            lock (DeferredCaptures) { if (DeferredCaptures.Count >= DeferredLimit) DeferredCaptures.RemoveAt(0); DeferredCaptures.Add(capture); }
+        }
+        catch (Exception ex) { CaptureError(ex); }
+        return true;
+    }
+    public bool FlushMovements()
+    {
+        List<JObject> batch;
+        lock (DeferredCaptures) { batch = new List<JObject>(DeferredCaptures); DeferredCaptures.Clear(); }
+        if (batch.Count == 0) return true;
+        var samples = new Dictionary<int, Dictionary<string, JObject>>();
+        foreach (JObject capture in batch)
+        {
+            try
+            {
+                int p = PlatformIndex((string)capture["platform"]);
+                if (PointsFields[p] != (string)capture["field"]) continue;
+                if (!samples.ContainsKey(p)) samples[p] = ReadWrittenUsers(p);
+                JObject sample; samples[p].TryGetValue((string)capture["id"], out sample);
+                SettleMovement(capture, p, sample, DeferredLifetimeTicks);
+            }
+            catch (Exception ex) { CaptureError(ex); }
+        }
+        return true;
+    }
+    private void SettleMovement(JObject capture, int p, JObject sample, long maxAgeTicks)
+    {
+        decimal after; if (sample == null || !Number(sample["points"], out after)) return;
+        decimal before = (decimal)capture["before"], expected = (decimal)capture["expected"];
+        long ticks = (long?)sample["writtenTicks"] ?? 0L, start = (long)capture["startedTicks"];
+        if (after - before != expected || expected == 0 || ticks / 10000L < start / 10000L || ticks > DateTime.UtcNow.Ticks || DateTime.UtcNow.Ticks - start > maxAgeTicks)
+        { CPH.LogWarn("[Voyager Points] Label did not match one expected write; movement stays unclassified."); return; }
+        string eventId = Fingerprint((string)capture["key"], PointsFields[p], ticks, before, after);
+        lock (LedgerLock)
+        {
+            string folder = Folder(); JObject state = Load(folder);
+            JObject label = new JObject { ["eventId"] = eventId, ["reason"] = capture["reason"], ["actionLabel"] = capture["actionLabel"], ["transactionId"] = capture["transactionId"] };
+            StoreLabel(state, folder, label, (string)capture["key"]);
+            // Record an already verified write when its native delivery is absent.
+            // This path only changes the audit ledger, never the currency balance.
+            if (EquivalentId((JObject)state["movementReceipts"], eventId) == null &&
+                !NearbyTransition((JObject)state["movementReceipts"], eventId) &&
+                !OtherWriteInWindow((JObject)state["movementReceipts"], eventId, start, ticks))
+                RecordVerifiedWrite(state, folder, label, "verified currency hook", false);
+            SaveOccasionally(state, folder);
+        }
+    }
+    private Dictionary<string, JObject> ReadWrittenUsers(int p)
+    {
+        var result = new Dictionary<string, JObject>();
+        List<UserVariableValue<object>> records;
+        if (p == 0) records = CPH.GetTwitchUsersVar<object>(PointsFields[p], Persisted);
+        else if (p == 1) records = CPH.GetYouTubeUsersVar<object>(PointsFields[p], Persisted);
+        else records = CPH.GetKickUsersVar<object>(PointsFields[p], Persisted);
+        if (records == null) return result;
+        foreach (var record in records)
+        {
+            if (String.IsNullOrEmpty(record.UserId)) continue;
+            decimal value; result[record.UserId] = new JObject { ["points"] = Number(record.Value, out value) ? new JValue(value) : JValue.CreateNull(), ["writtenTicks"] = WrittenTicks(record.LastWrite) };
+        }
+        return result;
     }
     private JObject ReadWrittenUser(int p, string id)
     {
@@ -1334,7 +1390,7 @@ public class CPHInline
         var sources = new JObject();
         for (int p = 0; p < Platforms.Length; p++) sources[Platforms[p]] = new JObject { ["points"] = PointsFields[p], ["earned"] = LifetimeEarnedFields[p], ["spent"] = LifetimeUpgradeSpentFields[p], ["persisted"] = Persisted };
         return new JObject { ["ok"] = true, ["operation"] = "snapshot", ["serverAt"] = Now(), ["lastScanAt"] = state["lastScanAt"].DeepClone(), ["createdAt"] = state["createdAt"].DeepClone(), ["seq"] = state["seq"].DeepClone(), ["users"] = users, ["buckets"] = state["buckets"].DeepClone(), ["recent"] = RecentView((JArray)state["recent"]),
-            ["ledgerVersion"] = 4, ["movementTrackingVersion"] = "4.4.1", ["repairAvailable"] = true, ["lastRepair"] = state["lastRepair"] == null ? null : state["lastRepair"].DeepClone(), ["verifiedHookCount"] = (long?)state["verifiedHookCount"] ?? 0L, ["lastVerifiedHookAt"] = (long?)state["lastVerifiedHookAt"] ?? 0L, ["lastLabelAt"] = (long?)state["lastLabelAt"] ?? 0L, ["captureReviewCount"] = (long?)state["captureReviewCount"] ?? 0L, ["adminVersion"] = 1, ["bucketAdminVersion"] = 1, ["pendingLabels"] = pendingLabels, ["movementStartedAt"] = state["movementStartedAt"].DeepClone(), ["lastMovementAt"] = (long?)state["lastMovementAt"] ?? 0L, ["lastMovementListenerAt"] = (long?)state["lastMovementListenerAt"] ?? 0L, ["lastGroupListenerAt"] = (long?)state["lastGroupListenerAt"] ?? 0L, ["capturedEventCount"] = (long?)state["capturedEventCount"] ?? 0L, ["captureError"] = LastCaptureError, ["captureErrorAt"] = LastCaptureErrorAt, ["issues"] = state["issues"].DeepClone(), ["sources"] = sources, ["folder"] = folder };
+            ["ledgerVersion"] = 4, ["movementTrackingVersion"] = "4.5.0", ["repairAvailable"] = true, ["lastRepair"] = state["lastRepair"] == null ? null : state["lastRepair"].DeepClone(), ["verifiedHookCount"] = (long?)state["verifiedHookCount"] ?? 0L, ["lastVerifiedHookAt"] = (long?)state["lastVerifiedHookAt"] ?? 0L, ["lastLabelAt"] = (long?)state["lastLabelAt"] ?? 0L, ["captureReviewCount"] = (long?)state["captureReviewCount"] ?? 0L, ["adminVersion"] = 1, ["bucketAdminVersion"] = 1, ["pendingLabels"] = pendingLabels, ["movementStartedAt"] = state["movementStartedAt"].DeepClone(), ["lastMovementAt"] = (long?)state["lastMovementAt"] ?? 0L, ["lastMovementListenerAt"] = (long?)state["lastMovementListenerAt"] ?? 0L, ["lastGroupListenerAt"] = (long?)state["lastGroupListenerAt"] ?? 0L, ["capturedEventCount"] = (long?)state["capturedEventCount"] ?? 0L, ["captureError"] = LastCaptureError, ["captureErrorAt"] = LastCaptureErrorAt, ["issues"] = state["issues"].DeepClone(), ["sources"] = sources, ["folder"] = folder };
     }
     private JObject History(string folder, string userKey, string cursor, string requestedLimit)
     {
@@ -1398,6 +1454,6 @@ public class CPHInline
     }
     private static long Now() { return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); }
 }
-// End of Voyager Points Ledger v4.4.1.
+// End of Voyager Points Ledger v4.5.0.
 
-// End of Voyager Points Ledger v4.4.1.
+// End of Voyager Points Ledger v4.5.0.

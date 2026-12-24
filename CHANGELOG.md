@@ -2,6 +2,29 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.13.2 (24 December 2026)
+
+**`!points` and other point payments no longer wait behind the watch-time payout. Needs two scripts pasted into Streamer.bot.**
+
+Why
+- On the 23 December stream, 5 of 13 `!points` commands took 5½ to 8 minutes to answer. Each was waiting behind the Twitch watch-time payout, which ran 26 times and held Streamer.bot's currency queue for 6 to 9 minutes each time (165 minutes in all). First words, cheers, subs and gifted subs wait in the same queue.
+- The payout pays each viewer one at a time, and after every +1 the Points Ledger read the balance of every member (about 11,000) to confirm that one write: about 3 seconds per viewer.
+
+Changed
+- **Points Ledger 4.5.0** (`Voyager_Points_Engine.cs`): new `DeferMovement` and `FlushMovements`. A run of payments is confirmed with one read of the member list at the end instead of one read per payment. What the ledger records is unchanged. `EndMovement` works as before for single payments.
+- **Currency System • Events 1.1** (`Voyager_Currency_Events.cs`): the watch-time payout uses the new batch confirmation. With an older ledger it falls back to the old way, so the two scripts can be pasted in either order.
+- Settings & Streamer.bot lists **Currency System • Events** in the install list, with Copy C#.
+
+To install
+1. Settings & Streamer.bot › find **Voyager - Points Ledger** › Copy C#. In Streamer.bot open that action's Execute C# Code, replace all the code, Compile, Save and Compile.
+2. The same for **Currency System • Events**.
+3. In Streamer.bot, move the action **Currency System • Commands** to a queue of its own, so `!points` never waits behind a payout.
+
+Notes
+- Single payments (first words, cheers, subs) still take about 3 seconds each to confirm.
+- The import files `Voyager_Points_Tracking_Update.sb` and `Voyager_Watchtime_10_Minute_Update.sb` still carry the earlier scripts.
+- Tested against a stand-in for Streamer.bot (22 checks, now part of the automated tests); not yet run in Streamer.bot itself.
+
 ## 3.13.1 (20 December 2026)
 
 Fixed
