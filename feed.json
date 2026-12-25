@@ -1,0 +1,4601 @@
+{
+ "schema": 1,
+ "generatedAt": 1798212653926,
+ "online": true,
+ "channel": {
+  "name": "MDA009",
+  "tagline": "Explore · Earn · Excel. Giveaways, points and Voyager Versus for the MDA009 community.",
+  "links": {
+   "twitch": "https://www.twitch.tv/mda009",
+   "youtube": "https://www.youtube.com/@MDA009",
+   "kick": "https://kick.com/mda009",
+   "discord": "https://discord.gg/mda009"
+  }
+ },
+ "sections": {
+  "giveaways": true,
+  "winners": true,
+  "goals": true,
+  "points": true,
+  "pilots": true,
+  "versus": true,
+  "program": true,
+  "missions": true,
+  "season": true,
+  "live": true,
+  "dreadnought": true,
+  "ranks": true,
+  "medals": true,
+  "crew": true,
+  "activity": true,
+  "squadrons": true,
+  "log": true,
+  "intel": true,
+  "requests": true,
+  "quiz": true,
+  "tickets": true
+ },
+ "giveaways": [],
+ "winners": [
+  {
+   "title": "AUXILLA & MFC PACK GIVEAWAY !ENTER",
+   "name": "Wirusko84",
+   "platform": "kick",
+   "at": 1798119967440,
+   "proof": "g111ytt4"
+  },
+  {
+   "title": "ANVIL AUXILLIA GIVEAWAY !ENTER",
+   "name": "Vatikano_Turtai",
+   "platform": "kick",
+   "at": 1798038704589,
+   "proof": "g1uohv7i"
+  },
+  {
+   "title": "Silver giveaway",
+   "name": "linucyan",
+   "platform": "twitch",
+   "at": 1797784276419,
+   "proof": "g146o3b7"
+  },
+  {
+   "title": "FIRST FLIGHT STARTER PACK !ENTER",
+   "name": "thanatos_1tv",
+   "platform": "twitch",
+   "at": 1797776148888,
+   "proof": "gjpire9"
+  },
+  {
+   "title": "DERIVATION MONTHLY BUNDLE !ENTER",
+   "name": "SynTally",
+   "platform": "twitch",
+   "at": 1797765474640,
+   "proof": "g1rhwtxy"
+  },
+  {
+   "title": "FIRST FLIGHT STARTER PACK !ENTER",
+   "name": "Kaiberious777",
+   "platform": "kick",
+   "at": 1797695046267,
+   "proof": "g72jv34"
+  },
+  {
+   "title": "DERIVATION MONTHLY BUNDLE !ENTER",
+   "name": "Fledger",
+   "platform": "twitch",
+   "at": 1797678594995,
+   "proof": "g1fzelv8"
+  },
+  {
+   "title": "DERIVATION MONTHLY BUNDLE !ENTER",
+   "name": "sinisterpurge",
+   "platform": "twitch",
+   "at": 1797663995390,
+   "proof": "g1oofkik"
+  },
+  {
+   "title": "GOLD GIVEAWAY RSI HERMES",
+   "name": "PaglaMia",
+   "platform": "twitch",
+   "at": 1797344486596,
+   "proof": "g55aycx"
+  },
+  {
+   "title": "Drake Marauder LTI Game Package",
+   "name": "CinnagarSoulforge",
+   "platform": "twitch",
+   "at": 1797083057262,
+   "proof": null
+  },
+  {
+   "title": "FIRST FLIGHT STARTER PACK !ENTER",
+   "name": "Fitzyy_AU",
+   "platform": "kick",
+   "at": 1797079862502,
+   "proof": "g1sovkpa"
+  },
+  {
+   "title": "DERIVATION MONTHLY BUNDLE !ENTER",
+   "name": "FL3DGER",
+   "platform": "youtube",
+   "at": 1797072898927,
+   "proof": "g1dzygrl"
+  },
+  {
+   "title": "GTA VI GIVEAWAY !ENTER",
+   "name": "alma_ren",
+   "platform": "twitch",
+   "at": 1795436790332,
+   "proof": "g1nvpw3l"
+  },
+  {
+   "title": "GTA VI GIVEAWAY !ENTER",
+   "name": "SuperChairDestroyer",
+   "platform": "kick",
+   "at": 1795278059529,
+   "proof": "g1gsrbc6"
+  },
+  {
+   "title": "test",
+   "name": "respectfuljohn",
+   "platform": "twitch",
+   "at": 1794734577813,
+   "proof": null
+  }
+ ],
+ "goals": [],
+ "leaderboards": {
+  "points": [
+   {
+    "rank": 1,
+    "name": "MDA009",
+    "platform": "twitch",
+    "value": 836525,
+    "lifetime": 836525,
+    "balance": 4424
+   },
+   {
+    "rank": 2,
+    "name": "CorsairChef",
+    "platform": "twitch",
+    "value": 234730,
+    "lifetime": 234730,
+    "balance": 2762
+   },
+   {
+    "rank": 3,
+    "name": "Nate10250",
+    "platform": "twitch",
+    "value": 65820,
+    "lifetime": 65820,
+    "balance": 65820
+   },
+   {
+    "rank": 4,
+    "name": "beardstax1984",
+    "platform": "twitch",
+    "value": 49992,
+    "lifetime": 49992,
+    "balance": 43953
+   },
+   {
+    "rank": 5,
+    "name": "respectfuljohn",
+    "platform": "twitch",
+    "value": 36055,
+    "lifetime": 36055,
+    "balance": 33183
+   },
+   {
+    "rank": 6,
+    "name": "acey77",
+    "platform": "twitch",
+    "value": 34129,
+    "lifetime": 34129,
+    "balance": 14170
+   },
+   {
+    "rank": 7,
+    "name": "cabbofragestef",
+    "platform": "twitch",
+    "value": 32625,
+    "lifetime": 32625,
+    "balance": 15891
+   },
+   {
+    "rank": 8,
+    "name": "DarthSpawn501st",
+    "platform": "twitch",
+    "value": 29971,
+    "lifetime": 29971,
+    "balance": 7237
+   },
+   {
+    "rank": 9,
+    "name": "temper25",
+    "platform": "twitch",
+    "value": 22672,
+    "lifetime": 22672,
+    "balance": 16793
+   },
+   {
+    "rank": 10,
+    "name": "CMDRSpaceRooster",
+    "platform": "twitch",
+    "value": 16292,
+    "lifetime": 16292,
+    "balance": 13073
+   }
+  ],
+  "pilots": [
+   {
+    "rank": 1,
+    "name": "temper25",
+    "wins": 56,
+    "losses": 4,
+    "draws": 0,
+    "battles": 60
+   },
+   {
+    "rank": 2,
+    "name": "Weavis69",
+    "wins": 33,
+    "losses": 22,
+    "draws": 0,
+    "battles": 55
+   },
+   {
+    "rank": 3,
+    "name": "GingerNinjaD",
+    "wins": 30,
+    "losses": 12,
+    "draws": 0,
+    "battles": 42
+   },
+   {
+    "rank": 4,
+    "name": "fatdaddy200",
+    "wins": 30,
+    "losses": 20,
+    "draws": 0,
+    "battles": 50
+   },
+   {
+    "rank": 5,
+    "name": "hillbilly1049",
+    "wins": 19,
+    "losses": 20,
+    "draws": 0,
+    "battles": 39
+   },
+   {
+    "rank": 6,
+    "name": "Rofus_EU",
+    "wins": 15,
+    "losses": 3,
+    "draws": 0,
+    "battles": 18
+   },
+   {
+    "rank": 7,
+    "name": "PaglaMia",
+    "wins": 15,
+    "losses": 14,
+    "draws": 0,
+    "battles": 29
+   },
+   {
+    "rank": 8,
+    "name": "DenizenJ",
+    "wins": 10,
+    "losses": 5,
+    "draws": 0,
+    "battles": 15
+   },
+   {
+    "rank": 9,
+    "name": "Paegan",
+    "wins": 7,
+    "losses": 11,
+    "draws": 0,
+    "battles": 18
+   },
+   {
+    "rank": 10,
+    "name": "cazzurro",
+    "wins": 6,
+    "losses": 6,
+    "draws": 0,
+    "battles": 12
+   }
+  ]
+ },
+ "versus": {
+  "status": "offline",
+  "cooldownUntil": null,
+  "command": "!versus",
+  "winnerPoints": 50
+ },
+ "program": {
+  "intro": "Voyager is the MDA009 membership program. Take part on stream, earn Voyager points and move up through the membership groups.",
+  "tiers": [
+   {
+    "key": "blue",
+    "name": "Blue",
+    "description": "Super Saturday Game Package Giveaway Entries | Grand Monthly Ship Giveaway Entries"
+   },
+   {
+    "key": "silver",
+    "name": "Silver",
+    "description": "Giveaways valued between $100-$200 USD"
+   },
+   {
+    "key": "gold",
+    "name": "Gold",
+    "description": "Giveaways valued between $200-$500 USD"
+   },
+   {
+    "key": "platinum",
+    "name": "Platinum",
+    "description": "Giveaways valued between $500-$1000 USD"
+   },
+   {
+    "key": "vip",
+    "name": "Ruby VIP",
+    "description": "The Unprofessionals & MDA009 Merchandise"
+   }
+  ],
+  "commands": [
+   {
+    "command": "!enter",
+    "description": "Join an open giveaway from chat on Twitch, YouTube or Kick (!ticket also works)."
+   },
+   {
+    "command": "!entergiveaway",
+    "description": "Join a ticketed giveaway and collect tickets while you watch."
+   },
+   {
+    "command": "!versus",
+    "description": "Call a Voyager Versus battle, or answer one to fly as the challenger."
+   },
+   {
+    "command": "!points",
+    "description": "Call your Voyager Points total in chat"
+   },
+   {
+    "command": "!voyager",
+    "description": "Call your membership card on screen"
+   }
+  ]
+ },
+ "missions": {
+  "endsAt": 1798376400000,
+  "list": [
+   {
+    "title": "Ace of the Arena",
+    "type": "versusWins",
+    "medal": "versus",
+    "platform": "all",
+    "target": 1,
+    "reward": 25,
+    "completed": 11
+   },
+   {
+    "title": "Crew Supporter",
+    "type": "subscribe",
+    "medal": "subs",
+    "platform": "all",
+    "target": 1,
+    "reward": 25,
+    "completed": 15
+   },
+   {
+    "title": "Fleet Gifter",
+    "type": "giftSubs",
+    "medal": "gifter",
+    "platform": "all",
+    "target": 3,
+    "reward": 25,
+    "completed": 4
+   },
+   {
+    "title": "Veteran Crew",
+    "type": "loyalSub",
+    "medal": "substreak",
+    "platform": "all",
+    "target": 6,
+    "reward": 25,
+    "completed": 8
+   },
+   {
+    "title": "Quartermaster",
+    "type": "earnPoints",
+    "medal": "points",
+    "platform": "all",
+    "target": 300,
+    "reward": 25,
+    "completed": 27
+   },
+   {
+    "title": "Hold the Line",
+    "type": "streamStreak",
+    "medal": "streak",
+    "platform": "all",
+    "target": 5,
+    "reward": 25,
+    "completed": 87
+   },
+   {
+    "title": "Care Package",
+    "type": "giftSubs",
+    "medal": "gifter",
+    "platform": "all",
+    "target": 1,
+    "reward": 25,
+    "completed": 6
+   }
+  ]
+ },
+ "season": {
+  "name": "",
+  "endsAt": null,
+  "startedAt": null,
+  "active": false,
+  "standings": [],
+  "supportBonus": 200,
+  "goals": [
+   {
+    "title": "Sub Goal Twitch",
+    "description": "",
+    "metric": "support",
+    "platform": "all",
+    "target": 1000,
+    "total": 0,
+    "reward": 1000,
+    "reached": false,
+    "missed": false,
+    "dueAt": null,
+    "helpers": 0
+   },
+   {
+    "title": "YouTube 1K",
+    "description": "Subscribe on YouTube: at 1,000 every YouTube crew member gets 15 tickets and 1,000 points",
+    "metric": "support",
+    "platform": "youtube",
+    "target": 1000,
+    "total": 700,
+    "reward": 1000,
+    "reached": false,
+    "missed": false,
+    "dueAt": null,
+    "helpers": 10
+   }
+  ],
+  "hall": [
+   {
+    "name": "Christmas 2026",
+    "endedAt": 1798113600737,
+    "champion": {
+     "name": "Nate10250",
+     "platform": "twitch",
+     "points": 83645
+    },
+    "topPilot": {
+     "name": "temper25",
+     "wins": 46
+    }
+   },
+   {
+    "name": "Christmas 2026",
+    "endedAt": 1794032397632,
+    "champion": null,
+    "topPilot": null
+   }
+  ]
+ },
+ "live": {
+  "onAir": false
+ },
+ "awards": [
+  {
+   "at": 1798091220354,
+   "awards": [
+    {
+     "key": "points",
+     "kind": "points",
+     "title": "Stream MVP",
+     "label": "",
+     "unit": "points",
+     "rows": [
+      {
+       "name": "beardstax1984",
+       "platform": "twitch",
+       "value": 1706,
+       "note": ""
+      },
+      {
+       "name": "dawmenace",
+       "platform": "twitch",
+       "value": 780,
+       "note": ""
+      },
+      {
+       "name": "casperlive42",
+       "platform": "twitch",
+       "value": 437,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "tickets",
+     "kind": "tickets",
+     "title": "Ticket Champion",
+     "label": "",
+     "unit": "tickets",
+     "rows": [
+      {
+       "name": "Temper2500",
+       "platform": "kick",
+       "value": 73,
+       "note": ""
+      },
+      {
+       "name": "cjds",
+       "platform": "youtube",
+       "value": 66,
+       "note": ""
+      },
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 61,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "dreadnought",
+     "kind": "game",
+     "title": "Fleet MVP",
+     "label": "The Dreadnought",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "PaglaMia",
+       "platform": "twitch",
+       "value": 1,
+       "note": "1,090 damage in one fight"
+      }
+     ]
+    },
+    {
+     "key": "battleship",
+     "kind": "game",
+     "title": "Top Gunner",
+     "label": "Battleship",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "Elinari_R",
+       "platform": "twitch",
+       "value": 2,
+       "note": "5 hits · 2 sunk in one battle"
+      },
+      {
+       "name": "Skyzzy22",
+       "platform": "twitch",
+       "value": 1,
+       "note": "5 hits · 3 sunk in one battle"
+      },
+      {
+       "name": "nitrovq",
+       "platform": "twitch",
+       "value": 1,
+       "note": "4 hits · 2 sunk in one battle"
+      }
+     ]
+    },
+    {
+     "key": "race",
+     "kind": "game",
+     "title": "Race Champion",
+     "label": "Slipstream Race",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "Temper2500",
+       "platform": "kick",
+       "value": 1,
+       "note": "beat 36 other racers in one race"
+      },
+      {
+       "name": "zykadeter",
+       "platform": "twitch",
+       "value": 1,
+       "note": "beat 20 other racers in one race"
+      },
+      {
+       "name": "PaglaMia",
+       "platform": "kick",
+       "value": 1,
+       "note": "beat 33 other racers in one race"
+      }
+     ]
+    },
+    {
+     "key": "prospect",
+     "kind": "game",
+     "title": "Top Prospector",
+     "label": "Prospect Run",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "Darkesteijn",
+       "platform": "twitch",
+       "value": 1,
+       "note": "13 actions on a bronze haul"
+      }
+     ]
+    },
+    {
+     "key": "versus",
+     "kind": "game",
+     "title": "Arena Champion",
+     "label": "Voyager Versus",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "nitrovq",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "Weavis69",
+       "platform": "twitch",
+       "value": 1,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "raffle",
+     "kind": "game",
+     "title": "Lucky Winners",
+     "label": "Raffle",
+     "unit": "",
+     "rows": [
+      {
+       "name": "Alamer",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #9151"
+      },
+      {
+       "name": "JollyRider",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #4017"
+      },
+      {
+       "name": "MrGrimreefer1",
+       "platform": "youtube",
+       "value": 10,
+       "note": "ticket #7011"
+      },
+      {
+       "name": "eikit_",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #2719"
+      },
+      {
+       "name": "danjal87nl",
+       "platform": "youtube",
+       "value": 10,
+       "note": "ticket #6345"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "at": 1798002133386,
+   "awards": [
+    {
+     "key": "points",
+     "kind": "points",
+     "title": "Stream MVP",
+     "label": "",
+     "unit": "points",
+     "rows": [
+      {
+       "name": "acey77",
+       "platform": "twitch",
+       "value": 4401,
+       "note": ""
+      },
+      {
+       "name": "blues0d3th",
+       "platform": "twitch",
+       "value": 3430,
+       "note": ""
+      },
+      {
+       "name": "DeimosRus",
+       "platform": "twitch",
+       "value": 3401,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "tickets",
+     "kind": "tickets",
+     "title": "Ticket Champion",
+     "label": "",
+     "unit": "tickets",
+     "rows": [
+      {
+       "name": "cjds",
+       "platform": "youtube",
+       "value": 88,
+       "note": ""
+      },
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 76,
+       "note": ""
+      },
+      {
+       "name": "Temper2500",
+       "platform": "kick",
+       "value": 61,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "dreadnought",
+     "kind": "game",
+     "title": "Fleet MVP",
+     "label": "The Dreadnought",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "acey77",
+       "platform": "twitch",
+       "value": 2,
+       "note": "6,642 damage in one fight"
+      }
+     ]
+    },
+    {
+     "key": "battleship",
+     "kind": "game",
+     "title": "Top Gunner",
+     "label": "Battleship",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "PaglaMia",
+       "platform": "twitch",
+       "value": 1,
+       "note": "4 hits · 2 sunk in one battle"
+      },
+      {
+       "name": "Elinari_R",
+       "platform": "twitch",
+       "value": 1,
+       "note": "4 hits · 2 sunk in one battle"
+      },
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 1,
+       "note": "4 hits in one battle"
+      }
+     ]
+    },
+    {
+     "key": "race",
+     "kind": "game",
+     "title": "Race Champion",
+     "label": "Slipstream Race",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "ScottBeeston",
+       "platform": "youtube",
+       "value": 2,
+       "note": "beat 19 other racers in one race"
+      },
+      {
+       "name": "Jedi_Menace",
+       "platform": "kick",
+       "value": 1,
+       "note": "beat 32 other racers in one race"
+      }
+     ]
+    },
+    {
+     "key": "versus",
+     "kind": "game",
+     "title": "Arena Champion",
+     "label": "Voyager Versus",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "fatdaddy200",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "PaglaMia",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "GingerNinjaD",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "raffle",
+     "kind": "game",
+     "title": "Lucky Winners",
+     "label": "Raffle",
+     "unit": "",
+     "rows": [
+      {
+       "name": "Jedi_Menace",
+       "platform": "youtube",
+       "value": 10,
+       "note": "ticket #4985"
+      },
+      {
+       "name": "BeardStax",
+       "platform": "youtube",
+       "value": 10,
+       "note": "ticket #7166"
+      },
+      {
+       "name": "GingerNinjaD",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #5232"
+      },
+      {
+       "name": "oldguydoom",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #7823"
+      },
+      {
+       "name": "ghosterson240",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #9190"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "at": 1797900537613,
+   "awards": [
+    {
+     "key": "points",
+     "kind": "points",
+     "title": "Stream MVP",
+     "label": "",
+     "unit": "points",
+     "rows": [
+      {
+       "name": "Darkesteijn",
+       "platform": "twitch",
+       "value": 3385,
+       "note": ""
+      },
+      {
+       "name": "Cyclopssid",
+       "platform": "twitch",
+       "value": 579,
+       "note": ""
+      },
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 529,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "tickets",
+     "kind": "tickets",
+     "title": "Ticket Champion",
+     "label": "",
+     "unit": "tickets",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 117,
+       "note": ""
+      },
+      {
+       "name": "cjds",
+       "platform": "youtube",
+       "value": 85,
+       "note": ""
+      },
+      {
+       "name": "Temper2500",
+       "platform": "kick",
+       "value": 64,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "battleship",
+     "kind": "game",
+     "title": "Top Gunner",
+     "label": "Battleship",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 5,
+       "note": "5 hits · 3 sunk in one battle"
+      },
+      {
+       "name": "fatdaddy200",
+       "platform": "twitch",
+       "value": 1,
+       "note": "3 hits · 1 sunk in one battle"
+      }
+     ]
+    },
+    {
+     "key": "race",
+     "kind": "game",
+     "title": "Race Champion",
+     "label": "Slipstream Race",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "Temper2500",
+       "platform": "kick",
+       "value": 1,
+       "note": "beat 22 other racers in one race"
+      },
+      {
+       "name": "바데니",
+       "platform": "twitch",
+       "value": 1,
+       "note": "beat 16 other racers in one race"
+      },
+      {
+       "name": "xxirish7kingxx",
+       "platform": "twitch",
+       "value": 1,
+       "note": "beat 16 other racers in one race"
+      }
+     ]
+    },
+    {
+     "key": "prospect",
+     "kind": "game",
+     "title": "Top Prospector",
+     "label": "Prospect Run",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 2,
+       "note": "12 actions on a silver haul"
+      },
+      {
+       "name": "fatdaddy200",
+       "platform": "twitch",
+       "value": 1,
+       "note": "10 actions on a silver haul"
+      }
+     ]
+    },
+    {
+     "key": "quiz",
+     "kind": "game",
+     "title": "Quiz Master",
+     "label": "Bridge Quiz",
+     "unit": "correct answer",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 12,
+       "note": ""
+      },
+      {
+       "name": "fatdaddy200",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "PaglaMia",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "versus",
+     "kind": "game",
+     "title": "Arena Champion",
+     "label": "Voyager Versus",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "hillbilly1049",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "Weavis69",
+       "platform": "twitch",
+       "value": 1,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "raffle",
+     "kind": "game",
+     "title": "Lucky Winners",
+     "label": "Raffle",
+     "unit": "",
+     "rows": [
+      {
+       "name": "Temper2500",
+       "platform": "kick",
+       "value": 10,
+       "note": "ticket #4590"
+      },
+      {
+       "name": "darkesteijn",
+       "platform": "youtube",
+       "value": 10,
+       "note": "ticket #2360"
+      },
+      {
+       "name": "x_cQc_x",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #7749"
+      },
+      {
+       "name": "kazzurro",
+       "platform": "kick",
+       "value": 10,
+       "note": "ticket #1761"
+      },
+      {
+       "name": "iHudsonHawk",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #9455"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "at": 1797739454466,
+   "awards": [
+    {
+     "key": "points",
+     "kind": "points",
+     "title": "Stream MVP",
+     "label": "",
+     "unit": "points",
+     "rows": [
+      {
+       "name": "whiteboirick99",
+       "platform": "twitch",
+       "value": 2401,
+       "note": ""
+      },
+      {
+       "name": "beardstax1984",
+       "platform": "twitch",
+       "value": 1862,
+       "note": ""
+      },
+      {
+       "name": "SuperChairDestroyer",
+       "platform": "twitch",
+       "value": 1438,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "tickets",
+     "kind": "tickets",
+     "title": "Ticket Champion",
+     "label": "",
+     "unit": "tickets",
+     "rows": [
+      {
+       "name": "cjds",
+       "platform": "youtube",
+       "value": 94,
+       "note": ""
+      },
+      {
+       "name": "hillbilly1049",
+       "platform": "twitch",
+       "value": 89,
+       "note": ""
+      },
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 87,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "battleship",
+     "kind": "game",
+     "title": "Top Gunner",
+     "label": "Battleship",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "PaglaMia",
+       "platform": "twitch",
+       "value": 2,
+       "note": "5 hits · 2 sunk in one battle"
+      },
+      {
+       "name": "hillbilly1049",
+       "platform": "twitch",
+       "value": 2,
+       "note": "4 hits · 3 sunk in one battle"
+      }
+     ]
+    },
+    {
+     "key": "race",
+     "kind": "game",
+     "title": "Race Champion",
+     "label": "Slipstream Race",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "cjds",
+       "platform": "youtube",
+       "value": 2,
+       "note": "beat 33 other racers in one race"
+      },
+      {
+       "name": "hillbilly1049",
+       "platform": "twitch",
+       "value": 2,
+       "note": "beat 14 other racers in one race"
+      },
+      {
+       "name": "zykadeter",
+       "platform": "twitch",
+       "value": 1,
+       "note": "beat 24 other racers in one race"
+      }
+     ]
+    },
+    {
+     "key": "quiz",
+     "kind": "game",
+     "title": "Quiz Master",
+     "label": "Bridge Quiz",
+     "unit": "correct answer",
+     "rows": [
+      {
+       "name": "fatdaddy200",
+       "platform": "twitch",
+       "value": 7,
+       "note": ""
+      },
+      {
+       "name": "Elinari_R",
+       "platform": "twitch",
+       "value": 1,
+       "note": ""
+      },
+      {
+       "name": "Ragdarok",
+       "platform": "twitch",
+       "value": 1,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "versus",
+     "kind": "game",
+     "title": "Arena Champion",
+     "label": "Voyager Versus",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "fatdaddy200",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "Rofus_EU",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 1,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "raffle",
+     "kind": "game",
+     "title": "Lucky Winners",
+     "label": "Raffle",
+     "unit": "",
+     "rows": [
+      {
+       "name": "azathorx",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #5826"
+      },
+      {
+       "name": "Elinari_R",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #1528"
+      },
+      {
+       "name": "Beardstax84",
+       "platform": "kick",
+       "value": 10,
+       "note": "ticket #7666"
+      },
+      {
+       "name": "elvann2",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #4097"
+      },
+      {
+       "name": "Astaxic",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #5985"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "at": 1797649576528,
+   "awards": [
+    {
+     "key": "points",
+     "kind": "points",
+     "title": "Stream MVP",
+     "label": "",
+     "unit": "points",
+     "rows": [
+      {
+       "name": "Nate10250",
+       "platform": "twitch",
+       "value": 4918,
+       "note": ""
+      },
+      {
+       "name": "Fitzyy_AU",
+       "platform": "twitch",
+       "value": 3388,
+       "note": ""
+      },
+      {
+       "name": "respectfuljohn",
+       "platform": "twitch",
+       "value": 2834,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "tickets",
+     "kind": "tickets",
+     "title": "Ticket Champion",
+     "label": "",
+     "unit": "tickets",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 121,
+       "note": ""
+      },
+      {
+       "name": "cjds",
+       "platform": "youtube",
+       "value": 78,
+       "note": ""
+      },
+      {
+       "name": "zykadeter",
+       "platform": "twitch",
+       "value": 69,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "dreadnought",
+     "kind": "game",
+     "title": "Fleet MVP",
+     "label": "The Dreadnought",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "acey77",
+       "platform": "twitch",
+       "value": 1,
+       "note": "3,535 damage in one fight"
+      }
+     ]
+    },
+    {
+     "key": "battleship",
+     "kind": "game",
+     "title": "Top Gunner",
+     "label": "Battleship",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 4,
+       "note": "5 hits · 3 sunk in one battle"
+      },
+      {
+       "name": "DenizenJ",
+       "platform": "twitch",
+       "value": 1,
+       "note": "2 hits · 1 sunk in one battle"
+      },
+      {
+       "name": "fatdaddy200",
+       "platform": "twitch",
+       "value": 1,
+       "note": "4 hits · 2 sunk in one battle"
+      }
+     ]
+    },
+    {
+     "key": "race",
+     "kind": "game",
+     "title": "Race Champion",
+     "label": "Slipstream Race",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "Elinari_R",
+       "platform": "twitch",
+       "value": 2,
+       "note": "beat 24 other racers in one race"
+      },
+      {
+       "name": "GingerNinjaD",
+       "platform": "twitch",
+       "value": 1,
+       "note": "beat 28 other racers in one race"
+      },
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 1,
+       "note": "beat 24 other racers in one race"
+      }
+     ]
+    },
+    {
+     "key": "versus",
+     "kind": "game",
+     "title": "Arena Champion",
+     "label": "Voyager Versus",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "fatdaddy200",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "PaglaMia",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "raffle",
+     "kind": "game",
+     "title": "Lucky Winners",
+     "label": "Raffle",
+     "unit": "",
+     "rows": [
+      {
+       "name": "Darkesteijn",
+       "platform": "kick",
+       "value": 10,
+       "note": "ticket #9631"
+      },
+      {
+       "name": "pagla_mia",
+       "platform": "youtube",
+       "value": 10,
+       "note": "ticket #9721"
+      },
+      {
+       "name": "Elinari_R",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #6410"
+      },
+      {
+       "name": "MikeDecker",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #6879"
+      },
+      {
+       "name": "DenizenJ",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #8048"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "at": 1797556920346,
+   "awards": [
+    {
+     "key": "points",
+     "kind": "points",
+     "title": "Stream MVP",
+     "label": "",
+     "unit": "points",
+     "rows": [
+      {
+       "name": "respectfuljohn",
+       "platform": "twitch",
+       "value": 9946,
+       "note": ""
+      },
+      {
+       "name": "silverhaze069690",
+       "platform": "twitch",
+       "value": 3005,
+       "note": ""
+      },
+      {
+       "name": "RichyBoyUK",
+       "platform": "twitch",
+       "value": 1567,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "tickets",
+     "kind": "tickets",
+     "title": "Ticket Champion",
+     "label": "",
+     "unit": "tickets",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 97,
+       "note": ""
+      },
+      {
+       "name": "nitrovq",
+       "platform": "twitch",
+       "value": 90,
+       "note": ""
+      },
+      {
+       "name": "Temper2500",
+       "platform": "kick",
+       "value": 86,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "battleship",
+     "kind": "game",
+     "title": "Top Gunner",
+     "label": "Battleship",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 3,
+       "note": "6 hits · 3 sunk in one battle"
+      },
+      {
+       "name": "fatdaddy200",
+       "platform": "twitch",
+       "value": 2,
+       "note": "5 hits · 2 sunk in one battle"
+      },
+      {
+       "name": "nitrovq",
+       "platform": "twitch",
+       "value": 1,
+       "note": "3 hits · 2 sunk in one battle"
+      }
+     ]
+    },
+    {
+     "key": "race",
+     "kind": "game",
+     "title": "Race Champion",
+     "label": "Slipstream Race",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "nitrovq",
+       "platform": "twitch",
+       "value": 2,
+       "note": "beat 21 other racers in one race"
+      },
+      {
+       "name": "K3EBS",
+       "platform": "kick",
+       "value": 1,
+       "note": "beat 24 other racers in one race"
+      },
+      {
+       "name": "GingerNinjaD",
+       "platform": "kick",
+       "value": 1,
+       "note": "beat 16 other racers in one race"
+      }
+     ]
+    },
+    {
+     "key": "prospect",
+     "kind": "game",
+     "title": "Top Prospector",
+     "label": "Prospect Run",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "Weavis69",
+       "platform": "twitch",
+       "value": 1,
+       "note": "7 actions on a bronze haul"
+      },
+      {
+       "name": "cazzurro",
+       "platform": "twitch",
+       "value": 1,
+       "note": "10 actions on a silver haul"
+      }
+     ]
+    },
+    {
+     "key": "quiz",
+     "kind": "game",
+     "title": "Quiz Master",
+     "label": "Bridge Quiz",
+     "unit": "correct answer",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 21,
+       "note": ""
+      },
+      {
+       "name": "fatdaddy200",
+       "platform": "twitch",
+       "value": 5,
+       "note": ""
+      },
+      {
+       "name": "Ragdarok",
+       "platform": "twitch",
+       "value": 1,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "versus",
+     "kind": "game",
+     "title": "Arena Champion",
+     "label": "Voyager Versus",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "fatdaddy200",
+       "platform": "twitch",
+       "value": 1,
+       "note": ""
+      },
+      {
+       "name": "Rofus_EU",
+       "platform": "twitch",
+       "value": 1,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "raffle",
+     "kind": "game",
+     "title": "Lucky Winners",
+     "label": "Raffle",
+     "unit": "",
+     "rows": [
+      {
+       "name": "silverhaze6969",
+       "platform": "youtube",
+       "value": 10,
+       "note": "ticket #8334"
+      },
+      {
+       "name": "K3EBS",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #6660"
+      },
+      {
+       "name": "Elinari_R",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #4025"
+      },
+      {
+       "name": "Wirusko84",
+       "platform": "kick",
+       "value": 10,
+       "note": "ticket #6889"
+      },
+      {
+       "name": "PaeganArkanis",
+       "platform": "youtube",
+       "value": 10,
+       "note": "ticket #3836"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "at": 1797469544002,
+   "awards": [
+    {
+     "key": "points",
+     "kind": "points",
+     "title": "Stream MVP",
+     "label": "",
+     "unit": "points",
+     "rows": [
+      {
+       "name": "Nate10250",
+       "platform": "twitch",
+       "value": 7232,
+       "note": ""
+      },
+      {
+       "name": "beardstax1984",
+       "platform": "twitch",
+       "value": 5707,
+       "note": ""
+      },
+      {
+       "name": "acey77",
+       "platform": "twitch",
+       "value": 2595,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "tickets",
+     "kind": "tickets",
+     "title": "Ticket Champion",
+     "label": "",
+     "unit": "tickets",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 114,
+       "note": ""
+      },
+      {
+       "name": "Darkesteijn",
+       "platform": "twitch",
+       "value": 94,
+       "note": ""
+      },
+      {
+       "name": "fatdaddy200",
+       "platform": "twitch",
+       "value": 93,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "dreadnought",
+     "kind": "game",
+     "title": "Fleet MVP",
+     "label": "The Dreadnought",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "Nate10250",
+       "platform": "twitch",
+       "value": 2,
+       "note": "6,694 damage in one fight"
+      },
+      {
+       "name": "beardstax1984",
+       "platform": "twitch",
+       "value": 1,
+       "note": "6,005 damage in one fight"
+      }
+     ]
+    },
+    {
+     "key": "battleship",
+     "kind": "game",
+     "title": "Top Gunner",
+     "label": "Battleship",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "fatdaddy200",
+       "platform": "twitch",
+       "value": 4,
+       "note": "6 hits · 3 sunk in one battle"
+      },
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 2,
+       "note": "5 hits · 2 sunk in one battle"
+      },
+      {
+       "name": "srteg",
+       "platform": "twitch",
+       "value": 1,
+       "note": "4 hits · 1 sunk in one battle"
+      }
+     ]
+    },
+    {
+     "key": "race",
+     "kind": "game",
+     "title": "Race Champion",
+     "label": "Slipstream Race",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "Weavis69",
+       "platform": "twitch",
+       "value": 2,
+       "note": "beat 19 other racers in one race"
+      },
+      {
+       "name": "cmdr_kahu",
+       "platform": "youtube",
+       "value": 1,
+       "note": "beat 35 other racers in one race"
+      },
+      {
+       "name": "Akirakun1",
+       "platform": "twitch",
+       "value": 1,
+       "note": "beat 9 other racers in one race"
+      }
+     ]
+    },
+    {
+     "key": "prospect",
+     "kind": "game",
+     "title": "Top Prospector",
+     "label": "Prospect Run",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "Weavis69",
+       "platform": "twitch",
+       "value": 1,
+       "note": "9 actions on a bronze haul"
+      }
+     ]
+    },
+    {
+     "key": "quiz",
+     "kind": "game",
+     "title": "Quiz Master",
+     "label": "Bridge Quiz",
+     "unit": "correct answer",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 12,
+       "note": ""
+      },
+      {
+       "name": "GingerNinjaD",
+       "platform": "twitch",
+       "value": 5,
+       "note": ""
+      },
+      {
+       "name": "PaglaMia",
+       "platform": "twitch",
+       "value": 4,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "versus",
+     "kind": "game",
+     "title": "Arena Champion",
+     "label": "Voyager Versus",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "fatdaddy200",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "GingerNinjaD",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "raffle",
+     "kind": "game",
+     "title": "Lucky Winners",
+     "label": "Raffle",
+     "unit": "",
+     "rows": [
+      {
+       "name": "Fitzyy_AU",
+       "platform": "kick",
+       "value": 10,
+       "note": "ticket #7539"
+      },
+      {
+       "name": "NamelessCowboy4750",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #3797"
+      },
+      {
+       "name": "Darkesteijn",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #1071"
+      },
+      {
+       "name": "Chrisdyan",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #1087"
+      },
+      {
+       "name": "azathorx",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #5243"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "at": 1797382953729,
+   "awards": [
+    {
+     "key": "points",
+     "kind": "points",
+     "title": "Stream MVP",
+     "label": "",
+     "unit": "points",
+     "rows": [
+      {
+       "name": "Nate10250",
+       "platform": "twitch",
+       "value": 1002,
+       "note": ""
+      },
+      {
+       "name": "DarthSpawn501st",
+       "platform": "twitch",
+       "value": 615,
+       "note": ""
+      },
+      {
+       "name": "x_POOKS_x",
+       "platform": "twitch",
+       "value": 355,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "tickets",
+     "kind": "tickets",
+     "title": "Ticket Champion",
+     "label": "",
+     "unit": "tickets",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 154,
+       "note": ""
+      },
+      {
+       "name": "Temper2500",
+       "platform": "kick",
+       "value": 131,
+       "note": ""
+      },
+      {
+       "name": "cjds",
+       "platform": "youtube",
+       "value": 120,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "battleship",
+     "kind": "game",
+     "title": "Top Gunner",
+     "label": "Battleship",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 7,
+       "note": "6 hits · 2 sunk in one battle"
+      },
+      {
+       "name": "GingerNinjaD",
+       "platform": "twitch",
+       "value": 2,
+       "note": "6 hits · 3 sunk in one battle"
+      },
+      {
+       "name": "fatdaddy200",
+       "platform": "twitch",
+       "value": 2,
+       "note": "6 hits · 3 sunk in one battle"
+      }
+     ]
+    },
+    {
+     "key": "race",
+     "kind": "game",
+     "title": "Race Champion",
+     "label": "Slipstream Race",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "Rofus_EU",
+       "platform": "twitch",
+       "value": 2,
+       "note": "beat 22 other racers in one race"
+      },
+      {
+       "name": "GingerNinjaD",
+       "platform": "kick",
+       "value": 1,
+       "note": "beat 26 other racers in one race"
+      },
+      {
+       "name": "hillbilly1049",
+       "platform": "twitch",
+       "value": 1,
+       "note": "beat 16 other racers in one race"
+      }
+     ]
+    },
+    {
+     "key": "prospect",
+     "kind": "game",
+     "title": "Top Prospector",
+     "label": "Prospect Run",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "GingerNinjaD",
+       "platform": "twitch",
+       "value": 1,
+       "note": "8 actions on a bronze haul"
+      }
+     ]
+    },
+    {
+     "key": "quiz",
+     "kind": "game",
+     "title": "Quiz Master",
+     "label": "Bridge Quiz",
+     "unit": "correct answer",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "versus",
+     "kind": "game",
+     "title": "Arena Champion",
+     "label": "Voyager Versus",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "Weavis69",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "GingerNinjaD",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "raffle",
+     "kind": "game",
+     "title": "Lucky Winners",
+     "label": "Raffle",
+     "unit": "",
+     "rows": [
+      {
+       "name": "CinnagarSoulforge",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #9651"
+      },
+      {
+       "name": "Rofus_EU",
+       "platform": "youtube",
+       "value": 10,
+       "note": "ticket #2997"
+      },
+      {
+       "name": "srteg",
+       "platform": "kick",
+       "value": 10,
+       "note": "ticket #8596"
+      },
+      {
+       "name": "DeimosRus",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #2494"
+      },
+      {
+       "name": "louckiis",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #5528"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "at": 1797321429899,
+   "awards": [
+    {
+     "key": "points",
+     "kind": "points",
+     "title": "Stream MVP",
+     "label": "",
+     "unit": "points",
+     "rows": [
+      {
+       "name": "GingerNinjaD",
+       "platform": "twitch",
+       "value": 3130,
+       "note": ""
+      },
+      {
+       "name": "cabbofragestef",
+       "platform": "twitch",
+       "value": 1106,
+       "note": ""
+      },
+      {
+       "name": "SuperChairDestroyer",
+       "platform": "twitch",
+       "value": 1025,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "tickets",
+     "kind": "tickets",
+     "title": "Ticket Champion",
+     "label": "",
+     "unit": "tickets",
+     "rows": [
+      {
+       "name": "GingerNinjaD",
+       "platform": "twitch",
+       "value": 41,
+       "note": ""
+      },
+      {
+       "name": "Temper2500",
+       "platform": "kick",
+       "value": 39,
+       "note": ""
+      },
+      {
+       "name": "cjds",
+       "platform": "youtube",
+       "value": 34,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "battleship",
+     "kind": "game",
+     "title": "Top Gunner",
+     "label": "Battleship",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "Rofus_EU",
+       "platform": "twitch",
+       "value": 1,
+       "note": "3 hits · 2 sunk in one battle"
+      },
+      {
+       "name": "Mostly_Beef",
+       "platform": "twitch",
+       "value": 1,
+       "note": "3 hits in one battle"
+      },
+      {
+       "name": "GingerNinjaD",
+       "platform": "twitch",
+       "value": 1,
+       "note": "4 hits · 2 sunk in one battle"
+      }
+     ]
+    },
+    {
+     "key": "race",
+     "kind": "game",
+     "title": "Race Champion",
+     "label": "Slipstream Race",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "GingerNinjaD",
+       "platform": "kick",
+       "value": 2,
+       "note": "beat 29 other racers in one race"
+      },
+      {
+       "name": "ssixss",
+       "platform": "twitch",
+       "value": 1,
+       "note": "beat 13 other racers in one race"
+      }
+     ]
+    },
+    {
+     "key": "quiz",
+     "kind": "game",
+     "title": "Quiz Master",
+     "label": "Bridge Quiz",
+     "unit": "correct answer",
+     "rows": [
+      {
+       "name": "GingerNinjaD",
+       "platform": "twitch",
+       "value": 7,
+       "note": ""
+      },
+      {
+       "name": "respectfuljohn",
+       "platform": "twitch",
+       "value": 3,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "versus",
+     "kind": "game",
+     "title": "Arena Champion",
+     "label": "Voyager Versus",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "GingerNinjaD",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "hillbilly1049",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      },
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 2,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "raffle",
+     "kind": "game",
+     "title": "Lucky Winners",
+     "label": "Raffle",
+     "unit": "",
+     "rows": [
+      {
+       "name": "tmbrwlf99",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #6632"
+      },
+      {
+       "name": "DarthSpawn501st",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #2471"
+      },
+      {
+       "name": "paegan",
+       "platform": "kick",
+       "value": 10,
+       "note": "ticket #1797"
+      },
+      {
+       "name": "Jedi_Menace",
+       "platform": "kick",
+       "value": 10,
+       "note": "ticket #2566"
+      },
+      {
+       "name": "Rofus_EU",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #7255"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "at": 1797062111169,
+   "awards": [
+    {
+     "key": "points",
+     "kind": "points",
+     "title": "Stream MVP",
+     "label": "",
+     "unit": "points",
+     "rows": [
+      {
+       "name": "Nate10250",
+       "platform": "twitch",
+       "value": 1504,
+       "note": ""
+      },
+      {
+       "name": "BakedEddleman",
+       "platform": "twitch",
+       "value": 513,
+       "note": ""
+      },
+      {
+       "name": "cabbofragestef",
+       "platform": "twitch",
+       "value": 511,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "tickets",
+     "kind": "tickets",
+     "title": "Ticket Champion",
+     "label": "",
+     "unit": "tickets",
+     "rows": [
+      {
+       "name": "Mostly_Beef",
+       "platform": "twitch",
+       "value": 72,
+       "note": ""
+      },
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 70,
+       "note": ""
+      },
+      {
+       "name": "cjds",
+       "platform": "youtube",
+       "value": 60,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "battleship",
+     "kind": "game",
+     "title": "Top Gunner",
+     "label": "Battleship",
+     "unit": "MVP",
+     "rows": [
+      {
+       "name": "The__Alpha__Wolf",
+       "platform": "twitch",
+       "value": 2,
+       "note": "6 hits · 3 sunk in one battle"
+      },
+      {
+       "name": "fatdaddy200",
+       "platform": "twitch",
+       "value": 1,
+       "note": "3 hits · 1 sunk in one battle"
+      },
+      {
+       "name": "Fairgerilla",
+       "platform": "twitch",
+       "value": 1,
+       "note": "3 hits in one battle"
+      }
+     ]
+    },
+    {
+     "key": "versus",
+     "kind": "game",
+     "title": "Arena Champion",
+     "label": "Voyager Versus",
+     "unit": "win",
+     "rows": [
+      {
+       "name": "SynTally",
+       "platform": "twitch",
+       "value": 1,
+       "note": ""
+      },
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 1,
+       "note": ""
+      },
+      {
+       "name": "PaglaMia",
+       "platform": "twitch",
+       "value": 1,
+       "note": ""
+      }
+     ]
+    },
+    {
+     "key": "raffle",
+     "kind": "game",
+     "title": "Lucky Winners",
+     "label": "Raffle",
+     "unit": "",
+     "rows": [
+      {
+       "name": "Darkesteijn",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #3997"
+      },
+      {
+       "name": "Mostly_Beef",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #4441"
+      },
+      {
+       "name": "vesmupwi",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #1751"
+      },
+      {
+       "name": "temper25",
+       "platform": "twitch",
+       "value": 10,
+       "note": "ticket #3786"
+      },
+      {
+       "name": "mathiasgrahl9243",
+       "platform": "youtube",
+       "value": 10,
+       "note": "ticket #7965"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "dreadnought": {
+  "phase": "idle",
+  "name": "The Dreadnought",
+  "hp": 0,
+  "maxHp": 0,
+  "lobbyEndsAt": null,
+  "endsAt": null,
+  "endedAt": null,
+  "outcome": null,
+  "stages": false,
+  "step": 1,
+  "stepName": "",
+  "pilots": 0,
+  "victoryPoints": 0,
+  "victoryTickets": 0,
+  "leaders": [],
+  "history": [
+   {
+    "outcome": "escaped",
+    "endedAt": 1798113453394,
+    "pilots": 31,
+    "mvp": {
+     "name": "beardstax1984",
+     "platform": "twitch",
+     "damage": 3750
+    }
+   },
+   {
+    "outcome": "victory",
+    "endedAt": 1798105207852,
+    "pilots": 23,
+    "mvp": {
+     "name": "PaglaMia",
+     "platform": "twitch",
+     "damage": 1090
+    }
+   },
+   {
+    "outcome": "escaped",
+    "endedAt": 1798104948620,
+    "pilots": 29,
+    "mvp": {
+     "name": "Darkesteijn",
+     "platform": "twitch",
+     "damage": 452
+    }
+   },
+   {
+    "outcome": "escaped",
+    "endedAt": 1798101321710,
+    "pilots": 21,
+    "mvp": {
+     "name": "Weavis69",
+     "platform": "twitch",
+     "damage": 1112
+    }
+   },
+   {
+    "outcome": "victory",
+    "endedAt": 1798014596631,
+    "pilots": 25,
+    "mvp": {
+     "name": "acey77",
+     "platform": "twitch",
+     "damage": 4250
+    }
+   },
+   {
+    "outcome": "victory",
+    "endedAt": 1798013201388,
+    "pilots": 17,
+    "mvp": {
+     "name": "acey77",
+     "platform": "twitch",
+     "damage": 6642
+    }
+   }
+  ]
+ },
+ "ranks": {
+  "ladder": [
+   {
+    "id": "mid",
+    "name": "Midshipman",
+    "abbr": "MIDN",
+    "points": 0,
+    "top": 0,
+    "holders": 13683
+   },
+   {
+    "id": "aslt",
+    "name": "Acting Sub-Lieutenant",
+    "abbr": "ASLT",
+    "points": 500,
+    "top": 0,
+    "holders": 119
+   },
+   {
+    "id": "slt",
+    "name": "Sub-Lieutenant",
+    "abbr": "SBLT",
+    "points": 1000,
+    "top": 0,
+    "holders": 111
+   },
+   {
+    "id": "lt",
+    "name": "Lieutenant",
+    "abbr": "LEUT",
+    "points": 2500,
+    "top": 0,
+    "holders": 69
+   },
+   {
+    "id": "lcdr",
+    "name": "Lieutenant Commander",
+    "abbr": "LCDR",
+    "points": 5000,
+    "top": 0,
+    "holders": 21
+   },
+   {
+    "id": "cdr",
+    "name": "Commander",
+    "abbr": "CMDR",
+    "points": 10000,
+    "top": 0,
+    "holders": 11
+   },
+   {
+    "id": "capt",
+    "name": "Captain",
+    "abbr": "CAPT",
+    "points": 25000,
+    "top": 0,
+    "holders": 5
+   },
+   {
+    "id": "cdre",
+    "name": "Commodore",
+    "abbr": "CDRE",
+    "points": 50000,
+    "top": 0,
+    "holders": 1
+   },
+   {
+    "id": "radm",
+    "name": "Rear Admiral",
+    "abbr": "RADM",
+    "points": 100000,
+    "top": 0,
+    "holders": 0
+   },
+   {
+    "id": "vadm",
+    "name": "Vice Admiral",
+    "abbr": "VADM",
+    "points": 175000,
+    "top": 10,
+    "holders": 1
+   },
+   {
+    "id": "adml",
+    "name": "Admiral",
+    "abbr": "ADML",
+    "points": 250000,
+    "top": 3,
+    "holders": 0
+   },
+   {
+    "id": "af",
+    "name": "Admiral of the Fleet",
+    "abbr": "AF",
+    "points": 500000,
+    "top": 1,
+    "holders": 1
+   }
+  ],
+  "top": [
+   {
+    "place": 1,
+    "name": "MDA009",
+    "platform": "twitch",
+    "rank": 11,
+    "lifetime": 836525,
+    "balance": 4424
+   },
+   {
+    "place": 2,
+    "name": "CorsairChef",
+    "platform": "twitch",
+    "rank": 9,
+    "lifetime": 234730,
+    "balance": 2762
+   },
+   {
+    "place": 3,
+    "name": "Nate10250",
+    "platform": "twitch",
+    "rank": 7,
+    "lifetime": 65820,
+    "balance": 65820
+   },
+   {
+    "place": 4,
+    "name": "beardstax1984",
+    "platform": "twitch",
+    "rank": 6,
+    "lifetime": 49992,
+    "balance": 43953
+   },
+   {
+    "place": 5,
+    "name": "respectfuljohn",
+    "platform": "twitch",
+    "rank": 6,
+    "lifetime": 36055,
+    "balance": 33183
+   },
+   {
+    "place": 6,
+    "name": "acey77",
+    "platform": "twitch",
+    "rank": 6,
+    "lifetime": 34129,
+    "balance": 14170
+   },
+   {
+    "place": 7,
+    "name": "cabbofragestef",
+    "platform": "twitch",
+    "rank": 6,
+    "lifetime": 32625,
+    "balance": 15891
+   },
+   {
+    "place": 8,
+    "name": "DarthSpawn501st",
+    "platform": "twitch",
+    "rank": 6,
+    "lifetime": 29971,
+    "balance": 7237
+   },
+   {
+    "place": 9,
+    "name": "temper25",
+    "platform": "twitch",
+    "rank": 5,
+    "lifetime": 22672,
+    "balance": 16793
+   },
+   {
+    "place": 10,
+    "name": "CMDRSpaceRooster",
+    "platform": "twitch",
+    "rank": 5,
+    "lifetime": 16292,
+    "balance": 13073
+   },
+   {
+    "place": 11,
+    "name": "GingerNinjaD",
+    "platform": "twitch",
+    "rank": 5,
+    "lifetime": 15530,
+    "balance": null
+   },
+   {
+    "place": 12,
+    "name": "Mac_1701",
+    "platform": "twitch",
+    "rank": 5,
+    "lifetime": 15208,
+    "balance": null
+   },
+   {
+    "place": 13,
+    "name": "DeimosRus",
+    "platform": "twitch",
+    "rank": 5,
+    "lifetime": 14334,
+    "balance": null
+   },
+   {
+    "place": 14,
+    "name": "OrpheusDamocles",
+    "platform": "twitch",
+    "rank": 5,
+    "lifetime": 14245,
+    "balance": null
+   },
+   {
+    "place": 15,
+    "name": "tgbudzzz",
+    "platform": "twitch",
+    "rank": 5,
+    "lifetime": 13398,
+    "balance": null
+   },
+   {
+    "place": 16,
+    "name": "blues0d3th",
+    "platform": "twitch",
+    "rank": 5,
+    "lifetime": 12049,
+    "balance": null
+   },
+   {
+    "place": 17,
+    "name": "silverhaze069690",
+    "platform": "twitch",
+    "rank": 5,
+    "lifetime": 11501,
+    "balance": null
+   },
+   {
+    "place": 18,
+    "name": "RedactedTX",
+    "platform": "twitch",
+    "rank": 5,
+    "lifetime": 10921,
+    "balance": null
+   },
+   {
+    "place": 19,
+    "name": "nugzy_yo",
+    "platform": "twitch",
+    "rank": 5,
+    "lifetime": 10065,
+    "balance": null
+   },
+   {
+    "place": 20,
+    "name": "Darkesteijn",
+    "platform": "twitch",
+    "rank": 4,
+    "lifetime": 9501,
+    "balance": null
+   },
+   {
+    "place": 21,
+    "name": "Fitzyy_AU",
+    "platform": "twitch",
+    "rank": 4,
+    "lifetime": 9331,
+    "balance": null
+   },
+   {
+    "place": 22,
+    "name": "richoflight",
+    "platform": "twitch",
+    "rank": 4,
+    "lifetime": 8948,
+    "balance": null
+   },
+   {
+    "place": 23,
+    "name": "kitsunelobo",
+    "platform": "twitch",
+    "rank": 4,
+    "lifetime": 8866,
+    "balance": null
+   },
+   {
+    "place": 24,
+    "name": "dutchjaguars",
+    "platform": "twitch",
+    "rank": 4,
+    "lifetime": 8420,
+    "balance": null
+   },
+   {
+    "place": 25,
+    "name": "pogsone",
+    "platform": "twitch",
+    "rank": 4,
+    "lifetime": 8189,
+    "balance": null
+   }
+  ],
+  "promotions": [
+   {
+    "name": "RiffderPlays",
+    "platform": "twitch",
+    "rank": 1,
+    "at": 1798120727404
+   },
+   {
+    "name": "dawmenace",
+    "platform": "twitch",
+    "rank": 1,
+    "at": 1798110876974
+   },
+   {
+    "name": "nitrovq",
+    "platform": "twitch",
+    "rank": 1,
+    "at": 1798092959860
+   },
+   {
+    "name": "underfire1971",
+    "platform": "twitch",
+    "rank": 2,
+    "at": 1798039465415
+   },
+   {
+    "name": "TotallyNotShank",
+    "platform": "twitch",
+    "rank": 2,
+    "at": 1798035953500
+   },
+   {
+    "name": "BlueTiger6591",
+    "platform": "twitch",
+    "rank": 1,
+    "at": 1798035606136
+   },
+   {
+    "name": "DylboBaggins94",
+    "platform": "twitch",
+    "rank": 1,
+    "at": 1798031553284
+   },
+   {
+    "name": "R37ROzug",
+    "platform": "twitch",
+    "rank": 3,
+    "at": 1798031048982
+   },
+   {
+    "name": "cjds",
+    "platform": "youtube",
+    "rank": 1,
+    "at": 1798026664872
+   },
+   {
+    "name": "Jaxxon337",
+    "platform": "twitch",
+    "rank": 1,
+    "at": 1798024380844
+   },
+   {
+    "name": "blues0d3th",
+    "platform": "twitch",
+    "rank": 5,
+    "at": 1798012720390
+   },
+   {
+    "name": "fatkitten200",
+    "platform": "kick",
+    "rank": 1,
+    "at": 1798004329774
+   }
+  ]
+ },
+ "medals": {
+  "catalogue": [
+   {
+    "id": "watch",
+    "name": "Time Watched",
+    "cat": "loyalty",
+    "kind": "count",
+    "unit": "hours",
+    "icon": "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 7v5l3 2",
+    "desc": "Hours watched live (Community Tracker presence)",
+    "grades": [
+     10,
+     100,
+     500,
+     1500
+    ],
+    "earned": [
+     479,
+     132,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "follow",
+    "name": "Follower Since",
+    "cat": "loyalty",
+    "kind": "count",
+    "unit": "days",
+    "icon": "M4 6h16v15H4z M4 10h16 M8 3v5 M16 3v5 M8 14h2 M12 14h2 M16 14h2",
+    "desc": "Days since following, or since Voyager first saw you",
+    "grades": [
+     90,
+     365,
+     730,
+     1460
+    ],
+    "earned": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "streak",
+    "name": "Unbreakable",
+    "cat": "loyalty",
+    "kind": "count",
+    "unit": "streams in a row",
+    "icon": "M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-6 1 1 2 2 2 3 1-2 1-4 1-7z",
+    "desc": "Best run of streams attended in a row",
+    "grades": [
+     5,
+     15,
+     30,
+     60
+    ],
+    "earned": [
+     84,
+     7,
+     10,
+     51
+    ]
+   },
+   {
+    "id": "regular",
+    "name": "Regular Pilot",
+    "cat": "loyalty",
+    "kind": "count",
+    "unit": "streams",
+    "icon": "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+    "desc": "Stream days you earned Voyager points",
+    "grades": [
+     10,
+     50,
+     150,
+     400
+    ],
+    "earned": [
+     305,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "subs",
+    "name": "Loyal Subscriber",
+    "cat": "support",
+    "kind": "count",
+    "unit": "months",
+    "icon": "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z",
+    "desc": "Months subscribed, all time (any platform)",
+    "grades": [
+     3,
+     12,
+     24,
+     48
+    ],
+    "earned": [
+     57,
+     12,
+     3,
+     0
+    ]
+   },
+   {
+    "id": "substreak",
+    "name": "Sub Streak",
+    "cat": "support",
+    "kind": "count",
+    "unit": "months in a row",
+    "icon": "M13 2L4 14h7l-1 8 9-12h-7z",
+    "desc": "Months renewed without a lapse",
+    "grades": [
+     3,
+     6,
+     12,
+     24
+    ],
+    "earned": [
+     10,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "gifter",
+    "name": "Fleet Gifter",
+    "cat": "support",
+    "kind": "count",
+    "unit": "gifted subs",
+    "icon": "M4 10h16v11H4z M3 7h18v3H3z M12 7v14 M12 7c-2-4-6-3-5 0 M12 7c2-4 6-3 5 0",
+    "desc": "Subs or memberships gifted, all time",
+    "grades": [
+     5,
+     50,
+     250,
+     1000
+    ],
+    "earned": [
+     12,
+     6,
+     3,
+     0
+    ]
+   },
+   {
+    "id": "giftbomb",
+    "name": "Gift Bomb",
+    "cat": "support",
+    "kind": "count",
+    "unit": "subs in one drop",
+    "icon": "M12 2c3 3 4 7 4 11l-4 4-4-4c0-4 1-8 4-11z M8 13l-3 3v3l3-2 M16 13l3 3v3l-3-2",
+    "desc": "Most subs gifted in a single drop",
+    "grades": [
+     5,
+     10,
+     25,
+     50
+    ],
+    "earned": [
+     12,
+     5,
+     2,
+     0
+    ]
+   },
+   {
+    "id": "power",
+    "name": "Power Supply",
+    "cat": "support",
+    "kind": "count",
+    "unit": "Bits",
+    "icon": "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 7v10 M9 9.5c0-1.2 1.3-2 3-2s3 .8 3 2-1.3 1.8-3 2.2-3 1-3 2.3 1.3 2 3 2 3-.8 3-2",
+    "desc": "Bits, Kicks and Super Chats (1.00 = 100 Bits)",
+    "grades": [
+     1000,
+     10000,
+     50000,
+     250000
+    ],
+    "earned": [
+     10,
+     4,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "goals",
+    "name": "Goal Breaker",
+    "cat": "support",
+    "kind": "count",
+    "unit": "season goals",
+    "icon": "M5 21V4 M5 4h12l-2 4 2 4H5",
+    "desc": "Community goals helped to reach",
+    "grades": [
+     1,
+     3,
+     10,
+     25
+    ],
+    "earned": [
+     13,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "patron",
+    "name": "Fleet Patron",
+    "cat": "honour",
+    "kind": "rank",
+    "unit": "rank",
+    "icon": "M3 8l4 4 5-7 5 7 4-4-2 11H5z",
+    "desc": "All-time top supporters (months + gifts + Bits ÷ 500)",
+    "grades": [
+     50,
+     25,
+     10,
+     1
+    ],
+    "earned": [
+     36,
+     26,
+     16,
+     2
+    ]
+   },
+   {
+    "id": "elder",
+    "name": "Elder of the Fleet",
+    "cat": "honour",
+    "kind": "rank",
+    "unit": "rank",
+    "icon": "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
+    "desc": "Longest-serving viewers (hours watched + weeks with the crew)",
+    "grades": [
+     50,
+     25,
+     10,
+     1
+    ],
+    "earned": [
+     27,
+     22,
+     14,
+     2
+    ]
+   },
+   {
+    "id": "seasonpatron",
+    "name": "Season Patron",
+    "cat": "honour",
+    "kind": "count",
+    "unit": "seasons",
+    "icon": "M7 4h10v5a5 5 0 0 1-10 0z M7 6H4a3 3 0 0 0 3 4 M17 6h3a3 3 0 0 1-3 4 M12 14v4 M8 21h8",
+    "desc": "Top supporter of a community goal (season)",
+    "grades": [
+     1,
+     2,
+     4,
+     8
+    ],
+    "earned": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "versus",
+    "name": "Versus Ace",
+    "cat": "games",
+    "kind": "count",
+    "unit": "wins",
+    "icon": "M4 4l9 9 M4 4h4 M4 4v4 M20 4l-9 9 M20 4h-4 M20 4v4 M7 17l-3 3 M17 17l3 3 M9 15l-2 2 M15 15l2 2",
+    "desc": "Voyager Versus battles won",
+    "grades": [
+     1,
+     10,
+     50,
+     200
+    ],
+    "earned": [
+     23,
+     7,
+     1,
+     0
+    ]
+   },
+   {
+    "id": "hotstreak",
+    "name": "Hot Streak",
+    "cat": "games",
+    "kind": "count",
+    "unit": "wins in a row",
+    "icon": "M13 2L4 14h7l-1 8 9-12h-7z",
+    "desc": "Versus wins in a row",
+    "grades": [
+     3,
+     5,
+     10,
+     15
+    ],
+    "earned": [
+     2,
+     5,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "slayer",
+    "name": "Dreadnought Slayer",
+    "cat": "games",
+    "kind": "count",
+    "unit": "victories",
+    "icon": "M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M12 2v4 M12 18v4 M2 12h4 M18 12h4",
+    "desc": "Dreadnought victories fought in",
+    "grades": [
+     1,
+     10,
+     25,
+     50
+    ],
+    "earned": [
+     154,
+     17,
+     2,
+     0
+    ]
+   },
+   {
+    "id": "torpedo",
+    "name": "Torpedo Run",
+    "cat": "games",
+    "kind": "count",
+    "unit": "torpedoes",
+    "icon": "M12 2c3 3 4 7 4 11l-4 4-4-4c0-4 1-8 4-11z M8 13l-3 3v3l3-2 M16 13l3 3v3l-3-2 M12 9v.01",
+    "desc": "Gifted subs fired as torpedoes in a fight",
+    "grades": [
+     1,
+     10,
+     50,
+     100
+    ],
+    "earned": [
+     7,
+     4,
+     1,
+     0
+    ]
+   },
+   {
+    "id": "topgun",
+    "name": "Top Gun",
+    "cat": "games",
+    "kind": "count",
+    "unit": "MVPs",
+    "icon": "M3 8l4 4 5-7 5 7 4-4-2 11H5z",
+    "desc": "Fights finished as top damage",
+    "grades": [
+     1,
+     3,
+     10,
+     25
+    ],
+    "earned": [
+     21,
+     8,
+     2,
+     0
+    ]
+   },
+   {
+    "id": "legendary",
+    "name": "Legendary Strike",
+    "cat": "games",
+    "kind": "count",
+    "unit": "legendary kills",
+    "icon": "M13 2L4 14h7l-1 8 9-12h-7z",
+    "desc": "Dreadnought destroyed within the Legendary time (1 minute) while you fought",
+    "grades": [
+     1,
+     5,
+     15,
+     40
+    ],
+    "earned": [
+     24,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "hero",
+    "name": "Hero of the Fleet",
+    "cat": "games",
+    "kind": "count",
+    "unit": "heroic kills",
+    "icon": "M12 3l2.6 5.4 6 .8-4.3 4.2 1 5.9-5.3-2.8-5.3 2.8 1-5.9L3.4 9.2l6-.8z M12 3v18",
+    "desc": "Dreadnought destroyed within the Hero time (2 minutes) while you fought",
+    "grades": [
+     1,
+     5,
+     15,
+     40
+    ],
+    "earned": [
+     70,
+     13,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "rockbreaker",
+    "name": "Rock Breaker",
+    "cat": "games",
+    "kind": "count",
+    "unit": "rocks",
+    "icon": "M12 3l7 5-2 9-10 0-2-9z M12 3l-1 6 3 3-2 5",
+    "desc": "Prospect Runs where you helped crack the rock",
+    "grades": [
+     3,
+     15,
+     50,
+     150
+    ],
+    "earned": [
+     9,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "gunrunner",
+    "name": "Gun Runner",
+    "cat": "games",
+    "kind": "count",
+    "unit": "pirates",
+    "icon": "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 5v4 M12 15v4 M5 12h4 M15 12h4",
+    "desc": "Pirates you helped drive off on a Prospect Run",
+    "grades": [
+     3,
+     15,
+     50,
+     150
+    ],
+    "earned": [
+     12,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "hauler",
+    "name": "Long Hauler",
+    "cat": "games",
+    "kind": "count",
+    "unit": "Gold hauls",
+    "icon": "M3 9h12v8H3z M15 12h4l2 3v2h-6z M7 19m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M17 19m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+    "desc": "Prospect Runs finished as a Gold haul",
+    "grades": [
+     1,
+     5,
+     20,
+     60
+    ],
+    "earned": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "gunner",
+    "name": "Gunner",
+    "cat": "games",
+    "kind": "count",
+    "unit": "hits",
+    "icon": "M4 15h10l4-6h2v3h-2l-2 3v3H4z M7 15V9h4v6",
+    "desc": "Hits on enemy ships in Battleship",
+    "grades": [
+     10,
+     50,
+     200,
+     600
+    ],
+    "earned": [
+     23,
+     2,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "shipsinker",
+    "name": "Ship Sinker",
+    "cat": "games",
+    "kind": "count",
+    "unit": "ships sunk",
+    "icon": "M3 14h18l-2.5 5h-13z M7 14V9h6v5 M10 9V5 M3 21c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0",
+    "desc": "Enemy ships you landed the sinking shot on in Battleship",
+    "grades": [
+     3,
+     15,
+     50,
+     150
+    ],
+    "earned": [
+     23,
+     2,
+     1,
+     0
+    ]
+   },
+   {
+    "id": "bountyhunter",
+    "name": "Bounty Hunter",
+    "cat": "games",
+    "kind": "count",
+    "unit": "captures",
+    "icon": "M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M12 2v4 M12 18v4 M2 12h4 M18 12h4",
+    "desc": "Bounty Hunts where you helped capture the target",
+    "grades": [
+     3,
+     15,
+     50,
+     150
+    ],
+    "earned": [
+     2,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "reckoning",
+    "name": "Dead Reckoning",
+    "cat": "games",
+    "kind": "count",
+    "unit": "MVPs",
+    "icon": "M12 3l2.6 5.6 6 .7-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.3l6-.7z",
+    "desc": "Times you were the MVP of a Bounty Hunt, a Prospect Run or a Battleship battle",
+    "grades": [
+     1,
+     5,
+     20,
+     60
+    ],
+    "earned": [
+     25,
+     3,
+     1,
+     0
+    ]
+   },
+   {
+    "id": "points",
+    "name": "Point Collector",
+    "cat": "community",
+    "kind": "count",
+    "unit": "points",
+    "icon": "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 7v10",
+    "desc": "Voyager points earned, all time",
+    "grades": [
+     1000,
+     10000,
+     50000,
+     250000
+    ],
+    "earned": [
+     90,
+     17,
+     2,
+     1
+    ]
+   },
+   {
+    "id": "missions",
+    "name": "Mission Runner",
+    "cat": "community",
+    "kind": "count",
+    "unit": "missions",
+    "icon": "M4 6h16v14H4z M8 12l3 3 5-6",
+    "desc": "Weekly missions completed",
+    "grades": [
+     5,
+     25,
+     100,
+     250
+    ],
+    "earned": [
+     90,
+     6,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "spectrum",
+    "name": "Full Spectrum",
+    "cat": "community",
+    "kind": "count",
+    "unit": "mission types",
+    "icon": "M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z",
+    "desc": "Different mission types completed",
+    "grades": [
+     2,
+     3,
+     4,
+     6
+    ],
+    "earned": [
+     25,
+     33,
+     42,
+     3
+    ]
+   },
+   {
+    "id": "podium",
+    "name": "Season Podium",
+    "cat": "community",
+    "kind": "count",
+    "unit": "top-3 finishes",
+    "icon": "M7 4h10v5a5 5 0 0 1-10 0z M7 6H4a3 3 0 0 0 3 4 M17 6h3a3 3 0 0 1-3 4 M12 14v4 M8 21h8 M10 18h4",
+    "desc": "Community goals (seasons) finished in the top 3",
+    "grades": [
+     1,
+     2,
+     4,
+     8
+    ],
+    "earned": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "champion",
+    "name": "Season Champion",
+    "cat": "community",
+    "kind": "count",
+    "unit": "#1 finishes",
+    "icon": "M3 8l4 4 5-7 5 7 4-4-2 11H5z",
+    "desc": "Community goals (seasons) finished at #1",
+    "grades": [
+     1,
+     2,
+     3,
+     5
+    ],
+    "earned": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "comms",
+    "name": "Comms Officer",
+    "cat": "community",
+    "kind": "count",
+    "unit": "chat messages",
+    "icon": "M4 5h16v11H9l-5 4z M8 9h8 M8 12h5",
+    "desc": "Chat messages sent on stream (counted from November 2026)",
+    "grades": [
+     100,
+     1000,
+     5000,
+     20000
+    ],
+    "earned": [
+     135,
+     30,
+     3,
+     0
+    ]
+   },
+   {
+    "id": "lucky",
+    "name": "Lucky Star",
+    "cat": "community",
+    "kind": "count",
+    "unit": "giveaway wins",
+    "icon": "M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z",
+    "desc": "Giveaways won and confirmed",
+    "grades": [
+     1,
+     3,
+     5,
+     10
+    ],
+    "earned": [
+     35,
+     1,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "founding",
+    "name": "Founding Crew",
+    "cat": "special",
+    "kind": "special",
+    "unit": "",
+    "icon": "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
+    "desc": "With the crew before Season 2 ends. Can never be earned later.",
+    "grades": null,
+    "earned": [
+     2806,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "firstcontact",
+    "name": "First Contact",
+    "cat": "special",
+    "kind": "special",
+    "unit": "",
+    "icon": "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+    "desc": "Typed !medals for the first time",
+    "grades": null,
+    "earned": [
+     37,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "laststand",
+    "name": "Last Stand",
+    "cat": "special",
+    "kind": "secret",
+    "unit": "",
+    "icon": "M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M12 8v5 M12 16v.01",
+    "desc": "Secret medal. How to earn it is for you to discover.",
+    "grades": null,
+    "earned": [
+     6,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "scratch",
+    "name": "Not a Scratch",
+    "cat": "special",
+    "kind": "secret",
+    "unit": "",
+    "icon": "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z M8.5 12l2.5 2.5 4.5-5",
+    "desc": "Secret medal. How to earn it is for you to discover.",
+    "grades": null,
+    "earned": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "lastsecond",
+    "name": "Last Second",
+    "cat": "special",
+    "kind": "secret",
+    "unit": "",
+    "icon": "M12 13m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M12 13V8 M12 13l3 2 M9 2h6",
+    "desc": "Secret medal. How to earn it is for you to discover.",
+    "grades": null,
+    "earned": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "bullseye",
+    "name": "First Salvo",
+    "cat": "special",
+    "kind": "secret",
+    "unit": "",
+    "icon": "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0 M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
+    "desc": "Secret medal. How to earn it is for you to discover.",
+    "grades": null,
+    "earned": [
+     70,
+     0,
+     0,
+     0
+    ]
+   }
+  ],
+  "honour": [
+   {
+    "place": 1,
+    "name": "temper25",
+    "platform": "twitch",
+    "honour": 115,
+    "medals": 31
+   },
+   {
+    "place": 2,
+    "name": "respectfuljohn",
+    "platform": "twitch",
+    "honour": 101,
+    "medals": 25
+   },
+   {
+    "place": 3,
+    "name": "Nate10250",
+    "platform": "twitch",
+    "honour": 98,
+    "medals": 23
+   },
+   {
+    "place": 4,
+    "name": "acey77",
+    "platform": "twitch",
+    "honour": 81,
+    "medals": 22
+   },
+   {
+    "place": 5,
+    "name": "Weavis69",
+    "platform": "twitch",
+    "honour": 79,
+    "medals": 29
+   },
+   {
+    "place": 6,
+    "name": "Darkesteijn",
+    "platform": "twitch",
+    "honour": 69,
+    "medals": 24
+   },
+   {
+    "place": 7,
+    "name": "fatdaddy200",
+    "platform": "twitch",
+    "honour": 69,
+    "medals": 23
+   },
+   {
+    "place": 8,
+    "name": "GingerNinjaD",
+    "platform": "twitch",
+    "honour": 68,
+    "medals": 27
+   },
+   {
+    "place": 9,
+    "name": "beardstax1984",
+    "platform": "twitch",
+    "honour": 67,
+    "medals": 20
+   },
+   {
+    "place": 10,
+    "name": "cabbofragestef",
+    "platform": "twitch",
+    "honour": 66,
+    "medals": 18
+   }
+  ],
+  "recent": [
+   {
+    "name": "Wirusko84",
+    "platform": "kick",
+    "medal": "lucky",
+    "grade": 0,
+    "special": false,
+    "at": 1798120039993
+   },
+   {
+    "name": "MeshPotato_",
+    "platform": "twitch",
+    "medal": "nightwatch",
+    "grade": 0,
+    "special": true,
+    "at": 1798119490746
+   },
+   {
+    "name": "zykadeter",
+    "platform": "twitch",
+    "medal": "regular",
+    "grade": 0,
+    "special": false,
+    "at": 1798119307212
+   },
+   {
+    "name": "Astro__Otter",
+    "platform": "twitch",
+    "medal": "nightwatch",
+    "grade": 0,
+    "special": true,
+    "at": 1798119214444
+   },
+   {
+    "name": "Dullwiz",
+    "platform": "twitch",
+    "medal": "watch",
+    "grade": 1,
+    "special": false,
+    "at": 1798118750937
+   },
+   {
+    "name": "shaggykc",
+    "platform": "twitch",
+    "medal": "spectrum",
+    "grade": 1,
+    "special": false,
+    "at": 1798118411220
+   },
+   {
+    "name": "shaggykc",
+    "platform": "twitch",
+    "medal": "streak",
+    "grade": 3,
+    "special": false,
+    "at": 1798118411220
+   },
+   {
+    "name": "Shaggykc",
+    "platform": "twitch",
+    "medal": "spectrum",
+    "grade": 0,
+    "special": false,
+    "at": 1798118379914
+   },
+   {
+    "name": "Shaggykc",
+    "platform": "twitch",
+    "medal": "subs",
+    "grade": 0,
+    "special": false,
+    "at": 1798118379914
+   },
+   {
+    "name": "nitrovq",
+    "platform": "twitch",
+    "medal": "regular",
+    "grade": 0,
+    "special": false,
+    "at": 1798118163814
+   },
+   {
+    "name": "pilinga51",
+    "platform": "twitch",
+    "medal": "nightwatch",
+    "grade": 0,
+    "special": true,
+    "at": 1798118101752
+   },
+   {
+    "name": "Elinari_R",
+    "platform": "twitch",
+    "medal": "nightwatch",
+    "grade": 0,
+    "special": true,
+    "at": 1798118040318
+   }
+  ]
+ },
+ "squadrons": {
+  "weekEndsAt": 1798376400000,
+  "standings": [
+   {
+    "id": "gold",
+    "name": "Gold Wing",
+    "score": 3655,
+    "crew": 13,
+    "top": [
+     {
+      "name": "acey77",
+      "platform": "twitch",
+      "score": 1290
+     },
+     {
+      "name": "Weavis69",
+      "platform": "twitch",
+      "score": 756
+     },
+     {
+      "name": "temper25",
+      "platform": "twitch",
+      "score": 620
+     },
+     {
+      "name": "SynTally",
+      "platform": "twitch",
+      "score": 237
+     },
+     {
+      "name": "louckiis",
+      "platform": "twitch",
+      "score": 199
+     }
+    ]
+   },
+   {
+    "id": "red",
+    "name": "Red Wing",
+    "score": 2030,
+    "crew": 8,
+    "top": [
+     {
+      "name": "Elinari_R",
+      "platform": "twitch",
+      "score": 549
+     },
+     {
+      "name": "PaglaMia",
+      "platform": "twitch",
+      "score": 528
+     },
+     {
+      "name": "GingerNinjaD",
+      "platform": "twitch",
+      "score": 414
+     },
+     {
+      "name": "fatdaddy200",
+      "platform": "twitch",
+      "score": 370
+     },
+     {
+      "name": "ussie284",
+      "platform": "twitch",
+      "score": 132
+     }
+    ]
+   },
+   {
+    "id": "blue",
+    "name": "Blue Wing",
+    "score": 1090,
+    "crew": 8,
+    "top": [
+     {
+      "name": "nitrovq",
+      "platform": "twitch",
+      "score": 713
+     },
+     {
+      "name": "SixxDog",
+      "platform": "twitch",
+      "score": 195
+     },
+     {
+      "name": "respectfuljohn",
+      "platform": "twitch",
+      "score": 58
+     },
+     {
+      "name": "DenizenJ",
+      "platform": "twitch",
+      "score": 48
+     },
+     {
+      "name": "tmbrwlf99",
+      "platform": "twitch",
+      "score": 30
+     }
+    ]
+   }
+  ],
+  "history": [
+   {
+    "week": 1797166800000,
+    "winner": "gold"
+   },
+   {
+    "week": 1796562000000,
+    "winner": "gold"
+   },
+   {
+    "week": 1795957200000,
+    "winner": "gold"
+   },
+   {
+    "week": 1795352400000,
+    "winner": "gold"
+   },
+   {
+    "week": 1794747600000,
+    "winner": "gold"
+   },
+   {
+    "week": 1794142800000,
+    "winner": "gold"
+   }
+  ]
+ },
+ "intel": {
+  "at": 1798212646268,
+  "commands": [
+   "!news",
+   "!sales",
+   "!deals",
+   "!events",
+   "!patch",
+   "!haul"
+  ],
+  "news": [
+   {
+    "title": "Letter From The Chairman",
+    "url": "https://robertsspaceindustries.com/comm-link/transmission/21505-Letter-From-The-Chairman",
+    "at": 1798140646268,
+    "tag": "news"
+   },
+   {
+    "title": "Inside CIG: The Genesis of Alpha 5.0",
+    "url": "https://robertsspaceindustries.com/comm-link/transmission/21504-Inside-CIG-The-Genesis-Of-Alpha-50",
+    "at": 1798129846268,
+    "tag": "patch"
+   },
+   {
+    "title": "This Week in Star Citizen - December 21, 2026",
+    "url": "https://robertsspaceindustries.com/comm-link/transmission/21503-This-Week-In-Star-Citizen",
+    "at": 1797867046268,
+    "tag": "show"
+   },
+   {
+    "title": "Introducing Telemetry & StarDeck",
+    "url": "https://robertsspaceindustries.com/comm-link/transmission/21500-Introducing-Telemetry-StarDeck",
+    "at": 1797607846268,
+    "tag": "news"
+   },
+   {
+    "title": "Jump Point Now Available! - ISSUE: 14 06 - It’s Beginning to Look Like Luminalia",
+    "url": "https://robertsspaceindustries.com/comm-link/transmission/21495-Jump-Point-Now-Available",
+    "at": 1797607846268,
+    "tag": "event"
+   },
+   {
+    "title": "Drake Corsair & Greycat MFC - Social Media Giveaway",
+    "url": "https://robertsspaceindustries.com/en/drake-corsair-giveaway-rules",
+    "at": 1798056000000,
+    "tag": "news"
+   },
+   {
+    "title": "Star Citizen Alpha 5.0",
+    "url": "https://robertsspaceindustries.com/comm-link/Patch-Notes/21486-Star-Citizen-Alpha-50",
+    "at": 1797607846268,
+    "tag": "patch"
+   },
+   {
+    "title": "Q&A: Alpha 5.0 New Features & Content",
+    "url": "https://robertsspaceindustries.com/comm-link/engineering/21483-Q-A-Alpha-50-New-Features-Content",
+    "at": 1797953446268,
+    "tag": "patch"
+   },
+   {
+    "title": "Traveler's Guide to the Galaxy: Nyx I",
+    "url": "https://robertsspaceindustries.com/comm-link/transmission/21475-Travelers-Guide-To-The-Galaxy-Nyx-I",
+    "at": 1797953446268,
+    "tag": "news"
+   },
+   {
+    "title": "Luminalia 2956 Spirit of Tsikti Efanga Contest",
+    "url": "https://robertsspaceindustries.com/en/Luminalia-2956-Spirit-of-Tsikti-Efanga-Contest",
+    "at": 1796918400000,
+    "tag": "event"
+   },
+   {
+    "title": "Alpha 5.0: New Horizons - The Future of Nyx",
+    "url": "https://robertsspaceindustries.com/comm-link/transmission/21460-Alpha-50-New-Horizons",
+    "at": 1797953446268,
+    "tag": "patch"
+   },
+   {
+    "title": "This Week in Star Citizen",
+    "url": "https://robertsspaceindustries.com/en/comm-link/transmission/21431-This-Week-In-Star-Citizen",
+    "at": 1793649600000,
+    "tag": "show"
+   }
+  ],
+  "sales": [
+   {
+    "name": "L-21 Wolf",
+    "maker": "KRIG",
+    "price": 100,
+    "status": "flight-ready",
+    "url": "https://robertsspaceindustries.com/pledge/ships/wolf/L-21-Wolf",
+    "image": "https://api.fleetyards.net/files/representations/redirect/eyJfcmFpbHMiOnsiZGF0YSI6IjU0Y2IwNDAzLTQ5OTItNDIxMS05OTdkLWExOTVlMGI5ZGI3NCIsInB1ciI6ImJsb2JfaWQifX0=--af847e9e8efbc0b324564a7d7b8820807a5c3de5/eyJfcmFpbHMiOnsiZGF0YSI6eyJmb3JtYXQiOiJ3ZWJwIiwicmVzaXplX3RvX2xpbWl0IjpbNTAwLDUwMF0sInNhdmVyIjp7InF1YWxpdHkiOjgwfX0sInB1ciI6InZhcmlhdGlvbiJ9fQ==--011157baae893c5ba6b4c93ee39e13a3f828513f/Star_Citizen"
+   },
+   {
+    "name": "MDC",
+    "maker": "GRIN",
+    "price": 50,
+    "status": "flight-ready",
+    "url": "https://robertsspaceindustries.com/pledge/ships/mdc/MDC",
+    "image": "https://api.fleetyards.net/files/representations/redirect/eyJfcmFpbHMiOnsiZGF0YSI6Ijg2Y2Y4ZTNjLTFhMjUtNGJmZC1iMDFjLTkwYjE2YTUzNjdjOSIsInB1ciI6ImJsb2JfaWQifX0=--0c5703f3173a43c58459159d86e9b94a4c1b3b00/eyJfcmFpbHMiOnsiZGF0YSI6eyJmb3JtYXQiOiJ3ZWJwIiwicmVzaXplX3RvX2xpbWl0IjpbNTAwLDUwMF0sInNhdmVyIjp7InF1YWxpdHkiOjgwfX0sInB1ciI6InZhcmlhdGlvbiJ9fQ==--011157baae893c5ba6b4c93ee39e13a3f828513f/Star_Citizen"
+   },
+   {
+    "name": "MFC",
+    "maker": "GRIN",
+    "price": 50,
+    "status": "flight-ready",
+    "url": "https://robertsspaceindustries.com/pledge/ships/mfc/MFC",
+    "image": "https://api.fleetyards.net/files/representations/redirect/eyJfcmFpbHMiOnsiZGF0YSI6ImNjNWY0YmZjLThhNWQtNDM0My04MTE2LWQwMGM2NjkwZDg2MSIsInB1ciI6ImJsb2JfaWQifX0=--1f88c13d67d8e2640c4fcca9d2a3269beb3d7293/eyJfcmFpbHMiOnsiZGF0YSI6eyJmb3JtYXQiOiJ3ZWJwIiwicmVzaXplX3RvX2xpbWl0IjpbNTAwLDUwMF0sInNhdmVyIjp7InF1YWxpdHkiOjgwfX0sInB1ciI6InZhcmlhdGlvbiJ9fQ==--011157baae893c5ba6b4c93ee39e13a3f828513f/source.jpg/"
+   },
+   {
+    "name": "M60",
+    "maker": "ORIG",
+    "price": 110,
+    "status": "flight-ready",
+    "url": "https://robertsspaceindustries.com/pledge/ships/m60/M60",
+    "image": "https://api.fleetyards.net/files/representations/redirect/eyJfcmFpbHMiOnsiZGF0YSI6IjFkMTJmMmMzLTUzYmUtNGY3OC05YjRhLWM0OThjMTRhODgyZSIsInB1ciI6ImJsb2JfaWQifX0=--4131eb0ae0ac14467991610b671aeb3362860f59/eyJfcmFpbHMiOnsiZGF0YSI6eyJmb3JtYXQiOiJ3ZWJwIiwicmVzaXplX3RvX2xpbWl0IjpbNTAwLDUwMF0sInNhdmVyIjp7InF1YWxpdHkiOjgwfX0sInB1ciI6InZhcmlhdGlvbiJ9fQ==--011157baae893c5ba6b4c93ee39e13a3f828513f/source.jpg/"
+   },
+   {
+    "name": "HM6 Auxilia",
+    "maker": "ANVL",
+    "price": 100,
+    "status": "flight-ready",
+    "url": "https://robertsspaceindustries.com/pledge/ships/auxilia/HM6-Auxilia",
+    "image": "https://api.fleetyards.net/files/representations/redirect/eyJfcmFpbHMiOnsiZGF0YSI6ImExNDVlZDU1LTNiOWQtNDBjZS1hOTMxLTYwYTc3MWY1NjdlMSIsInB1ciI6ImJsb2JfaWQifX0=--466e81e25b8912887ad4aa8d16d700d15e8dd050/eyJfcmFpbHMiOnsiZGF0YSI6eyJmb3JtYXQiOiJ3ZWJwIiwicmVzaXplX3RvX2xpbWl0IjpbNTAwLDUwMF0sInNhdmVyIjp7InF1YWxpdHkiOjgwfX0sInB1ciI6InZhcmlhdGlvbiJ9fQ==--011157baae893c5ba6b4c93ee39e13a3f828513f/source.jpg/"
+   },
+   {
+    "name": "HM6 Centurion",
+    "maker": "ANVL",
+    "price": 110,
+    "status": "flight-ready",
+    "url": "https://robertsspaceindustries.com/pledge/ships/centurion/HM6-Centurion",
+    "image": "https://api.fleetyards.net/files/representations/redirect/eyJfcmFpbHMiOnsiZGF0YSI6ImZhYTNkMzY0LWY5OTMtNDZkMi1iZmY2LTM3MWYyNjNlMTE5NCIsInB1ciI6ImJsb2JfaWQifX0=--6a41e11f3ec59e4e6862a4072ab600430c228095/eyJfcmFpbHMiOnsiZGF0YSI6eyJmb3JtYXQiOiJ3ZWJwIiwicmVzaXplX3RvX2xpbWl0IjpbNTAwLDUwMF0sInNhdmVyIjp7InF1YWxpdHkiOjgwfX0sInB1ciI6InZhcmlhdGlvbiJ9fQ==--011157baae893c5ba6b4c93ee39e13a3f828513f/Star_Citizen"
+   },
+   {
+    "name": "HM6 Ballista",
+    "maker": "ANVL",
+    "price": 140,
+    "status": "flight-ready",
+    "url": "https://robertsspaceindustries.com/pledge/ships/anvil-ballista/HM6-Ballista",
+    "image": "https://api.fleetyards.net/files/representations/redirect/eyJfcmFpbHMiOnsiZGF0YSI6ImU5MDVmMmU4LWIwOWQtNGIxOC05NzU1LTgwODA1NzE5ZjdlZiIsInB1ciI6ImJsb2JfaWQifX0=--fd3409de83ff229413ea223152751730984d5c4c/eyJfcmFpbHMiOnsiZGF0YSI6eyJmb3JtYXQiOiJ3ZWJwIiwicmVzaXplX3RvX2xpbWl0IjpbNTAwLDUwMF0sInNhdmVyIjp7InF1YWxpdHkiOjgwfX0sInB1ciI6InZhcmlhdGlvbiJ9fQ==--011157baae893c5ba6b4c93ee39e13a3f828513f/ANVIL_Ballis"
+   },
+   {
+    "name": "125a",
+    "maker": "ORIG",
+    "price": 60,
+    "status": "flight-ready",
+    "url": "https://robertsspaceindustries.com/pledge/ships/origin-100/125a",
+    "image": "https://api.fleetyards.net/files/representations/redirect/eyJfcmFpbHMiOnsiZGF0YSI6ImE4Yjg4ZDgxLTcwZGYtNDAxZS1hMGEwLWM5NjhkNDNiMGFkYyIsInB1ciI6ImJsb2JfaWQifX0=--45319580ef6bf04149e3718d854fc00e553240c6/eyJfcmFpbHMiOnsiZGF0YSI6eyJmb3JtYXQiOiJ3ZWJwIiwicmVzaXplX3RvX2xpbWl0IjpbNTAwLDUwMF0sInNhdmVyIjp7InF1YWxpdHkiOjgwfX0sInB1ciI6InZhcmlhdGlvbiJ9fQ==--011157baae893c5ba6b4c93ee39e13a3f828513f/125a_Microte"
+   },
+   {
+    "name": "300i",
+    "maker": "ORIG",
+    "price": 60,
+    "status": "flight-ready",
+    "url": "https://robertsspaceindustries.com/pledge/ships/origin-300/300i",
+    "image": "https://api.fleetyards.net/files/representations/redirect/eyJfcmFpbHMiOnsiZGF0YSI6ImMxOGI3NjNlLWY4ZjgtNDBjNS1iZTcwLThmYjYzYjE3YTQzNyIsInB1ciI6ImJsb2JfaWQifX0=--99363f9e868fd2d1c9d70287e8055bbb1b925a05/eyJfcmFpbHMiOnsiZGF0YSI6eyJmb3JtYXQiOiJ3ZWJwIiwicmVzaXplX3RvX2xpbWl0IjpbNTAwLDUwMF0sInNhdmVyIjp7InF1YWxpdHkiOjgwfX0sInB1ciI6InZhcmlhdGlvbiJ9fQ==--011157baae893c5ba6b4c93ee39e13a3f828513f/Origin_300i_"
+   },
+   {
+    "name": "315p",
+    "maker": "ORIG",
+    "price": 65,
+    "status": "flight-ready",
+    "url": "https://robertsspaceindustries.com/pledge/ships/origin-300/315p",
+    "image": "https://api.fleetyards.net/files/representations/redirect/eyJfcmFpbHMiOnsiZGF0YSI6ImQ2OTg4NzUwLTI5NTUtNDk1ZC1iZDRmLTBkNDY1ZThmZTk1OCIsInB1ciI6ImJsb2JfaWQifX0=--8350c7c389f646736b3741ae96034be28885ce86/eyJfcmFpbHMiOnsiZGF0YSI6eyJmb3JtYXQiOiJ3ZWJwIiwicmVzaXplX3RvX2xpbWl0IjpbNTAwLDUwMF0sInNhdmVyIjp7InF1YWxpdHkiOjgwfX0sInB1ciI6InZhcmlhdGlvbiJ9fQ==--011157baae893c5ba6b4c93ee39e13a3f828513f/ORIGIN_315p-"
+   }
+  ],
+  "salesTotal": 60,
+  "deals": [],
+  "events": [
+   {
+    "kind": "event",
+    "title": "Jump Point Now Available! - ISSUE: 14 06 - It’s Beginning to Look Like Luminalia",
+    "detail": "Comm-Link · 1 wk ago",
+    "url": "https://robertsspaceindustries.com/comm-link/transmission/21495-Jump-Point-Now-Available",
+    "until": ""
+   },
+   {
+    "kind": "event",
+    "title": "Luminalia 2956 Spirit of Tsikti Efanga Contest",
+    "detail": "Comm-Link · 2 wk ago",
+    "url": "https://robertsspaceindustries.com/en/Luminalia-2956-Spirit-of-Tsikti-Efanga-Contest",
+    "until": ""
+   }
+  ],
+  "releases": [
+   {
+    "channel": "LIVE",
+    "version": "5.0",
+    "build": "",
+    "audience": "",
+    "at": 1797607846268,
+    "url": "https://robertsspaceindustries.com/comm-link/Patch-Notes/21486-Star-Citizen-Alpha-50"
+   }
+  ],
+  "patches": [
+   {
+    "title": "Star Citizen Alpha 5.0",
+    "url": "https://robertsspaceindustries.com/comm-link/Patch-Notes/21486-Star-Citizen-Alpha-50",
+    "at": 1797607846268,
+    "version": "5.0",
+    "channel": "LIVE",
+    "audience": ""
+   },
+   {
+    "title": "[All Waves] Star Citizen Alpha 5.0 RC1 PTU Patch Notes 13459838",
+    "url": "https://robertsspaceindustries.com/spectrum/community/SC/forum/190048/thread/all-waves-star-citizen-alpha-5-0-ptu-patch-notes-3",
+    "at": 1797524553000,
+    "version": "5.0",
+    "channel": "PTU",
+    "audience": "All Waves"
+   },
+   {
+    "title": "[All Waves] Star Citizen Alpha 5.0 PTU Patch Notes 13441759",
+    "url": "https://robertsspaceindustries.com/spectrum/community/SC/forum/190048/thread/all-waves-star-citizen-alpha-5-0-ptu-patch-notes-2",
+    "at": 1797358427000,
+    "version": "5.0",
+    "channel": "PTU",
+    "audience": "All Waves"
+   },
+   {
+    "title": "[All Waves] Star Citizen Alpha 5.0 PTU Patch Notes 13429580",
+    "url": "https://robertsspaceindustries.com/spectrum/community/SC/forum/190048/thread/all-waves-star-citizen-alpha-5-0-ptu-patch-notes",
+    "at": 1797275517000,
+    "version": "5.0",
+    "channel": "PTU",
+    "audience": "All Waves"
+   },
+   {
+    "title": "[All Waves] Star Citizen Alpha 5.0 PTU Patch Notes 13416434",
+    "url": "https://robertsspaceindustries.com/spectrum/community/SC/forum/190048/thread/all-waves-star-citizen-alpha-5-0-ptu-patch-notes-1",
+    "at": 1797013796000,
+    "version": "5.0",
+    "channel": "PTU",
+    "audience": "All Waves"
+   },
+   {
+    "title": "[All Waves] Star Citizen Alpha 5.0 PTU Patch Notes 13405004",
+    "url": "https://robertsspaceindustries.com/spectrum/community/SC/forum/190048/thread/star-citizen-alpha-5-0-ptu-patch-notes-20",
+    "at": 1796933942000,
+    "version": "5.0",
+    "channel": "PTU",
+    "audience": "All Waves"
+   },
+   {
+    "title": "[All Waves] Star Citizen Alpha 5.0 PTU Patch Notes 13392454",
+    "url": "https://robertsspaceindustries.com/spectrum/community/SC/forum/190048/thread/star-citizen-alpha-5-0-ptu-patch-notes-9",
+    "at": 1796844101000,
+    "version": "5.0",
+    "channel": "PTU",
+    "audience": "All Waves"
+   },
+   {
+    "title": "[All Waves] Star Citizen Alpha 5.0 PTU Patch Notes 13381898",
+    "url": "https://robertsspaceindustries.com/spectrum/community/SC/forum/190048/thread/star-citizen-alpha-5-0-ptu-patch-notes-19",
+    "at": 1796752969000,
+    "version": "5.0",
+    "channel": "PTU",
+    "audience": "All Waves"
+   }
+  ],
+  "spotlights": [
+   {
+    "id": "news-luminalia",
+    "key": "luminalia",
+    "name": "Luminalia",
+    "status": "news",
+    "start": null,
+    "end": null,
+    "location": "",
+    "freefly": false,
+    "url": "https://robertsspaceindustries.com/comm-link/transmission/21495-Jump-Point-Now-Available",
+    "blurb": "The Banu festival of light: daily gifts and seasonal items.",
+    "days": [],
+    "news": [
+     {
+      "title": "Jump Point Now Available! - ISSUE: 14 06 - It’s Beginning to Look Like Luminalia",
+      "url": "https://robertsspaceindustries.com/comm-link/transmission/21495-Jump-Point-Now-Available",
+      "at": 1797607846268
+     },
+     {
+      "title": "Luminalia 2956 Spirit of Tsikti Efanga Contest",
+      "url": "https://robertsspaceindustries.com/en/Luminalia-2956-Spirit-of-Tsikti-Efanga-Contest",
+      "at": 1796918400000
+     }
+    ]
+   }
+  ]
+ },
+ "quiz": {
+  "all": [
+   {
+    "rank": 1,
+    "name": "temper25",
+    "platform": "twitch",
+    "correct": 82,
+    "points": 85
+   },
+   {
+    "rank": 2,
+    "name": "GingerNinjaD",
+    "platform": "twitch",
+    "correct": 44,
+    "points": 35
+   },
+   {
+    "rank": 3,
+    "name": "fatdaddy200",
+    "platform": "twitch",
+    "correct": 38,
+    "points": 50
+   },
+   {
+    "rank": 4,
+    "name": "respectfuljohn",
+    "platform": "twitch",
+    "correct": 17,
+    "points": 15
+   },
+   {
+    "rank": 5,
+    "name": "PaglaMia",
+    "platform": "twitch",
+    "correct": 8,
+    "points": 0
+   },
+   {
+    "rank": 6,
+    "name": "Weavis69",
+    "platform": "twitch",
+    "correct": 7,
+    "points": 15
+   },
+   {
+    "rank": 7,
+    "name": "Astaxic",
+    "platform": "twitch",
+    "correct": 6,
+    "points": 20
+   },
+   {
+    "rank": 8,
+    "name": "Mostly_Beef",
+    "platform": "twitch",
+    "correct": 6,
+    "points": 20
+   },
+   {
+    "rank": 9,
+    "name": "RiffderPlays",
+    "platform": "twitch",
+    "correct": 4,
+    "points": 20
+   },
+   {
+    "rank": 10,
+    "name": "tom_malthus",
+    "platform": "twitch",
+    "correct": 4,
+    "points": 20
+   }
+  ],
+  "stream": []
+ },
+ "calls": {
+  "open": false,
+  "queue": [],
+  "cooldownMinutes": 60,
+  "globalMinutes": 60,
+  "globalAt": null,
+  "perGame": true,
+  "readyAt": null,
+  "busy": "",
+  "options": [
+   {
+    "key": "callbattleship",
+    "label": "Battleship",
+    "command": "!battleship",
+    "readyAt": null
+   },
+   {
+    "key": "callrace",
+    "label": "Slipstream Race",
+    "command": "!race",
+    "readyAt": null
+   },
+   {
+    "key": "callprospect",
+    "label": "Prospect Run",
+    "command": "!prospect",
+    "readyAt": null
+   },
+   {
+    "key": "calldreadnought",
+    "label": "Dreadnought",
+    "command": "!boss",
+    "readyAt": null
+   },
+   {
+    "key": "callquiz",
+    "label": "Bridge Quiz",
+    "command": "!quiz",
+    "readyAt": null
+   },
+   {
+    "key": "callraffle",
+    "label": "Raffle",
+    "command": "!raffle",
+    "readyAt": null
+   }
+  ],
+  "last": {
+   "name": "fatdaddy200",
+   "label": "Battleship",
+   "at": 1798117712899
+  }
+ },
+ "requests": {
+  "open": false,
+  "round": 1798090140463,
+  "options": [
+   {
+    "key": "quiz",
+    "label": "Bridge Quiz"
+   },
+   {
+    "key": "dreadnought",
+    "label": "Dreadnought"
+   },
+   {
+    "key": "versus",
+    "label": "Voyager Versus"
+   },
+   {
+    "key": "prospect",
+    "label": "Prospect Run"
+   },
+   {
+    "key": "battleship",
+    "label": "Battleship"
+   }
+  ],
+  "recent": [
+   {
+    "name": "fatdaddy200",
+    "label": "Bridge Quiz",
+    "at": 1798116385895,
+    "done": false
+   },
+   {
+    "name": "fatdaddy200",
+    "label": "Prospect Run",
+    "at": 1798107155205,
+    "done": false
+   },
+   {
+    "name": "louckiis",
+    "label": "Dreadnought",
+    "at": 1798100983949,
+    "done": false
+   },
+   {
+    "name": "fatdaddy200",
+    "label": "Battleship",
+    "at": 1798092413820,
+    "done": false
+   }
+  ],
+  "tally": [
+   {
+    "label": "Bridge Quiz",
+    "count": 1
+   },
+   {
+    "label": "Dreadnought",
+    "count": 1
+   },
+   {
+    "label": "Prospect Run",
+    "count": 1
+   },
+   {
+    "label": "Battleship",
+    "count": 1
+   }
+  ]
+ },
+ "liveBoard": {
+  "file": "live.json",
+  "at": 1798211432445
+ },
+ "crew": {
+  "file": "crew.json",
+  "count": 2000,
+  "at": 1798212195039
+ }
+}
