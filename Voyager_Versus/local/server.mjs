@@ -508,6 +508,7 @@ const server=http.createServer(async(req,res)=>{
           if(url.pathname==='/api/subathon/adjust'){response(res,200,{ok:true,...subathon.adjust(input?.amount)});return;}
           if(url.pathname==='/api/subathon/run'){response(res,200,{ok:true,...subathon.run(String(input?.stop||''))});return;}
           if(url.pathname==='/api/subathon/reset'){response(res,200,{ok:true,...subathon.reset()});return;}
+          if(url.pathname==='/api/subathon/test'){response(res,200,{ok:true,...subathon.testAlert(String(input?.kind||''))});return;}
         }catch(error){response(res,400,{ok:false,message:error.message});return;}
       }
       response(res,404,{message:'Not found.'});return;

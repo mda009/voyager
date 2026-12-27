@@ -5,7 +5,11 @@
    Bottom bar: the countdown to the next stop's deadline (or the crew total when stops have no deadline), the route with the
    target under each stop, and what the next target unlocks. Top right: the latest support. Centre: a card when a target is
    reached, a last-call banner, and a chip while the power window is on.
-   ?preview=1 shows a sample route (for placing the source). ?bar=0 hides the bar and keeps the cards. */
+   3.14.2: for the night this source replaces the usual alert overlay. Every follow, sub, resub, gifted sub, cheer and raid
+   gets a card with fireworks (more for bigger support), each city's midnight gets a "Happy New Year" finale, and a reached
+   target gets one too. The top-left plate carries the banner (New Year's Eve Subathon 2027).
+   ?preview=1 shows a sample route and plays sample alerts. ?bar=0 hides the bar and keeps the cards and alerts.
+   ?alerts=0 hides the alerts. ?sound=1 adds soft firework sounds (off unless asked for). */
 @font-face{font-family:Rajdhani;src:url(brand-assets/Rajdhani-700.ttf);font-weight:700}@font-face{font-family:Rajdhani;src:url(brand-assets/Rajdhani-600.ttf);font-weight:600}
 /* 3.14.1: the same on-screen language as the Dreadnought and the other crew games (voyager-game-hud.css): dark glass panels
    with a thin cyan line and cut corners, wide-spaced eyebrow labels, a slanted bar, cyan and gold, the shared platform marks. */
@@ -13,10 +17,24 @@
 html,body{margin:0;background:transparent;height:100%;overflow:hidden;font-family:var(--font);color:var(--text)}
 *{box-sizing:border-box}
 #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;pointer-events:none}
-#stage[hidden],#latest[hidden],#power[hidden],#nowmark[hidden]{display:none}
+#stage[hidden],#latest[hidden],#power[hidden],#nowmark[hidden],#tag-banner[hidden]{display:none}
+#fx{position:absolute;left:0;top:0;width:1920px;height:1080px}
 .eyebrow,.lab{font:700 15px/1 var(--font);letter-spacing:4px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tag{position:absolute;left:40px;top:40px;display:flex;flex-direction:column;gap:6px;padding:14px 22px 12px 18px;background:var(--panel);border:1px solid var(--line);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);backdrop-filter:blur(6px)}
 #tag small{font:700 14px/1 var(--font);letter-spacing:4px;color:var(--cyan);text-transform:uppercase;text-shadow:0 0 14px rgba(114,216,255,.28)}#tag b{font:700 30px/1 var(--font);letter-spacing:1px;color:var(--text)}
+#tag #tag-banner{font:700 26px/1 var(--font);letter-spacing:5px;text-transform:uppercase;color:var(--gold);text-shadow:0 0 18px rgba(242,205,115,.5);margin-bottom:4px}
+#tag[data-banner]{border-color:var(--gold-line);padding:16px 26px 14px 20px}
+/* alerts: the games' centre card, smaller and near the top so the game stays in view */
+#alert{position:absolute;left:50%;top:150px;transform:translate(-50%,-20px) scale(.94);min-width:640px;max-width:1300px;padding:24px 48px 26px;text-align:center;background:linear-gradient(180deg,rgba(10,18,30,.9),rgba(6,10,18,.94));border:1px solid var(--ac-line,rgba(242,205,115,.6));box-shadow:0 0 70px var(--ac-glow,rgba(242,205,115,.25));clip-path:polygon(24px 0,100% 0,100% calc(100% - 24px),calc(100% - 24px) 100%,0 100%,0 24px);opacity:0;transition:opacity .4s,transform .5s cubic-bezier(.2,1.3,.4,1)}
+#alert.show{opacity:1;transform:translate(-50%,0)}
+#alert small{display:block;font:700 16px/1 var(--font);letter-spacing:7px;color:var(--ac,var(--gold));text-transform:uppercase}
+#alert h2{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0 8px;font:700 64px/1 var(--font);letter-spacing:3px;color:var(--text);white-space:nowrap;text-shadow:0 3px 18px rgba(0,0,0,.8),0 0 22px var(--ac-glow,rgba(242,205,115,.25))}
+#alert h2 .vplat{font-size:26px;margin-right:0}
+#alert p{margin:0;font:600 28px/1.2 var(--font);color:#d7e6f5}#alert p b{color:var(--ac,var(--gold))}
+#alert[data-kind=follow]{--ac:var(--cyan);--ac-line:rgba(114,216,255,.6);--ac-glow:rgba(114,216,255,.25)}
+#alert[data-kind=bits]{--ac:var(--orange);--ac-line:rgba(255,154,74,.65);--ac-glow:rgba(255,154,74,.25)}
+#alert[data-kind=raid]{--ac:var(--green);--ac-line:rgba(127,240,181,.6);--ac-glow:rgba(127,240,181,.22)}
+#alert[data-kind=midnight]{top:230px;padding:34px 64px 38px}#alert[data-kind=midnight] h2{font-size:104px;letter-spacing:8px;color:var(--gold)}
 #latest{position:absolute;right:40px;top:40px;display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--panel);border-left:3px solid var(--gold);font:600 22px/1.2 var(--font);color:#fff3cf;white-space:nowrap}
 #latest small{font:700 13px/1 var(--font);letter-spacing:3px;color:var(--muted)}#latest b{font-weight:700;color:var(--text)}#latest em{font-style:normal;font-weight:700;color:var(--gold)}
 #latest .vplat{margin-right:0}
@@ -59,10 +77,12 @@ html,body{margin:0;background:transparent;height:100%;overflow:hidden;font-famil
 #crew span{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--line);background:rgba(0,0,0,.45);font:700 22px/1 var(--font);color:var(--text)}#crew span em{font-style:normal;color:var(--gold)}#crew .vplat{margin-right:0}
 #card[data-kind=lastcall]{border-color:rgba(255,154,74,.7);box-shadow:0 0 80px rgba(255,154,74,.25)}#card[data-kind=lastcall] small,#card[data-kind=lastcall] strong{color:var(--orange)}
 #card[data-kind=missed]{border-color:rgba(255,90,100,.45);box-shadow:0 0 60px rgba(255,60,80,.2)}#card[data-kind=missed] small{color:var(--red)}
-@media (prefers-reduced-motion:reduce){#card,#fill{transition:none}#power,.node i{animation:none}}
+@media (prefers-reduced-motion:reduce){#card,#fill,#alert{transition:none}#power,.node i{animation:none}#fx{display:none}}
 </style></head><body>
 <div id="stage" hidden>
-<div id="tag"><small id="tag-name"></small><b id="tag-line"></b></div>
+<canvas id="fx" width="1920" height="1080"></canvas>
+<div id="tag"><span id="tag-banner" hidden></span><small id="tag-name"></small><b id="tag-line"></b></div>
+<div id="alert" data-kind=""><small id="alert-top"></small><h2 id="alert-name"></h2><p id="alert-text"></p></div>
 <div id="power" hidden></div>
 <div id="latest" hidden></div>
 <div id="card" data-kind=""><small id="card-top"></small><h1 id="card-title"></h1><strong id="card-prize"></strong><p id="card-how"></p><div id="crew"></div></div>
@@ -75,10 +95,57 @@ html,body{margin:0;background:transparent;height:100%;overflow:hidden;font-famil
 <script src="voyager-platform.js?v=3.10.2"></script>
 <script>
 (()=>{'use strict';
-const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),preview=q.get('preview')==='1',showBar=q.get('bar')!=='0';
+const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),preview=q.get('preview')==='1',showBar=q.get('bar')!=='0',showAlerts=q.get('alerts')!=='0',sound=q.get('sound')==='1',still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!==undefined)n.textContent=x;return n;};
 const mark=p=>window.VoyagerPlatform?window.VoyagerPlatform.mark(p):null;
 let data=null,skew=0,cardId=0,cardUntil=0,builtFor='';
+// ---------- fireworks: rockets rise from the bottom edge and burst; drawn on a transparent canvas ----------
+const fx=$('fx'),g=fx.getContext('2d'),rockets=[],sparks=[];let fxOn=false,fxLast=0,audio=null;
+const PALETTES={gold:['#f2cd73','#fff3cf','#ffd27a'],cyan:['#72d8ff','#c9efff','#3fb2ff'],orange:['#ff9a4a','#ffd27a','#ff6a3a'],green:['#7ff0b5','#d6ffe9','#3fd69a'],party:['#f2cd73','#72d8ff','#ff9a4a','#7ff0b5','#ff7ad1','#b79cff']};
+function boom(x){if(!sound)return;try{audio=audio||new AudioContext();const t=audio.currentTime,n=audio.createBufferSource(),buf=audio.createBuffer(1,audio.sampleRate*.5,audio.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+  n.buffer=buf;const f=audio.createBiquadFilter();f.type='lowpass';f.frequency.value=900+Math.random()*900;const v=audio.createGain();v.gain.value=.07;const pan=audio.createStereoPanner();pan.pan.value=Math.max(-1,Math.min(1,(x-960)/960));n.connect(f).connect(v).connect(pan).connect(audio.destination);n.start(t);}catch{}}
+function launch(n,palette='gold',spread=1){if(still||!n)return;const cols=PALETTES[palette]||PALETTES.gold;
+  for(let i=0;i<n;i++){const x=960+(Math.random()-.5)*1500*spread;rockets.push({x,y:1090,vx:(Math.random()-.5)*60,vy:-(760+Math.random()*320),ty:150+Math.random()*380,wait:i*(.12+Math.random()*.16),col:cols[i%cols.length],size:.8+Math.random()*.7});}
+  if(!fxOn){fxOn=true;fxLast=performance.now();requestAnimationFrame(frame);}}
+function burst(r){const n=Math.round(96*r.size),ring=Math.random()<.3;boom(r.x);
+  for(let i=0;i<n;i++){const a=Math.PI*2*i/n+Math.random()*.2,sp=(ring?260:120+Math.random()*240)*r.size;sparks.push({x:r.x,y:r.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,fade:.42+Math.random()*.34,col:Math.random()<.18?'#ffffff':r.col,w:3+Math.random()*2.5});}}
+function frame(t){const dt=Math.min(.05,(t-fxLast)/1000);fxLast=t;g.clearRect(0,0,1920,1080);g.globalCompositeOperation='lighter';
+  for(let i=rockets.length-1;i>=0;i--){const r=rockets[i];if(r.wait>0){r.wait-=dt;continue;}r.x+=r.vx*dt;r.y+=r.vy*dt;r.vy+=260*dt;
+    g.globalAlpha=.95;g.fillStyle=r.col;g.beginPath();g.arc(r.x,r.y,4,0,7);g.fill();g.globalAlpha=.4;g.fillRect(r.x-1.5,r.y,3,44);
+    if(r.y<=r.ty||r.vy>=-40){burst(r);rockets.splice(i,1);}}
+  for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.life-=p.fade*dt;if(p.life<=0){sparks.splice(i,1);continue;}p.vx*=1-1.6*dt;p.vy=p.vy*(1-1.6*dt)+190*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
+    const al=Math.min(1,p.life*1.5)*(p.life<.35&&Math.random()<.4?.3:1),tx=p.x-p.vx*.045,ty=p.y-p.vy*.045;g.strokeStyle=p.col;g.lineCap='round';
+    g.globalAlpha=al*.28;g.lineWidth=p.w*3.2;g.beginPath();g.moveTo(tx,ty);g.lineTo(p.x,p.y);g.stroke(); // soft glow
+    g.globalAlpha=al;g.lineWidth=p.w*Math.max(.45,p.life);g.beginPath();g.moveTo(tx,ty);g.lineTo(p.x,p.y);g.stroke();}
+  g.globalAlpha=1;g.globalCompositeOperation='source-over';
+  if(rockets.length||sparks.length)requestAnimationFrame(frame);else{fxOn=false;g.clearRect(0,0,1920,1080);}}
+// ---------- alerts: one at a time, each with its own fireworks ----------
+const queue=[],seen=new Set();let primed=false,playing=false;
+const plural=(n,w)=>n.toLocaleString()+' '+w+(n===1?'':'s');
+function describe(a,d){const u=a.units>0?' · +'+units(a.units)+' to the crew total':'';
+  switch(a.kind){
+    case 'follow':return ['New follower','Welcome aboard',2,'cyan'];
+    case 'sub':return ['New subscriber',(a.tier&&/[23]/.test(a.tier)?'Tier '+a.tier.replace(/\D/g,'').slice(0,1)+' sub':'Subscribed')+u,4,'gold'];
+    case 'resub':return ['Resubscribed',(a.months>1?plural(a.months,'month'):'Back on board')+u,4+Math.min(4,Math.floor(a.months/6)),'gold'];
+    case 'gift':return ['Gifted subs','Gifted '+plural(Math.max(1,a.amount),'sub')+u,3+Math.min(12,Math.round(Math.max(1,a.amount)*1.5)),'party'];
+    case 'bits':return ['Cheer',plural(a.amount,'bit')+(u||(d.bitsPer?' · every '+d.bitsPer+' adds 1':'')),2+Math.min(12,Math.floor(a.amount/250)),'orange'];
+    case 'raid':return ['Raid',a.amount?'With '+plural(a.amount,'raider'):'Welcome, raiders',6+Math.min(8,Math.floor(a.amount/20)),'green'];
+    case 'midnight':return ['Midnight in '+a.name,d.power?'Power window: everything counts ×'+d.power.multiplier:'',24,'party'];
+    default:return null;}}
+function play(){
+  if(playing||!queue.length||!data)return;const a=queue.shift(),info=describe(a,data);if(!info){play();return;}playing=true;
+  const box=$('alert'),h=$('alert-name');box.dataset.kind=a.kind;$('alert-top').textContent=info[0];h.textContent='';
+  if(a.kind==='midnight')h.textContent='HAPPY NEW YEAR';else{const m=mark(a.platform);if(m)h.append(m);h.append(document.createTextNode(a.name));}
+  $('alert-text').textContent=info[1];$('alert-text').style.display=info[1]?'':'none';box.classList.add('show');launch(info[2],info[3],a.kind==='midnight'?1.15:1);
+  const hold=a.kind==='midnight'?12000:a.kind==='follow'?4500:6500;
+  setTimeout(()=>{box.classList.remove('show');setTimeout(()=>{playing=false;play();},600);},hold);
+}
+function alerts(d){
+  if(!showAlerts)return;const list=d.alerts||[],t=now();
+  if(!primed){primed=true;for(const a of list)if(t-a.at>15000)seen.add(a.id);} // a reloaded source does not replay old alerts
+  for(const a of list){if(seen.has(a.id))continue;seen.add(a.id);queue.push(a);}if(seen.size>400){const keep=[...seen].slice(-200);seen.clear();keep.forEach(x=>seen.add(x));}
+  play();
+}
 const now=()=>Date.now()+skew;
 const hms=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return (h?h+':'+String(m).padStart(2,'0'):String(m))+':'+String(s).padStart(2,'0');};
 const clockTime=at=>new Date(at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(':00','').toUpperCase();
@@ -86,7 +153,7 @@ const units=n=>Number.isInteger(n)?String(n):n.toFixed(1);
 function fit(){const k=Math.min(innerWidth/1920,innerHeight/1080);$('stage').style.transform='scale('+k+')';}
 function sample(){const t=Date.now(),h=3600000,mk=(id,name,code,at,target,prize,state,g)=>({id,name,code,at:t+at,target,prize,qty:1,who:'everyone',guaranteed:!!g,state,winners:[]});
   return {serverAt:t,on:true,name:'Chasing midnight',total:12,startedAt:t-0.8*h,stops:[mk('akl','Auckland','AKL',1.2*h,5,'Flight suit','reached',1),mk('syd','Sydney','SYD',3.2*h,15,'Weapon pack and armor set','next',1),mk('tyo','Tokyo','TYO',5.2*h,35,'Heavy armor and backpack','locked'),mk('sin','Singapore','SIN',6.2*h,45,'Ground vehicle','locked'),mk('bkk','Bangkok','BKK',7.2*h,55,'500,000 aUEC','locked'),mk('dxb','Dubai','DXB',10.2*h,85,'Ship components pack','locked'),mk('mow','Moscow','MOW',11.2*h,95,'Starter ship','locked'),mk('par','Paris','PAR',13.2*h,115,'Second starter ship','locked'),mk('lon','London','LON',14.2*h,125,'Medium ship','locked')],
-    next:'syd',clock:'akl',liveUntil:'syd',power:null,ended:null,event:null,latest:{id:1,kind:'gift',name:'AuroraFox',platform:'twitch',amount:5,units:5},top:[{name:'AuroraFox',platform:'twitch',units:5}],bitsPer:500,counts:{gift:true,sub:true,bits:true}};}
+    next:'syd',clock:'akl',liveUntil:'syd',banner:'New Year\'s Eve Subathon '+(new Date(t+14.2*h).getFullYear()),alerts:[],power:null,ended:null,event:null,latest:{id:1,kind:'gift',name:'AuroraFox',platform:'twitch',amount:5,units:5},top:[{name:'AuroraFox',platform:'twitch',units:5}],bitsPer:500,counts:{gift:true,sub:true,bits:true}};}
 function nodes(d){
   const key=d.stops.map(s=>s.id+s.at+s.target+s.code).join('|')+d.startedAt;if(key===builtFor)return;builtFor=key;const box=$('nodes');box.textContent='';
   for(const s of d.stops){const n=el('div','node');n.id='n-'+s.id;n.append(el('i'),el('b','',s.code),el('small','',s.at?clockTime(s.at):''),el('em','',String(s.target)));box.append(n);}
@@ -97,11 +164,12 @@ function place(d){const timed=d.stops.length&&d.stops.every(s=>s.at),last=d.stop
   if(timed){const first=d.stops[0].at,lead=Math.min(3*3600000,Math.max(1800000,first-d.startedAt)),a=first-lead,span=Math.max(1,last.at-a);return {timed,x:s=>(s.at-a)/span*100,now:Math.min(100,Math.max(0,(now()-a)/span*100)),fill:id=>{const s=d.stops.find(x=>x.id===id);return s?(s.at-a)/span*100:0;}};}
   const max=last?last.target:1;return {timed,x:s=>s.target/max*100,now:0,fill:()=>Math.min(100,d.total/max*100)};}
 function render(){
-  const d=data,stage=$('stage');if(!d||!d.on){stage.hidden=true;return;}stage.hidden=false;$('bar').style.display=showBar?'':'none';$('tag').style.display=showBar?'':'none';
+  const d=data,stage=$('stage');if(!d||!d.on){stage.hidden=true;return;}stage.hidden=false;$('bar').style.display=showBar?'':'none';$('tag').style.display=showBar?'':'none';alerts(d);
   const t=now(),stops=d.stops,clock=stops.find(s=>s.id===d.clock),next=stops.find(s=>s.id===d.next),live=stops.find(s=>s.id===d.liveUntil),P=place(d);
   nodes(d);for(const s of stops){const n=$('n-'+s.id);if(n){n.style.left=P.x(s).toFixed(2)+'%';n.dataset.s=s.state;}}
   $('fill').style.width=(P.timed?P.fill(d.liveUntil):P.fill()).toFixed(2)+'%';const nm=$('nowmark');nm.hidden=!P.timed;nm.style.left=P.now.toFixed(2)+'%';
   const done=stops.filter(s=>s.at&&s.at<=t).length;
+  const tb=$('tag-banner');tb.hidden=!d.banner;tb.textContent=d.banner||'';if(d.banner)$('tag').dataset.banner='1';else delete $('tag').dataset.banner;
   $('tag-name').textContent=d.name;$('tag-line').textContent=d.ended?(d.ended.reason==='complete'?'Route complete':'The route has ended'):P.timed?'Stop '+Math.min(stops.length,done+1)+' of '+stops.length:units(d.total)+' so far';
   // left: the countdown to the next deadline, or the crew total
   if(clock&&!d.ended){$('left-lab').textContent=clock.name+' midnight in';$('clock').textContent=hms(clock.at-t);const st=clock.state;
@@ -129,12 +197,16 @@ function render(){
     const how=$('card-how');how.textContent='';if(ev.kind==='reached'){if(stop.at&&stop.at>t)how.append(document.createTextNode('Drawn after '+ev.name+'’s midnight · everyone can enter'));else how.append(document.createTextNode('Type '),el('b','','!join'),document.createTextNode(' when it opens · everyone can enter'));}
     else if(ev.kind==='lastcall')how.append(document.createTextNode('Gift subs, subs and bits all count'));else how.append(document.createTextNode(stop.guaranteed?'The stream carries on':'Thank you, crew'));
     const crew=$('crew');crew.textContent='';if(ev.kind==='reached')for(const p of (d.top||[]).slice(0,4)){const s=el('span');const m=mark(p.platform);if(m)s.append(m);s.append(document.createTextNode(p.name),el('em','','×'+units(p.units)));crew.append(s);}
-    card.classList.add('show');}
+    card.classList.add('show');if(ev.kind==='reached')launch(14,'party');}
   if(Date.now()>cardUntil)card.classList.remove('show');
 }
 async function poll(){try{const r=await fetch('/api/subathon/overlay',{cache:'no-store'});if(r.ok){const d=await r.json();skew=d.serverAt-Date.now();data=d;}}catch{}}
 addEventListener('resize',fit);fit();
-if(preview){data=sample();setInterval(render,500);render();}
+if(preview){data=sample();setInterval(render,500);render();
+  // sample alerts, one of each, on a loop
+  const demo=[['gift','AuroraFox',{amount:5,units:5}],['bits','QuasarJo',{amount:1000,units:2}],['resub','StarlingVex',{months:14,units:1}],['follow','OrbitOtter',{}],['raid','CometCass',{amount:42}],['sub','NebulaKnight',{units:1}],['midnight','Auckland',{}]];let i=0,id=100;
+  const next=()=>{const [kind,name,x]=demo[i++%demo.length];data.alerts=[{id:++id,at:now(),kind,name,platform:kind==='midnight'?'':['twitch','youtube','kick'][i%3],amount:0,months:0,tier:'',units:0,...x}];};
+  if(q.get('demo')!=='0'){setTimeout(next,800);setInterval(next,9000);}}
 else{poll().then(render);setInterval(poll,2000);setInterval(render,500);}
 })();
 </script></body></html>

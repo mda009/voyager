@@ -64,7 +64,9 @@
 <section class="card sb-card">
 <div class="card-heading"><div><span class="eyebrow">ON STREAM</span><h2>The overlay</h2></div></div>
 <div class="sb-frame" id="frame"><iframe id="preview" title="Subathon overlay preview" src="Voyager_Subathon_Overlay.html"></iframe></div>
-<p class="st-hint">One OBS Browser source, 1920 × 1080, added once. It is invisible while the subathon is off. Giveaways are drawn by the Raffle, so keep the two Raffle sources in your scene as well.</p>
+<p class="st-hint">One OBS Browser source, 1920 × 1080, added once. It is invisible while the subathon is off. Giveaways are drawn by the Raffle, so keep the two Raffle sources in your scene as well. With alerts on, this source can stand in for your usual alert overlay for the night: hide that one so alerts do not show twice. Add <code>?sound=1</code> to the address for soft firework sounds.</p>
+<div class="sb-row"><b style="font-size:13px;color:#c9d7e4;min-width:150px">Try an alert</b><button type="button" data-test="gift">Gifted subs</button><button type="button" data-test="sub">Sub</button><button type="button" data-test="resub">Resub</button><button type="button" data-test="bits">Cheer</button><button type="button" data-test="follow">Follow</button><button type="button" data-test="raid">Raid</button><button type="button" data-test="midnight">Midnight</button></div>
+<p class="st-hint">Test alerts play on the overlay and count for nothing.</p>
 <div class="sb-row"><b style="font-size:13px;color:#c9d7e4;min-width:150px">Overlay · 1920 × 1080</b><code class="sb-url" id="overlay-url"></code><button type="button" data-copy="overlay-url">Copy</button></div>
 </section>
 </div>
@@ -73,7 +75,9 @@
 <section class="card sb-card">
 <div class="card-heading"><div><span class="eyebrow">RULES</span><h2>What counts and when</h2></div></div>
 <form class="sb-form" id="rules" autocomplete="off">
+<label class="wide">Banner on the overlay (for example: New Year's Eve Subathon 2027)<input type="text" name="banner" maxlength="50"></label>
 <label class="wide">Name on the overlay<input type="text" name="name" maxlength="40"></label>
+<label class="check"><input type="checkbox" name="alerts"> Show an alert with fireworks for every follow, sub, resub, gifted sub, cheer and raid, and at each stop's time</label>
 <h3>What adds 1 to the crew total</h3>
 <label class="check"><input type="checkbox" name="gift"> Each gifted sub or membership</label>
 <label class="check"><input type="checkbox" name="sub"> Each new sub or resub</label>
@@ -117,8 +121,8 @@
 </div>
 </main>
 </div>
-<script src="subathon-control.js?v=3.14.0"></script>
-<script src="voyager-shell.js?v=3.14.1"></script>
+<script src="subathon-control.js?v=3.14.2"></script>
+<script src="voyager-shell.js?v=3.14.2"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>

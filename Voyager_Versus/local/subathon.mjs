@@ -14,11 +14,11 @@ import {join} from 'node:path';
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const int=(v,min,max,label)=>{const n=Number(v);if(!Number.isInteger(n)||n<min||n>max)throw new Error(label+' must be a whole number from '+min+' to '+max+'.');return n;};
 export const WHO=['everyone','subs','silver','gold'],WHO_LABEL={everyone:'Everyone in chat',subs:'Subscribers and members',silver:'Silver tier and above',gold:'Gold tier and above'};
-export const SUBATHON_DEFAULTS={enabled:false,name:'Subathon',announce:true,
+export const SUBATHON_DEFAULTS={enabled:false,name:'Subathon',banner:'',alerts:true,announce:true,
   count:{gift:true,sub:true,bits:true,bitsPer:500,twitch:true,youtube:true,kick:true},
   power:{minutes:15,multiplier:2},lastCall:{within:5,minutes:10},entryMinutes:2,
   passport:{windowMinutes:5,stamps:5,tickets:10},hardStop:'',stops:[]};
-export const STAMP_LIMIT=20000,LOG_LIMIT=200;
+export const STAMP_LIMIT=20000,LOG_LIMIT=200,ALERT_LIMIT=40,ALERT_KINDS=['follow','sub','resub','gift','bits','raid'];
 
 // The instant a city's clock reads 1 January 00:00 of the given year.
 export function midnightIn(zone,year){
@@ -34,7 +34,7 @@ export function newYearStops(year){return NEW_YEAR_ROUTE.map(([name,code,zone,ta
 
 export function normalizeSubathonSettings(raw={},base=SUBATHON_DEFAULTS){
   const r=raw&&typeof raw==='object'?raw:{},pick=(k,sub)=>r[k]&&typeof r[k]==='object'&&r[k][sub]!==undefined?r[k][sub]:base[k][sub];
-  const out={enabled:r.enabled===undefined?!!base.enabled:!!r.enabled,name:clean(r.name===undefined?base.name:r.name,40)||'Subathon',announce:r.announce===undefined?!!base.announce:!!r.announce};
+  const out={enabled:r.enabled===undefined?!!base.enabled:!!r.enabled,name:clean(r.name===undefined?base.name:r.name,40)||'Subathon',banner:clean(r.banner===undefined?base.banner:r.banner,50),alerts:r.alerts===undefined?!!base.alerts:!!r.alerts,announce:r.announce===undefined?!!base.announce:!!r.announce};
   out.count={};for(const k of ['gift','sub','bits','twitch','youtube','kick'])out.count[k]=!!pick('count',k);
   out.count.bitsPer=int(pick('count','bitsPer'),100,100000,'Bits for 1');
   out.power={minutes:int(pick('power','minutes'),0,120,'Power window minutes'),multiplier:int(pick('power','multiplier'),1,5,'Power window multiplier')};
@@ -55,7 +55,7 @@ export function normalizeSubathonSettings(raw={},base=SUBATHON_DEFAULTS){
   const hs=clean(r.hardStop===undefined?base.hardStop:r.hardStop,24);out.hardStop=out.stops.some(s=>s.id===hs)?hs:'';
   return out;
 }
-const freshState=()=>({startedAt:0,total:0,bitsCarry:0,counts:{gift:0,sub:0,bits:0,manual:0},stops:{},people:{},stamps:{},log:[],ended:null,powerUntil:0,powerStop:'',seq:0,event:null});
+const freshState=()=>({startedAt:0,total:0,bitsCarry:0,counts:{gift:0,sub:0,bits:0,manual:0},stops:{},people:{},stamps:{},log:[],alerts:[],ended:null,powerUntil:0,powerStop:'',seq:0,event:null});
 
 export class Subathon{
   // say(text): chat. draw({stop,minutes,allow}): start the giveaway for a stop (the Raffle). onBoarding / onPassport: medals and tickets.
@@ -79,13 +79,25 @@ export class Subathon{
   }
   loadNewYear(year){const y=Number(year)||new Date(this.now()).getFullYear()+(new Date(this.now()).getMonth()>=6?1:0);
     if(Object.values(this.state.stops).some(s=>s.drawnAt))throw new Error('A giveaway on this route has been drawn. Start over first.');
-    return this.configure({name:'Chasing midnight',stops:newYearStops(y),hardStop:'lon'});}
+    return this.configure({name:'Chasing midnight',banner:'New Year\'s Eve Subathon '+y,stops:newYearStops(y),hardStop:'lon'});}
   reset(){this.state={...freshState(),startedAt:this.settings.enabled?this.now():0};void this.persist();return this.view();}
   inPower(now=this.now()){return now<this.state.powerUntil&&this.settings.power.multiplier>1;}
   person(key,name,platform){if(!key)return null;const p=this.state.people[key]||(this.state.people[key]={name:'',platform:'',units:0,gift:0,sub:0,bits:0});if(name)p.name=clean(name,40);if(platform)p.platform=platform;return p;}
-  // A support event from the Fleet Alerts queue: kind is gift, sub, resub or bits.
+  // 3.14.2: an on-screen alert (the overlay plays each one once, with fireworks). Follows and raids are shown but never count.
+  alert(kind,name,extra={}){
+    const S=this.state;if(!this.settings.alerts)return null;
+    const a={id:++S.seq,at:this.now(),kind,name:clean(name,40)||'Anonymous',platform:['twitch','youtube','kick'].includes(extra.platform)?extra.platform:'',amount:Math.max(0,Math.floor(Number(extra.amount)||0)),months:Math.max(0,Math.floor(Number(extra.months)||0)),tier:clean(extra.tier,16),units:0,...(extra.test?{test:true}:{})};
+    S.alerts.push(a);if(S.alerts.length>ALERT_LIMIT)S.alerts=S.alerts.slice(-ALERT_LIMIT);return a;
+  }
+  // The streamer's rehearsal button: a sample alert that counts for nothing.
+  testAlert(kind){if(!this.settings.enabled)throw new Error('Turn the subathon on first.');if(!this.settings.alerts)throw new Error('Alerts are switched off in the rules.');
+    const sample={follow:['OrbitOtter',{}],sub:['NebulaKnight',{tier:'1'}],resub:['StarlingVex',{months:14}],gift:['AuroraFox',{amount:5}],bits:['QuasarJo',{amount:1000}],raid:['CometCass',{amount:42}],midnight:['Sydney',{}]}[kind];
+    if(!sample)throw new Error('Unknown alert.');this.alert(kind,sample[0],{...sample[1],platform:kind==='midnight'?'':'twitch',test:true});return this.view();}
+  // A support event from the Fleet Alerts queue: follow, sub, resub, gift, bits or raid. Gifts, subs and bits count.
   support(kind,name,extra={}){
-    const s=this.settings,S=this.state,now=this.now();if(!s.enabled||S.ended||extra.test)return null;
+    const s=this.settings,S=this.state,now=this.now();if(!s.enabled)return null;
+    const shown=ALERT_KINDS.includes(kind)?this.alert(kind,name,extra):null;if(shown)void this.persist();
+    if(S.ended||extra.test)return null;
     const k=kind==='resub'?'sub':kind;if(!['gift','sub','bits'].includes(k)||!s.count[k])return null;
     const platform=['twitch','youtube','kick'].includes(extra.platform)?extra.platform:'';if(platform&&!s.count[platform])return null;
     const mult=this.inPower(now)?s.power.multiplier:1,amount=Math.max(0,Math.floor(Number(extra.amount)||0));let units=0;
@@ -94,7 +106,7 @@ export class Subathon{
     else{if(amount<=0)return null;S.counts.bits+=amount;S.bitsCarry+=amount*mult;units=Math.floor(S.bitsCarry/s.count.bitsPer);S.bitsCarry-=units*s.count.bitsPer;}
     const id=String(extra.userId||''),key=platform&&/^\d{1,25}$|^[A-Za-z0-9_-]{2,64}$/.test(id)?platform+':'+id:'',p=this.person(key,name,platform);
     if(p){p.units+=units;p[k]+=k==='gift'?Math.max(1,amount):k==='sub'?1:amount;if(!p.boarded){p.boarded=now;try{this.onBoarding({key,name:p.name,login:String(extra.login||'').toLowerCase(),platform});}catch{}}}
-    S.total+=units;const ev={id:++S.seq,at:now,kind:k,name:clean(name,40)||'Anonymous',platform,amount:k==='sub'?1:Math.max(1,amount),units,power:mult>1};
+    S.total+=units;if(shown)shown.units=units;const ev={id:++S.seq,at:now,kind:k,name:clean(name,40)||'Anonymous',platform,amount:k==='sub'?1:Math.max(1,amount),units,power:mult>1};
     S.log.unshift(ev);S.log=S.log.slice(0,LOG_LIMIT);this.tick();void this.persist();return ev;
   }
   // The streamer's correction: add or take off whole units.
@@ -130,6 +142,7 @@ export class Subathon{
       }
       if(stop.at&&now>=stop.at&&!st.passedAt){
         st.passedAt=now;changed=true;
+        if(now-stop.at<120000&&!S.ended)this.alert('midnight',stop.name,{}); // the city's New Year, on screen
         if(s.power.minutes>0&&s.power.multiplier>1&&!S.ended){S.powerUntil=stop.at+s.power.minutes*60000;S.powerStop=stop.id;if(now<S.powerUntil)this.tell('⚡ Happy New Year '+stop.name+'! For '+s.power.minutes+' minutes everything counts ×'+s.power.multiplier+' towards the next target.');}
         if(!st.reachedAt&&!S.ended){const short=stop.target-S.total;
           if(s.lastCall.minutes>0&&short<=s.lastCall.within){st.lastCallUntil=stop.at+s.lastCall.minutes*60000;this.event('lastcall',stop,{short});this.tell('⏳ LAST CALL: '+short+' short of the '+stop.name+' target. '+s.lastCall.minutes+' minutes to make it.');}
@@ -170,9 +183,9 @@ export class Subathon{
     const stops=this.stopsView(now),next=stops.find(x=>['next','lastcall'].includes(x.state))||null,clock=stops.find(x=>x.at&&x.at>now)||null,live=this.liveUntil(stops);
     return {serverAt:now,on:true,name:s.name,total:S.total,startedAt:S.startedAt,stops:stops.map(({id,name,code,at,target,prize,qty,who,guaranteed,state,lastCallUntil,winners})=>({id,name,code,at,target,prize,qty,who,guaranteed,state,lastCallUntil,winners})),
       next:next?next.id:'',clock:clock?clock.id:'',liveUntil:live?live.id:'',power:this.inPower(now)?{until:S.powerUntil,multiplier:s.power.multiplier}:null,
-      ended:S.ended,event:S.event&&now-S.event.at<600000?S.event:null,latest:S.log.find(e=>e.kind!=='manual')||null,top:this.top(5),bitsPer:s.count.bits?s.count.bitsPer:0,counts:{gift:s.count.gift,sub:s.count.sub,bits:s.count.bits}};
+      banner:s.banner,alerts:S.alerts.filter(a=>now-a.at<120000),ended:S.ended,event:S.event&&now-S.event.at<600000?S.event:null,latest:S.log.find(e=>e.kind!=='manual')||null,top:this.top(5),bitsPer:s.count.bits?s.count.bitsPer:0,counts:{gift:s.count.gift,sub:s.count.sub,bits:s.count.bits}};
   }
-  share(){const o=this.overlay();if(!o.on)return null;const {serverAt,event,...rest}=o;return {...rest,stamps:Object.keys(this.state.stamps).length,passport:this.settings.passport.stamps};}
+  share(){const o=this.overlay();if(!o.on)return null;const {serverAt,event,alerts,...rest}=o;return {...rest,stamps:Object.keys(this.state.stamps).length,passport:this.settings.passport.stamps};}
   view(){const now=this.now(),S=this.state;return {serverAt:now,settings:this.settings,who:WHO_LABEL,total:S.total,counts:S.counts,bitsCarry:S.bitsCarry,startedAt:S.startedAt,ended:S.ended,powerUntil:S.powerUntil,
     stops:this.stopsView(now),log:S.log.slice(0,40),top:this.top(10),people:Object.keys(S.people).length,stamps:Object.keys(S.stamps).length,passports:Object.values(S.stamps).filter(p=>p.passportAt).length,drawing:!!this.drawing()};}
 }

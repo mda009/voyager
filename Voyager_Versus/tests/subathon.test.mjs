@@ -110,3 +110,14 @@ test('3.14.0 subathon: manual changes, start over, and what the overlay shows', 
   s.reset();assert.equal(s.state.total,0);assert.equal(s.view().stops[0].state,'next');
   s.configure({enabled:false});assert.equal(s.overlay().on,false);assert.equal(s.share(),null);
 });
+
+test('3.14.2 subathon: alerts for every kind of support, a midnight alert, and test alerts that count for nothing', ()=>{
+  const {s,clock}=make();s.loadNewYear(2027);assert.equal(s.settings.banner,"New Year's Eve Subathon 2027");s.configure({enabled:true});
+  gift(s,5);s.support('follow','Orbit',{platform:'twitch',userId:'5'});s.support('raid','Comet',{amount:42,platform:'twitch',userId:'6'});s.support('resub','Vex',{months:14,platform:'kick',userId:'7'});
+  let a=s.overlay().alerts;assert.deepEqual(a.map(x=>x.kind),['gift','follow','raid','resub']);assert.deepEqual(a.map(x=>x.units),[5,0,0,1]);assert.equal(a[3].months,14);assert.equal(s.state.total,6);
+  assert.equal(new Set(a.map(x=>x.id)).size,4);assert.equal(JSON.stringify(a).includes('userId'),false);
+  s.testAlert('bits');assert.equal(s.state.total,6);assert.equal(s.overlay().alerts.at(-1).test,true);assert.throws(()=>s.testAlert('nope'),/Unknown/);
+  clock.t=T0+2*H+500;s.tick();a=s.overlay().alerts;assert.equal(a.length,1,'alerts older than two minutes are no longer sent');assert.deepEqual([a[0].kind,a[0].name],['midnight','Auckland']);
+  assert.equal(s.share().alerts,undefined,'the website feed carries no alerts');
+  s.configure({alerts:false});s.support('follow','Orbit',{platform:'twitch',userId:'5'});assert.equal(s.overlay().alerts.length,1);assert.throws(()=>s.testAlert('gift'),/switched off/);
+});

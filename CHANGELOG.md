@@ -2,6 +2,21 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.14.2 (27 December 2026)
+
+**The Subathon overlay can stand in for your alert overlay on the night: fireworks alerts for every kind of support, a Happy New Year finale at each midnight, and a New Year's Eve banner.**
+
+New
+- **Banner.** The plate at the top left carries a banner line; loading the New Year's Eve route sets it to "New Year's Eve Subathon 2027". Change it under Rules.
+- **Alerts with fireworks** for follows, subs, resubs, gifted subs, cheers and raids, one at a time. Bigger support launches more rockets. The card shows who, what, and how much it added to the crew total. Follows and raids are shown but do not count.
+- **Midnight finale.** When a stop's time arrives the overlay shows "Happy New Year" for that city with a full display. A reached target gets fireworks too.
+- **Try an alert** buttons on the Subathon tab play a sample of each on the overlay. They count for nothing.
+- Options on the overlay address: `?sound=1` adds soft firework sounds (off unless added), `?alerts=0` hides the alerts.
+
+Notes
+- Hide your usual alert source for the night, or alerts show twice.
+- Alerts come from the Fleet Alerts queue, like the crew total. Checked on a test host; not yet seen in OBS or with real events. The sounds have not been heard.
+
 ## 3.14.1 (27 December 2026)
 
 Changed
