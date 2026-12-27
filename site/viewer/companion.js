@@ -108,6 +108,7 @@ window.renderRightNow=function(){
  const s=feed.season;if(s&&s.active!==false&&s.name){const days=s.endsAt?Math.max(0,Math.ceil((s.endsAt-Date.now())/864e5)):0,next=(s.goals||[]).find(g=>!g.reached&&!g.missed),done=(s.goals||[]).filter(g=>g.reached).length;
   tile('gold',s.name,(s.endsAt?days+' days to go · ':'')+(next?next.title+' '+Math.min(100,Math.floor(next.total/next.target*100))+'%':done+' of '+(s.goals||[]).length+' goals reached'),'goal','season');}
  const open=(feed.giveaways||[]).filter(g=>g.status==='open');if(open.length&&feed.online&&Date.now()-feed.generatedAt<15*60000)tile('',open.length===1?'Giveaway open':open.length+' giveaways open',open[0].title+(open[0].eligibility?' · '+open[0].eligibility:''),'live','giveaways');
+ {const sb=feed.subathon;if(sb&&!sb.ended){const nx=(sb.stops||[]).find(x=>x.id===sb.next);tile('gold',sb.name+' is on',nx?Math.max(0,Math.ceil(nx.target-sb.total))+' to go for the '+nx.name+' giveaway':'Every target reached','live','subathon');}}
  {const rf=feed.raffle;if(rf&&(rf.phase==='open'||rf.phase==='intro'))tile('gold','Raffle is open','Type !join in chat · '+fmt(rf.count)+' in','live','raffle');}
  {const bs=feed.battleship;if(bs&&bs.phase!=='result')tile('gold','Battleship is on',bs.phase==='lobby'?'Type !fire to join the gun crew':'Call a square: !fire B5 · '+bs.sunk+' of '+bs.ships+' sunk','live','battleship');}
  {const rc=feed.race;if(rc&&rc.phase!=='result')tile('gold','Slipstream Race is on',rc.phase==='lobby'?'Type !race to line up':'Type !boost · '+fmt(rc.racers)+' racing','live','race');}
@@ -135,6 +136,20 @@ function left(t){const s=Math.max(0,Math.round((t-Date.now())/1000));const m=Mat
 function who(p){const w=el('span','name');if(PLATFORM[p.platform]){const d=el('i','dot '+p.platform);d.setAttribute('aria-hidden','true');w.append(d);}w.append(el('span','',p.name));return w;}
 
 // ---------- the Dreadnought ----------
+// 3.14.0 Subathon: the crew total, the route and each stop's giveaway, with every time in the viewer's own time zone.
+function renderSubathon(){
+ const s=feed.subathon,sec=$('subathon');if(!sec)return;sec.hidden=!s;if(!s)return;const card=$('subathon-card');card.textContent='';
+ const n=v=>Number.isInteger(v)?String(v):Number(v).toFixed(1),stops=s.stops||[],next=stops.find(x=>x.id===s.next),clock=stops.find(x=>x.id===s.clock),live=stops.find(x=>x.id===s.liveUntil);
+ const time=at=>new Date(at).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'});
+ const top=el('div','gw-top');top.append(el('span','kind',s.name+' · gift sub 1 · sub 1'+(s.bitsPer?' · '+fmt(s.bitsPer)+' bits 1':'')),el('span','badge '+(s.ended?'':'s-open'),s.ended?(s.ended.reason==='complete'?'Route complete':'Route ended'):s.power?'Power window ×'+s.power.multiplier:'Live'));card.append(top);
+ card.append(el('div','phase '+(s.ended?'battle':'lobby'),n(s.total)+' crew total'+(next?' · '+n(Math.max(0,next.target-s.total))+' to go for '+next.name:'')));
+ if(clock&&!s.ended){const m=Math.max(0,Math.round((clock.at-Date.now())/60000)),h=Math.floor(m/60);card.append(el('p','who',clock.name+' midnight in '+(h?h+' h ':'')+(m%60)+' min ('+time(clock.at)+' your time)'));}
+ if(live&&!s.ended&&stops.some(x=>x.at))card.append(el('p','who','The stream is live until '+live.name+'. '+(next&&!next.guaranteed?'Reaching '+next.target+' keeps it going to '+next.name+'.':'')));
+ const STATE={drawn:'Drawn',drawing:'Drawing now',ready:'Reached',reached:'Reached',lastcall:'Last call',missed:'Missed',closed:'Closed',next:'Next',locked:'Locked'};
+ const ol=el('ol','rows');for(const x of stops){const li=el('li');li.append(el('span','rank',String(x.target)),el('span','',x.name+(x.at?' · '+time(x.at):'')+(x.prize?' · '+(x.qty>1?x.qty+' × ':'')+x.prize:'')+(x.winners?.length?' · won by '+x.winners.map(w=>w.name).join(', '):'')),el('span','',STATE[x.state]||''));ol.append(li);}card.append(ol);
+ if(s.top?.length)card.append(el('p','who','Thank you: '+s.top.map(p=>p.name+' ('+n(p.units)+')').join(', ')+'. Support does not add giveaway entries.'));
+ card.append(el('p','who','Passport: be in chat around each stop\'s time for a free stamp. '+s.passport+' stamps earn the Midnight Passport medal.'));
+}
 // 2.34.0 Raffle: shown on the Live tab while a raffle is open, being drawn or just finished.
 function renderRaffle(){
  const r=feed.raffle,sec=$('raffle');if(!sec)return;sec.hidden=!r;if(!r)return;const card=$('raffle-card');card.textContent='';
@@ -689,7 +704,7 @@ function renderLive(){
 addEventListener('voyager:feed',e=>{
  feed=e.detail;
  try{loadLive();}catch{}
- try{renderNow();}catch{}try{renderHome();}catch{}try{renderWatch();}catch{}try{renderRequests();}catch{}try{renderCalls();}catch{}try{push.render();}catch{}try{renderDread();}catch{}try{renderAwards();}catch{}try{renderProspect();}catch{}try{renderRace();}catch{}try{renderBattleship();}catch{}try{renderRaffle();}catch{}try{renderRanks();}catch{}try{renderMedals();}catch{}try{renderSquad();}catch{}try{renderLog();}catch{}try{renderIntel();}catch{}
+ try{renderNow();}catch{}try{renderHome();}catch{}try{renderWatch();}catch{}try{renderRequests();}catch{}try{renderCalls();}catch{}try{push.render();}catch{}try{renderDread();}catch{}try{renderAwards();}catch{}try{renderProspect();}catch{}try{renderRace();}catch{}try{renderBattleship();}catch{}try{renderSubathon();}catch{}try{renderRaffle();}catch{}try{renderRanks();}catch{}try{renderMedals();}catch{}try{renderSquad();}catch{}try{renderLog();}catch{}try{renderIntel();}catch{}
  $('arena').hidden=$('versus').hidden;
  $('find').hidden=!feed.crew;
  renderTabs();

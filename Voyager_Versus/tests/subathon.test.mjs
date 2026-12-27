@@ -1,0 +1,112 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Subathon,normalizeSubathonSettings,midnightIn,newYearStops} from '../local/subathon.mjs';
+import {Raffle,TIMING} from '../local/raffle.mjs';
+import {mkdtempSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
+
+const T0=Date.UTC(2026,11,31,9,0,0); // 8 pm Sydney on New Year's Eve
+const H=3600000,M=60000;
+function make(extra={}){
+  const clock={t:T0},said=[],board=[],passports=[],draws=[];
+  const s=new Subathon({now:()=>clock.t,say:t=>said.push(t),draw:o=>{draws.push(o);},onBoarding:p=>board.push(p.key),onPassport:p=>passports.push(p),...extra});
+  return {s,clock,said,board,passports,draws};
+}
+const gift=(s,n,id='1',platform='twitch')=>s.support('gift','Nebula',{amount:n,platform,userId:id,login:'nebula'});
+
+test('3.14.0 subathon: city midnights and the New Year route', ()=>{
+  assert.equal(midnightIn('Pacific/Auckland',2027),Date.UTC(2026,11,31,11,0,0)); // 10 pm Sydney
+  assert.equal(midnightIn('Australia/Sydney',2027),Date.UTC(2026,11,31,13,0,0));
+  assert.equal(midnightIn('Asia/Tokyo',2027),Date.UTC(2026,11,31,15,0,0));
+  assert.equal(midnightIn('Asia/Dubai',2027),Date.UTC(2026,11,31,20,0,0));
+  assert.equal(midnightIn('Europe/London',2027),Date.UTC(2027,0,1,0,0,0));
+  const stops=newYearStops(2027);assert.deepEqual(stops.map(x=>x.code),['AKL','SYD','TYO','SIN','BKK','DXB','MOW','PAR','LON']);
+  assert.deepEqual(stops.map(x=>x.target),[5,15,35,45,55,85,95,115,125]);assert.equal(stops[0].guaranteed&&stops[1].guaranteed&&!stops[2].guaranteed,true);
+});
+
+test('3.14.0 subathon: settings are checked', ()=>{
+  const ok=normalizeSubathonSettings({stops:[{name:'A',target:5,qty:2,who:'gold'},{name:'B',target:10}]});
+  assert.equal(ok.stops[0].qty,2);assert.equal(ok.stops[0].who,'gold');assert.equal(ok.stops[1].who,'everyone');assert.notEqual(ok.stops[0].id,ok.stops[1].id);
+  assert.throws(()=>normalizeSubathonSettings({stops:[{name:'A',target:5},{name:'B',target:5}]}),/higher/);
+  assert.throws(()=>normalizeSubathonSettings({stops:[{name:'A',target:5,qty:9}]}),/quantity/);
+  assert.throws(()=>normalizeSubathonSettings({stops:[{name:'A',target:5,at:2000},{name:'B',target:9,at:1000}]}),/later/);
+  assert.throws(()=>normalizeSubathonSettings({stops:[{name:'',target:5}]}),/name/);
+});
+
+test('3.14.0 subathon: gifts, subs and bits add to one total; off or unknown kinds do not', ()=>{
+  const {s,board}=make();
+  assert.equal(gift(s,3),null,'nothing counts while it is off');
+  s.configure({enabled:true,stops:[{name:'First',target:5,prize:'Flight suit'},{name:'Second',target:10}]});
+  gift(s,3);s.support('sub','Aurora',{platform:'youtube',userId:'UCabc'});s.support('resub','Quasar',{platform:'kick',userId:'77'});
+  assert.equal(s.state.total,5);
+  s.support('bits','Orbit',{amount:300,platform:'twitch',userId:'9'});assert.equal(s.state.total,5,'300 bits is not yet 1');
+  s.support('bits','Orbit',{amount:700,platform:'twitch',userId:'9'});assert.equal(s.state.total,7,'1,000 bits is 2');
+  s.support('follow','X',{platform:'twitch',userId:'5'});s.support('raid','X',{amount:50});s.support('gift','T',{amount:5,test:true});
+  assert.equal(s.state.total,7);
+  assert.deepEqual(board,['twitch:1','youtube:UCabc','kick:77','twitch:9'],'each supporter boards once');
+  s.configure({count:{...s.settings.count,kick:false}});gift(s,4,'8','kick');assert.equal(s.state.total,7,'a platform switched off does not count');
+  assert.equal(s.view().stops[0].state,'ready');assert.equal(s.view().stops[1].state,'next');
+  assert.equal(s.overlay().top[0].name,'Nebula');
+});
+
+test('3.14.0 subathon: New Year route: reached in time, power window, last call, a miss ends the route', ()=>{
+  const {s,clock,said}=make();
+  s.loadNewYear(2027);s.configure({enabled:true});
+  assert.equal(s.overlay().liveUntil,'syd','guaranteed to Sydney');
+  gift(s,5);assert.equal(s.view().stops[0].state,'reached','reached before Auckland midnight: drawn after it');
+  clock.t=T0+2*H+1000;s.tick();assert.equal(s.view().stops[0].state,'ready');
+  assert.ok(s.inPower(),'15 minutes of double after the midnight');
+  gift(s,2);assert.equal(s.state.total,9,'2 gifts count 4 in the power window');
+  s.support('bits','Orbit',{amount:250,platform:'twitch',userId:'9'});assert.equal(s.state.total,10,'250 bits doubled is 1');
+  clock.t=T0+2*H+16*M;assert.ok(!s.inPower());gift(s,1);assert.equal(s.state.total,11);
+  // Sydney (15) is missed by 4: last call, then made
+  clock.t=T0+4*H+1000;s.tick();assert.equal(s.view().stops[1].state,'lastcall');assert.ok(said.some(t=>/LAST CALL: 4 short/.test(t)));
+  clock.t=T0+4*H+5*M;gift(s,2);assert.equal(s.view().stops[1].state,'ready','made in the last call (power window doubles it)');
+  // Tokyo (35) is missed by far: the route ends there; later gifts do not reopen it
+  clock.t=T0+6*H+1000;s.tick();const v=s.view();
+  assert.equal(v.stops[2].state,'missed');assert.equal(v.ended.reason,'missed');assert.equal(v.stops[3].state,'closed');
+  assert.equal(gift(s,50),null);assert.equal(s.overlay().liveUntil,'syd');
+});
+
+test('3.14.0 subathon: a guaranteed stop that is missed loses its giveaway only', ()=>{
+  const {s,clock}=make();s.loadNewYear(2027);s.configure({enabled:true,lastCall:{within:0,minutes:0}});
+  clock.t=T0+2*H+1000;s.tick();assert.equal(s.view().stops[0].state,'missed');assert.equal(s.view().ended,null);
+  gift(s,4);gift(s,4);assert.equal(s.view().stops[1].state,'reached');
+});
+
+test('3.14.0 subathon: the giveaway runs through the raffle and the winners come back', ()=>{
+  const clock={t:T0},said=[];let sub;
+  const raffle=new Raffle({dataDir:mkdtempSync(join(tmpdir(),'voyager-subathon-')),now:()=>clock.t,say:t=>said.push(t),pick:()=>0,onResult:r=>{if(r.cancelled)sub.cancelled(r.tag);else sub.drawn(r.tag,r.winners);}});
+  raffle.settings.enabled=false; // the raffle page switched off does not stop a subathon draw
+  sub=new Subathon({now:()=>clock.t,say:()=>{},draw:o=>raffle.start(o),drawing:()=>!!raffle.raffle,tierOf:key=>key==='twitch:2'?'Gold':''});
+  sub.configure({enabled:true,stops:[{id:'a',name:'Alpha',target:5,prize:'Flight suit',qty:2,who:'gold'},{id:'b',name:'Beta',target:9}]});
+  assert.throws(()=>sub.run('a'),/not been reached/);
+  gift(sub,5);sub.run('a');assert.equal(sub.view().stops[0].state,'drawing');assert.throws(()=>sub.run('a'),/already running/);
+  assert.ok(said[0].startsWith('🎟 ALPHA GIVEAWAY: FLIGHT SUIT!'));assert.equal(raffle.raffle.prize,0);assert.equal(raffle.raffle.want,2);
+  assert.equal(raffle.chat({platform:'twitch',userId:'1',name:'Blue',text:'!join'}).barred,true,'Gold tier and above only');
+  assert.equal(raffle.chat({platform:'twitch',userId:'2',name:'Goldie',text:'!join'}).ok,true);
+  clock.t+=TIMING.intro+2*M+10;raffle.tick();clock.t+=TIMING.reveal*2;raffle.tick();
+  const st=sub.view().stops[0];assert.equal(st.state,'drawn');assert.deepEqual(st.winners,[{name:'Goldie',platform:'twitch'}]);
+  assert.throws(()=>sub.run('a'),/already been drawn/);
+  assert.throws(()=>sub.configure({stops:[{id:'a',name:'Alpha',target:6},{id:'b',name:'Beta',target:9}]}),/stays at 5/);
+  sub.configure({stops:[{id:'a',name:'Alpha',target:5,prize:'Suit'},{id:'b',name:'Beta',target:12,qty:3}]});assert.equal(sub.settings.stops[1].target,12);
+  // a draw with no entries leaves the stop ready to run again
+  gift(sub,7);clock.t+=TIMING.result+10;raffle.tick();sub.run('b');clock.t+=TIMING.intro+2*M+10;raffle.tick();assert.equal(sub.view().stops[1].state,'ready');
+});
+
+test('3.14.0 subathon: passport stamps are free and the passport is given once', ()=>{
+  const {s,clock,passports}=make();s.loadNewYear(2027);s.configure({enabled:true,passport:{windowMinutes:5,stamps:2,tickets:10}});
+  const say=()=>s.chat({name:'Vega',login:'vega'},'twitch:5');
+  assert.equal(say(),null,'not near a midnight');
+  clock.t=T0+2*H-3*M;assert.deepEqual(say(),{stop:'akl',stamps:1});assert.equal(say(),null,'one stamp a stop');
+  clock.t=T0+4*H+4*M;assert.deepEqual(say(),{stop:'syd',stamps:2});assert.equal(passports.length,1);assert.equal(passports[0].tickets,10);
+  clock.t=T0+6*H;say();assert.equal(passports.length,1);
+  assert.equal(s.share().stamps,1);
+});
+
+test('3.14.0 subathon: manual changes, start over, and what the overlay shows', ()=>{
+  const {s}=make();s.configure({enabled:true,stops:[{name:'First',target:5},{name:'Second',target:10}]});
+  s.adjust(6);assert.equal(s.state.total,6);s.adjust(-2);assert.equal(s.state.total,4);assert.equal(s.view().stops[0].state,'ready','a reached stop stays reached');
+  const o=s.overlay();assert.equal(o.on,true);assert.equal(o.next,o.stops[1].id);assert.equal(JSON.stringify(o).includes('twitch:'),false,'no account keys on screen');
+  s.reset();assert.equal(s.state.total,0);assert.equal(s.view().stops[0].state,'next');
+  s.configure({enabled:false});assert.equal(s.overlay().on,false);assert.equal(s.share(),null);
+});

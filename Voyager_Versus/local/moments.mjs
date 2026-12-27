@@ -90,6 +90,7 @@ export class Moments{
     this.surgeSource='hype';this.surgeLevel=n;this.push({kind:'surge',source:'hype',level:n,minutes:s.levelMinutes,added:true});return this.surge();}
   support(kind,name,extra={}){const s=this.settings.surge,now=this.now();if(now<this.surgeUntil&&(kind==='gift'||kind==='bits'))this.surgeCount++;
     const ev=this.push({kind:'support',sub:kind,name:clean(name,40),...extra});
+    try{this.onSupport?.(kind,name,extra);}catch{} // 3.14.0: the Subathon counts the same events
     // 2.20.79: while a surge is on, bits and gifted subs earn the multiplier: the extra part is owed as a bonus (Missions › Points owed).
     if(s.bonus&&s.multiplier>1&&now<this.surgeUntil&&(kind==='gift'||kind==='bits')&&!extra.test){const base=kind==='gift'?(Number(extra.amount)||1)*s.pointsPerGift:(Number(extra.amount)||0)*s.pointsPerBit;const bonus=Math.round(base*(s.multiplier-1));
       if(bonus>0){const key=extra.platform&&/^\d{1,25}$|^[A-Za-z0-9_-]{2,64}$/.test(String(extra.userId||''))?extra.platform+':'+extra.userId:'';

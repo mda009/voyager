@@ -45,6 +45,7 @@ import {BountyHunt} from './bounty.mjs';
 import {SlipstreamRace} from './race.mjs';
 import {Battleship} from './battleship.mjs';
 import {Raffle} from './raffle.mjs';
+import {Subathon} from './subathon.mjs';
 import {TicketGranter} from './tickets.mjs';
 let VERSION='unknown';try{VERSION=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version;}catch{}
 const major=Number(process.versions.node.split('.')[0]);
@@ -184,6 +185,7 @@ const bot=new StreamerBot({onOtherChat:chat=>{
   let raced=null;try{raced=race.chat(chat);if(raced)gameLine=true;}catch{} // 3.7.0: !race lines up for a race that is forming; it only calls a new one when none is on
   try{if(battleship.chat(chat))gameLine=true;}catch{}
   try{if(raffle.chat(chat))gameLine=true;}catch{}
+  try{subathon.chat(chat,engage.key(chat));}catch{}
   try{stage.chat({...chat,game:gameLine});}catch{}
   if(!raced)try{gameCalls.chat(chat);}catch{}
   // Kick and YouTube (2.20.8): same direct commands as Twitch, except Voyager Versus (Twitch only).
@@ -215,6 +217,7 @@ onStats:p=>{try{const m=p?.metrics?.twitch?.subscriptions;if(p?.ok!==false&&m&&m
   let raced=null;try{raced=race.chat({...chat,platform:chat.platform||'twitch'});if(raced)gameLine=true;}catch{}
   try{if(battleship.chat({...chat,platform:chat.platform||'twitch'}))gameLine=true;}catch{}
   try{if(raffle.chat({...chat,platform:chat.platform||'twitch'}))gameLine=true;}catch{}
+  try{subathon.chat({...chat,platform:chat.platform||'twitch'},engage.key({...chat,platform:chat.platform||'twitch'}));}catch{}
   try{stage.chat({...chat,platform:'twitch',game:gameLine});}catch{}
   if(!raced)try{gameCalls.chat({...chat,platform:chat.platform||'twitch'});}catch{}
   // Dreadnought (2.20.3): Twitch !join and !fire also work straight from chat, so a missing Streamer.bot command trigger
@@ -261,7 +264,7 @@ publicSite?.setCompanion(()=>{
     dreadnought:{...d,history:boss.history.slice(0,6)},
     ranks:{ladder:rv.ranks,top:rv.members.slice(0,25),promotions:rv.promotions},
     medals:{catalogue:cat,honour:medals.leaderboard(10),recent:medals.state.recent.slice(0,12)},
-    intel:intel.share(),requests:(()=>{const r=requests.share();if(r&&!prospect.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='prospect');if(r&&!battleship.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='battleship');return r;})(),calls:gameCalls.share(),awards:awards.share(12),raffle:raffle.share(),prospect:prospect.share(),bounty:bounty.share(),race:race.share(),battleship:battleship.share(), // game off: viewers cannot ask for it either
+    intel:intel.share(),requests:(()=>{const r=requests.share();if(r&&!prospect.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='prospect');if(r&&!battleship.settings.enabled)r.options=(r.options||[]).filter(o=>o.key!=='battleship');return r;})(),calls:gameCalls.share(),awards:awards.share(12),raffle:raffle.share(),subathon:subathon.share(),prospect:prospect.share(),bounty:bounty.share(),race:race.share(),battleship:battleship.share(), // game off: viewers cannot ask for it either
     quiz:(()=>{const b=engage.quizBoard(10);return {all:b.all,stream:b.stream};})()};
 });
 publicSite?.setCrew(()=>cards.crewRows(2000));
@@ -326,8 +329,15 @@ const race=await new SlipstreamRace({dataDir,key:chat=>engage.key(chat),onTicket
 const raceSubsSeen=new Set();function raceSubs(){try{for(const e of moments.events){if(e.kind!=='support'||(e.sub!=='sub'&&e.sub!=='resub'))continue;const id=e.id+':'+e.at;if(raceSubsSeen.has(id))continue;raceSubsSeen.add(id);
   if(e.test||Date.now()-e.at>20000||!race.race||race.race.phase!=='race')continue;race.support({kind:'sub',platform:e.platform||'twitch',userId:e.userId,name:e.name});}if(raceSubsSeen.size>500){const keep=[...raceSubsSeen].slice(-200);raceSubsSeen.clear();for(const k of keep)raceSubsSeen.add(k);}}catch{}}
 // 2.34.0 Raffle: ten minutes to join with !raffle, a random ticket each, up to five winners who get giveaway tickets. Only the streamer can start one.
-const raffle=await new Raffle({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},
+const raffle=await new Raffle({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{try{if(r.cancelled)subathon.cancelled(r.tag);else subathon.drawn(r.tag,r.winners);}catch{}},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''})}).load();
+// 3.14.0 Subathon: gifted subs, subs and bits add to one crew total; each stop on the route unlocks a giveaway (drawn with the
+// raffle: free !join, one entry each). Stops can carry a deadline, such as each city's midnight on New Year's Eve.
+const subathon=await new Subathon({dataDir,say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''}),
+  draw:o=>raffle.start(o),drawing:()=>!!raffle.raffle,tierOf:key=>community?.state?.members?.[key]?.tier||'',
+  onBoarding:p=>{try{medals.flag(p.key,p,'boardingpass');}catch{}},
+  onPassport:p=>{try{medals.flag(p.key,p,'passport');}catch{}if(p.tickets>0)try{ticketGranter.grant({id:'subathon-passport-'+p.key,reason:'Subathon passport',grants:[{key:p.key,name:p.name,login:p.login,tickets:p.tickets}]});}catch{}}}).load();
+moments.onSupport=(kind,name,extra)=>{subathon.support(kind,name,extra);};
 // 2.24.0 viewer requests from the companion website: read from the site's Worker, checked here, shown on an overlay and in chat.
 // 2.42.0: viewers call a game from chat or the website; one shared cooldown for all games.
 const crewName=name=>{const k=String(name||'').toLowerCase();try{return cards.crewRows(5000).find(r=>String(r.name||'').toLowerCase()===k)?.name||null;}catch{return null;}};
@@ -485,6 +495,22 @@ const server=http.createServer(async(req,res)=>{
         response(res,404,{message:'Not found.'});
       }catch(e){response(res,400,{message:e.message||'That did not work.'});}
       return;
+    }
+    if(url.pathname==='/api/subathon/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');response(res,200,subathon.overlay());return;} // OBS overlay: names, numbers and the route
+    if(url.pathname.startsWith('/api/subathon')){
+      if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Subathon.'});return;}
+      if(url.pathname==='/api/subathon'&&req.method==='GET'){response(res,200,{...subathon.view(),connected:bot.status.connected,raffleOn:raffle.settings.enabled});return;}
+      if(req.method==='POST'){
+        const input=await body(req,262144);
+        try{
+          if(url.pathname==='/api/subathon/settings'){response(res,200,{ok:true,...subathon.configure(input||{})});return;}
+          if(url.pathname==='/api/subathon/new-year'){response(res,200,{ok:true,...subathon.loadNewYear(input?.year)});return;}
+          if(url.pathname==='/api/subathon/adjust'){response(res,200,{ok:true,...subathon.adjust(input?.amount)});return;}
+          if(url.pathname==='/api/subathon/run'){response(res,200,{ok:true,...subathon.run(String(input?.stop||''))});return;}
+          if(url.pathname==='/api/subathon/reset'){response(res,200,{ok:true,...subathon.reset()});return;}
+        }catch(error){response(res,400,{ok:false,message:error.message});return;}
+      }
+      response(res,404,{message:'Not found.'});return;
     }
     if(url.pathname==='/api/raffle/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');response(res,200,raffle.overlay());return;} // OBS panel and overlay: display names and ticket numbers
     if(url.pathname.startsWith('/api/raffle')){
@@ -862,6 +888,7 @@ let ticks=0,lastStatsAsk=0,lastPointsAsk=0;const timer=setInterval(()=>{
   try{race.tick();}catch{}if(ticks%5===2)raceSubs();
   try{battleship.tick();}catch{}
   try{raffle.tick();}catch{}
+  if(ticks%5===4)try{subathon.tick();}catch{}
   if(ticks%5===2)try{awards.tick();}catch{}
   if(ticks%5===3)try{flight.tick();}catch{}
   if(ticks%50===7)void liveFeed.tick();if(ticks%50===31)void tierFixAuto().catch(()=>{});if(ticks%50===43)void tierCredit.tick().then(tierCreditBoard).catch(()=>{}); // every 5 s: new ledger lines and ticket grants

@@ -61,7 +61,9 @@ export const MEDALS=[
   {id:'scratch',name:'Not a Scratch',cat:'special',kind:'secret',desc:'Flew a Gold Prospect Run with no cargo lost and no overcharge'},
   {id:'lastsecond',name:'Last Second',cat:'special',kind:'secret',desc:'Helped capture a bounty with ten seconds or less on the clock'},
   {id:'bullseye',name:'First Salvo',cat:'special',kind:'secret',desc:'Hit an enemy ship with your very first shot of a winning Battleship battle'},
-  {id:'nightwatch',name:'Night Watch',cat:'special',kind:'secret',desc:'Earned Voyager points between midnight and 5 am on five different nights'}
+  {id:'nightwatch',name:'Night Watch',cat:'special',kind:'secret',desc:'Earned Voyager points between midnight and 5 am on five different nights'},
+  {id:'boardingpass',name:'Boarding Pass',cat:'special',kind:'special',desc:'Supported the crew during a Voyager subathon'},
+  {id:'passport',name:'Midnight Passport',cat:'special',kind:'special',desc:'In chat for enough stops of a Voyager subathon to fill a passport'}
 ];
 // Line icons (24 × 24) for each medal, shared with the membership card's badge wall.
 export const MEDAL_ICONS={watch:'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 7v5l3 2',follow:'M4 6h16v15H4z M4 10h16 M8 3v5 M16 3v5 M8 14h2 M12 14h2 M16 14h2',
@@ -80,7 +82,7 @@ export const MEDAL_ICONS={watch:'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 7
   rockbreaker:'M12 3l7 5-2 9-10 0-2-9z M12 3l-1 6 3 3-2 5',gunrunner:'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 5v4 M12 15v4 M5 12h4 M15 12h4',hauler:'M3 9h12v8H3z M15 12h4l2 3v2h-6z M7 19m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M17 19m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0',scratch:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z M8.5 12l2.5 2.5 4.5-5',
   gunner:'M4 15h10l4-6h2v3h-2l-2 3v3H4z M7 15V9h4v6',shipsinker:'M3 14h18l-2.5 5h-13z M7 14V9h6v5 M10 9V5 M3 21c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0',bullseye:'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0 M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0',
   bountyhunter:'M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M12 2v4 M12 18v4 M2 12h4 M18 12h4',reckoning:'M12 3l2.6 5.6 6 .7-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.3l6-.7z',lastsecond:'M12 13m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M12 13V8 M12 13l3 2 M9 2h6',
-  nightwatch:'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z',secret:'M9 9a3 3 0 1 1 4 2.8c-.8.4-1 1-1 2v.7 M12 18v.01'};
+  nightwatch:'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z',boardingpass:'M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z M15 7v12',passport:'M6 3h12v18H6z M12 11m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M9 17h6',secret:'M9 9a3 3 0 1 1 4 2.8c-.8.4-1 1-1 2v.7 M12 18v.01'};
 const BY_ID=Object.fromEntries(MEDALS.map(m=>[m.id,m]));
 export function medalById(id){return BY_ID[id]||null;}
 export const MEDAL_DEFAULTS={enabled:true,chat:true,toastMin:1,off:[],grades:{}};
@@ -145,6 +147,8 @@ export class Medals{
     return v;
   }
   first(v,at){at=num(at);if(at&&at<v.first)v.first=at;}
+  // 3.14.0 Subathon: one-off medals earned on the night (boardingpass, passport). Awarded on the next recount.
+  flag(key,info,flag){if(!['boardingpass','passport'].includes(flag))return false;const v=this.viewer(clean(key,140),info||{});if(!v||v.c[flag])return false;v.c[flag]=1;this.persist();return true;}
   // 2.20.19: chat messages seen by Voyager (Twitch, Kick and YouTube), counted from this version on. Saved with the medals file.
   chatSeen(chat){const key=chat?.platform&&chat?.userId?chat.platform+':'+chat.userId:'';const v=this.viewer(key,{name:chat?.name,login:chat?.login,platform:chat?.platform});if(!v)return;v.c.msgs=(v.c.msgs||0)+1;this.persist();}
   max(v,k,value){value=num(value);if(value>(v.c[k]||0)){v.c[k]=value;return true;}return false;}
@@ -338,6 +342,8 @@ export class Medals{
         else if(m.id==='lastsecond')g=v.c.lastsecond?0:-1;
         else if(m.id==='bullseye')g=v.c.bullseye?0:-1;
         else if(m.id==='nightwatch')g=(v.c.nights||0)>=5?0:-1;
+        else if(m.id==='boardingpass')g=v.c.boardingpass?0:-1;
+        else if(m.id==='passport')g=v.c.passport?0:-1;
         if(g>=0&&(v.m[m.id]?.g??-1)<g)awarded.push(this.award(key,v,m,g,x,now));
       }
       scored.push([key,v,this.scores(v,x)]);

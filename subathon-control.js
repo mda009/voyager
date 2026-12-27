@@ -1,0 +1,89 @@
+/* Voyager Control > Subathon (3.14.0). */
+(()=>{'use strict';
+const $=id=>document.getElementById(id),hosted=location.protocol==='http:'&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!==undefined)n.textContent=x;return n;};
+let token='',view=null,routeDirty=false,rulesDirty=false,draft=null,resetArmed=0;
+const notice=(text,bad)=>{const n=$('notice');n.hidden=!text;n.textContent=text||'';n.dataset.state=bad?'error':'ok';};
+async function api(path,body){
+  if(!token)token=(await(await fetch('/api/admin')).json()).token;
+  const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Voyager-Token':token,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false)throw new Error(d.message||'Voyager answered '+r.status);return d;
+}
+const ago=t=>{const s=Math.round((Date.now()-t)/1000);return s<60?'just now':s<3600?Math.round(s/60)+' min ago':s<86400?Math.round(s/3600)+' h ago':new Date(t).toLocaleDateString([],{day:'numeric',month:'short'});};
+const hms=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60);return h?h+' h '+m+' min':m+' min';};
+const units=n=>Number.isInteger(n)?String(n):Number(n).toFixed(1);
+const toLocal=ms=>{if(!ms)return '';const d=new Date(ms-new Date(ms).getTimezoneOffset()*60000);return d.toISOString().slice(0,16);};
+const fromLocal=v=>v?new Date(v).getTime():0;
+const when=ms=>new Date(ms).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'});
+const PLATFORM={twitch:'Twitch',youtube:'YouTube',kick:'Kick'};
+const STATE={drawn:['Drawn','ok'],drawing:['Drawing now','ok'],ready:['Reached · ready to draw','ok'],reached:['Reached · draw at its time','ok'],lastcall:['Last call','wait'],missed:['Missed','error'],closed:['Route ended','error'],next:['Next','wait'],locked:['Locked','wait']};
+function field(cls,text,input){const l=el('label',cls);l.append(document.createTextNode(text),input);return l;}
+function input(type,value,attrs={}){const i=el('input');i.type=type;if(type==='checkbox')i.checked=!!value;else i.value=value??'';for(const [k,v] of Object.entries(attrs))i.setAttribute(k,v);return i;}
+// The route editor is built from a draft copy, so typing is never overwritten by the two-second refresh.
+function buildStops(){
+  const box=$('stops');box.textContent='';const live=new Map((view.stops||[]).map(s=>[s.id,s]));
+  if(!draft.length)box.append(el('p','st-hint','No stops yet. Add one, or load the New Year\'s Eve route.'));
+  draft.forEach((s,i)=>{
+    const L=live.get(s.id)||{},drawn=L.state==='drawn',row=el('div','sb-stop'),a=el('div'),b=el('div');
+    const set=(k,f)=>e=>{s[k]=f(e.target);routeDirty=true;$('route-note').textContent='Not saved yet.';};
+    const target=input('number',s.target,{min:1,max:1000000});if(drawn)target.disabled=true;target.oninput=set('target',t=>Number(t.value));
+    const name=input('text',s.name,{maxlength:40});name.oninput=set('name',t=>t.value);
+    const code=input('text',s.code,{maxlength:4});code.oninput=set('code',t=>t.value);
+    const at=input('datetime-local',toLocal(s.at));at.oninput=set('at',t=>fromLocal(t.value));
+    const prize=input('text',s.prize,{maxlength:60});prize.oninput=set('prize',t=>t.value);
+    const qty=input('number',s.qty,{min:1,max:5});qty.oninput=set('qty',t=>Number(t.value));
+    const who=el('select');for(const [k,v] of Object.entries(view.who)){const o=el('option','',v);o.value=k;if(k===s.who)o.selected=true;who.append(o);}who.onchange=set('who',t=>t.value);
+    const g=input('checkbox',s.guaranteed);g.onchange=set('guaranteed',t=>t.checked);const gl=el('label','check');gl.append(g,document.createTextNode('Guaranteed'));
+    a.append(field('w-target','Target',target),field('w-name','Stop',name),field('w-code','Code',code),field('w-at','Reach it by (your time)',at),field('w-qty','Quantity',qty));
+    const [text,state]=STATE[L.state]||['New · not saved','wait'],pill=el('span','st-pill',text+(L.state==='next'?' · '+units(Math.max(0,s.target-view.total))+' to go':''));pill.dataset.state=state;
+    b.append(field('w-prize','Prize',prize),field('w-who','Who can enter',who),gl,el('span','grow'),pill);
+    if(L.winners&&L.winners.length)b.append(el('span','won','Won by '+L.winners.map(w=>w.name).join(', ')));
+    if(L.state==='ready'||L.state==='reached'){const run=el('button','primary','Run giveaway');run.type='button';run.disabled=view.drawing;run.onclick=()=>act('/api/subathon/run',{stop:s.id},'The '+s.name+' giveaway is open. Chat has been told to type !join.');b.append(run);}
+    if(!drawn){const rm=el('button','','Remove');rm.type='button';rm.onclick=()=>{draft.splice(i,1);routeDirty=true;$('route-note').textContent='Not saved yet.';buildStops();};b.append(rm);}
+    row.append(a,b);box.append(row);
+  });
+}
+function fillRules(){const f=$('rules'),s=view.settings;f.elements.name.value=s.name;for(const k of ['gift','sub','bits','twitch','youtube','kick'])f.elements[k].checked=s.count[k];f.bitsPer.value=s.count.bitsPer;
+  f.powerMinutes.value=s.power.minutes;f.powerMultiplier.value=s.power.multiplier;f.lastWithin.value=s.lastCall.within;f.lastMinutes.value=s.lastCall.minutes;f.entryMinutes.value=s.entryMinutes;
+  f.passWindow.value=s.passport.windowMinutes;f.passStamps.value=s.passport.stamps;f.passTickets.value=s.passport.tickets;f.announce.checked=s.announce;
+  const h=f.hardStop;h.textContent='';const none=el('option','','The last one on the list');none.value='';h.append(none);for(const x of s.stops){const o=el('option','',x.name);o.value=x.id;if(x.id===s.hardStop)o.selected=true;h.append(o);}}
+function render(){
+  const s=view.settings,on=s.enabled,pw=$('power');pw.setAttribute('aria-pressed',String(on));pw.lastChild.textContent=on?'Subathon on':'Subathon off';
+  const stops=view.stops,next=stops.find(x=>x.state==='next'||x.state==='lastcall'),clock=stops.find(x=>x.at&&x.at>view.serverAt),ready=stops.filter(x=>x.state==='ready').length,drawn=stops.filter(x=>x.state==='drawn').length;
+  const st=$('stats');st.textContent='';
+  const tiles=[['Crew total',units(view.total),view.counts.gift+' gifted · '+view.counts.sub+' subs · '+view.counts.bits.toLocaleString()+' bits'+(view.counts.manual?' · '+view.counts.manual+' by hand':'')],
+    ['Next target',next?String(next.target):'—',next?next.name+' · '+units(Math.max(0,next.target-view.total))+' to go':view.ended?'The route has ended':'Every target reached'],
+    ['Next stop time',clock?hms(clock.at-view.serverAt):'—',clock?clock.name+' · '+when(clock.at):'No timed stop ahead'],
+    ['Giveaways',drawn+' drawn',ready?ready+' ready to draw':'None waiting'],
+    ['Passports',view.passports+' full',view.stamps+' viewers with stamps · '+view.people+' supporters']];
+  for(const [k,v,sub] of tiles){const d=el('div','sb-st');d.append(el('small','',k),el('b','',v),el('span','',sub));st.append(d);}
+  const rp=$('route-pill');rp.dataset.state=!on?'error':view.ended?'error':'ok';rp.textContent=!on?'Off':view.ended?(view.ended.reason==='complete'?'Route complete':'Route ended'):view.powerUntil>view.serverAt?'Power window':'Running';
+  if(!routeDirty){draft=s.stops.map(x=>({...x}));$('route-note').textContent='';buildStops();}
+  else{const pills=document.querySelectorAll('#stops .sb-stop');void pills;}
+  if(!rulesDirty)fillRules();
+  const L=$('log');L.textContent='';$('log-pill').textContent=String(view.log.length);$('log-pill').dataset.state=view.log.length?'ok':'wait';
+  if(!view.log.length)L.append(el('li','muted',on?'Nothing yet. Gifted subs, subs and bits appear here as they arrive.':'Turn the subathon on to start counting.'));
+  for(const e of view.log){const li=el('li');li.append(el('span','',e.kind==='manual'?(e.amount>0?'Added by hand: +':'Taken off by hand: ')+e.amount:e.name+' · '+(e.kind==='gift'?'gifted '+e.amount:e.kind==='sub'?'subscribed':e.amount.toLocaleString()+' bits')+' · +'+units(e.units)+(e.power?' (power window)':'')+(e.platform?' · '+(PLATFORM[e.platform]||e.platform):'')),el('small','',ago(e.at)));L.append(li);}
+  const T=$('top');T.textContent='';if(!view.top.length)T.append(el('li','muted','Nobody yet.'));
+  for(const p of view.top){const li=el('li');li.append(el('span','',p.name+(p.platform?' · '+(PLATFORM[p.platform]||p.platform):'')),el('small','',units(p.units)));T.append(li);}
+}
+async function act(path,body,ok){try{const d=await api(path,body);view={...view,...d};if(path!=='/api/subathon/adjust'&&path!=='/api/subathon/run'){routeDirty=false;rulesDirty=false;}render();notice(ok);}catch(e){notice(e.message,true);}}
+async function load(){if(!hosted){$('not-hosted').hidden=false;return;}try{view=await api('/api/subathon');render();}catch(e){notice(e.message,true);}}
+function scale(){const f=$('frame'),p=$('preview');p.style.transform='scale('+f.clientWidth/1920+')';}
+$('power').onclick=()=>{const on=!view.settings.enabled;if(on&&!view.settings.stops.length){notice('Add a stop first, or load the New Year\'s Eve route.',true);return;}act('/api/subathon/settings',{enabled:on},on?'The subathon is on. Support counts from now and the overlay is showing.':'The subathon is off. Nothing is counted and the overlay is hidden.');};
+$('add-stop').onclick=()=>{const last=draft[draft.length-1];draft.push({id:'',name:'Stop '+(draft.length+1),code:'',at:0,target:(last?last.target:0)+10,prize:'',qty:1,who:'everyone',guaranteed:false});routeDirty=true;$('route-note').textContent='Not saved yet.';buildStops();};
+$('save-route').onclick=()=>act('/api/subathon/settings',{stops:draft},'Route saved.');
+$('new-year').onclick=()=>{if(routeDirty||view.settings.stops.length){if($('new-year').dataset.armed!=='1'){$('new-year').dataset.armed='1';$('new-year').textContent='Replace the route? Press again';setTimeout(()=>{$('new-year').dataset.armed='';$('new-year').textContent='Load the New Year\'s Eve route';},5000);return;}}
+  $('new-year').dataset.armed='';$('new-year').textContent='Load the New Year\'s Eve route';act('/api/subathon/new-year',{},'New Year\'s Eve route loaded: nine city midnights from Auckland to London, shown in your own time. Change any target, prize or time and save.');};
+$('rules').addEventListener('input',()=>{rulesDirty=true;});
+$('save-rules').onclick=()=>{const f=$('rules'),n=k=>Number(f.elements[k].value);
+  act('/api/subathon/settings',{name:f.elements.name.value,announce:f.announce.checked,count:{gift:f.gift.checked,sub:f.sub.checked,bits:f.bits.checked,bitsPer:n('bitsPer'),twitch:f.twitch.checked,youtube:f.youtube.checked,kick:f.kick.checked},
+    power:{minutes:n('powerMinutes'),multiplier:n('powerMultiplier')},lastCall:{within:n('lastWithin'),minutes:n('lastMinutes')},entryMinutes:n('entryMinutes'),passport:{windowMinutes:n('passWindow'),stamps:n('passStamps'),tickets:n('passTickets')},hardStop:f.hardStop.value,...(routeDirty?{}:{})},'Rules saved.');};
+$('adjust-add').onclick=()=>act('/api/subathon/adjust',{amount:Math.abs(Math.round(Number($('adjust-n').value)||0))},'Added to the crew total.');
+$('adjust-take').onclick=()=>act('/api/subathon/adjust',{amount:-Math.abs(Math.round(Number($('adjust-n').value)||0))},'Taken off the crew total.');
+$('reset').onclick=()=>{if(Date.now()-resetArmed>5000){resetArmed=Date.now();notice('Press Start over again within 5 seconds to clear the total, winners and stamps.',true);return;}resetArmed=0;act('/api/subathon/reset',{},'Started over. The route and rules are kept.');};
+for(const b of document.querySelectorAll('[data-copy]'))b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.copy).textContent);notice('Address copied. Paste it into an OBS Browser source.');}catch{notice('Select the address and copy it.',true);}};
+$('overlay-url').textContent=location.origin+'/control/Voyager_Subathon_Overlay.html';
+addEventListener('resize',scale);scale();
+load();setInterval(()=>{if(!document.hidden)load();},2000);
+})();

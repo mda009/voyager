@@ -2,6 +2,27 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.14.0 (27 December 2026)
+
+**Subathon: one crew total from gifted subs, subs and bits; each stop on a route unlocks a giveaway. Includes a New Year's Eve route that follows midnight from Auckland to London.**
+
+New
+- **Games & events › Subathon.** Turn it on and off, edit the route, and run each giveaway.
+- **Crew total.** A gifted sub counts 1, a new sub or resub counts 1, and every 500 bits counts 1. Each can be switched off, per platform too.
+- **The route.** Each stop has a target, an optional time it must be reached by, a prize, a quantity (1 to 5) and who can enter (everyone, subscribers and members, Silver and above, Gold and above). Guaranteed stops only put their giveaway at stake; from the first stop that is not guaranteed, a missed target ends the route.
+- **New Year's Eve route.** One button loads nine city midnights for the coming New Year (Auckland, Sydney, Tokyo, Singapore, Bangkok, Dubai, Moscow, Paris, London) with suggested targets and prizes, shown in your own time. Everything can be edited.
+- **Power window.** For 15 minutes after each stop's time, everything counts double.
+- **Last call.** A stop missed by 5 or fewer gets 10 more minutes.
+- **Giveaways are drawn by the Raffle**: free `!join`, one entry each, 1 to 5 winners. Support never adds entries. A subathon draw works even when the Raffle page is switched off.
+- **Boarding Pass** medal for anyone whose support counted, and **Midnight Passport**: being in chat within 5 minutes of a stop's time earns a free stamp; 5 stamps earn the medal and 10 giveaway tickets.
+- **OBS overlay** `Voyager_Subathon_Overlay.html` (1920 × 1080): countdown to the next stop, the route with targets, what the next target unlocks, the latest support, a card when a target is reached, last call and the power window. `?preview=1` shows a sample.
+- **Website.** The Live tab shows the subathon while it is on, with every time in the viewer's own time zone.
+
+Notes
+- Support is read from the Fleet Alerts queue, the same events the crew surge uses.
+- Not included: fireworks on demand, cheer-to-vote, first-footer titles and leg navigators.
+- Covered by tests on the host module. The overlay and tab were checked on a test host; not yet seen in OBS, with live chat or with real support events. The website section has not been seen in a browser.
+
 ## 3.13.2 (24 December 2026)
 
 **`!points` and other point payments no longer wait behind the watch-time payout. Needs two scripts pasted into Streamer.bot.**

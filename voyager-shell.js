@@ -26,6 +26,8 @@ const DESTINATIONS=[
   tabs:[['Giveaway_Control.html','Chat & members'],['Voyager_Ticket_Giveaway.html','Ticketed'],['Voyager_Entrant_Board.html','Entrant board ↗',{blank:true}]]},
  {id:'awards',label:'Stream awards',ico:'🏆',group:'Games & events',live:true,help:'Voyager_Guide.html',keys:'awards end of stream mvp most valuable leaderboard points tickets champion winner winners game show animation finale outro credits',
   tabs:[['Voyager_Awards.html','Stream awards']]},
+ {id:'subathon',label:'Subathon',ico:'🎆',group:'Games & events',live:true,help:'Voyager_Guide.html',keys:'subathon gift subs gifted bits targets route stops new year eve midnight auckland sydney tokyo dubai london fireworks giveaway power window last call passport stamps boarding pass',
+  tabs:[['Voyager_Subathon.html','Subathon']]},
  {id:'raffle',label:'Raffle',ico:'🎟',group:'Games & events',live:true,help:'Voyager_Guide.html',keys:'raffle ticket tickets random draw winners 10 minutes join !raffle panel entries giveaway prize',
   tabs:[['Voyager_Raffle.html','Raffle']]},
  {id:'battleship',label:'Battleship',ico:'🚢',group:'Games & events',live:true,help:'Voyager_Guide.html',keys:'battleship battleships grid guess ship sink fleet fire square coordinates sonar air strike mvp tickets giveaway cheers bits gift subs !fire',

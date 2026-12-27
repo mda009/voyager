@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voyager • Subathon</title>
+<link rel="icon" href="brand-assets/voyager.png">
+<link rel="stylesheet" href="stream-command.css">
+<link rel="stylesheet" href="voyager-brand.css">
+<link rel="stylesheet" href="settings.css?v=2.18">
+<link rel="stylesheet" href="community.css?v=2.20.48">
+<link rel="stylesheet" href="voyager-glass.css?v=2.21.0"><link rel="stylesheet" href="voyager-next.css?v=3.0.0">
+<style>
+/* Subathon (3.14.0): a crew total from gifted subs, subs and bits; each stop on the route unlocks a giveaway. */
+.sb-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;align-items:start}
+.sb-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.sb-card{padding:18px 22px;display:flex;flex-direction:column;gap:12px}
+.sb-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sb-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.sb-st{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid rgba(151,223,255,.14);background:rgba(8,15,24,.45);border-radius:12px}
+.sb-st small{font:700 11px/1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:1.6px;color:#8ea6bd;text-transform:uppercase}
+.sb-st b{font:700 24px/1.1 Rajdhani,'Segoe UI',sans-serif;color:#e6eef7}.sb-st span{font-size:12px;color:#9ab0c5}
+.sb-stop{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-top:1px solid rgba(151,223,255,.12)}
+.sb-stop>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sb-stop label,.sb-form label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#9ab0c5;min-width:0}
+.sb-stop input,.sb-stop select,.sb-form input[type=number],.sb-form input[type=text],.sb-form select{height:36px;padding:0 10px;border:1px solid rgba(151,223,255,.18);background:rgba(8,15,24,.55);color:#e6eef7;font:14px 'Segoe UI',sans-serif;min-width:0;border-radius:6px;box-sizing:border-box}
+.sb-stop input:disabled{opacity:.55}
+.sb-stop .w-target{width:84px}.sb-stop .w-target input{color:#ffd56a;font-weight:700;text-align:center}.sb-stop .w-name{flex:1 1 130px}.sb-stop .w-code{width:64px}.sb-stop .w-at{width:206px}.sb-stop .w-prize{flex:2 1 200px}.sb-stop .w-qty{width:64px}.sb-stop .w-who{width:200px}
+.sb-stop .check,.sb-form .check{flex-direction:row;align-items:center;gap:8px;font-size:13px;color:#c9d7e4}
+.sb-stop .grow{flex:1}.sb-stop .won{font-size:13px;color:#c9d7e4}
+.sb-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sb-form .check,.sb-form .wide{grid-column:1/-1}
+.sb-form h3{grid-column:1/-1;margin:6px 0 0;font:700 12px/1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:1.6px;color:#8ea6bd;text-transform:uppercase}
+.sb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;max-height:300px;overflow:auto}
+.sb-list li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid rgba(151,223,255,.1);font-size:13px;color:#c9d7e4}.sb-list li small{color:#8ea6bd;white-space:nowrap}.sb-list .muted{color:#8ea6bd}
+.sb-power{display:inline-flex;align-items:center;gap:8px}
+.sb-power i{width:34px;height:18px;border-radius:9px;background:#2a3648;position:relative;transition:background .2s}
+.sb-power i::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#8ea6bd;transition:transform .2s,background .2s}
+.sb-power[aria-pressed=true]{border-color:rgba(127,240,181,.5)}.sb-power[aria-pressed=true] i{background:#1d5a40}.sb-power[aria-pressed=true] i::after{transform:translateX(16px);background:#7ff0b5}
+.sb-url{font:13px ui-monospace,Consolas,monospace;color:#9fd4ff;background:rgba(151,223,255,.08);padding:6px 8px;border-radius:6px;word-break:break-all}
+.sb-frame{position:relative;width:100%;aspect-ratio:16/9;border:1px solid rgba(151,223,255,.18);border-radius:12px;background:radial-gradient(circle at 30% 20%,#1b2d4a,#070c15 70%);overflow:hidden}
+.sb-frame iframe{color-scheme:light;position:absolute;left:0;top:0;width:1920px;height:1080px;max-width:none;border:0;transform-origin:0 0;display:block}
+.sb-danger{border-color:rgba(255,138,138,.55)!important;color:#ffb3b3!important}
+@media(max-width:1100px){.sb-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body class="voyager-console voyager-settings voyager-community">
+<div class="shell">
+<aside class="rail"><a class="brand" href="Voyager_Stream_Deck.html"><img class="logo-voyager" src="brand-assets/voyager.png" alt="Voyager membership program" width="68" height="68"><span>VOYAGER<small>MDA009 · MISSION CONTROL</small></span></a></aside>
+<main>
+<header class="top"><div><span class="eyebrow">GAMES &amp; EVENTS</span><h1>Subathon</h1></div><div class="toolbar"><span class="st-note">Gifted subs, subs and bits move one crew total · each stop unlocks a giveaway everyone can enter</span><button type="button" id="power" class="sb-power" aria-pressed="false" title="Turn the subathon on or off"><i></i><span>Subathon off</span></button></div></header>
+<p class="st-notice" id="notice" hidden></p>
+<p class="st-notice" id="not-hosted" hidden>Open this page from the Voyager app (or START-VOYAGER-CONTROL.bat).</p>
+
+<div class="sb-stats" id="stats" style="margin-bottom:16px"></div>
+
+<div class="sb-grid">
+<div class="sb-col">
+<section class="card sb-card">
+<div class="card-heading"><div><span class="eyebrow">THE ROUTE</span><h2>Stops, targets and giveaways</h2></div><span class="st-pill" id="route-pill" data-state="wait">—</span></div>
+<p class="st-hint">Each stop has a target (the crew total that unlocks it), an optional time it must be reached by, a prize, how many are given away and who can enter. A <b>guaranteed</b> stop is one you stream to whatever happens: only its giveaway is at stake. From the first stop that is not guaranteed, a missed target ends the route. Leave the time empty for a plain target with no deadline. A stop that has been drawn keeps its target; everything else can be changed at any time.</p>
+<div id="stops"></div>
+<div class="sb-row"><button type="button" class="primary" id="save-route">Save the route</button><button type="button" id="add-stop">+ Add a stop</button><button type="button" id="new-year">Load the New Year's Eve route</button><span class="st-note" id="route-note"></span></div>
+</section>
+<section class="card sb-card">
+<div class="card-heading"><div><span class="eyebrow">ON STREAM</span><h2>The overlay</h2></div></div>
+<div class="sb-frame" id="frame"><iframe id="preview" title="Subathon overlay preview" src="Voyager_Subathon_Overlay.html"></iframe></div>
+<p class="st-hint">One OBS Browser source, 1920 × 1080, added once. It is invisible while the subathon is off. Giveaways are drawn by the Raffle, so keep the two Raffle sources in your scene as well.</p>
+<div class="sb-row"><b style="font-size:13px;color:#c9d7e4;min-width:150px">Overlay · 1920 × 1080</b><code class="sb-url" id="overlay-url"></code><button type="button" data-copy="overlay-url">Copy</button></div>
+</section>
+</div>
+
+<div class="sb-col">
+<section class="card sb-card">
+<div class="card-heading"><div><span class="eyebrow">RULES</span><h2>What counts and when</h2></div></div>
+<form class="sb-form" id="rules" autocomplete="off">
+<label class="wide">Name on the overlay<input type="text" name="name" maxlength="40"></label>
+<h3>What adds 1 to the crew total</h3>
+<label class="check"><input type="checkbox" name="gift"> Each gifted sub or membership</label>
+<label class="check"><input type="checkbox" name="sub"> Each new sub or resub</label>
+<label class="check"><input type="checkbox" name="bits"> Bits</label>
+<label>Bits for 1<input type="number" name="bitsPer" min="100" max="100000" step="50"></label><span></span>
+<label class="check"><input type="checkbox" name="twitch"> Twitch</label>
+<label class="check"><input type="checkbox" name="youtube"> YouTube</label>
+<label class="check"><input type="checkbox" name="kick"> Kick</label>
+<h3>Power window after each stop's time</h3>
+<label>Minutes (0 = off)<input type="number" name="powerMinutes" min="0" max="120"></label>
+<label>Everything counts ×<input type="number" name="powerMultiplier" min="1" max="5"></label>
+<h3>Last call</h3>
+<label>If missed by this many or fewer<input type="number" name="lastWithin" min="0" max="100"></label>
+<label>Extra minutes (0 = off)<input type="number" name="lastMinutes" min="0" max="60"></label>
+<h3>Giveaways</h3>
+<label>Minutes to enter with !join<input type="number" name="entryMinutes" min="1" max="30"></label>
+<label>The route's last stop<select name="hardStop"></select></label>
+<h3>Passport (free)</h3>
+<label>In chat within minutes of a stop's time<input type="number" name="passWindow" min="1" max="30"></label>
+<label>Stamps for the passport<input type="number" name="passStamps" min="1" max="50"></label>
+<label>Giveaway tickets with the passport<input type="number" name="passTickets" min="0" max="100"></label><span></span>
+<label class="check"><input type="checkbox" name="announce"> Say targets, last calls and the power window in chat</label>
+</form>
+<div class="sb-row"><button type="button" class="primary" id="save-rules">Save rules</button></div>
+<p class="st-hint">Support never adds giveaway entries: every giveaway is free to enter and one entry each. Anyone whose support counts earns the <b>Boarding Pass</b> medal; a full passport earns the <b>Midnight Passport</b> medal.</p>
+</section>
+<section class="card sb-card">
+<div class="card-heading"><div><span class="eyebrow">BY HAND</span><h2>Corrections</h2></div></div>
+<div class="sb-row"><label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#c9d7e4">Amount<input type="number" id="adjust-n" value="1" min="1" max="10000" style="width:80px;height:36px;padding:0 10px;border:1px solid rgba(151,223,255,.18);background:rgba(8,15,24,.55);color:#e6eef7;border-radius:6px"></label><button type="button" id="adjust-add">Add to the total</button><button type="button" id="adjust-take">Take off</button></div>
+<div class="sb-row"><button type="button" class="sb-danger" id="reset">Start over</button><span class="st-note">Clears the total, winners and stamps. Press twice.</span></div>
+</section>
+<section class="card sb-card">
+<div class="card-heading"><div><span class="eyebrow">LOG</span><h2>Latest support</h2></div><span class="st-pill" id="log-pill" data-state="wait">0</span></div>
+<ul class="sb-list" id="log"></ul>
+</section>
+<section class="card sb-card">
+<div class="card-heading"><div><span class="eyebrow">CREW</span><h2>Top supporters</h2></div></div>
+<ul class="sb-list" id="top"></ul>
+</section>
+</div>
+</div>
+</main>
+</div>
+<script src="subathon-control.js?v=3.14.0"></script>
+<script src="voyager-shell.js?v=3.14.0"></script>
+<script src="voyager-navigation.js"></script>
+</body>
+</html>
