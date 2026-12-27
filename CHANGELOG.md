@@ -2,6 +2,11 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.14.1 (27 December 2026)
+
+Changed
+- **The Subathon overlay now matches the rest of the stream.** It uses the same on-screen language as the Dreadnought and the other crew games: dark glass panels with a thin cyan line and cut corners, wide-spaced labels, a slanted progress bar, diamond markers for the stops, the game overlays' cyan and gold, and the shared platform marks. The reached, last call and missed cards use the games' centre-card style. What it shows is unchanged.
+
 ## 3.14.0 (27 December 2026)
 
 **Subathon: one crew total from gifted subs, subs and bits; each stop on a route unlocks a giveaway. Includes a New Year's Eve route that follows midnight from Auckland to London.**
