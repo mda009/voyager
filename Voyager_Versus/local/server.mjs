@@ -19,7 +19,7 @@ import {Community} from './community.mjs';
 import {BossFight} from './boss.mjs';
 import {Medals,MEDAL_ICONS} from './medals.mjs';
 import {Actions,INSTALL,csVersion} from './actions.mjs';
-import {Cards} from './cards.mjs';
+import {Cards,INSIGNIA as RANK_INSIGNIA} from './cards.mjs';
 import {FleetCamera} from './fleet-camera.mjs';
 import {Moments} from './moments.mjs';
 import {Engage} from './engage.mjs';
@@ -461,7 +461,7 @@ const csVersions={};for(const i of INSTALL){try{csVersions[i.file]=csVersion(awa
 const actions=new Actions({bot,medalsSince:()=>medals.exportSince(),version:VERSION,versions:csVersions});
 const server=http.createServer(async(req,res)=>{
   if(!allowedHosts.has(req.headers.host)){response(res,403,{message:'Invalid host.'});return;}
-  const origin=req.headers.origin,goalPoll=req.method==='GET'&&(req.url.startsWith('/api/goalfx/overlay')||req.url.startsWith('/api/fleet/overlay')||req.url.startsWith('/api/fleet/look')||req.url.startsWith('/api/cards/ranks/overlay')||req.url.startsWith('/api/moments/overlay'));if(origin&&!goalPoll&&!['http://127.0.0.1:'+port,'http://localhost:'+port].includes(origin)){response(res,403,{message:'Cross-origin requests are not allowed.'});return;}
+  const origin=req.headers.origin,goalPoll=req.method==='GET'&&(req.url.startsWith('/api/goalfx/overlay')||req.url.startsWith('/api/fleet/overlay')||req.url.startsWith('/api/fleet/look')||req.url.startsWith('/api/ranks/insignia')||req.url.startsWith('/api/cards/ranks/overlay')||req.url.startsWith('/api/moments/overlay'));if(origin&&!goalPoll&&!['http://127.0.0.1:'+port,'http://localhost:'+port].includes(origin)){response(res,403,{message:'Cross-origin requests are not allowed.'});return;}
   if(req.headers['sec-fetch-site']==='cross-site'&&!goalPoll){response(res,403,{message:'Cross-site requests are not allowed.'});return;}
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');
   const url=new URL(req.url,'http://127.0.0.1:'+port);
@@ -767,6 +767,8 @@ const server=http.createServer(async(req,res)=>{
         state:st?{enabled:st.enabled!==false,queue:(st.queue||[]).filter(e=>e&&e.status==='queued').map(e=>({id:e.id,stage:e.stage,startAt:Number(e.startAt),endAt:Number(e.endAt)})),camera:st.camera||null,cameraLast:st.cameraLast||null}:null});return;}
     // 3.17.0 Support alerts: the saved look of the slim alert line, with what the card may add from the rest of Voyager
     // (a running crew surge, the points rates the surge uses, the next subathon giveaway). Read by the OBS overlay.
+    // 3.19.0: the rank insignia artwork (sleeve lace), for the promotion ceremony in the glass style
+    if(url.pathname==='/api/ranks/insignia'&&req.method==='GET'){res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Cache-Control','max-age=3600');response(res,200,{order:['mid','aslt','slt','lt','lcdr','cdr','capt','cdre','radm','vadm','adml','af'],insignia:RANK_INSIGNIA});return;}
     if(url.pathname==='/api/fleet/look'&&req.method==='GET'){res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Cache-Control','no-store');
       const sg=moments.surge(),ss=moments.settings.surge;let sub=null,party=false;try{const o=subathon.overlay();if(o.on&&!o.ended){party=true;const n=(o.stops||[]).find(x=>x.id===o.next);if(n)sub={total:o.total,target:n.target,name:n.name,prize:n.prize,counts:o.counts,bitsPer:o.bitsPer};}}catch{}
       response(res,200,{serverAt:Date.now(),...fleetLook.view(),surge:{active:!!sg.active,multiplier:sg.bonus||0,label:sg.label},rates:{gift:Number(ss.pointsPerGift)||0,bit:Number(ss.pointsPerBit)||0},subathon:sub,party});return;}

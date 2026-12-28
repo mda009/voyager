@@ -3,9 +3,9 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),hosted=/^https?:$/.test(location.protocol),state=$('look-state');let token='',dirty=false;
 const BOOL=['sound','tick','fold','messages','points','subathon','fireworks'],TIER=['gift','bits','raid'];
-function read(){const n=id=>Number($(id).value);const look={pos:$('look-pos').value,align:$('look-align').value,size:n('look-size'),hold:n('look-hold'),exit:$('look-exit').value,big:{},huge:{}};
+function read(){const n=id=>Number($(id).value);const look={style:$('look-style').value,pos:$('look-pos').value,align:$('look-align').value,size:n('look-size'),hold:n('look-hold'),exit:$('look-exit').value,big:{},huge:{}};
   for(const k of BOOL)look[k]=$('look-'+k).checked;for(const k of TIER){look.big[k]=n('look-big-'+k);look.huge[k]=n('look-huge-'+k);}return look;}
-function fill(look){$('look-pos').value=look.pos;$('look-align').value=look.align;$('look-size').value=look.size;$('look-hold').value=look.hold;$('look-exit').value=look.exit;
+function fill(look){$('look-style').value=look.style||'glass';$('look-pos').value=look.pos;$('look-align').value=look.align;$('look-size').value=look.size;$('look-hold').value=look.hold;$('look-exit').value=look.exit;
   for(const k of BOOL)$('look-'+k).checked=look[k]!==false;for(const k of TIER){$('look-big-'+k).value=look.big[k];$('look-huge-'+k).value=look.huge[k];}outs();}
 function outs(){$('look-size-out').textContent=Number($('look-size').value).toFixed(1)+'×';$('look-hold-out').textContent=$('look-hold').value+' s';}
 function show(){$('visual')?.contentWindow?.postMessage({type:'voyager.fleet.look',look:read()},'*');}

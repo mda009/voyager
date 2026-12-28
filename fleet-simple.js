@@ -1,4 +1,4 @@
-/* Voyager support alerts: the slim alert line (3.17.0). The default look of Voyager_Fleet_Overlay.html.
+/* Voyager support alerts: the slim alert line (3.17.0), with the glass style on top (3.19.0, voyager-glass.css). The default look of Voyager_Fleet_Overlay.html.
    One thin row in the goals strip's family: the kind of support, the platform mark and name, one detail, drawn in and typed out.
    Same Fleet Alerts queue, same connection, same Lumia and camera cues as the ship scenes (?ships=1 brings those back).
    3.17.0 adds: larger lines for larger support (with a count-up and a light sweep), the viewer's message on a second row,
@@ -10,12 +10,13 @@
 const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),preview=q.get('preview')==='1',demo=q.get('demo')==='1',health=window.VoyagerFleetHealth,slot=$('slot');
 const stageByType={follow:1,sub:2,gift:3,resub:4,bits:5,raid:6},durations={1:9,2:9,3:9,4:9,5:9,6:13},KIND={1:'follow',2:'sub',3:'gift',4:'resub',5:'bits',6:'raid'};
 const frozen=(demo||preview)&&q.has('time')?Math.max(0,Number(q.get('time'))||0):null,still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const DEFAULTS={pos:'top',align:'center',size:1,hold:8,sound:true,tick:true,exit:'retract',fold:true,messages:true,points:true,subathon:true,fireworks:true,big:{gift:10,bits:1000,raid:1},huge:{gift:50,bits:10000,raid:100}};
+const DEFAULTS={style:'glass',pos:'top',align:'center',size:1,hold:8,sound:true,tick:true,exit:'retract',fold:true,messages:true,points:true,subathon:true,fireworks:true,big:{gift:10,bits:1000,raid:1},huge:{gift:50,bits:10000,raid:100}};
 let look={...DEFAULTS},tie={surge:null,rates:null,subathon:null,party:false},client=null,state=null,offset=0,localEvent=null,activeId='',finished=new Set(),volume=.32,audio=null,gen=0,timers=new Set();
 const cueAttempts=new Set(),fmt=n=>Number(n||0).toLocaleString();
 // timers that belong to the alert on screen; stop() clears them all
 const later=(ms,fn)=>{const g=gen,t=setTimeout(()=>{timers.delete(t);if(g===gen)fn();},ms);timers.add(t);return t;};
-function applyLook(){const pos=q.get('pos'),al=q.get('align'),k=Number(q.get('size'));
+function applyLook(){const pos=q.get('pos'),al=q.get('align'),k=Number(q.get('size')),fs=q.get('style');
+  document.documentElement.dataset.style=fs==='glass'||fs==='classic'?fs:look.style==='classic'?'classic':'glass'; // 3.19.0: the glass style (voyager-glass.css)
   document.body.dataset.pos=['top','middle','bottom'].includes(pos)?pos:look.pos;document.body.dataset.align=['left','center','right'].includes(al)?al:look.align;
   slot.style.setProperty('--k',String(q.has('size')&&Number.isFinite(k)?Math.max(.6,Math.min(2,k)):look.size));}
 function setLook(l){if(!l||typeof l!=='object')return;look={...DEFAULTS,...l,big:{...DEFAULTS.big,...(l.big||{})},huge:{...DEFAULTS.huge,...(l.huge||{})}};applyLook();}
@@ -84,6 +85,14 @@ function cueStart(e){if(preview||demo||!client?.transportReady||cueAttempts.has(
 function cueEnd(e){if(preview||demo||!client?.transportReady||!state?.camera?.enabled||cueEnd.sent===e.id)return;cueEnd.sent=e.id;const hold=Math.max(0,Math.min(30,Number(state.camera.hold)||0))*1000;
   setTimeout(()=>{health?.update({camera:'End cue sent…'});client?.call('playback',{fleetEventId:e.id,fleetPhase:'end',fleetExpiresAt:Date.now()+offset+15000}).catch(error=>health?.update({camera:'End cue not confirmed: '+error.message}));},hold);}
 // ---- the line itself
+// 3.19.0 glass style: a round badge with a symbol for the kind of support and a ring that runs down while the alert shows.
+const SYM={follow:['f','M12 1.5 13.8 8.800 21.500 17.200 14.400 15.600 13.500 21.500h-3L9.600 15.600 2.500 17.200 10.200 8.800Z'],sub:['s','M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z'],gift:['s','M4 10h16v11H4z M3 7h18v3H3z M12 7v14 M12 7c-2-4-6-3-5 0 M12 7c2-4 6-3 5 0'],giftbomb:['s','M12 2c3 3 4 7 4 11l-4 4-4-4c0-4 1-8 4-11z M8 13l-3 3v3l3-2 M16 13l3 3v3l-3-2'],resub:['s','M13 2L4 14h7l-1 8 9-12h-7z'],
+  bits:['s','M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 7v10 M9 9.5c0-1.2 1.3-2 3-2s3 .8 3 2-1.3 1.8-3 2.2-3 1-3 2.3 1.3 2 3 2 3-.8 3-2'],
+  raid:['f','M9.2 11.2C6.6 7.6 3.4 6.2.3 5.8c.8 2.3 2.2 3.9 4.2 5-1.3-.1-2.5.1-3.6.6 1.5 1.6 3.4 2.4 5.5 2.3-.9.5-1.7 1.1-2.3 1.9 2.1.7 4.1 0 5.3-1.6Z M14.8 11.2c2.6-3.6 5.8-5 8.9-5.4-.8 2.3-2.2 3.9-4.2 5 1.3-.1 2.5.1 3.6.6-1.5 1.6-3.4 2.4-5.5 2.3.9.5 1.7 1.1 2.3 1.9-2.1.7-4.1 0-5.3-1.6Z M12 9.4a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2Z']};
+function badge(o){const NS='http://www.w3.org/2000/svg',orb=el('span','orb'),[mode,d]=SYM[o.kind==='gift'&&o.tier?'giftbomb':o.kind]||SYM.sub,sym=document.createElementNS(NS,'svg'),p=document.createElementNS(NS,'path'),rs=document.createElementNS(NS,'svg'),ring=document.createElementNS(NS,'circle');
+  sym.setAttribute('class','sym');sym.setAttribute('viewBox','0 0 24 24');if(mode==='f')sym.setAttribute('fill','#fff');else{sym.setAttribute('fill','none');sym.setAttribute('stroke','#fff');sym.setAttribute('stroke-width','1.9');sym.setAttribute('stroke-linecap','round');sym.setAttribute('stroke-linejoin','round');}p.setAttribute('d',d);sym.append(p);
+  rs.setAttribute('class','ring');rs.setAttribute('viewBox','0 0 100 100');ring.setAttribute('cx','50');ring.setAttribute('cy','50');ring.setAttribute('r','46');ring.setAttribute('pathLength','1');rs.append(ring);orb.append(sym,rs);return {orb,ring};}
+const isGlass=()=>document.documentElement.dataset.style==='glass';
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
 const GLYPHS='▚▞▙▟▛▜#%&/<>01';
 function typed(host,text){const on=el('span'),off=el('span','off',text);host.append(on,off);const ch=Array.from(text);
@@ -95,14 +104,14 @@ function build(o){
   const c=el('div','card'+(o.tier?' '+o.tier:''));c.dataset.kind=o.kind;
   const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg'),path=document.createElementNS(NS,'path');svg.setAttribute('class','box');path.setAttribute('pathLength','1');svg.append(path);
   const body=el('div','body'),row=el('div','row'),top=el('span','top'),name=el('span','name'),line=el('span','line'),chips=el('span','chips'),msg=el('div','msg'),goal=el('div','goal'),run=el('i','run');
-  row.append(top,name,line,chips);body.append(row,msg,goal,run);c.append(el('i','bg'),svg,el('i','bar'),body,el('i','sweep'));
+  const bd=badge(o);row.append(top,name,line,chips);body.append(row,msg,goal,run);c.append(el('i','bg'),svg,el('i','bar'),bd.orb,body,el('i','sweep'));
   const mark=window.VoyagerPlatform?.mark(o.platform)||null;if(mark)name.append(mark);
   const parts=[{t:typed(top,o.top),ms:28,gap:90},{t:typed(name,o.name),ms:42,gap:140,lead:true,mark:true}];
   let counter=null;if(o.num){line.textContent=fmt(o.num.to)+o.num.suffix;counter=line;}else if(o.line)parts.push({t:typed(line,o.line),ms:24,gap:60});
   if(o.msg)parts.push({t:typed(msg,'“'+o.msg+'”'),ms:16,gap:0});
   const chipEls=o.chips.map(([t,cls])=>{const x=el('span','chip'+(cls?' '+cls:''),t);chips.append(x);return x;});
   let fill=null;if(o.goal){goal.append(el('span','',o.goal.label));const tr=el('span','track');fill=el('i','fill');tr.append(fill);goal.append(tr,el('b','',fmt(o.goal.have)+' / '+fmt(o.goal.need)));}
-  return {c,parts,mark,counter,chipEls,goal,fill,run,line};
+  return {c,parts,mark,counter,chipEls,goal,fill,run,line,orb:bd.orb,ring:bd.ring,body,rise:[top,name,line,msg]};
 }
 function settle(b,o){b.chipEls.forEach((x,j)=>later(j*140,()=>x.classList.add('on')));
   if(b.counter){const N=o.num.to,steps=28;for(let s=1;s<=steps;s++)later(s*32,()=>{const e=1-Math.pow(1-s/steps,3);b.counter.textContent=fmt(Math.round(N*e))+o.num.suffix;if(s%3===0)tick();});}
@@ -110,6 +119,7 @@ function settle(b,o){b.chipEls.forEach((x,j)=>later(j*140,()=>x.classList.add('o
   if(o.goal){b.goal.classList.add('on');later(250,()=>{b.fill.style.width=Math.min(100,o.goal.have/o.goal.need*100)+'%';});}}
 function complete(b,o){b.mark?.classList.add('on');for(const p of b.parts)p.t.set(p.t.n);b.chipEls.forEach(x=>x.classList.add('on'));if(o.goal){b.goal.classList.add('on');b.fill.style.width=Math.min(100,o.goal.have/o.goal.need*100)+'%';}}
 function leave(b,o,done){const c=b.c,end=()=>{c.remove();done&&done();};
+  if(b.w){b.rise.forEach(x=>x.classList.remove('rise'));b.chipEls.forEach(x=>x.classList.remove('on'));b.goal.classList.remove('on');later(280,()=>{c.style.width=b.ow+'px';later(640,()=>{c.classList.remove('show');later(320,end);});});return;} // glass: fold back into the badge
   if(look.exit!=='retract'||still){c.classList.remove('show');later(380,end);return;}
   c.classList.add('out');b.chipEls.forEach(x=>x.classList.remove('on'));b.mark?.classList.remove('on');b.goal.classList.remove('on');if(b.counter)b.counter.textContent='\u200b';
   const parts=b.parts,total=parts.reduce((a,p)=>a+p.t.n,0),per=Math.max(1,Math.ceil(total/26));let i=parts.length-1,k=parts[i].t.n;
@@ -128,10 +138,14 @@ function show(e){
   health?.update({lastAlert:(e.name||'A new Voyager')+' / stage '+e.stage});
   if(left<=900)return; // joined too late in the slot to be worth showing
   slot.append(c);if(b.counter){b.counter.style.minWidth=b.counter.offsetWidth+'px';b.counter.textContent='\u200b';}
-  outline(c);for(const p of b.parts)p.t.set(0);void c.offsetWidth;
-  const startRun=()=>{const rest=frozen!==null?hold:Math.max(600,hold-(Date.now()+offset-e.startAt));b.run.style.transition='none';b.run.style.transform='scaleX('+Math.max(0,Math.min(1,rest/hold))+')';void b.run.offsetWidth;
-    if(frozen===null){b.run.style.transition='transform '+rest+'ms linear';b.run.style.transform='scaleX(0)';later(rest,()=>leave(b,o,()=>{cueEnd(e);}));}};
+  const glass=isGlass();if(glass){for(const p of b.parts)p.t.set(p.t.n);}else{outline(c);for(const p of b.parts)p.t.set(0);}void c.offsetWidth;
+  const startRun=()=>{const rest=frozen!==null?hold:Math.max(600,hold-(Date.now()+offset-e.startAt));const f=Math.max(0,Math.min(1,rest/hold));b.run.style.transition='none';b.run.style.transform='scaleX('+f+')';b.ring.style.transition='none';b.ring.style.strokeDashoffset=String(1-f);void b.run.offsetWidth;void b.ring.getBoundingClientRect();
+    if(frozen===null){b.run.style.transition='transform '+rest+'ms linear';b.run.style.transform='scaleX(0)';b.ring.style.transition='stroke-dashoffset '+rest+'ms linear';b.ring.style.strokeDashoffset='1';later(rest,()=>leave(b,o,()=>{cueEnd(e);}));}};
   if(frozen!==null||elapsed>=1500||still){c.classList.add('now','show','in');complete(b,o);if(b.counter)b.counter.textContent=fmt(o.num.to)+o.num.suffix;startRun();return;}
+  if(glass){ // the capsule opens out from the badge and the words drift into focus
+    const fs=parseFloat(getComputedStyle(c).fontSize);b.w=c.offsetWidth;b.ow=Math.round(b.orb.offsetWidth+fs+2);b.body.style.minWidth=b.body.offsetWidth+'px';c.style.width=b.ow+'px';void c.offsetWidth;
+    c.classList.add('show');chime(o.kind);cueStart(e);celebrate(e,o,folded.length);later(240,()=>{c.style.width=b.w+'px';c.classList.add('in');});
+    b.rise.forEach((x,j)=>later(560+j*130,()=>x.classList.add('rise')));later(560+b.rise.length*130+160,()=>{c.classList.add('swept');b.mark?.classList.add('on');settle(b,o);startRun();});return;}
   c.classList.add('show','in');chime(o.kind);cueStart(e);celebrate(e,o,folded.length);
   let i=0,k=0;const step=()=>{const p=b.parts[i];if(!p){settle(b,o);startRun();return;}if(k===0&&p.mark)b.mark?.classList.add('on');k++;p.t.set(k,p.lead);tick();
     if(k>=p.t.n){p.t.set(p.t.n);i++;k=0;later(p.gap,step);}else later(p.ms,step);};

@@ -12,7 +12,7 @@ import {MEDALS,MEDAL_ICONS,GRADE_NAMES,medalById} from './medals.mjs';
 
 const FILE='cards.json',DAY=86400000;
 // The rank insignia (sleeve lace) drawn on the card, reused on the Ranks page.
-const INSIGNIA={};
+export const INSIGNIA={};
 try{const t=readFileSync(new URL('../dist/card-template.mjs',import.meta.url),'utf8');
   for(const m of t.matchAll(/<span style="display: \$\{e\(k\.s_(\w+)\)\}">(<svg[\s\S]*?<\/svg>)<\/span>/g))INSIGNIA[m[1]]=m[2];}catch{}
 export const TIER_ORDER=['blue','silver','gold','platinum'];

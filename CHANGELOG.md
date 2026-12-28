@@ -2,6 +2,21 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.19.0 (28 December 2026)
+
+**Glass style for the stream.**
+
+Added
+- **Overlay style: Glass or Classic** (Support alerts › How the alert sits on stream). Glass is now the look; Classic is the cut-corner look from before. One setting switches five overlays together, a few seconds after saving, with nothing to change in OBS: the support alert line, the giveaway goals strip, the on-screen moments, live stats and the Versus timer. Adding `?style=classic` or `?style=glass` to one source's address pins that source.
+- **Support alerts in glass**: a frosted capsule that opens out from a round badge, with the words drifting into focus instead of being typed, and a ring around the badge that runs down while the alert shows. The badge carries a symbol for the kind of support: the Voyager ship for a follow, a heart for a sub, a bolt for a resub, a gift box for gifted subs (a rocket for large drops), a coin for bits and Supers, wings for a raid. The platform mark sits by the name.
+- **Giveaway goals**: one rounded capsule with rounded bars.
+- **On-screen moments**: rounded glass panels and capsules with a thin coloured edge. The promotion ceremony shows the new rank's sleeve insignia from the membership card; the medal toast keeps the medal's own icon on its grade metal; the Dreadnought board has round rank badges; points chips carry the points coin; each ticker item starts with a symbol for its kind; the ticker label reads LIVE in red.
+- **Live stats**: a rounded panel with each platform in its own soft card. **Versus timer**: a glass card with the command as a pill and a rounded progress bar.
+
+Notes
+- OBS draws a browser source apart from the game, so the panels are translucent rather than blurring the game behind them.
+- Not restyled: the giveaway draw, the games, the stage screen, the subathon overlay, the camera frame and the full-screen medal and membership card moments.
+
 ## 3.18.1 (28 December 2026)
 
 **Groundwork for SCTC notifications: a quiet recorder.**
