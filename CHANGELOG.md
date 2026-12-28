@@ -2,6 +2,23 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.20.0 (28 December 2026)
+
+**Squadron war: the wings face each other in every game.**
+
+Added
+- **Every game result scores for the wings.** Slipstream race: the top ten score 25, 18, 15, 12, 10, 8, 6, 4, 2, 1 for their wing and the best wing takes +50. Dreadnought: 1 per 100 damage, +50 for the most damage, +25 for the final blow. Versus: +50 for beating a pilot from another wing, +10 against your own. Bridge Quiz: +10 per correct answer, +50 for the round. Battleship: +20 per ship sunk, +50 for the most in a win. Prospect Run: 30, 20 or 10 per pilot for a gold, silver or bronze haul, +50 for the richest wing. Chat (1 a message, 20 a stream) and missions (25) count quietly in the background.
+- **Three scores that build.** Tonight resets each stream. The night's winner earns league points (3, second 1) in a season that runs the calendar month. The all-time total never resets.
+- **On stream** (the existing Voyager - Engage source, nothing to add in OBS): a scoreboard capsule at the top, shown around games; a card when a game is called; a result line after each game with what each wing gained; a card for the night's winner and for the season champion.
+- **Fair play.** In each game only a wing's ten best scorers count. `!squadron` on its own puts a new pilot in the smallest wing (they may pick another within a day); `!squadron` from an enlisted pilot answers with tonight's score.
+- **Squadron Champion** medal for every pilot who scored for the wing that wins a season. Each night names a wing leader for every wing.
+- **Chat engagement › Squadron war**: the scores, "Settle tonight and announce the winner", "Show scoreboard", "Test a result on stream", and every scoring value.
+
+Notes
+- The war never pays Voyager points or giveaway tickets.
+- The night settles on its own when the next stream starts; settle it by hand to show the result before you end.
+- Not in this release: wing colours inside each game's own graphics, the league on voyagercommand.com, and the member manual, which still describes the weekly scores. The older weekly scores are unchanged and still feed the website.
+
 ## 3.19.1 (28 December 2026)
 
 **Glass style: fixes after a sweep of every restyled overlay.**

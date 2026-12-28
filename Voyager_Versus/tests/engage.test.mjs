@@ -201,3 +201,11 @@ test('2.46.0 a quiz round asks ten questions in a row, one ticket to each winner
   // only two questions are left: the next round is two long; then there is nothing to ask
   assert.equal(e.startRound().total,2);e.cancelQuiz();assert.equal(e.quizRound(),null);
 });
+
+test('3.20.0: !squadron on its own places a new pilot in the smallest wing and lets them pick another within a day',async()=>{
+  const {e,said}=await make({});
+  e.chat(msg('Nova','!squadron gold'));e.chat(msg('Rook','!squadron gold'));e.chat(msg('Zed','!squadron'));
+  const z=e.state.squadrons.members['twitch:id-Zed'];assert.ok(['red','blue'].includes(z.sq),'placed in a wing with nobody in it');assert.match(said.at(-1),/welcome to (Red|Blue) Wing/);
+  e.chat(msg('Zed','!squadron gold'));assert.equal(e.state.squadrons.members['twitch:id-Zed'].sq,'gold','may still choose within a day');
+  e.warLine=()=>'Tonight: level.';e.chat(msg('Zed','!squadron'));assert.match(said.at(-1),/you fly with Gold Wing\. Tonight: level\./);
+});

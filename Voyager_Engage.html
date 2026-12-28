@@ -109,7 +109,40 @@
 <label>Chat messages that count per stream<input type="number" name="chatCap" min="0" max="1000"></label><label>Per mission finished<input type="number" name="mission" min="0" max="1000"></label>
 <label>Dreadnought damage per point<input type="number" name="damageDiv" min="1" max="1000"></label><label>Per Versus win<input type="number" name="versusWin" min="0" max="1000"></label>
 </form>
-<p class="st-hint">Weekly war (Monday to Monday). Viewers can switch squadron once every 30 days. Squadron scores are for bragging rights: they never change anyone's points.</p>
+<p class="st-hint">These are the older weekly background scores (Monday to Monday), still shown on the website. The squadron war below is what plays out on stream. Viewers can switch squadron once every 30 days; <b>!squadron</b> on its own puts a new pilot in the smallest wing.</p>
+</section>
+<section class="card" id="war-card">
+<div class="card-heading"><div><span class="eyebrow">4B · SQUADRON WAR</span><h2>The wings face each other in every game</h2></div><span class="st-pill" id="war-pill" data-state="wait">—</span></div>
+<p class="st-hint">Every game result scores for the wings. Tonight's score resets each stream; the winner of the night earns league points for the month's season; the all-time total never resets. Nothing here pays Voyager points or tickets: it is for standing, the wing-leader mark and the Squadron Champion medal.</p>
+<div id="war-tables" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:10px 0"></div>
+<div class="eg-row"><button type="button" id="war-settle" class="primary">Settle tonight and announce the winner</button><button type="button" id="war-show">Show scoreboard (60 s)</button><button type="button" id="war-test">Test a result on stream</button><button type="button" id="war-reset">Clear tonight's scores</button></div>
+<form class="eg-form" id="war-form" autocomplete="off">
+<label class="check"><input type="checkbox" name="enabled"> Squadron war is on</label>
+<label>Scoreboard on stream<select name="show"><option value="games">Around games</option><option value="always">All stream</option><option value="off">Never</option></select></label>
+<label class="check"><input type="checkbox" name="announce"> Say the night's and the season's winner in chat</label>
+<label>Best scorers that count per wing, each game<input type="number" name="bestCount" min="1" max="200"></label>
+<label>Race: win bonus<input type="number" name="raceBonus" min="0" max="10000"></label>
+<label>Dreadnought: damage per point<input type="number" name="dreadPer" min="1" max="100000"></label>
+<label>Dreadnought: most damage<input type="number" name="dreadTop" min="0" max="10000"></label>
+<label>Dreadnought: final blow<input type="number" name="dreadKill" min="0" max="10000"></label>
+<label>Versus: win against another wing<input type="number" name="versusClash" min="0" max="10000"></label>
+<label>Versus: win against your own wing<input type="number" name="versusSame" min="0" max="10000"></label>
+<label>Quiz: per correct answer<input type="number" name="quizAnswer" min="0" max="10000"></label>
+<label>Quiz: round winner<input type="number" name="quizRound" min="0" max="10000"></label>
+<label>Battleship: per ship sunk<input type="number" name="shipSink" min="0" max="10000"></label>
+<label>Battleship: most sunk in a win<input type="number" name="shipBonus" min="0" max="10000"></label>
+<label>Prospect: gold haul, per pilot<input type="number" name="prosGold" min="0" max="10000"></label>
+<label>Prospect: silver haul<input type="number" name="prosSilver" min="0" max="10000"></label>
+<label>Prospect: bronze haul<input type="number" name="prosBronze" min="0" max="10000"></label>
+<label>Prospect: richest wing<input type="number" name="prosBonus" min="0" max="10000"></label>
+<label>Chat: per message<input type="number" name="chatPer" min="0" max="100"></label>
+<label>Chat: messages that count per pilot, per stream<input type="number" name="chatCap" min="0" max="1000"></label>
+<label>Per mission finished<input type="number" name="mission" min="0" max="10000"></label>
+<label>League points: first / second / third<input type="text" name="league" maxlength="20" placeholder="3, 1, 0"></label>
+</form>
+<div class="eg-row"><button type="button" id="war-save">Save squadron war settings</button></div>
+<p class="st-hint">A race scores its top ten 25, 18, 15, 12, 10, 8, 6, 4, 2, 1. The night is settled on its own when the next stream starts; use the button to settle it and show the result before you end the stream. A season is a calendar month.</p>
+<div id="war-games" class="st-hint"></div>
 </section>
 
 <section class="card eg-card">
@@ -133,8 +166,8 @@
 </div>
 </main>
 </div>
-<script src="engage-control.js?v=2.46.0"></script>
-<script src="voyager-shell.js?v=3.19.1"></script>
+<script src="engage-control.js?v=2.46.0"></script><script src="squadron-war-control.js?v=3.20.0"></script>
+<script src="voyager-shell.js?v=3.20.0"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>

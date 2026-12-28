@@ -359,7 +359,7 @@ export class Engage{
       this.relay(who,now);
       if(this.state.quiz.active)this.answer(who,text);
       const m=this.state.squadrons.members[key];
-      if(s.squadrons.enabled&&m){const c=this.state.squadrons.week.chat;const st=(c[key]||(c[key]={n:0,stream:0,streamN:0}));if(st.stream!==stream){st.stream=stream;st.streamN=0;}if(st.streamN<s.squadrons.chatCap){st.streamN++;st.n++;}}
+      if(s.squadrons.enabled&&m){try{this.onSquadChat?.(key);}catch{}const c=this.state.squadrons.week.chat;const st=(c[key]||(c[key]={n:0,stream:0,streamN:0}));if(st.stream!==stream){st.stream=stream;st.streamN=0;}if(st.streamN<s.squadrons.chatCap){st.streamN++;st.n++;}}
     }
     this.arrival(who,stream);
     this.persist();return out;
@@ -409,7 +409,7 @@ export class Engage{
   answer(who,text){
     const a=this.state.quiz.active,now=this.now();if(!a||a.winner||now>a.endsAt)return false;
     const said=norm(text);if(!a.a.some(x=>{const n=norm(x);return said===n||said===n.replace(/^!/,'')||(n.length>=4&&(' '+said+' ').includes(' '+n+' '));}))return false;
-    a.winner={key:who.key,name:who.name,platform:who.platform,at:now};
+    a.winner={key:who.key,name:who.name,platform:who.platform,at:now};try{this.onQuizAnswer?.(who);}catch{}
     if(a.reward>0)this.addReward('quiz-'+a.id,'Bridge Quiz: '+a.q.slice(0,40),a.reward,'Bridge Quiz',who);
     this.state.quiz.history=[{id:a.id,qid:a.qid,q:a.q,answer:a.a[0],winner:a.winner,at:now},...this.state.quiz.history].slice(0,50);
     if(a.tickets>0)try{this.onTickets?.({id:'quiz-'+a.id,reason:'Bridge Quiz: '+a.q.slice(0,40),grants:[{key:who.key,name:who.name,login:who.login||'',tickets:a.tickets}]});}catch{}
@@ -454,13 +454,17 @@ export class Engage{
     const s=this.state.settings.squadrons,sq=this.state.squadrons;if(!s.enabled)return null;
     const want=norm(pick).replace(/ wing$/,''),names=s.names,id=SQUADRONS.find(k=>k===want||norm(names[k])===norm(pick)||norm(names[k]).split(' ')[0]===want);
     const m=sq.members[who.key];
+    // 3.20.0 squadron war: !squadron on its own puts a new pilot in the smallest wing; a pilot who already flies gets the score.
+    if(!id&&!m&&!norm(pick)){const size=Object.fromEntries(SQUADRONS.map(k=>[k,0]));for(const x of Object.values(sq.members))if(size[x.sq]!==undefined)size[x.sq]++;const least=Math.min(...Object.values(size)),small=SQUADRONS.filter(k=>size[k]===least),auto=small[Math.floor(Math.random()*small.length)];
+      sq.members[who.key]={sq:auto,name:who.name,platform:who.platform,login:who.login,joinedAt:this.now(),autoAssigned:true};this.say('@'+who.name+' welcome to '+names[auto]+'! Every game you play now scores for your wing. (Prefer another? !squadron '+SQUADRONS.filter(k=>k!==auto).join(' | ')+' within the next day.)',who.platform);this.toast('enlist',{name:who.name,platform:who.platform,sq:auto,sqName:names[auto]});this.persist(true);return {ok:true,sq:auto,auto:true};}
+    if(!id&&m&&!norm(pick)){let line='';try{line=this.warLine?.()||'';}catch{}this.say('@'+who.name+' you fly with '+names[m.sq]+'. '+line,who.platform);return {ok:false};}
     if(!id){this.say('@'+who.name+' '+(m?'you fly with '+names[m.sq]+'. ':'')+'Enlist with !squadron '+SQUADRONS.join(' | ')+' ('+SQUADRONS.map(k=>names[k]).join(', ')+').',who.platform);return {ok:false};}
     if(m?.sq===id){this.say('@'+who.name+' you already fly with '+names[id]+'.',who.platform);return {ok:false};}
-    if(m&&this.now()-m.joinedAt<30*DAY){this.say('@'+who.name+' you can change squadron once every 30 days (next on '+new Date(m.joinedAt+30*DAY).toLocaleDateString('en-AU',{day:'numeric',month:'short'})+').',who.platform);return {ok:false};}
+    if(m&&this.now()-m.joinedAt<30*DAY&&!(m.autoAssigned&&this.now()-m.joinedAt<DAY)){ /* a pilot placed automatically may pick another wing within a day */this.say('@'+who.name+' you can change squadron once every 30 days (next on '+new Date(m.joinedAt+30*DAY).toLocaleDateString('en-AU',{day:'numeric',month:'short'})+').',who.platform);return {ok:false};}
     sq.members[who.key]={sq:id,name:who.name,platform:who.platform,login:who.login,joinedAt:this.now()};
     // Contributions start from now: past chat, damage and wins this week stay with the old squadron (or nobody).
     delete sq.week.chat[who.key];delete sq.week.damage[who.key];delete sq.week.versus[who.key];
-    this.say('@'+who.name+' welcome to '+names[id]+'! Chat, missions, Dreadnought damage and Versus wins now score for your squadron.',who.platform);
+    this.say('@'+who.name+' welcome to '+names[id]+'! Every game you play now scores for your wing.',who.platform);
     this.toast('enlist',{name:who.name,platform:who.platform,sq:id,sqName:names[id]});this.persist(true);return {ok:true,sq:id};
   }
   rollWeek(now){

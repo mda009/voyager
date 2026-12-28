@@ -48,6 +48,7 @@ import {Raffle} from './raffle.mjs';
 import {Subathon} from './subathon.mjs';
 import {FleetLook} from './fleet-look.mjs';
 import {SctcLog} from './sctc-log.mjs';
+import {SquadronWar} from './squadron-war.mjs';
 import {TicketGranter} from './tickets.mjs';
 let VERSION='unknown';try{VERSION=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version;}catch{}
 const major=Number(process.versions.node.split('.')[0]);
@@ -144,13 +145,19 @@ function voyagerCommand(chat){
 }
 function medalTick(){try{if(community)medals.observeCommunity(community);medals.observePilots(savedRankings||[]);medals.evaluate();}catch(e){console.warn('Medals: '+e.message);}}
 function rankTick(){try{cards.tickRanks();}catch(e){console.warn('Ranks: '+e.message);}}
-let engage=null;
+let engage=null,war=null; // war (3.20.0): the squadron war scoreboard, created once chat engagement has loaded
 // 2.28.0: tickets for the active ticketed giveaway, awarded by games (a Dreadnought victory) through the Ticket Giveaway action.
 const ticketGranter=await new TicketGranter({dataDir,run:args=>runActionResult('Voyager - Ticket Giveaway',args),log:m=>console.log('[tickets] '+m)}).load();
-const boss=await new BossFight({dataDir,say:text=>{void bossSay(text);},onResult:r=>{medals.observeBoss(r);try{engage?.observeBoss(r);}catch{}try{gameCalls.played('dreadnought');}catch{}},onTickets:g=>{ticketGranter.grant(g);}}).load();
+const boss=await new BossFight({dataDir,say:text=>{void bossSay(text);},onResult:r=>{medals.observeBoss(r);try{engage?.observeBoss(r);}catch{}try{war?.dread(r);}catch{}try{gameCalls.played('dreadnought');}catch{}},onTickets:g=>{ticketGranter.grant(g);}}).load();
 // 2.20.22 chat engagement: Comms Relay, !report, Bridge Quiz, Squadrons, arrival cards and the Captain's Log. Chat replies go out
 // through the Voyager - Medals action (it posts on Twitch, YouTube and Kick).
 engage=await new Engage({dataDir,say:(text,platform='')=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:['twitch','kick','youtube'].includes(platform)?platform:''}),boss:()=>boss,cards:()=>cards,community:()=>community,pilots:()=>savedRankings||[]}).load();
+// 3.20.0 Squadron war: the wings face each other in every game. Membership stays with chat engagement; this keeps the scores.
+war=await new SquadronWar({dataDir,members:()=>engage.state.squadrons.members,names:()=>engage.state.settings.squadrons.names,
+  say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''}),
+  onChampions:list=>{for(const c of list)try{medals.flag(c.key,{name:c.name,platform:c.platform},'sqchampion');}catch{}}}).load();
+engage.onSquadChat=key=>{war.chat(key);};engage.onQuizAnswer=who=>{war.quizAnswer(who);};engage.warLine=()=>war.on?war.line():'';
+let warBusy='';function warTick(){try{war.stream(engage.state.stream.id);war.missions(engage.missionCount());war.tick();const b=typeof gameBusy==='function'?gameBusy():'';if(b&&b!==warBusy)war.called(b);warBusy=b;}catch(e){console.warn('Squadron war: '+e.message);}}
 // Fleet alert state as last broadcast by the Streamer.bot action (2.20.55): the camera frame overlay reads it from here.
 let fleetState=null;
 // 2.20.75: when each OBS overlay page last asked for its data, so the Stream deck can say whether a source is loaded in OBS.
@@ -306,7 +313,7 @@ function gameHud(){
   return null;
 }
 const moments=await new Moments({dataDir,game:()=>gameHud(),boss:()=>boss.overlay(),medals:()=>medals.state.recent,promotions:()=>cards.state.promotions,medalToasts:()=>medals.state.toasts,medalIcon:id=>MEDAL_ICONS[id]||''}).load();
-game.onEvent=event=>{matchChat.capture(event);try{moments.versus(event);}catch{}};
+game.onEvent=event=>{matchChat.capture(event);try{moments.versus(event);}catch{}try{war?.versus(event);}catch{}};
 if(community)community.extraPayables=()=>[...moments.bonusPayables(),...stage.bonusPayables()];
 // 2.21.12: points owed are paid by the host itself through the Points Ledger as soon as they are owed (Missions › Points owed can switch it off).
 // 2.21.15 SC Intel: Star Citizen news, ships in the store, deals and events — panel + !news !sales !deals !events.
@@ -318,16 +325,16 @@ const doorframe=await new Doorframe({dataDir,key:chat=>engage.key(chat),stream:(
 // 2.33.0 Prospect Run: mine, haul, sell — the crew game only the streamer can start. Pays giveaway tickets; feeds Voyager Medals.
 // 2.46.0: the MVP of a won game also earns Voyager points. They are listed under Missions › Points owed (and paid by auto-pay) like muster points.
 function gameMvp(title,slug,r){try{gameCalls.played(slug);}catch{}try{const m=(r?.crewList||[]).find(x=>x.mvp);if(!m||!(r.mvpPoints>0)||r.practice)return;engage.addReward(slug+'-mvp-'+r.id,title+' MVP',r.mvpPoints,'Game MVP',{key:m.key,name:m.name,platform:m.platform});engage.persist(true);}catch{}}
-const prospect=await new ProspectRun({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{try{medals.observeProspect(r);}catch{}gameMvp('Prospect Run','prospect',r);},
+const prospect=await new ProspectRun({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{try{medals.observeProspect(r);}catch{}try{war?.prospect(r);}catch{}gameMvp('Prospect Run','prospect',r);},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''})}).load();
 // 2.37.0 Bounty Hunt: chat closes a search ring on a wanted ship. !track is free; cheers and gifted subs help the whole crew.
 // 2.40.0 Battleship: chat calls squares to find and sink a hidden enemy fleet. Shots are free; cheers ping the sonar and gifted subs call air strikes.
-const battleship=await new Battleship({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{try{medals.observeBattleship(r);}catch{}gameMvp('Battleship','battleship',r);},
+const battleship=await new Battleship({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{try{medals.observeBattleship(r);}catch{}try{war?.battleship(r);}catch{}gameMvp('Battleship','battleship',r);},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''})}).load();
 const bounty=await new BountyHunt({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{try{medals.observeBounty(r);}catch{}gameMvp('Bounty Hunt','bounty',r);},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''})}).load();
 // 3.7.0 Slipstream Race (replaces Bounty Hunt for viewers): racers line up with !race, two free !boost each, cheers and subs slow the leaders.
-const race=await new SlipstreamRace({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{gameMvp('Slipstream Race','race',r);},
+const race=await new SlipstreamRace({dataDir,key:chat=>engage.key(chat),onTickets:g=>{ticketGranter.grant(g);},onResult:r=>{try{war?.race(r);}catch{}gameMvp('Slipstream Race','race',r);},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''})}).load();
 // A plain sub or resub during a race puts a tractor beam on the leader. Subs reach the host as alerts (moments), not as Dreadnought events.
 const raceSubsSeen=new Set();function raceSubs(){try{for(const e of moments.events){if(e.kind!=='support'||(e.sub!=='sub'&&e.sub!=='resub'))continue;const id=e.id+':'+e.at;if(raceSubsSeen.has(id))continue;raceSubsSeen.add(id);
@@ -368,7 +375,7 @@ const gameCalls=await new GameCalls({dataDir,busy:gameBusy,onAir:()=>Date.now()-
 const requests=await new Requests({dataDir,calls:gameCalls,siteUrl:()=>publicSite?.view?.().siteUrl||'',round:()=>engage?.state?.stream?.id||0,onAir:()=>Date.now()-lastChatAt<10*60000,
   known:name=>{const k=String(name||'').toLowerCase();try{return cards.crewRows(5000).find(r=>String(r.name||'').toLowerCase()===k)?.name||null;}catch{return null;}},
   say:text=>runActionResult('Voyager - Medals',{medalSay:String(text).slice(0,450),medalSayPlatform:''}),log:m=>console.log('[requests] '+m)}).load();
-engage.onTickets=g=>{ticketGranter.grant(g);};engage.onRoundEnd=()=>{try{gameCalls.played('quiz');}catch{}}; // 2.46.0: a correct quiz answer wins a giveaway ticket
+engage.onTickets=g=>{ticketGranter.grant(g);};engage.onRoundEnd=()=>{try{gameCalls.played('quiz');}catch{}try{war?.quizRound();}catch{}}; // 2.46.0: a correct quiz answer wins a giveaway ticket
 // 2.46.0, once: 10 tickets a win in every callable game (only where the figure is still the old default).
 if(!gameCalls.flags.rewards2460){try{if(bounty.settings.tickets===5)bounty.configure({tickets:10});if(battleship.settings.tickets===5)battleship.configure({tickets:10});if(prospect.settings.ticketsGold===8)prospect.configure({ticketsGold:10});}catch{}gameCalls.flags.rewards2460=true;void gameCalls.persist();}
 gameCalls.onWait=card=>{requests.announceWait(card);};
@@ -787,7 +794,20 @@ const server=http.createServer(async(req,res)=>{
     }
     if(url.pathname==='/api/boss/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');{const b=boss.overlay();response(res,200,{...b,relay:engage.relayView(),stage:stage.active(b)});}return;}
     if(url.pathname==='/api/engage/quiz/board'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');response(res,200,engage.quizBoard(Number(url.searchParams.get('rows'))||10));return;} // OBS panel: names and scores only
-    if(url.pathname==='/api/engage/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');const inStage=url.searchParams.get('stage')==='1';if(!inStage)sourceSeen.engage=Date.now();response(res,200,{...engage.overlay({always:inStage}),stage:stage.active(...stageState())});return;}
+    // 3.20.0 Squadron war: scores, settings and the buttons on Chat engagement › Squadrons
+    if(url.pathname.startsWith('/api/squadron-war')){
+      if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Chat engagement.'});return;}
+      if(url.pathname==='/api/squadron-war'&&req.method==='GET'){response(res,200,war.view());return;}
+      if(req.method==='POST'){const input=await body(req,65536);
+        try{
+          if(url.pathname==='/api/squadron-war/settings'){response(res,200,{ok:true,...war.configure(input||{})});return;}
+          if(url.pathname==='/api/squadron-war/settle'){const r=war.settle();response(res,200,{ok:true,result:r,...war.view()});return;}
+          if(url.pathname==='/api/squadron-war/test'){war.test();response(res,200,{ok:true,...war.view()});return;}
+          if(url.pathname==='/api/squadron-war/show'){war.showFor(Math.max(0,Math.min(3600,Number(input?.seconds)||60)));response(res,200,{ok:true,...war.view()});return;}
+          if(url.pathname==='/api/squadron-war/reset-night'){response(res,200,{ok:true,...war.resetNight()});return;}
+        }catch(e){response(res,400,{message:e.message});return;}}
+      response(res,404,{message:'Not found.'});return;}
+    if(url.pathname==='/api/engage/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');const inStage=url.searchParams.get('stage')==='1';if(!inStage)sourceSeen.engage=Date.now();response(res,200,{...engage.overlay({always:inStage}),war:inStage?null:war.overlay({busy:gameBusy()}),stage:stage.active(...stageState())});return;}
     if(url.pathname.startsWith('/api/engage')){
       if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Chat engagement.'});return;}
       if(url.pathname==='/api/engage'&&req.method==='GET'){response(res,200,{...engage.view(),sourceAt:sourceSeen.engage,connected:bot.status.connected,medalsAction:await actionStatus('Voyager - Medals'),lastChatAt,otherChat:bot.otherChat});return;}
@@ -923,7 +943,7 @@ let ticks=0,lastStatsAsk=0,lastPointsAsk=0;const timer=setInterval(()=>{
   if(ticks%50===0&&bot.status.connected&&Date.now()-lastStatsAsk>300000&&(community?.state.goals||[]).some(g=>g.metric==='activeSubs')){lastStatsAsk=Date.now();void runAction('Voyager - Stream Stats',{requestId:randomUUID(),includeSupport:'0'});}
   if(ticks%50===10&&youtubeSubs)void youtubeSubs.tick({wanted:(community?.state.goals||[]).some(g=>g.metric==='youtubeSubs')}).catch(()=>{});
   if(ticks%10===5){try{gameCalls.tick();}catch{}}
-  if(ticks%10===0){try{engage.tick();engage.observePilots();}catch{}community?.roll(Date.now());void publicSite?.tick();void pilots.tick();void rewards.tick();void announcements.tick();void matchChat.tick();}
+  if(ticks%10===0){try{engage.tick();engage.observePilots();}catch{}warTick();community?.roll(Date.now());void publicSite?.tick();void pilots.tick();void rewards.tick();void announcements.tick();void matchChat.tick();}
   // Medals: read the action's export every minute, work out medals every 30 s, post grouped chat lines.
   if(ticks%600===50)void medalSync();
   if(ticks%3000===1500)void pointsAudit.tick().catch(()=>{}); // every 5 minutes: checks a stream once it has ended
