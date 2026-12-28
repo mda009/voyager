@@ -2,6 +2,18 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.21.2 (29 December 2026)
+
+**Glass style: clear, sleek glass, closer to the panels on the last stream.**
+
+Changed (Glass style only)
+- **Much clearer panels:** bodies are almost clear, so the game shows through, as the panels did before the glass style.
+- **One hairline edge** in each panel's own colour, with a faint sheen along the top. The grain, the diagonal reflection, the bevels and the heavy badge rings are gone.
+- **Kept:** rounded shapes, the slow drift with a light shadow below, and the metal lettering. Plain text has a stronger shadow so it reads over bright scenes.
+- Applies to the alert line, goals strip, on-screen moments, live stats, Versus timer and squadron war.
+
+Checked here in a browser over a bright stand-in backdrop. Not seen in OBS over a game.
+
 ## 3.21.1 (29 December 2026)
 
 **Glass style: no white glow, clearer glass, floating panels.**
