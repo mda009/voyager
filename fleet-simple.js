@@ -1,4 +1,4 @@
-/* Voyager support alerts: the simple card (3.16.0). Replaces the ship scenes as the default look of Voyager_Fleet_Overlay.html.
+/* Voyager support alerts: the simple card (3.16.0). 3.16.1 draws the box in and types the words out. Replaces the ship scenes as the default look of Voyager_Fleet_Overlay.html.
    Same Fleet Alerts queue, same connection, same Lumia and camera cues: only what is drawn changes. One compact card in the
    game overlays' style: the kind of support, who, and one line of detail, with a thin line that runs down while it shows.
    The queue still gives each alert its slot (14 to 28 s); the card shows for the first 8 s of it (12 s for a raid).
@@ -38,18 +38,38 @@ function cueStart(e){if(preview||demo||!client?.transportReady||cueAttempts.has(
 function cueEnd(e){if(preview||demo||!client?.transportReady||!state?.camera?.enabled)return;const hold=Math.max(0,Math.min(30,Number(state.camera.hold)||0))*1000;
   setTimeout(()=>{health?.update({camera:'End cue sent…'});client?.call('playback',{fleetEventId:e.id,fleetPhase:'end',fleetExpiresAt:Date.now()+offset+15000}).catch(error=>health?.update({camera:'End cue not confirmed: '+error.message}));},hold);}
 function current(){const now=Date.now()+offset;if(localEvent)return localEvent.endAt>now?localEvent:(localEvent=null);if(!state?.enabled)return null;return (state.queue||[]).find(e=>e.startAt<=now&&e.endAt>now&&!finished.has(e.id))||null;}
-function hide(){clearTimeout(hideTimer);hideTimer=0;$('alert').classList.remove('show');}
+// 3.16.1: the card is drawn in. The outline is traced, the panel fills behind it, then the label, the name and the detail
+// are typed out a letter at a time (the name with a signal-lock style decoding glyph in front). The words are laid out
+// in full but hidden first, so the box is its final size before a letter appears.
+const GLYPHS='▚▞▙▟▛▜#%&/\\<>01',still=matchMedia('(prefers-reduced-motion: reduce)').matches;let typeTimer=0,typeRun=0;
+function typed(el,text,keep){const on=document.createElement('span'),off=document.createElement('span');off.className='off';off.textContent=text;if(!keep)el.textContent='';el.append(on,off);
+  return {n:Array.from(text).length,set(k,lead){const ch=Array.from(text);on.textContent='';if(k<=0){off.textContent=text;return;}if(lead&&k<ch.length&&k>0){on.append(document.createTextNode(ch.slice(0,k-1).join('')));const g=document.createElement('span');g.className='lead';g.textContent=ch[k-1]===' '?' ':GLYPHS[Math.floor(Math.random()*GLYPHS.length)];on.append(g);}else on.textContent=ch.slice(0,k).join('');
+    if(k<ch.length&&k>=0){const c=document.createElement('span');c.className='caret';on.append(c);}off.textContent=ch.slice(k).join('');}};}
+function outline(){const card=$('alert'),w=card.offsetWidth,h=card.offsetHeight;$('alert-box').setAttribute('viewBox','0 0 '+w+' '+h);$('alert-path').setAttribute('d','M1 1H'+(w-1)+'V'+(h-16.5)+'L'+(w-16.5)+' '+(h-1)+'H1Z');}
+function drawIn(parts,mark,instant,done){
+  const card=$('alert'),run=++typeRun;clearTimeout(typeTimer);card.classList.remove('in','now');outline();void card.offsetWidth;
+  if(instant||still){card.classList.add('now','in');mark?.classList.add('on');for(const p of parts)p.t.set(p.t.n);done();return;}
+  for(const p of parts)p.t.set(-1);card.classList.add('in');
+  let i=0,k=0;const step=()=>{if(run!==typeRun)return;const p=parts[i];if(!p){done();return;}
+    if(k===0&&p.mark)mark?.classList.add('on');k++;p.t.set(k,p.lead);
+    if(k>=p.t.n){p.t.set(p.t.n);i++;k=0;typeTimer=setTimeout(step,p.gap);}else typeTimer=setTimeout(step,p.ms);};
+  typeTimer=setTimeout(step,480);}
+function hide(){clearTimeout(hideTimer);hideTimer=0;typeRun++;clearTimeout(typeTimer);$('alert').classList.remove('show');}
 function show(e){
   const c=copy(e),card=$('alert'),elapsed=Math.max(0,Date.now()+offset-e.startAt),slot=Math.max(4000,(Number(e.duration)||durations[c.stage]||16)*1000),hold=Math.min(slot-1200,c.stage===6?12000:8000),left=frozen!==null?1e9:hold-elapsed;
   activeId=e.id;clearTimeout(endTimer);endTimer=setTimeout(()=>{if(activeId===e.id){finished.add(e.id);if(finished.size>500)finished.delete(finished.values().next().value);activeId='';cueEnd(e);if(localEvent&&localEvent.id===e.id){localEvent=null;if(demo&&q.get('loop')==='1')setTimeout(()=>sample(e.stage),1500);}}},Math.max(0,slot-elapsed));
   health?.update({lastAlert:(e.name||'A new Voyager')+' / stage '+e.stage});
   if(left<=600)return; // joined too late in the slot to be worth showing
-  card.dataset.kind=KIND[c.stage]||'follow';$('alert-top').textContent=c.top;
-  const name=$('alert-name');name.textContent='';const mark=window.VoyagerPlatform?.mark(c.platform);if(mark)name.append(mark);name.append(document.createTextNode(e.name||'A new Voyager'));
-  $('alert-line').textContent=c.line||'';$('alert-test').hidden=!(preview||demo||e.test);
-  const run=$('alert-run');run.style.transition='none';run.style.transform='scaleX('+Math.max(0,Math.min(1,left/hold))+')';void run.offsetWidth;
-  if(frozen===null){run.style.transition='transform '+left+'ms linear';run.style.transform='scaleX(0)';}
-  card.classList.add('show');if(elapsed<1500){chime(c.stage);cueStart(e);}
+  card.dataset.kind=KIND[c.stage]||'follow';
+  const name=$('alert-name');name.textContent='';const mark=window.VoyagerPlatform?.mark(c.platform);if(mark)name.append(mark);
+  const parts=[{t:typed($('alert-top'),c.top),ms:28,gap:90},{t:typed(name,e.name||'A new Voyager',true),ms:42,gap:140,lead:true,mark:true}];
+  $('alert-line').textContent='';if(c.line)parts.push({t:typed($('alert-line'),c.line),ms:24,gap:0});
+  $('alert-test').hidden=!(preview||demo||e.test);
+  const run=$('alert-run');run.style.transition='none';run.style.transform='scaleX(0)';
+  card.classList.add('show');
+  drawIn(parts,mark,frozen!==null||elapsed>=1500,()=>{const rest=frozen!==null?hold:Math.max(0,hold-(Date.now()+offset-e.startAt));run.style.transition='none';run.style.transform='scaleX('+Math.max(0,Math.min(1,rest/hold))+')';void run.offsetWidth;
+    if(frozen===null){run.style.transition='transform '+rest+'ms linear';run.style.transform='scaleX(0)';}});
+  if(elapsed<1500){chime(c.stage);cueStart(e);}
   clearTimeout(hideTimer);if(frozen===null)hideTimer=setTimeout(hide,left);
 }
 function tick(){const e=current();if(!e){if(activeId&&!localEvent&&!(state?.queue||[]).some(x=>x.id===activeId)){hide();activeId='';}return;}if(e.id!==activeId)show(e);}

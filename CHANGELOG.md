@@ -2,6 +2,14 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.16.1 (28 December 2026)
+
+**The support alert card is drawn in and its words are typed out.**
+
+Changed
+- **Voyager Fleet Alerts**: the card's outline is traced around the box in the alert's colour, the panel fills in behind it, then the label, the name and the detail are typed a letter at a time with a caret (the name with a decoding glyph in front, as in the giveaway signal lock). The platform mark pops in as the name starts. About two seconds from first line to finished card; the 8 second hold (12 for a raid) is unchanged.
+- An alert joined part-way through (a source refreshed mid-alert) appears complete, without the draw-in.
+
 ## 3.16.0 (28 December 2026)
 
 **Support alerts are now one clean card instead of the ship scenes.**
