@@ -2,6 +2,18 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.21.1 (29 December 2026)
+
+**Glass style: no white glow, clearer glass, floating panels.**
+
+Changed (Glass style only)
+- **No white glow:** the bright metal rim and the coloured halos around panels are gone. Each panel keeps only a thin glass edge that catches light at the top left, with a faint tint of its own colour.
+- **Clearer glass:** panel bodies are about half as opaque, so more of the game shows through. Lettering keeps its metal and its shadow so it stays readable.
+- **Floating:** panels cast a soft shadow well below themselves and drift up and down by a few pixels, each at its own pace.
+- Applies to the alert line, goals strip, on-screen moments, live stats, Versus timer and squadron war.
+
+Checked here in a browser over a bright stand-in backdrop; the drift runs and the alert still leaves on time. Not seen in OBS over a game.
+
 ## 3.21.0 (28 December 2026)
 
 **Glass style: real glass and metal, with metal lettering.**

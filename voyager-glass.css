@@ -143,3 +143,26 @@ html[data-style=glass] .goal-strip .goal.platinum h1,html[data-style=glass] .goa
 html[data-style=glass] #promo .t b{background:var(--vg-goldtx);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.9))}
 html[data-style=glass] #ticker .items{font-weight:700}
 html[data-style=glass]{--vg-steel-s:linear-gradient(180deg,#ffffff 0%,#f4f8fc 34%,#c9d5e1 50%,#a3b2c2 56%,#dfe7ef 72%,#ffffff 100%);--vg-goldtx-s:linear-gradient(180deg,#fff8dc 0%,#ffe38a 34%,#f7c244 50%,#d39a1e 56%,#ffd768 74%,#fff1b8 100%);--vg-plattx-s:linear-gradient(180deg,#ffffff 0%,#efe4ff 34%,#cdb0ff 50%,#a585f0 56%,#dcc8ff 74%,#ffffff 100%)}
+
+/* ================= 3.21.1 floating glass =================
+   No white glow: the bright metal rim and the coloured halos are gone. Panels are clearer (more of the game shows
+   through), keep only a thin glass edge that catches light at the top left, and float: a soft shadow well below each
+   panel and a slow drift. The drift uses the separate `translate` property so it never fights a panel's own transform. */
+html[data-style=glass]{
+ --vg-bg:linear-gradient(180deg,rgba(255,255,255,.2) 0,rgba(255,255,255,.07) 6%,rgba(255,255,255,.015) 34%,rgba(0,0,0,0) 62%,rgba(0,0,0,.2) 100%),linear-gradient(112deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.07) 30.5%,rgba(255,255,255,.02) 44%,rgba(255,255,255,0) 44.5%,rgba(255,255,255,0) 50%,rgba(255,255,255,.04) 50.5%,rgba(255,255,255,0) 55%),var(--vg-grain),linear-gradient(180deg,rgba(22,36,58,.4),rgba(6,12,24,.56));
+ --vg-hi:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 2px rgba(0,0,0,.3),0 34px 44px -20px rgba(0,0,0,.7),0 70px 60px -48px rgba(0,0,0,.45);
+ --vg-edge:rgba(255,255,255,.2)}
+html[data-style=glass] :is(.glass,.card,#ticker,#promo)::before{padding:1.5px;background:linear-gradient(128deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,.14) 22%,rgba(255,255,255,.05) 55%,rgba(255,255,255,.2) 100%);background:linear-gradient(128deg,rgba(255,255,255,.5) 0%,color-mix(in srgb,var(--ac,#97dfff) 42%,transparent) 16%,rgba(255,255,255,.06) 52%,color-mix(in srgb,var(--ac,#97dfff) 30%,transparent) 86%,rgba(255,255,255,.2) 100%)}
+html[data-style=glass] :is(.goal-strip .goals,.live-strip,#cooldown,.pchip,#streak .head){border-width:1.5px;border-color:rgba(255,255,255,.45) rgba(255,255,255,.13) rgba(255,255,255,.07) rgba(255,255,255,.2)}
+html[data-style=glass] .glass,html[data-style=glass] #surge,html[data-style=glass] #toast,html[data-style=glass] #promo,html[data-style=glass] #next,html[data-style=glass] #ticker,html[data-style=glass] .pchip,html[data-style=glass] .pchip.sum,html[data-style=glass] .live-strip,html[data-style=glass] #cooldown{box-shadow:var(--vg-hi)}
+html[data-style=glass] .goal-strip .goals{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 2px rgba(0,0,0,.3),0 calc(22 * var(--s)) calc(26 * var(--s)) calc(-12 * var(--s)) rgba(0,0,0,.7)}
+html[data-style=glass] .card{background:var(--vg-bg);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 2px rgba(0,0,0,.3),0 1.7em 2.1em -1em rgba(0,0,0,.7),0 3.2em 2.8em -2.2em rgba(0,0,0,.45)}
+html[data-style=glass] :is(.card .orb,#toast .disc,#surge .x,.pchip .av){box-shadow:0 0 0 1.5px rgba(255,255,255,.3),inset 0 2px 3px rgba(255,255,255,.5),inset 0 -4px 6px rgba(0,0,0,.4),0 4px 8px rgba(0,0,0,.55)}
+html[data-style=glass] #dread tr td.n::before{box-shadow:0 0 0 1px rgba(255,255,255,.3),inset 0 1px 2px rgba(255,255,255,.5),inset 0 -3px 4px rgba(0,0,0,.4),0 2px 4px rgba(0,0,0,.5)}
+html[data-style=glass] .live-strip .platform{background:rgba(0,0,0,.18)}
+@keyframes vgfloat{0%,100%{translate:0 0}50%{translate:0 -5px}}
+html[data-style=glass] :is(.glass,#ticker,.live-strip,#cooldown,.goal-strip .goals,.card){animation:vgfloat 7s ease-in-out infinite}
+html[data-style=glass] #surge,html[data-style=glass] #surge.on{animation:vgfloat 6s ease-in-out -2s infinite}
+html[data-style=glass] #dread{animation-duration:8s;animation-delay:-3s}html[data-style=glass] #toast{animation-duration:6.4s;animation-delay:-1s}html[data-style=glass] #promo{animation-duration:7.6s;animation-delay:-4s}
+html[data-style=glass] #ticker{animation-duration:9s}
+@media(prefers-reduced-motion:reduce){html[data-style=glass] *{animation-name:none!important}}
