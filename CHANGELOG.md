@@ -2,6 +2,17 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.21.4 (29 December 2026)
+
+**Glass style back to the look in the "Voyager stream in glass" mock-up, with boxed panels.**
+
+Changed
+- The glass style is exactly as it was in 3.19.1: soft dark glass capsules with a thin coloured edge and a gentle glow, plain white lettering. Everything added in 3.21.0 to 3.21.3 (metal rims and lettering, grain and reflections, the drift, the clear and no-background versions) is removed.
+- **Boxed panels:** panels are squared-off boxes with slightly softened corners in place of the pill shapes. Round badges stay round.
+- Applies to the alert line, goals strip, on-screen moments, live stats, Versus timer and squadron war. Classic style and the membership cards were never changed.
+
+Checked here: apart from the corner rules the style sheet matches the 3.19.1 file; each overlay drawn in a browser. Not seen in OBS.
+
 ## 3.21.3 (29 December 2026)
 
 **Glass style: no backgrounds.**

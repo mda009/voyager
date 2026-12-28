@@ -105,98 +105,14 @@ html[data-style=glass] .card .goal b{color:#97dfff}
 html[data-style=glass] .card .sweep{width:34%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent)}
 @media(prefers-reduced-motion:reduce){html[data-style=glass] #surge.on{animation:none}}
 
-/* ================= 3.21.0 real glass and metal =================
-   A second pass over the glass style: thicker glass (a specular band, a soft reflection and a fine grain), a bevelled
-   brushed-metal rim in place of the thin coloured edge, recessed tracks with glossy fills, enamel-in-metal badges, and
-   bold metal lettering (the membership card's gold and steel) on names, scores and headline figures. */
-html[data-style=glass]{
- --vg-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
- --vg-bg:linear-gradient(180deg,rgba(255,255,255,.3) 0,rgba(255,255,255,.1) 7%,rgba(255,255,255,.02) 38%,rgba(0,0,0,0) 60%,rgba(0,0,0,.28) 100%),linear-gradient(112deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.09) 30.5%,rgba(255,255,255,.03) 44%,rgba(255,255,255,0) 44.5%,rgba(255,255,255,0) 50%,rgba(255,255,255,.05) 50.5%,rgba(255,255,255,0) 55%),var(--vg-grain),linear-gradient(180deg,rgba(20,34,56,.84),rgba(6,12,24,.9));
- --vg-hi:inset 0 1.5px 0 rgba(255,255,255,.5),inset 0 -2px 4px rgba(0,0,0,.55),inset 0 0 14px rgba(120,170,220,.08),0 2px 3px rgba(0,0,0,.6);
- --vg-edge:#93a3b4;
- --vg-steel:linear-gradient(180deg,#ffffff 0%,#f1f6fb 20%,#c5d1de 42%,#566473 50%,#8d9cad 60%,#e2eaf2 82%,#ffffff 100%);
- --vg-goldtx:linear-gradient(180deg,#fffbea 0%,#ffe48a 20%,#ffbf2e 44%,#6e4300 50%,#c08000 60%,#ffd25a 82%,#fff1b8 100%);
- --vg-plattx:linear-gradient(180deg,#ffffff 0%,#f4ecff 18%,#d2b2ff 40%,#3a1a8a 50%,#7a4fd0 60%,#e2ccff 82%,#ffffff 100%)}
-/* brushed-metal rim, lit from the top left, with a glint of the panel's own colour */
-html[data-style=glass] :is(.glass,.card,#ticker,#promo)::before{padding:2px;background:linear-gradient(122deg,#ffffff 0%,#c2cedb 7%,var(--ac,#97dfff) 15%,#4b5969 33%,#e3ebf2 49%,#55636f 63%,#a9b7c6 79%,var(--ac,#97dfff) 91%,#f4f8fb 100%)}
-html[data-style=glass] :is(.goal-strip .goals,.live-strip,#cooldown,.pchip,#streak .head){border-width:2px;border-style:solid;border-color:#eef3f8 #8494a5 #3a4654 #b4c1ce}
-html[data-style=glass] .live-strip .platform{border-color:rgba(0,0,0,.55) rgba(255,255,255,.06) rgba(255,255,255,.16) rgba(255,255,255,.06);background:rgba(0,0,0,.26);box-shadow:inset 0 2px 5px rgba(0,0,0,.55)}
-/* recessed tracks, glossy fills */
-html[data-style=glass] :is(.goal-strip .track,#dread .hull,#dread .dmg,.live-strip .goal-track,#cooldown .progress,.card .goal .track){background:rgba(0,0,0,.5);box-shadow:inset 0 1px 2px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.14)}
-html[data-style=glass] :is(.goal-strip .fill,#dread .hull i,#dread .dmg i,.live-strip .goal-fill,#cooldown .progress span,.card .goal .fill,#surge .bar i){box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -1px 0 rgba(0,0,0,.35)}
-/* badges: enamel set in a metal ring */
-html[data-style=glass] :is(.card .orb,#toast .disc,#surge .x,.pchip .av){box-shadow:0 0 0 2px #d5dee7,0 0 0 3px rgba(0,0,0,.6),inset 0 2px 3px rgba(255,255,255,.6),inset 0 -4px 6px rgba(0,0,0,.45),0 3px 7px rgba(0,0,0,.65)}
-html[data-style=glass] .card .orb{box-shadow:0 0 0 .1em #d5dee7,0 0 0 .15em rgba(0,0,0,.6),inset 0 .1em .15em rgba(255,255,255,.6),inset 0 -.2em .3em rgba(0,0,0,.45),0 .15em .35em rgba(0,0,0,.65),0 0 1.3em -.2em var(--ac)}
-html[data-style=glass] #dread tr td.n::before{box-shadow:0 0 0 1.5px #d5dee7,inset 0 1px 2px rgba(255,255,255,.6),inset 0 -3px 4px rgba(0,0,0,.45),0 2px 4px rgba(0,0,0,.6)}
-html[data-style=glass] :is(.card .chip,#hints .k,#cooldown .command strong){box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -2px 3px rgba(0,0,0,.4),0 2px 4px rgba(0,0,0,.5)}
-/* metal lettering: a strong mirror band on large type, a softer two-tone on small type so it stays readable */
-html[data-style=glass] .card .name,html[data-style=glass] .goal-strip .percentage,html[data-style=glass] .goal-strip .goal h1,html[data-style=glass] .live-strip .metric b,html[data-style=glass] .live-strip .combined strong{background-image:var(--vg-steel-s);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;font-weight:700}
-html[data-style=glass] #toast .t b,html[data-style=glass] #dread h3,html[data-style=glass] #cooldown #timer-value{background-image:var(--vg-steel-s);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;font-weight:700;filter:drop-shadow(0 1px 1px rgba(0,0,0,.85))}
-html[data-style=glass] #cooldown #timer-value{background-image:var(--vg-steel)}
-html[data-style=glass] .goal-strip .percentage,html[data-style=glass] .goal-strip .goal h1,html[data-style=glass] .live-strip .metric b,html[data-style=glass] .live-strip .combined strong{filter:drop-shadow(0 1px 1px rgba(0,0,0,.85))}
-html[data-style=glass] .card .name{background-image:var(--vg-steel);letter-spacing:.03em;filter:blur(7px) drop-shadow(0 .04em .03em rgba(0,0,0,0))}
-html[data-style=glass] .card .name.rise,html[data-style=glass] .card.now .name{filter:blur(0) drop-shadow(0 .04em .03em rgba(0,0,0,.85))}
-html[data-style=glass] .card[data-kind=sub] .name,html[data-style=glass] .card[data-kind=resub] .name,html[data-style=glass] .card[data-kind=gift] .name{background-image:var(--vg-goldtx)}
-html[data-style=glass] .goal-strip .goal h1{animation:none}
-html[data-style=glass] .goal-strip .goal.gold h1,html[data-style=glass] .goal-strip .goal.complete.gold .percentage{background-image:var(--vg-goldtx-s)}
-html[data-style=glass] .goal-strip .goal.platinum h1,html[data-style=glass] .goal-strip .goal.complete.platinum .percentage{background-image:var(--vg-plattx-s)}
-html[data-style=glass] #promo .t b{background:var(--vg-goldtx);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.9))}
-html[data-style=glass] #ticker .items{font-weight:700}
-html[data-style=glass]{--vg-steel-s:linear-gradient(180deg,#ffffff 0%,#f4f8fc 34%,#c9d5e1 50%,#a3b2c2 56%,#dfe7ef 72%,#ffffff 100%);--vg-goldtx-s:linear-gradient(180deg,#fff8dc 0%,#ffe38a 34%,#f7c244 50%,#d39a1e 56%,#ffd768 74%,#fff1b8 100%);--vg-plattx-s:linear-gradient(180deg,#ffffff 0%,#efe4ff 34%,#cdb0ff 50%,#a585f0 56%,#dcc8ff 74%,#ffffff 100%)}
-
-/* ================= 3.21.1 floating glass =================
-   No white glow: the bright metal rim and the coloured halos are gone. Panels are clearer (more of the game shows
-   through), keep only a thin glass edge that catches light at the top left, and float: a soft shadow well below each
-   panel and a slow drift. The drift uses the separate `translate` property so it never fights a panel's own transform. */
-html[data-style=glass]{
- --vg-bg:linear-gradient(180deg,rgba(255,255,255,.2) 0,rgba(255,255,255,.07) 6%,rgba(255,255,255,.015) 34%,rgba(0,0,0,0) 62%,rgba(0,0,0,.2) 100%),linear-gradient(112deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.07) 30.5%,rgba(255,255,255,.02) 44%,rgba(255,255,255,0) 44.5%,rgba(255,255,255,0) 50%,rgba(255,255,255,.04) 50.5%,rgba(255,255,255,0) 55%),var(--vg-grain),linear-gradient(180deg,rgba(22,36,58,.4),rgba(6,12,24,.56));
- --vg-hi:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 2px rgba(0,0,0,.3),0 34px 44px -20px rgba(0,0,0,.7),0 70px 60px -48px rgba(0,0,0,.45);
- --vg-edge:rgba(255,255,255,.2)}
-html[data-style=glass] :is(.glass,.card,#ticker,#promo)::before{padding:1.5px;background:linear-gradient(128deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,.14) 22%,rgba(255,255,255,.05) 55%,rgba(255,255,255,.2) 100%);background:linear-gradient(128deg,rgba(255,255,255,.5) 0%,color-mix(in srgb,var(--ac,#97dfff) 42%,transparent) 16%,rgba(255,255,255,.06) 52%,color-mix(in srgb,var(--ac,#97dfff) 30%,transparent) 86%,rgba(255,255,255,.2) 100%)}
-html[data-style=glass] :is(.goal-strip .goals,.live-strip,#cooldown,.pchip,#streak .head){border-width:1.5px;border-color:rgba(255,255,255,.45) rgba(255,255,255,.13) rgba(255,255,255,.07) rgba(255,255,255,.2)}
-html[data-style=glass] .glass,html[data-style=glass] #surge,html[data-style=glass] #toast,html[data-style=glass] #promo,html[data-style=glass] #next,html[data-style=glass] #ticker,html[data-style=glass] .pchip,html[data-style=glass] .pchip.sum,html[data-style=glass] .live-strip,html[data-style=glass] #cooldown{box-shadow:var(--vg-hi)}
-html[data-style=glass] .goal-strip .goals{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 2px rgba(0,0,0,.3),0 calc(22 * var(--s)) calc(26 * var(--s)) calc(-12 * var(--s)) rgba(0,0,0,.7)}
-html[data-style=glass] .card{background:var(--vg-bg);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 2px rgba(0,0,0,.3),0 1.7em 2.1em -1em rgba(0,0,0,.7),0 3.2em 2.8em -2.2em rgba(0,0,0,.45)}
-html[data-style=glass] :is(.card .orb,#toast .disc,#surge .x,.pchip .av){box-shadow:0 0 0 1.5px rgba(255,255,255,.3),inset 0 2px 3px rgba(255,255,255,.5),inset 0 -4px 6px rgba(0,0,0,.4),0 4px 8px rgba(0,0,0,.55)}
-html[data-style=glass] #dread tr td.n::before{box-shadow:0 0 0 1px rgba(255,255,255,.3),inset 0 1px 2px rgba(255,255,255,.5),inset 0 -3px 4px rgba(0,0,0,.4),0 2px 4px rgba(0,0,0,.5)}
-html[data-style=glass] .live-strip .platform{background:rgba(0,0,0,.18)}
-@keyframes vgfloat{0%,100%{translate:0 0}50%{translate:0 -5px}}
-html[data-style=glass] :is(.glass,#ticker,.live-strip,#cooldown,.goal-strip .goals,.card){animation:vgfloat 7s ease-in-out infinite}
-html[data-style=glass] #surge,html[data-style=glass] #surge.on{animation:vgfloat 6s ease-in-out -2s infinite}
-html[data-style=glass] #dread{animation-duration:8s;animation-delay:-3s}html[data-style=glass] #toast{animation-duration:6.4s;animation-delay:-1s}html[data-style=glass] #promo{animation-duration:7.6s;animation-delay:-4s}
-html[data-style=glass] #ticker{animation-duration:9s}
-@media(prefers-reduced-motion:reduce){html[data-style=glass] *{animation-name:none!important}}
-
-/* ================= 3.21.2 clear, sleek glass =================
-   Closer to the panels on the stream before the glass style: almost clear bodies, one hairline edge in the panel's own
-   colour, a faint sheen at the top, no grain, no reflection streak and no heavy bevel. Rounded shapes, the drift and
-   the metal lettering stay. */
-html[data-style=glass]{
- --vg-bg:linear-gradient(180deg,rgba(255,255,255,.11) 0,rgba(255,255,255,.03) 36%,rgba(255,255,255,0) 70%),rgba(8,15,26,.26);
- --vg-hi:inset 0 1px 0 rgba(255,255,255,.2),0 26px 36px -22px rgba(0,0,0,.55);
- --vg-edge:rgba(151,223,255,.3)}
-html[data-style=glass] :is(.glass,.card,#ticker,#promo)::before{padding:1px;background:linear-gradient(128deg,rgba(151,223,255,.8) 0%,rgba(255,255,255,.2) 30%,rgba(255,255,255,.07) 62%,rgba(151,223,255,.4) 100%);background:linear-gradient(128deg,color-mix(in srgb,var(--ac,#97dfff) 85%,transparent) 0%,rgba(255,255,255,.2) 30%,rgba(255,255,255,.07) 62%,color-mix(in srgb,var(--ac,#97dfff) 45%,transparent) 100%)}
-html[data-style=glass] :is(.goal-strip .goals,.live-strip,#cooldown,.pchip,#streak .head){border-width:1px;border-color:rgba(151,223,255,.55) rgba(255,255,255,.14) rgba(255,255,255,.08) rgba(151,223,255,.3)}
-html[data-style=glass] .goal-strip .goals{box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 calc(16 * var(--s)) calc(22 * var(--s)) calc(-14 * var(--s)) rgba(0,0,0,.55)}
-html[data-style=glass] .card{box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1.3em 1.8em -1.1em rgba(0,0,0,.55)}
-html[data-style=glass] .live-strip .platform{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1);box-shadow:none}
-html[data-style=glass] :is(.goal-strip .track,#dread .hull,#dread .dmg,.live-strip .goal-track,#cooldown .progress,.card .goal .track){background:rgba(255,255,255,.12);box-shadow:none}
-html[data-style=glass] :is(.goal-strip .fill,#dread .hull i,#dread .dmg i,.live-strip .goal-fill,#cooldown .progress span,.card .goal .fill,#surge .bar i){box-shadow:none}
-html[data-style=glass] :is(.card .orb,#toast .disc,#surge .x,.pchip .av){box-shadow:inset 0 0 0 1px rgba(255,255,255,.3),0 2px 6px rgba(0,0,0,.4)}
-html[data-style=glass] #dread tr td.n::before{box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
-html[data-style=glass] :is(.card .chip,#hints .k,#cooldown .command strong){box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
-html[data-style=glass] .card .chip{background:rgba(255,255,255,.06)}
-html[data-style=glass] :is(.card .line,.card .msg,#toast .t,#dread td,.live-strip,#cooldown,#ticker .items,#hints .t,.pchip){text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 10px rgba(0,0,0,.45)}
-
-/* ================= 3.21.3 no backgrounds =================
-   Panels have no fill, no sheen and no shadow below: only the hairline edge, the badges, the bars and the lettering
-   remain, straight over the game. Text carries a stronger shadow so it reads without a panel behind it. */
-html[data-style=glass]{--vg-bg:transparent;--vg-hi:0 0 0 transparent}
-html[data-style=glass] .card,html[data-style=glass] .goal-strip .goals{background:transparent;box-shadow:none}
-html[data-style=glass] .live-strip .platform,html[data-style=glass] .card .chip{background:transparent}
-html[data-style=glass] :is(.card,.glass,#ticker,.goal-strip .goals,.live-strip,#cooldown,.pchip,#hints .t,#toast .t,#dread td,.card .line,.card .msg,#ticker .items){text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.9),0 0 16px rgba(0,0,0,.6)}
-html[data-style=glass] :is(.goal-strip .percentage,.goal-strip .goal h1,.live-strip .metric b,.live-strip .combined strong){filter:drop-shadow(0 1px 1px #000) drop-shadow(0 0 5px rgba(0,0,0,.75))}
-html[data-style=glass] #toast .t b,html[data-style=glass] #dread h3,html[data-style=glass] #cooldown #timer-value,html[data-style=glass] #promo .t b{filter:drop-shadow(0 1px 1px #000) drop-shadow(0 0 6px rgba(0,0,0,.75))}
-html[data-style=glass] .card .name{filter:blur(7px) drop-shadow(0 .04em .03em rgba(0,0,0,0)) drop-shadow(0 0 .2em rgba(0,0,0,0))}
-html[data-style=glass] .card .name.rise,html[data-style=glass] .card.now .name{filter:blur(0) drop-shadow(0 .04em .03em #000) drop-shadow(0 0 .2em rgba(0,0,0,.75))}
-html[data-style=glass] :is(.goal-strip .track,#dread .hull,#dread .dmg,.live-strip .goal-track,#cooldown .progress,.card .goal .track){background:rgba(0,0,0,.35);box-shadow:0 0 0 1px rgba(255,255,255,.14)}
+/* ---------- 3.21.4 boxed panels ----------
+   The same glass, with squared-off boxes in place of the pill "bubbles". Corners are only slightly softened.
+   Round badges stay round; bars keep a small radius. */
+html[data-style=glass] .goal-strip .goals{border-radius:calc(8 * var(--s))}
+html[data-style=glass] :is(.glass,#promo,#surge,#toast,#ticker,#hints,.live-strip,#cooldown){border-radius:10px}
+html[data-style=glass] .live-strip .platform{border-radius:8px}
+html[data-style=glass] :is(#hints .k,#cooldown .command strong){border-radius:6px}
+html[data-style=glass] .pchip,html[data-style=glass] #streak .head{border-radius:8px}
+html[data-style=glass] .card{border-radius:.45em}
+html[data-style=glass] .card .chip{border-radius:.3em}
+html[data-style=glass] #toast{padding-left:12px}html[data-style=glass] #surge{padding-left:12px}html[data-style=glass] #hints{padding-left:10px}
