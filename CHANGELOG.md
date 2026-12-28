@@ -2,6 +2,19 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.21.0 (28 December 2026)
+
+**Glass style: real glass and metal, with metal lettering.**
+
+Changed (Glass style only; Classic is untouched, and the membership cards are untouched)
+- **Thicker glass:** panels have a specular band along the top, a soft diagonal reflection, a fine grain and a darker body, with a contact shadow under them.
+- **Brushed-metal rim:** the thin coloured edge is now a bevelled metal rim lit from the top left, with a glint of the panel's own colour.
+- **Metal lettering:** names, scores and headline figures are bold again and carry the membership card's metal: gold for subs, resubs, gifted subs and promotions; steel elsewhere; the goals strip's Silver, Gold and Platinum labels in their own metal; the squadron war's winner in the wing's colour.
+- **Badges, bars and pills:** badges are enamel set in a metal ring; progress tracks are recessed with a glossy fill; chips and command pills are bevelled.
+- Applies to the support alert line, giveaway goals strip, on-screen moments, live stats, Versus timer and the squadron war.
+
+Nothing to change in OBS. Checked here in a browser against a stand-in backdrop with sample data, in Glass and Classic; not seen in OBS over a game.
+
 ## 3.20.1 (28 December 2026)
 
 **Website and member manual brought up to date.**
