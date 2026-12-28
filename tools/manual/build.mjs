@@ -57,7 +57,7 @@ pages.push(page(`
   <img src="${A}roundel-c.png" class="roundel" alt="Voyager Membership Program emblem">
   <div class="ctitle">MEMBERSHIP PROGRAM</div>
   <div class="csub">OFFICIAL MEMBER MANUAL &amp; FAQ</div>
-  <div class="ced">DECEMBER 2026 EDITION · REVISED 14 DEC</div>
+  <div class="ced">DECEMBER 2026 EDITION · REVISED 28 DEC</div>
   <div class="ctag">EXPLORE. EARN. EXCEL.</div>
   <p class="cintro">A 100% free community program that recognises the people who watch, chat, play, support and help build MDA009's stream and community, on Twitch, YouTube and Kick.</p>
   <div class="cemb">${['blue','silver','gold','platinum'].map(t=>`<div><img src="${A}emb-${t}.png" alt=""><span>${{blue:'Blue Explorer',silver:'Silver Sentinel',gold:'Gold Commander',platinum:'Platinum Vanguard'}[t]}</span></div>`).join('')}</div>
@@ -102,9 +102,9 @@ pages.push(page(`
   <div class="mi">${ic('up')}<span>Tiers with ${cmd('!upgrade')}</span></div><div class="mi">${ic('gift')}<span>Tier giveaways</span></div><div class="mi">${ic('anchor')}<span>Naval rank &amp; promotions</span></div><div class="mi">${ic('card')}<span>Your card: ${cmd('!voyager')}</span></div><div class="mi">${ic('crown')}<span>Hall of Fame &amp; Honour</span></div></div>
 </div>
 <div class="new"><h3>New in this edition</h3><div class="newgrid">
- <span>Slipstream Race: three laps of a 3D circuit</span><span>Signal lock: the new giveaway draw</span><span>Battleship &amp; the Raffle</span><span>Call a game yourself: in chat or on the website</span><span>The Dreadnought now fights in four stages</span><span>Stream awards: Stream MVP &amp; Ticket Champion</span>
- <span>voyagercommand.com: your points live, and where from</span><span>Bridge Quiz rounds: a giveaway ticket per answer</span><span>Game MVPs: 50 points and bonus tickets</span><span>Christmas goal: 1,000 points for everyone who helps</span>
- <span>How Tier 2 &amp; Tier 3 subs fast-track your tier</span><span>Crew surge on hype trains</span></div></div>
+ <span>Squadron war: three wings face off in every game</span><span>Subathons: a crew total, stops and free giveaways</span><span>Support alerts: your name, platform and message on stream</span><span>Slipstream Race: turrets, debris and asteroid showers</span><span>Three new medals, 44 in all</span><span>Ship matrix &amp; Wikelo on voyagercommand.com</span>
+ <span>Signal lock: the giveaway draw</span><span>Call a game yourself: in chat or on the website</span><span>Battleship &amp; the Raffle</span><span>Stream awards: Stream MVP &amp; Ticket Champion</span>
+ <span>Bridge Quiz rounds: a giveaway ticket per answer</span><span>Crew surge on hype trains</span></div></div>
 `,{num:1,title:'WELCOME ABOARD',sub:'WHAT VOYAGER IS AND HOW IT WORKS'}));
 
 // ================= 2 GETTING STARTED =================
@@ -114,7 +114,7 @@ const steps=[['Say hello in chat','Your first message on Twitch, YouTube or Kick
  ['Upgrade when you are ready','Type '+cmd('!upgrade')+' to spend points on Silver, Gold or Platinum. Nothing upgrades automatically.'],
  ['Join in','Enter giveaways, board the Dreadnought, answer the Bridge Quiz, pick a squadron and follow it all on voyagercommand.com.']];
 const groups=[['Your membership',[['!points','Your Voyager points balance'],['!voyager','Your membership card on stream'],['!voyager stats','The back of your card: your service record'],['!voyager badges','Your medal wall'],['!voyager title <medal>','Show an earned medal as your callsign'],[['!voyager private','!voyager public'],'Hide or show hours watched and months subscribed'],['!upgrade','Buy the next membership tier'],['!medals','Your medal count, latest medal and next goal']]],
- ['Every stream',[['!report','Report for duty once a stream (points; counts a stream attended)'],['!squadron red | gold | blue','Join a squadron for the weekly war'],['!log <moment>','Log a stream moment for the Captain\'s Log'],['!quiz','Repeat the current Bridge Quiz question'],['!news | !patch | !sales | !deals | !events','Star Citizen news, patch notes, ships on sale, deals and events']]],
+ ['Every stream',[['!report','Report for duty once a stream (points; counts a stream attended)'],['!squadron','Join the squadron war (add red, gold or blue to pick your wing)'],['!log <moment>','Log a stream moment for the Captain\'s Log'],['!quiz','Repeat the current Bridge Quiz question'],['!news | !patch | !sales | !deals | !events','Star Citizen news, patch notes, ships on sale, deals and events']]],
  ['Giveaways',[[['!enter','!ticket'],'Join an open chat giveaway'],[['!entergiveaway','!entry'],'Join a ticketed giveaway'],['!tickets','Check your tickets in a ticketed giveaway']]],
  ['Games',[['!join','Board the Dreadnought or enter a raffle'],['!fire','Attack the Dreadnought (Battleship: !fire B5)'],['!shoot','Second free attack, half damage, its own cooldown'],['!versus','Call or answer a Voyager Versus battle (Twitch)'],['!ship interceptor | sentinel | phantom','Pick your Versus fighter'],[['!fire','!missile','!shield','!dodge'],'Fly your fighter in a Versus battle'],[['!mine','!fire','!sell'],'Prospect Run: work the laser, shoot the pirate, sell the cargo']]]];
 pages.push(page(`
@@ -360,7 +360,7 @@ pages.push(page(`
 pages.push(page(`
 <div class="feat" style="grid-template-columns:1fr 1fr">
  <div><h4>${ic('target',18)} Battleship · ${cmd('!fire B5')}</h4><p>An enemy fleet is hidden on a grid (6 × 6 up to 10 × 10, depending on how many join). Type ${cmd('!fire')} and a square, or just the square (${cmd('B5')}). One shot each every 6 seconds; a square already tried costs nothing. <b>Sink every ship within 4 minutes</b> to win.</p></div>
- <div><h4>${ic('eye',18)} Slipstream Race · ${cmd('!race')}</h4><p>Race the rest of chat over <b>three laps</b> of a 3D orbital circuit, shown like a race broadcast. ${cmd('!race')} lines you up; ${cmd('!boost')} is a five-second burst, <b>twice a race</b>. About 2½ minutes, with random hazards.</p></div>
+ <div><h4>${ic('eye',18)} Slipstream Race · ${cmd('!race')}</h4><p>Race the rest of chat over <b>three laps</b> of a 3D orbital circuit, shown like a race broadcast. ${cmd('!race')} lines you up; ${cmd('!boost')} is a five-second burst, <b>twice a race</b>. About 2½ minutes. Random hazards hit parts of the field: <b>turret fire</b> on the leaders, a <b>debris field</b>, an <b>asteroid shower</b> through the middle of the pack and a <b>solar flare</b>. They only ever slow ships down.</p></div>
 </div>
 <table class="grid acts"><thead><tr><th>GAME</th><th>CHEERS (100+ BITS)</th><th>GIFTED SUBS</th><th>A WIN PAYS</th></tr></thead><tbody>
 <tr><td><b>Battleship</b></td><td>Sonar: marks one hidden ship square per 100 Bits (up to 3)</td><td>An air strike on a random square for each sub (up to 5)</td><td>10 tickets each; MVP 2 more and 50 points</td></tr>
@@ -404,18 +404,59 @@ pages.push(page(`
 <p>When a Twitch hype train reaches <b>level 5</b>, or MDA starts one, a crew surge runs for <b>3 minutes</b>, and each further hype level adds a minute. During a surge, <b>gifted subs and Bits earn ×1.5 Voyager points</b>. Nothing else changes, and other support does not extend it.</p>
 `,{num:13,title:'LIVE GAMES',sub:'CALL A GAME • STREAM AWARDS • CREW SURGE'}));
 
+// ================= 13e SUBATHONS & SUPPORT ALERTS (3.14 – 3.19) =================
+pages.push(page(`
+<p>On special nights, such as New Year's Eve, MDA runs a <b>subathon</b>: the whole crew builds one total together, and each stop along the route unlocks a giveaway that everyone can enter.</p>
+<div class="feat" style="grid-template-columns:repeat(3,1fr)">
+ <div><h4>${ic('users',18)} One crew total</h4><p>Every <b>gifted sub</b>, <b>new sub or resub</b> and every <b>500 Bits</b> adds 1 to the crew total, on Twitch, YouTube and Kick. The total, the next stop and what is needed to reach it show on stream and on the website.</p></div>
+ <div><h4>${ic('gift',18)} Stops &amp; giveaways</h4><p>Each stop has a target and a prize. When the crew reaches it, a giveaway opens for a couple of minutes: type ${cmd('!join')} for a <b>free, equal entry</b>. Supporting does not add entries or improve your odds.</p></div>
+ <div><h4>${ic('up',18)} Power window &amp; last call</h4><p>Reaching a stop can start a short <b>power window</b> in which support counts double towards the next one. If the crew just misses a stop by its time, a <b>last call</b> gives a few more minutes.</p></div>
+</div>
+<div class="two">
+ <div class="box"><b>${ic('medal',18)} Two subathon medals</b><p><b>Boarding Pass</b>: supported the crew during a subathon. <b>Midnight Passport</b>: free to earn, for being in chat at enough stops to fill a passport.</p></div>
+ <div class="box"><b>${ic('phone',18)} Follow it on the website</b><p>voyagercommand.com › Live shows the route, the crew total and each stop in <b>your own time zone</b>. MDA sets the targets, prizes and times for each event, so check the page on the night.</p></div>
+</div>
+<h3 class="mt">Support alerts on stream</h3>
+<p>When someone follows, subscribes, gifts subs, cheers or raids, a slim line draws itself on stream and types out their name.</p>
+<ul class="compact">
+ <li>Every alert shows the <b>platform</b> it came from: Twitch, YouTube or Kick.</li>
+ <li>A message sent with a sub or a cheer is shown under your name (links and repeated characters are tidied away).</li>
+ <li>Bigger moments get a bigger entrance: large gift drops and cheers count up on screen, and on subathon nights they set off fireworks.</li>
+ <li>The alert shows what the support earned: Voyager points, a crew surge bonus and, on a subathon night, what it added to the crew total.</li>
+ <li>Several follows arriving together are folded into one line, so nobody is skipped and the screen stays clear.</li>
+</ul>
+<p class="note">Alerts are recognition only. Points for support are paid as described in section 11, whether or not an alert is on screen.</p>
+`,{num:13,title:'LIVE GAMES',sub:'SUBATHONS • SUPPORT ALERTS'}));
+
 // ================= 14 CHAT ENGAGEMENT =================
 pages.push(page(`
 <figure><img src="${A}engage-overlay.jpg" class="full r" alt="Arrival, muster and log cards, Bridge Quiz and squadron panel on stream"><figcaption>On stream: arrival, muster and Captain's Log cards (left), the Bridge Quiz (top) and the squadron war (right). Sample data.</figcaption></figure>
 <div class="feat">
  <div><h4>${ic('check',18)} Daily muster · ${cmd('!report')}</h4><p>Report for duty once each stream for <b>2 points</b> (your Twitch, Kick and YouTube accounts each count separately). Your name joins the muster call in chat and on stream and counts a stream attended. (Your stream streak is separate: it is Twitch's watch streak, shared in chat.) A stream starts when MDA goes live or after a long break in chat; MDA can also reset it mid-session, which lets everyone report again.</p></div>
  <div><h4>${ic('quiz',18)} Bridge Quiz</h4><p>Star Citizen trivia and general knowledge. When a question appears, the <b>first correct answer</b> in chat wins <b>1 giveaway ticket</b> in the ticketed giveaway that is running. Questions come one at a time or in rounds of 10. You have 60 seconds; spelling and capitals are forgiven. ${cmd('!quiz')} repeats the question, or calls a round when one is ready.</p></div>
- <div><h4>${ic('users',18)} Squadrons · ${cmd('!squadron red | gold | blue')}</h4><p>Join Red Wing, Gold Wing or Blue Wing. Each week your chat (1 per message, up to 60 a stream), missions (25 each), Dreadnought damage (1 per 10) and Versus wins (25 each) score for your squadron. Switch once every 30 days. Bragging rights only: squadron scores never change anyone's points.</p></div>
+ <div><h4>${ic('users',18)} Squadrons · ${cmd('!squadron')}</h4><p>Type ${cmd('!squadron')} and you are placed in Red Wing, Gold Wing or Blue Wing, whichever is smallest; add a colour to choose. From then on <b>every game you play scores for your wing</b>: see the Squadron war on the next page. Switch once every 30 days (once within a day if you were placed).</p></div>
  <div><h4>${ic('chat',18)} Comms Relay</h4><p>During a Dreadnought fight, every chat message (not commands) charges the relay. At 50 the whole fleet fires. Each viewer counts once every 5 seconds.</p></div>
  <div><h4>${ic('anchor',18)} Arrival cards</h4><p>The first time a Silver, Gold or Platinum member chats each stream, or anyone promoted since their last visit, a "now on the bridge" card slides in with their tier and rank.</p></div>
  <div><h4>${ic('book',18)} Captain's Log · ${cmd('!log <moment>')}</h4><p>Log the moments you love (up to 3 a stream, no links). MDA pins the best, and they become the Captain's Log on voyagercommand.com.</p></div>
 </div>
 `,{num:14,title:'CHAT ENGAGEMENT',sub:'!REPORT • BRIDGE QUIZ • SQUADRONS • COMMS RELAY • ARRIVALS • CAPTAIN\'S LOG'}));
+
+// ================= 14b SQUADRON WAR (3.20) =================
+const warRows=[['Slipstream Race','The top ten finishers score 25, 18, 15, 12, 10, 8, 6, 4, 2 and 1','+50 to the best wing'],['The Dreadnought','1 for every 100 damage','+50 most damage, +25 the final blow'],['Voyager Versus','+50 for beating a pilot from another wing','+10 if both pilots share a wing'],['Bridge Quiz','+10 for each correct answer','+50 to the wing that wins a round'],['Battleship','+20 for each ship sunk','+50 to the best wing'],['Prospect Run','30, 20 or 10 a pilot, by the size of the haul','+50 to the best wing'],['Chat &amp; missions','1 a message (up to 20 a stream) and 25 a weekly mission','']];
+pages.push(page(`
+<p>Red Wing, Gold Wing and Blue Wing face each other in <b>every game on stream</b>. You play exactly as before; whatever you do in a game also scores for your wing. Join with ${cmd('!squadron')} (see the page before).</p>
+<table class="grid acts"><thead><tr><th>GAME</th><th>YOUR WING SCORES</th><th>BONUS</th></tr></thead><tbody>${warRows.map(([a,b,c])=>`<tr><td><b>${a}</b></td><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>
+<p class="note">Fair for small wings: only a wing's <b>ten best scorers</b> count in each game, so a bigger wing cannot win on numbers alone. MDA can adjust these values.</p>
+<div class="feat" style="grid-template-columns:repeat(3,1fr)">
+ <div><h4>${ic('target',18)} Tonight</h4><p>Scores start from zero each stream. A panel shows the three wings while a game runs, and each result flashes up as it lands. At the end of the stream the night is settled and the winning wing is announced.</p></div>
+ <div><h4>${ic('crown',18)} The season league</h4><p>A season is a calendar month. Winning a night is worth <b>3 league points</b>, second place <b>1</b>. The wing on top when the month ends is the season champion.</p></div>
+ <div><h4>${ic('anchor',18)} All time</h4><p>Every point a wing has ever scored. It never resets, so it shows which wing has done the most over the life of the war.</p></div>
+</div>
+<div class="two">
+ <div class="box"><b>${ic('medal',18)} Wing leader &amp; Squadron Champion</b><p>The top scorer in each wing on the night is named <b>wing leader</b> until the next stream. Everyone who scored for the season's champion wing earns the <b>Squadron Champion</b> medal.</p></div>
+ <div class="box"><b>${ic('check',18)} Bragging rights only</b><p>The squadron war never changes anyone's Voyager points or giveaway tickets. Type ${cmd('!squadron')} at any time for tonight's score, and follow all three tables on voyagercommand.com › Community.</p></div>
+</div>
+`,{num:14,title:'CHAT ENGAGEMENT',sub:'THE SQUADRON WAR • TONIGHT • SEASON LEAGUE • ALL TIME'}));
 
 // ================= 15 GIVEAWAYS =================
 pages.push(page(`
@@ -465,8 +506,8 @@ ${flow([['wheel','Watch the draw','Your name and platform appear on stream with 
 // ================= 18 SITE =================
 pages.push(page(`
 <p><b>voyagercommand.com</b> is the Voyager stream companion. Keep it open on your phone while you watch, or add it to your home screen for one-tap access (it opens instantly, even offline, showing the last update).</p>
-<div class="phones">${[['site-live','Live','What is on right now, watch links, tap-to-copy commands, the Dreadnought, giveaways, Versus and missions.'],['site-card-front','My card','Search your name to see your card front: the same card as on stream.'],['site-card-back','My card · back','Turn it over for the real back of your card: your Fleet Record with your stream streak, then the Medals side.'],['site-boards','Community','Squadron war, points and Versus leaderboards, winners and every medal.']].map(([f,t,d])=>`<figure><img src="${A}${f}.jpg" alt="${t}"><figcaption><b>${t}</b>${d}</figcaption></figure>`).join('')}</div>
-<div class="three"><div class="box"><b>Call a game &amp; alerts</b><p>Start a game or a raffle from the Live tab when its timer is ready, ask MDA for something else, and switch on notifications for going live, giveaways and the Dreadnought.</p></div><div class="box"><b>SC Intel</b><p>Star Citizen news, patch notes, what is playable now, ships on sale, and a section for the event that is on.</p></div><div class="box"><b>Goals, Community &amp; Guide</b><p>The community goal, squadron war, points, Versus and Bridge Quiz boards, winners with a fair-draw check, every medal and every command.</p></div></div>
+<div class="phones">${[['site-live','Live','What is on right now, watch links, tap-to-copy commands, the Dreadnought, giveaways, Versus and missions.'],['site-card-front','My card','Search your name to see your card front: the same card as on stream.'],['site-card-back','My card · back','Turn it over for the real back of your card: your Fleet Record with your stream streak, then the Medals side.'],['site-boards','Community','Squadron war tables, points and Versus leaderboards, winners and every medal.']].map(([f,t,d])=>`<figure><img src="${A}${f}.jpg" alt="${t}"><figcaption><b>${t}</b>${d}</figcaption></figure>`).join('')}</div>
+<div class="three"><div class="box"><b>Call a game &amp; alerts</b><p>Start a game or a raffle from the Live tab when its timer is ready, ask MDA for something else, and switch on notifications for going live, giveaways and the Dreadnought.</p></div><div class="box"><b>SC Intel &amp; tools</b><p>Star Citizen news, patch notes, ships on sale and the event that is on, plus a <b>ship matrix</b> with the loaner matrix and a <b>Wikelo</b> page.</p></div><div class="box"><b>Goals, Community &amp; Guide</b><p>The community goal, a subathon page on event nights, the squadron war, points, Versus and Bridge Quiz boards, winners with a fair-draw check, every medal and every command.</p></div></div>
 <p class="note">The site shows names, tiers, ranks, medals, game results and, unless you are private, hours watched and months subscribed. It never shows account IDs, chat messages or money amounts. Cards update within a couple of minutes of the stream.</p>
 <div class="install"><div class="box"><b>${ic('phone',18)} Add it to your home screen</b><p><b class="in">iPhone or iPad:</b> open voyagercommand.com in Safari, tap Share, then Add to Home Screen.</p><p><b class="in">Android:</b> open it in Chrome, tap the ⋮ menu, then Install app (or Add to Home screen).</p></div><div class="qrbox"><img src="${A}qr-site.svg" alt="QR code for voyagercommand.com"><span><b>Scan to open</b>voyagercommand.com</span></div></div>
 `,{num:18,title:'VOYAGERCOMMAND.COM',sub:'THE STREAM COMPANION • LIVE • MY CARD • GOALS • COMMUNITY • GUIDE'}));
@@ -517,7 +558,7 @@ const faq=[['Is Voyager free?','Yes. Voyager is 100% free and everyone begins as
  ['What happens after a tier giveaway?','The tier resets for point-based members, who must upgrade again for the next cycle.'],['What about Tier 2 or Tier 3 Twitch subscribers?','They retain the applicable Voyager tier while the qualifying subscription remains active.'],['I subscribed at Tier 3. Where are my 3,000 points?','They bought your Gold tier (Tier 2: 1,200 for Silver), so they are not in your balance. You keep 5 points per month subscribed, and the full amount counts as generated by you that stream on voyagercommand.com.'],['What does a Prime sub earn?','The same as Tier 1: 250 points, plus 5 for each month subscribed when you renew.'],
  ['How do giveaway tickets work?','Only in ticketed giveaways. Join with !entergiveaway, then earn 1 ticket per 10 minutes watched live, plus tickets for winning games, Bridge Quiz answers and raffles. Check with !tickets or on voyagercommand.com. Tickets are never sold.'],['How do I know a draw was fair?','Chat giveaways post a fingerprint before the draw. After it, press Check this draw on voyagercommand.com.'],
  ['I won recently. Can I still enter?','Yes, but chat giveaway winners can\'t be drawn again for 30 days. Tier giveaways are not affected.'],['When are mission rewards paid?','Mission, muster, game MVP and goal rewards are paid into your Voyager points after they are earned. Weeks reset Monday at midnight.'],
- ['How do I join a squadron?','Type !squadron red, gold or blue. You can switch once every 30 days.'],['Is Ruby VIP above Platinum?','No. Ruby VIP is adjacent recognition added to the existing core tier.'],['What is Emerald Elite?','Adjacent supporting recognition for trusted members who help run the stream, Discord and associated programs.'],
+ ['How do I join a squadron?','Type !squadron to be placed in the smallest wing, or !squadron red, gold or blue to choose. Every game you play then scores for your wing. You can switch once every 30 days.'],['Is Ruby VIP above Platinum?','No. Ruby VIP is adjacent recognition added to the existing core tier.'],['What is Emerald Elite?','Adjacent supporting recognition for trusted members who help run the stream, Discord and associated programs.'],
  ['Do I need to be present for giveaways?','Only Blue Starter Pack and Monthly Bundle Super Saturday draws require live presence.'],['Why didn\'t my card show?','Cards play one at a time, and each viewer can call theirs once a minute. Give it a moment and type !voyager again.'],['Can I choose my callsign?','Yes. !voyager title lists the callsigns you have unlocked; add a medal name to pick one.'],
  ['What is the Bridge Quiz?','A quick Star Citizen or general-knowledge question on stream, alone or in a round of 10. The first correct answer in chat within 60 seconds wins 1 giveaway ticket.'],['Can I start a game myself?','Yes. Each game and the raffle has a 60-minute timer and one game can be called an hour, in chat (!battleship, !race, !prospect, !boss, !quiz, !raffle) or on voyagercommand.com.'],['What is Stream MVP?','An end-of-stream award for the member who earned the most points by taking part that stream. Recognition only: nothing extra is paid.'],['Do squadron scores change my points?','No. Squadrons are for bragging rights; their scores never change anyone\'s points.'],
  ['Can Voyager rules change?','Yes; significant changes will be communicated.']];

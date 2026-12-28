@@ -271,7 +271,7 @@ community?.setPilots(()=>savedRankings||[]);community?.setMedals(()=>medals);com
 // 2.20.17: the public site as a stream companion. Only display names, tiers, ranks, medals and game results; never watch time, tickets or IDs.
 publicSite?.setCompanion(()=>{
   const ev=engage.publicView(),d=boss.overlay(),rv=cards.ranksView(25),cat=medals.catalogue().map(m=>({...m,icon:MEDAL_ICONS[m.id]||''}));
-  return {live:{onAir:Date.now()-lastChatAt<10*60000},squadrons:ev.squadrons,log:ev.log,
+  return {live:{onAir:Date.now()-lastChatAt<10*60000},squadrons:ev.squadrons?{...ev.squadrons,war:war?.on?war.share():null}:ev.squadrons,log:ev.log,
     dreadnought:{...d,history:boss.history.slice(0,6)},
     ranks:{ladder:rv.ranks,top:rv.members.slice(0,25),promotions:rv.promotions},
     medals:{catalogue:cat,honour:medals.leaderboard(10),recent:medals.state.recent.slice(0,12)},

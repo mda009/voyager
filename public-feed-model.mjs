@@ -358,7 +358,13 @@ export function projectCompanion(raw,settings=DEFAULT_SETTINGS,online=true,crewC
   if(show.squadrons&&raw.squadrons){const q=raw.squadrons;
     out.squadrons={weekEndsAt:time(q.weekEndsAt),standings:list(q.standings).slice(0,3).map(x=>({id:oneOf(x?.id,['red','gold','blue'],'red'),name:clean(x?.name,24),score:int(x?.score,0,1e12)??0,crew:int(x?.crew,0,1e6)??0,
         top:list(x?.top).slice(0,5).map(p=>({...person(p),score:int(p?.score,0,1e12)??0})).filter(p=>p.name)})).filter(x=>x.name),
-      history:list(q.history).slice(0,6).map(h=>({week:time(h?.week),winner:oneOf(h?.winner,['red','gold','blue'],null)})).filter(h=>h.week&&h.winner)};}
+      history:list(q.history).slice(0,6).map(h=>({week:time(h?.week),winner:oneOf(h?.winner,['red','gold','blue'],null)})).filter(h=>h.week&&h.winner)};
+    // 3.20.1 squadron war: tonight, the season's league and the all-time totals. Wing leaders' names follow "Show viewer names".
+    if(q.war&&typeof q.war==='object'){const w=q.war,wing=v=>oneOf(v,['red','gold','blue'],null),rows=v=>list(v).slice(0,3).map(x=>({id:wing(x?.id),name:clean(x?.name,24),score:int(x?.score,0,1e12)??0})).filter(x=>x.id&&x.name);
+      out.squadrons.war={season:/^\d{4}-\d{2}$/.test(String(w.season||''))?String(w.season):'',nights:int(w.nights,0,1000)??0,night:rows(w.night),league:rows(w.league),all:rows(w.all),
+        last:w.last&&time(w.last.at)?{at:time(w.last.at),winner:wing(w.last.winner),rows:list(w.last.rows).slice(0,3).map(x=>({id:wing(x?.id),name:clean(x?.name,24),score:int(x?.score,0,1e12)??0,league:int(x?.league,0,100)??0})).filter(x=>x.id&&x.name)}:null,
+        leaders:s.showNames&&w.leaders&&typeof w.leaders==='object'?Object.fromEntries(['red','gold','blue'].filter(k=>w.leaders[k]&&clean(w.leaders[k].name,40)).map(k=>[k,person(w.leaders[k])])):{},
+        champions:list(w.champions).slice(0,6).map(x=>({season:/^\d{4}-\d{2}$/.test(String(x?.season||''))?String(x.season):'',champion:wing(x?.champion)})).filter(x=>x.season&&x.champion)};}}
   if(show.log&&s.showNames&&raw.log){out.log={stream:time(raw.log.stream),entries:list(raw.log.entries).slice(0,12).map(e=>({...person(e),text:clean(e?.text,140),at:time(e?.at)})).filter(e=>e.name&&e.text&&e.at&&!/(https?:\/\/|www\.)/i.test(e.text))};}
   // 2.21.15 SC Intel: Star Citizen news (RSI links only), ships in the pledge store, the streamer's deals and events. No viewer data at all.
   if(show.intel&&raw.intel&&typeof raw.intel==='object'){const x=raw.intel,rsi=u=>typeof u==='string'&&/^https:\/\/robertsspaceindustries\.com\//.test(u)?u.slice(0,300):'',img=u=>typeof u==='string'&&/^https:\/\/([a-z0-9-]+\.)*(fleetyards\.net|robertsspaceindustries\.com)\//.test(u)?u.slice(0,400):'';

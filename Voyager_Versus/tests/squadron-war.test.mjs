@@ -51,3 +51,16 @@ test('the scoreboard shows around games unless set to always or off',()=>{
   w.configure({show:'off'});assert.equal(w.overlay({busy:'x'}).show,false);
   assert.equal(normalizeWar({show:'sometimes',bestCount:0,dread:{per:0}}).show,WAR_DEFAULTS.show);assert.equal(normalizeWar({dread:{per:0}}).dread.per,1);
 });
+
+test('squadron war on the public site: tables pass, leaders follow "Show viewer names", unknown fields are dropped',async()=>{
+  const {projectCompanion,DEFAULT_SETTINGS}=await import('../../public-feed-model.mjs');
+  const rows=(a,b,c)=>[{id:'gold',name:'Gold Wing',score:a},{id:'red',name:'Red Wing',score:b},{id:'blue',name:'Blue Wing',score:c}];
+  const raw={squadrons:{weekEndsAt:Date.now()+86400000,standings:rows(3,2,1).map(x=>({...x,crew:2,top:[]})),history:[],
+    war:{season:'2026-12',nights:2,night:rows(232,128,211),league:rows(6,1,1),all:rows(900,700,650),last:{at:Date.now()-3600000,winner:'gold',rows:rows(232,128,211).map(x=>({...x,league:3}))},
+      leaders:{gold:{name:'NebulaKnight',platform:'twitch'},purple:{name:'x'}},champions:[{season:'2026-11',champion:'blue'},{season:'bad',champion:'red'}],secret:'x',night2:[{id:'purple',name:'P',score:1}]}}};
+  const out=projectCompanion(raw,{...DEFAULT_SETTINGS,showNames:true},true).squadrons.war;
+  assert.deepEqual(out.night.map(r=>r.score),[232,128,211]);assert.equal(out.league[0].score,6);assert.equal(out.last.winner,'gold');assert.equal(out.nights,2);
+  assert.deepEqual(Object.keys(out.leaders),['gold']);assert.equal(out.leaders.gold.name,'NebulaKnight');assert.deepEqual(out.champions,[{season:'2026-11',champion:'blue'}]);assert.equal(out.secret,undefined);
+  const hidden=projectCompanion(raw,{...DEFAULT_SETTINGS,showNames:false},true).squadrons.war;assert.deepEqual(hidden.leaders,{});assert.equal(hidden.night.length,3);
+  const none=projectCompanion({squadrons:{...raw.squadrons,war:null}},DEFAULT_SETTINGS,true).squadrons;assert.equal(none.war,undefined);
+});

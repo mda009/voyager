@@ -121,7 +121,7 @@ window.renderRightNow=function(){
 const st=document.createElement('style');st.textContent='section.off{display:none!important}'+(EMBED?' nav.tabbar{position:static!important;padding:0!important;background:none!important;border:0!important;margin-top:10px!important}.embed .wrap{padding-bottom:24px!important}':'');document.head.append(st);
 
 // ---------- now / on air ----------
-const COMMANDS=[['!report','report for duty'],['!voyager','your card on stream'],['!medals','your medals'],['!squadron','pick a team'],['!log','log a moment'],['!join','board the Dreadnought fight'],['!fire','attack'],['!mine','Prospect Run: work the laser'],['!sell','Prospect Run: sell the cargo'],['!enter','join a chat giveaway']];
+const COMMANDS=[['!report','report for duty'],['!voyager','your card on stream'],['!medals','your medals'],['!squadron','join the squadron war'],['!log','log a moment'],['!join','board the Dreadnought fight'],['!fire','attack'],['!mine','Prospect Run: work the laser'],['!sell','Prospect Run: sell the cargo'],['!enter','join a chat giveaway']];
 function copyChip(cmd,hint){const b=el('button','chip');b.type='button';b.append(el('code','',cmd),el('small','',hint));
  b.onclick=async()=>{try{await navigator.clipboard.writeText(cmd);b.classList.add('copied');const s=b.querySelector('small'),was=s.textContent;s.textContent='copied';setTimeout(()=>{b.classList.remove('copied');s.textContent=was;},1400);}catch{}};return b;}
 function renderNow(){
@@ -312,11 +312,25 @@ function renderAwards(){
    grid.append(item);}
   card.append(grid);box.append(card);});
 }
+// 3.20.1 squadron war: tonight, this season's league and the all-time totals, with how the wings score.
+function renderWar(w){
+ const box=$('squad-war'),wk=$('squad-week-h');if(!box)return;box.hidden=!w||!w.league?.length;if(wk)wk.hidden=box.hidden;if(box.hidden)return;box.textContent='';
+ const col=id=>(SQC[id]||SQC.blue)[0],month=w.season?new Date(w.season+'-15T00:00:00').toLocaleDateString(undefined,{month:'long',year:'numeric'}):'';
+ const grid=el('div','grid');grid.style.marginTop='0';
+ const tbl=(title,rows,unit,note)=>{const c=el('div');c.append(el('span','kind',title));const ol=el('ol','rows');rows.forEach((r,i)=>{const li=el('li'),n=el('span','who',r.name);n.style.color=col(r.id);li.append(el('span','rank',i+1),n,el('span','value',fmt(r.score)+(unit||'')));ol.append(li);});c.append(ol);if(note)c.append(el('p','small',note));return c;};
+ const lead=w.night.some(r=>r.score>0);
+ grid.append(tbl('This stream',w.night,'',lead?'':'No game has been played yet this stream.'),tbl('Season league'+(month?' · '+month:''),w.league,' pts',w.nights+' night'+(w.nights===1?'':'s')+' settled. A night won is 3 league points, second place 1.'),tbl('All time',w.all,''));
+ box.append(grid);
+ if(w.last){const p=el('p');p.style.marginTop='12px';const win=w.last.rows.find(r=>r.id===w.last.winner);p.append(el('b','','Last stream: '),document.createTextNode((win?win.name+' won the night':'the night ended level')+' ('+w.last.rows.map(r=>r.name+' '+fmt(r.score)).join(', ')+')'));
+  const ld=Object.entries(w.leaders||{}).filter(([,v])=>v&&v.name);if(ld.length)p.append(document.createTextNode('. Wing leaders: '+ld.map(([k,v])=>v.name+' ('+((w.league.find(r=>r.id===k)||{}).name||k)+')').join(', ')));p.append(document.createTextNode('.'));box.append(p);}
+ if(w.champions?.length){const p=el('p','small');p.textContent='Season champions: '+w.champions.map(c=>((w.league.find(r=>r.id===c.champion)||{}).name||c.champion)+' ('+new Date(c.season+'-15T00:00:00').toLocaleDateString(undefined,{month:'short',year:'numeric'})+')').join(' · ');box.append(p);}
+ const how=el('p','small');how.style.marginTop='10px';how.textContent='How wings score: a race pays its top ten 25 down to 1 and the best wing +50 · Dreadnought 1 per 100 damage, +50 most damage, +25 final blow · Versus +50 for beating another wing · Bridge Quiz +10 an answer, +50 a round · Battleship +20 a ship sunk · Prospect Run up to 30 a pilot. Only a wing\'s ten best scorers count in each game. Every pilot who scores for the season\'s champion wing earns the Squadron Champion medal.';box.append(how);
+}
 function renderSquad(){
- const q=feed.squadrons,sec=$('squad');sec.hidden=!q||!q.standings?.length;if(sec.hidden)return;
+ const q=feed.squadrons,sec=$('squad');sec.hidden=!q||!q.standings?.length;if(sec.hidden)return;renderWar(q.war);
  const box=$('squad-list');box.textContent='';const max=Math.max(1,...q.standings.map(x=>x.score));
  const wins={};for(const h of q.history||[])wins[h.winner]=(wins[h.winner]||0)+1;
- $('squad-lede').textContent='Pick a side with !squadron '+q.standings.map(x=>x.id).join(', ')+'. Chat, missions, Dreadnought damage and Versus wins score for your squadron'+(q.weekEndsAt?' · this week ends '+new Date(q.weekEndsAt).toLocaleDateString(undefined,{weekday:'long'}):'')+'.';
+ $('squad-lede').textContent=q.war?'Three wings face each other in every game. Type !squadron in chat to be placed in a wing, or !squadron '+q.standings.map(x=>x.id).join(', ')+' to pick one. Below the war: chat, missions, Dreadnought damage and Versus wins still add up in the background each week'+(q.weekEndsAt?' (this week ends '+new Date(q.weekEndsAt).toLocaleDateString(undefined,{weekday:'long'})+')':'')+'.':'Pick a side with !squadron '+q.standings.map(x=>x.id).join(', ')+'. Chat, missions, Dreadnought damage and Versus wins score for your squadron'+(q.weekEndsAt?' · this week ends '+new Date(q.weekEndsAt).toLocaleDateString(undefined,{weekday:'long'}):'')+'.';
  q.standings.forEach((x,i)=>{const [c1,c2]=SQC[x.id]||SQC.blue,card=el('article','card sqcard');card.style.setProperty('--c',c1);card.style.setProperty('--c2',c2);
   const h=el('h3','',x.name);if(i===0&&x.score>0)h.append(el('span','lead-tag','LEADING'));
   const bar=el('div','bar');const f=el('i');f.style.width=(x.score/max*100).toFixed(1)+'%';bar.append(f);

@@ -746,7 +746,9 @@ a{color:var(--accent)}
  </section>
 
  <section id="squad" data-tab="community" aria-labelledby="h-squad" hidden>
-  <h2 id="h-squad">Squadron war</h2><p class="lede" id="squad-lede">Pick a side with !squadron red, gold or blue. Chat, missions, Dreadnought damage and Versus wins score for your squadron each week.</p>
+  <h2 id="h-squad">Squadron war</h2><p class="lede" id="squad-lede">Three wings face each other in every game. Type !squadron to be placed in a wing, or !squadron red, gold or blue to pick one.</p>
+  <div class="card" id="squad-war" hidden></div>
+  <h3 id="squad-week-h" hidden>Background scores this week</h3>
   <div class="grid" id="squad-list"></div>
  </section>
 
@@ -824,9 +826,9 @@ a{color:var(--accent)}
   <h2 id="h-manual">Member manual</h2>
   <div class="card manual">
    <a href="manual.pdf" target="_blank" rel="noopener" class="cover"><img src="assets/manual-cover.jpg" width="360" height="466" alt="Cover of the Voyager member manual" loading="lazy"></a>
-   <div><span class="kind">Official member manual &amp; FAQ · December 2026 (revised 14 Dec)</span>
-    <p>Everything about Voyager in one place: the tiers, your membership card, naval ranks, all 41 medals, how points and subs work, missions and community goals, every live game and how to call one, Stream awards, this site's live board, giveaways and every chat command.</p>
-    <p class="small">31 pages · PDF · about 5.7 MB</p>
+   <div><span class="kind">Official member manual &amp; FAQ · December 2026 (revised 28 Dec)</span>
+    <p>Everything about Voyager in one place: the tiers, your membership card, naval ranks, all 44 medals, how points and subs work, missions and community goals, every live game and how to call one, the squadron war, subathons and support alerts, Stream awards, this site's live board, giveaways and every chat command.</p>
+    <p class="small">33 pages · PDF · about 5.7 MB</p>
     <div class="links"><a class="watch" href="manual.pdf" target="_blank" rel="noopener">Read the manual</a><a href="manual.pdf" download="Voyager-Member-Manual.pdf">Download PDF</a></div>
    </div>
   </div>
@@ -902,16 +904,17 @@ a{color:var(--accent)}
   <h2 id="h-program">How Voyager works</h2><p class="lede" id="program-intro"></p>
   <div class="tiers" id="tier-list"></div>
   <div class="card" id="command-card" style="margin-top:14px"><table><tbody id="command-list"></tbody></table></div>
-  <div class="card" style="margin-top:14px"><span class="kind">New this week · 4 December</span>
+  <div class="card" style="margin-top:14px"><span class="kind">New this month · updated 28 December</span>
    <ul class="rows plain">
-    <li><b>Call a raffle.</b> A Raffle button has joined the Call a game buttons on the Live tab, or type !raffle in chat when none is open. Once every 60 minutes.</li>
-    <li><b>One game an hour.</b> After any game is called (Battleship, Slipstream Race, Prospect Run, the Dreadnought, the Bridge Quiz or the Raffle) the next call opens 60 minutes later. Voyager Versus has its own 45-minute timer. Only one runs at a time, and the buttons here stay closed while a game is running.</li>
-    <li><b>The Dreadnought fights in four stages.</b> Fighters from 75% hull, shields and bombers from 50%, and an enraged last stand from 25%.</li>
-    <li><b>Quiz rounds and game wins pay giveaway tickets.</b> A Bridge Quiz round is ten questions with a ticket for each first correct answer; winning crews in Battleship and Prospect Run and the top ten in a Slipstream Race earn tickets, and the MVP earns 50 Voyager points on top.</li>
-    <li><b>Voyager Versus battles last up to 2 minutes.</b></li>
-    <li><b>New: Slipstream Race.</b> Race the rest of chat to the Voyager gate: !race to line up, two free !boost each, and hazards on the track. It takes Bounty Hunt's place.</li>
-    <li><b>New camera work.</b> Battleship, Prospect Run and the Dreadnought now have moving, cinematic cameras on stream.</li>
-    <li><b>Crew surge and community goals.</b> A crew surge now comes from a hype train reaching level 5 (or from MDA) and boosts gifted subs and bits only. Reaching the subscriber goal pays the same reward to everyone who contributed.</li>
+    <li><b>Squadron war.</b> Red, Gold and Blue Wing now face each other in every game. Type !squadron to be placed in a wing. Tonight's scores, the monthly league and the all-time totals are on the Community tab; the season's champion wing earns the Squadron Champion medal. It never changes points or tickets.</li>
+    <li><b>Subathons.</b> On event nights every gifted sub, sub and cheer adds to one crew total, and each stop on the route opens a free giveaway that everyone enters with !join. The route shows on the Live tab in your own time zone.</li>
+    <li><b>New support alerts on stream.</b> Follows, subs, gifts, cheers and raids show as a slim line with your name, the platform you are on and the message you sent.</li>
+    <li><b>Slipstream Race hazards.</b> Turret fire, debris fields, asteroid showers and solar flares slow parts of the field. The wormhole is gone: no hazard moves anyone forward.</li>
+    <li><b>Ship matrix and Wikelo.</b> Look up any ship and its loaner, and what Wikelo is trading, on this site.</li>
+    <li><b>Three new medals.</b> Boarding Pass and Midnight Passport for subathons, and Squadron Champion. That makes 44.</li>
+    <li><b>Platform marks.</b> Games, raffles and the end-of-stream show now show whether each player joined from Twitch, YouTube or Kick.</li>
+    <li><b>One game an hour.</b> After any game is called the next call opens 60 minutes later. Voyager Versus has its own 45-minute timer. A Bridge Quiz round and a Raffle can be called too.</li>
+    <li><b>Member manual updated.</b> The manual on the Guide tab was revised on 28 December and covers all of the above.</li>
    </ul>
   </div>
   <div class="card" style="margin-top:14px"><span class="kind">Good to know</span>
@@ -932,7 +935,7 @@ a{color:var(--accent)}
  <footer><p id="updated">Updates every few minutes while the stream tools are running.</p><p><a href="manual.pdf" target="_blank" rel="noopener">Voyager member manual (PDF)</a></p><p>Voyager community site. Giveaway entry happens in stream chat only; this site never asks for passwords or payment.</p></footer>
 </div>
 <script src="fair-draw.js"></script>
-<script src="companion.js?v=3.14.0" defer></script>
+<script src="companion.js?v=3.20.1" defer></script>
 <script src="freight.js?v=3.9.7" defer></script>
 <script src="mining.js?v=3.5.2" defer></script>
 <script src="hangar.js?v=3.5.9" defer></script>
@@ -973,7 +976,7 @@ const COMMANDS=[
   [['!medals'],'Your medal count, your latest medal and the next one within reach.','To see what to chase next.',['All platforms']]]],
  ['Every stream','The daily habits that build points, streaks and squadron scores.',[
   [['!report'],'Reports for duty: points for showing up; counts a stream attended.','Once each stream, as early as you like.',['Once a stream']],
-  [['!squadron red','!squadron gold','!squadron blue'],'Joins a squadron for the weekly war. Your chat, missions, Dreadnought damage and Versus wins score for it.','Pick once; the war resets every Monday.',['Switch every 30 days']],
+  [['!squadron','!squadron red','!squadron gold','!squadron blue'],'Joins the squadron war. On its own it places you in the smallest wing; with a colour you pick. Every game you play then scores for your wing: races, the Dreadnought, Versus, the Bridge Quiz, Battleship and Prospect Run.','Once, before your first game. Type <b>!squadron</b> again any time for tonight\'s score.',['Switch every 30 days']],
   [['!log <moment>'],'Logs a stream moment for the Captain\'s Log shown on stream and on this site.','When something worth remembering happens.',['3 per stream','1 minute between entries','No links']],
   [['!quiz'],'Repeats the current Bridge Quiz question (Star Citizen trivia and general knowledge). Answer by typing it in chat; the first correct answer wins a giveaway ticket.','While a quiz is up and you missed the question.',['While a quiz runs','1 ticket per answer']]]],
  ['Giveaways','Entries happen in stream chat only. While a ticketed giveaway is running, the Live tab lists who has entered, their tickets and a time bar to their next ticket.',[

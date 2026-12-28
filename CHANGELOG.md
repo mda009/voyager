@@ -2,6 +2,17 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.20.1 (28 December 2026)
+
+**Website and member manual brought up to date.**
+
+Changed
+- **voyagercommand.com › Community › Squadron war** now shows the war itself: this stream's scores, the season league, the all-time totals, last stream's winner, the wing leaders (only when "Show viewer names" is on), past season champions and how wings score. The weekly background scores sit below it.
+- **Website text:** the `!squadron` command entry and the "New this month" card now describe the squadron war, subathons, the new support alerts, the Slipstream hazards, the ship matrix and Wikelo, the three new medals and platform marks.
+- **Member manual, revised 28 December (33 pages):** new pages for the squadron war and for subathons and support alerts; Slipstream hazards, the `!squadron` command, the website page, the FAQ and "New in this edition" updated; 44 medals.
+
+Checked here: the public feed carries the war tables and drops anything else (test added); the section drawn in a browser with sample data at desktop and phone width; the manual built with no page overflowing and the changed pages read. Not checked on the live site until it deploys and your Voyager sends its next feed.
+
 ## 3.20.0 (28 December 2026)
 
 **Squadron war: the wings face each other in every game.**

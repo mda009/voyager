@@ -116,6 +116,11 @@ export class SquadronWar{
   overlay({busy=''}={}){const st=this.state,s=st.settings,now=this.now(),events=st.events.filter(e=>now-e.at<90000),recent=events.some(e=>now-e.at<45000);
     const show=s.enabled&&s.show!=='off'&&(s.show==='always'||!!busy||recent||now<st.shownUntil);
     return {on:s.enabled,show,names:this.names(),scores:{...st.night.scores},league:{...st.season.league},leaders:st.leaders,events};}
+  // voyagercommand.com: the three tables, last night's result and each wing's leader (names only)
+  share(){const st=this.state,rows=s=>this.standings(s).map(({id,name,score})=>({id,name,score})),last=st.history.nights[0];
+    return {season:st.season.id||seasonOf(this.now()),nights:st.season.nights,night:rows(st.night.scores),league:rows(st.season.league),all:rows(st.all),
+      last:last?{at:last.at,winner:last.winner,rows:last.rows.map(r=>({id:r.id,name:r.name,score:r.score,league:r.league}))}:null,
+      leaders:Object.fromEntries(Object.entries(st.leaders||{}).map(([k,v])=>[k,{name:v.name,platform:v.platform}])),champions:st.history.seasons.slice(0,6).map(x=>({season:x.season,champion:x.champion}))};}
   view(){const st=this.state,crew=zero();for(const m of Object.values(this.members()||{}))if(WINGS.includes(m.sq))crew[m.sq]++;
     return {settings:st.settings,defaults:WAR_DEFAULTS,names:this.names(),crew,night:{id:st.night.id,scores:st.night.scores,games:st.night.games.slice(0,12),table:this.standings(st.night.scores)},season:{id:st.season.id||seasonOf(this.now()),league:st.season.league,nights:st.season.nights,table:this.standings(st.season.league)},
       all:st.all,leaders:st.leaders,history:{nights:st.history.nights.slice(0,8),seasons:st.history.seasons.slice(0,6)}};}
