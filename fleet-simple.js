@@ -5,13 +5,13 @@
    a chime per kind and a typing tick, an exit that un-types and retracts, a crew surge marker, points and subathon progress,
    bursts of follows folded into one line, and settings saved by the Support alerts page (read from /api/fleet/look).
    Address options still win over the saved settings: ?pos=top|middle|bottom, ?align=left|center|right, ?size=0.6..2, ?mute=1.
-   ?demo=1&stage=1..6 (&extra=message|burst|surge|subathon) and ?preview=1 work as before (the Support alerts page uses them). */
+   ?demo=1&stage=1..6 (&extra=message|burst|surge|subathon|fireworks) and ?preview=1 work as before (the Support alerts page uses them). */
 (()=>{'use strict';
 const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),preview=q.get('preview')==='1',demo=q.get('demo')==='1',health=window.VoyagerFleetHealth,slot=$('slot');
 const stageByType={follow:1,sub:2,gift:3,resub:4,bits:5,raid:6},durations={1:9,2:9,3:9,4:9,5:9,6:13},KIND={1:'follow',2:'sub',3:'gift',4:'resub',5:'bits',6:'raid'};
 const frozen=(demo||preview)&&q.has('time')?Math.max(0,Number(q.get('time'))||0):null,still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const DEFAULTS={pos:'top',align:'center',size:1,hold:8,sound:true,tick:true,exit:'retract',fold:true,messages:true,points:true,subathon:true,big:{gift:10,bits:1000,raid:1},huge:{gift:50,bits:10000,raid:100}};
-let look={...DEFAULTS},tie={surge:null,rates:null,subathon:null},client=null,state=null,offset=0,localEvent=null,activeId='',finished=new Set(),volume=.32,audio=null,gen=0,timers=new Set();
+const DEFAULTS={pos:'top',align:'center',size:1,hold:8,sound:true,tick:true,exit:'retract',fold:true,messages:true,points:true,subathon:true,fireworks:true,big:{gift:10,bits:1000,raid:1},huge:{gift:50,bits:10000,raid:100}};
+let look={...DEFAULTS},tie={surge:null,rates:null,subathon:null,party:false},client=null,state=null,offset=0,localEvent=null,activeId='',finished=new Set(),volume=.32,audio=null,gen=0,timers=new Set();
 const cueAttempts=new Set(),fmt=n=>Number(n||0).toLocaleString();
 // timers that belong to the alert on screen; stop() clears them all
 const later=(ms,fn)=>{const g=gen,t=setTimeout(()=>{timers.delete(t);if(g===gen)fn();},ms);timers.add(t);return t;};
@@ -19,7 +19,7 @@ function applyLook(){const pos=q.get('pos'),al=q.get('align'),k=Number(q.get('si
   document.body.dataset.pos=['top','middle','bottom'].includes(pos)?pos:look.pos;document.body.dataset.align=['left','center','right'].includes(al)?al:look.align;
   slot.style.setProperty('--k',String(q.has('size')&&Number.isFinite(k)?Math.max(.6,Math.min(2,k)):look.size));}
 function setLook(l){if(!l||typeof l!=='object')return;look={...DEFAULTS,...l,big:{...DEFAULTS.big,...(l.big||{})},huge:{...DEFAULTS.huge,...(l.huge||{})}};applyLook();}
-async function pollLook(){if(!/^https?:$/.test(location.protocol))return;try{const r=await fetch('/api/fleet/look',{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!preview||!pollLook.held)setLook(j.look);tie={surge:j.surge||null,rates:j.rates||null,subathon:j.subathon||null};}catch{}}
+async function pollLook(){if(!/^https?:$/.test(location.protocol))return;try{const r=await fetch('/api/fleet/look',{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!preview||!pollLook.held)setLook(j.look);tie={surge:j.surge||null,rates:j.rates||null,subathon:j.subathon||null,party:j.party===true};}catch{}}
 function fit(){$('simple').style.transform='scale('+Math.min(innerWidth/1920,innerHeight/1080)+')';}addEventListener('resize',fit);fit();applyLook();
 // ---- what the line says
 function tidy(text,source){let t=String(text||'').replace(/https?:\/\/\S+|www\.\S+/gi,'').replace(/\s+/g,' ').trim();if(source==='TwitchCheer')t=t.replace(/\b[A-Za-z]{3,24}\d{1,7}\b/g,'').replace(/\s+/g,' ').trim();
@@ -47,6 +47,28 @@ function copy(e){
   if(preview||demo||e.test)o.chips.push(['Test','test']);
   return o;
 }
+// ---- 3.18.0 fireworks: while a subathon is on, every alert sends rockets up behind the line (the subathon overlay then leaves
+// follows, subs, gifts, bits and raids to this line). The routine is the subathon overlay's, without its sound.
+const fx=$('fx'),g=fx.getContext('2d'),rockets=[],sparks=[];let fxOn=false,fxLast=0;
+const PALETTES={gold:['#f2cd73','#fff3cf','#ffd27a'],cyan:['#72d8ff','#c9efff','#3fb2ff'],orange:['#ff9a4a','#ffd27a','#ff6a3a'],green:['#7ff0b5','#d6ffe9','#3fd69a'],party:['#f2cd73','#72d8ff','#ff9a4a','#7ff0b5','#ff7ad1','#b79cff']};
+function launch(n,palette='gold'){if(still||!n)return;const cols=PALETTES[palette]||PALETTES.gold;
+  for(let i=0;i<n;i++){const x=960+(Math.random()-.5)*1500;rockets.push({x,y:1090,vx:(Math.random()-.5)*60,vy:-(760+Math.random()*320),ty:150+Math.random()*380,wait:i*(.12+Math.random()*.16),col:cols[i%cols.length],size:.8+Math.random()*.7});}
+  if(!fxOn){fxOn=true;fxLast=performance.now();requestAnimationFrame(frame);}}
+function burst(r){const n=Math.round(96*r.size),ring=Math.random()<.3;
+  for(let i=0;i<n;i++){const a=Math.PI*2*i/n+Math.random()*.2,sp=(ring?260:120+Math.random()*240)*r.size;sparks.push({x:r.x,y:r.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,fade:.42+Math.random()*.34,col:Math.random()<.18?'#ffffff':r.col,w:3+Math.random()*2.5});}}
+function frame(t){const dt=Math.min(.05,(t-fxLast)/1000);fxLast=t;g.clearRect(0,0,1920,1080);g.globalCompositeOperation='lighter';
+  for(let i=rockets.length-1;i>=0;i--){const r=rockets[i];if(r.wait>0){r.wait-=dt;continue;}r.x+=r.vx*dt;r.y+=r.vy*dt;r.vy+=260*dt;
+    g.globalAlpha=.95;g.fillStyle=r.col;g.beginPath();g.arc(r.x,r.y,4,0,7);g.fill();g.globalAlpha=.4;g.fillRect(r.x-1.5,r.y,3,44);
+    if(r.y<=r.ty||r.vy>=-40){burst(r);rockets.splice(i,1);}}
+  for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.life-=p.fade*dt;if(p.life<=0){sparks.splice(i,1);continue;}p.vx*=1-1.6*dt;p.vy=p.vy*(1-1.6*dt)+190*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
+    const al=Math.min(1,p.life*1.5)*(p.life<.35&&Math.random()<.4?.3:1),tx=p.x-p.vx*.045,ty=p.y-p.vy*.045;g.strokeStyle=p.col;g.lineCap='round';
+    g.globalAlpha=al*.28;g.lineWidth=p.w*3.2;g.beginPath();g.moveTo(tx,ty);g.lineTo(p.x,p.y);g.stroke();
+    g.globalAlpha=al;g.lineWidth=p.w*Math.max(.45,p.life);g.beginPath();g.moveTo(tx,ty);g.lineTo(p.x,p.y);g.stroke();}
+  g.globalAlpha=1;g.globalCompositeOperation='source-over';
+  if(rockets.length||sparks.length)requestAnimationFrame(frame);else{fxOn=false;g.clearRect(0,0,1920,1080);}}
+function celebrate(e,o,folded){if(!look.fireworks||!(e._party||tie.party))return;const amount=Number(e.amount||1);
+  const n={1:2+Math.min(4,folded),2:3,3:Math.min(14,3+Math.ceil(amount/2)),4:3,5:Math.min(10,2+Math.floor(Math.log10(Math.max(1,amount))*1.6)),6:8}[o.stage]||2;
+  launch(o.tier==='huge'?Math.max(n,12):n,o.tier==='huge'?'party':{follow:'cyan',bits:'orange',raid:'green'}[o.kind]||'gold');}
 // ---- sound: a chime per kind and a soft tick under the typing
 function ctx(){if(preview||demo||q.get('mute')==='1'||!look.sound)return null;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});return audio;}catch{return null;}}
 function tone(f,at,dur,type,g){const a=ctx();if(!a)return;try{const o=a.createOscillator(),v=a.createGain(),t=a.currentTime+at;o.type=type||'sine';o.frequency.value=f;v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(Math.max(.0002,g*volume),t+.015);v.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(v).connect(a.destination);o.start(t);o.stop(t+dur+.05);}catch{}}
@@ -110,7 +132,7 @@ function show(e){
   const startRun=()=>{const rest=frozen!==null?hold:Math.max(600,hold-(Date.now()+offset-e.startAt));b.run.style.transition='none';b.run.style.transform='scaleX('+Math.max(0,Math.min(1,rest/hold))+')';void b.run.offsetWidth;
     if(frozen===null){b.run.style.transition='transform '+rest+'ms linear';b.run.style.transform='scaleX(0)';later(rest,()=>leave(b,o,()=>{cueEnd(e);}));}};
   if(frozen!==null||elapsed>=1500||still){c.classList.add('now','show','in');complete(b,o);if(b.counter)b.counter.textContent=fmt(o.num.to)+o.num.suffix;startRun();return;}
-  c.classList.add('show','in');chime(o.kind);cueStart(e);
+  c.classList.add('show','in');chime(o.kind);cueStart(e);celebrate(e,o,folded.length);
   let i=0,k=0;const step=()=>{const p=b.parts[i];if(!p){settle(b,o);startRun();return;}if(k===0&&p.mark)b.mark?.classList.add('on');k++;p.t.set(k,p.lead);tick();
     if(k>=p.t.n){p.t.set(p.t.n);i++;k=0;later(p.gap,step);}else later(p.ms,step);};
   later(480,step);
@@ -118,7 +140,7 @@ function show(e){
 function poll(){const e=current();if(!e){if(activeId&&!localEvent&&!(state?.queue||[]).some(x=>x.id===activeId))stop();return;}if(e.id!==activeId&&!finished.has(e.id))show(e);}
 // ---- previews (the Support alerts page and ?demo=1)
 const EXTRA={message:e=>{e.message='Fourteen months already. Best crew on the platform, see you all at the subathon.';},burst:e=>{e.stage=1;e._folded=['IonWake','LunarScout'];},
-  surge:e=>{e._tie={surge:{active:true,multiplier:1.5},rates:{gift:100,bit:1},subathon:null};},subathon:e=>{e._tie={surge:null,rates:tie.rates,subathon:{total:18,target:25,counts:{gift:true,sub:true,bits:true}}};}};
+  fireworks:e=>{e._party=true;},surge:e=>{e._tie={surge:{active:true,multiplier:1.5},rates:{gift:100,bit:1},subathon:null};},subathon:e=>{e._tie={surge:null,rates:tie.rates,subathon:{total:18,target:25,counts:{gift:true,sub:true,bits:true}}};}};
 function sample(stage=1,values={}){if(!demo&&!preview)return;stage=Math.max(1,Math.min(6,Number(stage)||1));offset=0;stop();
   const e={platform:values.platform||q.get('platform')||'twitch',source:values.source||q.get('source')||'',id:window.VoyagerFleetCrypto.uuid(),stage,name:values.name||q.get('name')||'MDA009',amount:Number(values.amount||q.get('amount'))||(stage===3?5:stage===5?1000:stage===6?42:1),months:Number(values.months||q.get('months'))||12,tier:values.tier||'',startAt:Date.now(),test:true};
   const extra=values.extra||q.get('extra');if(EXTRA[extra])EXTRA[extra](e);e.duration=durations[e.stage];e.endAt=e.startAt+e.duration*1000;localEvent=e;poll();}
@@ -130,7 +152,7 @@ if(!preview&&!demo){try{
   client.addEventListener('notice',e=>health?.update({connectionError:String(e.detail)}));
   client.addEventListener('fleet',e=>{state=e.detail.state;offset=e.detail.offset;volume=Math.min(1,Math.max(0,state.volume??.32));const old=Number(state.backendVersion||0)<1.9;
     health?.update({enabled:!!state.enabled,queue:(state.queue||[]).length,lastSync:Date.now(),lumia:!state.lumia?.enabled?'Off':state.lumiaLast?state.lumiaLast.command+' · '+state.lumiaLast.message:'Cues enabled; waiting for playback',camera:!state.camera?.enabled?'Off (Support alerts › Camera spotlight)':state.cameraLast?(state.cameraLast.error?'Error: '+state.cameraLast.error:(state.cameraLast.visible?'Shown':'Hidden')+' · '+(state.cameraLast.source||'')):'On · waiting for the first alert',
-      error:old?'Paste Fleet Alerts v1.9 into Streamer.bot for the short gaps between alerts and viewer messages.':''});
+      error:old?'Paste Fleet Alerts v2.0 into Streamer.bot for the short gaps between alerts and viewer messages.':''});
     if(!state.enabled)halt();else poll();});
   client.connect();
 }catch(e){health?.update({connection:'Error',connectionError:e.message});}}

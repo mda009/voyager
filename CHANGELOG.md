@@ -2,6 +2,22 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.18.0 (28 December 2026)
+
+**One alert system on subathon night, and a rehearsal button.**
+
+Added
+- **Fireworks on the alert line during a subathon.** While a subathon is on, every follow, sub, gift, cheer and raid sends rockets up behind the slim alert line: a couple for a follow, more for gifts and bits by size, a full mixed-colour display for the largest. The line already shows progress to the next giveaway.
+- **Run a rehearsal in OBS** (Support alerts page): eight test alerts through the real queue, about a minute and a half on stream: three follows, a sub, 25 gifted subs, a resub and a cheer with messages, and a raid. Tests never change points, the roster or the subathon.
+- The preview's "Add to the preview" list has **Subathon fireworks**.
+
+Changed
+- With "Fireworks during a subathon" ticked (the default), the **subathon overlay no longer shows its own cards for follows, subs, gifts, bits and raids**; it keeps its bar, banner and each city's midnight. Each alert is shown once, by the alert line, so **keep the Voyager Fleet Alerts source visible on the night**. Untick the box to go back to the subathon's own cards.
+- **Fleet Alerts v2.0** (Streamer.bot): a test alert can carry a sample message, used by the rehearsal. It includes everything in v1.9 (short gaps, viewer messages).
+
+To do in Streamer.bot
+- Paste **Voyager - Fleet Alerts** v2.0 (Settings & Streamer.bot › Copy C#) and compile. If you already pasted v1.9, paste again for the rehearsal's messages.
+
 ## 3.17.0 (28 December 2026)
 
 **Support alerts are now one slim line, with nine upgrades.**

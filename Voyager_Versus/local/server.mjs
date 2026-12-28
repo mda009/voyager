@@ -498,7 +498,10 @@ const server=http.createServer(async(req,res)=>{
       }catch(e){response(res,400,{message:e.message||'That did not work.'});}
       return;
     }
-    if(url.pathname==='/api/subathon/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');response(res,200,subathon.overlay());return;} // OBS overlay: names, numbers and the route
+    if(url.pathname==='/api/subathon/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');const o=subathon.overlay();
+      // 3.18.0: while the support alert line adds its own fireworks, the subathon overlay keeps only its own moments (a city's midnight); follows, subs, gifts, bits and raids are shown once, by the alert line.
+      if(o.on&&fleetLook.look.fireworks&&Array.isArray(o.alerts))o.alerts=o.alerts.filter(a=>!['follow','sub','resub','gift','bits','raid'].includes(a.kind)||a.test);
+      response(res,200,o);return;} // OBS overlay: names, numbers and the route
     if(url.pathname.startsWith('/api/subathon')){
       if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Subathon.'});return;}
       if(url.pathname==='/api/subathon'&&req.method==='GET'){response(res,200,{...subathon.view(),connected:bot.status.connected,raffleOn:raffle.settings.enabled});return;}
@@ -761,8 +764,8 @@ const server=http.createServer(async(req,res)=>{
     // 3.17.0 Support alerts: the saved look of the slim alert line, with what the card may add from the rest of Voyager
     // (a running crew surge, the points rates the surge uses, the next subathon giveaway). Read by the OBS overlay.
     if(url.pathname==='/api/fleet/look'&&req.method==='GET'){res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Cache-Control','no-store');
-      const sg=moments.surge(),ss=moments.settings.surge;let sub=null;try{const o=subathon.overlay();if(o.on&&!o.ended){const n=(o.stops||[]).find(x=>x.id===o.next);if(n)sub={total:o.total,target:n.target,name:n.name,prize:n.prize,counts:o.counts,bitsPer:o.bitsPer};}}catch{}
-      response(res,200,{serverAt:Date.now(),...fleetLook.view(),surge:{active:!!sg.active,multiplier:sg.bonus||0,label:sg.label},rates:{gift:Number(ss.pointsPerGift)||0,bit:Number(ss.pointsPerBit)||0},subathon:sub});return;}
+      const sg=moments.surge(),ss=moments.settings.surge;let sub=null,party=false;try{const o=subathon.overlay();if(o.on&&!o.ended){party=true;const n=(o.stops||[]).find(x=>x.id===o.next);if(n)sub={total:o.total,target:n.target,name:n.name,prize:n.prize,counts:o.counts,bitsPer:o.bitsPer};}}catch{}
+      response(res,200,{serverAt:Date.now(),...fleetLook.view(),surge:{active:!!sg.active,multiplier:sg.bonus||0,label:sg.label},rates:{gift:Number(ss.pointsPerGift)||0,bit:Number(ss.pointsPerBit)||0},subathon:sub,party});return;}
     if(url.pathname==='/api/fleet/look'&&req.method==='POST'){
       if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Support alerts.'});return;}
       const input=await body(req,16384);response(res,200,{ok:true,...(input?.reset===true?fleetLook.reset():fleetLook.save(input?.look||{}))});return;}

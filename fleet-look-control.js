@@ -2,7 +2,7 @@
    Loads and saves the look of the slim alert line (/api/fleet/look) and shows unsaved changes in the preview straight away. */
 (()=>{'use strict';
 const $=id=>document.getElementById(id),hosted=/^https?:$/.test(location.protocol),state=$('look-state');let token='',dirty=false;
-const BOOL=['sound','tick','fold','messages','points','subathon'],TIER=['gift','bits','raid'];
+const BOOL=['sound','tick','fold','messages','points','subathon','fireworks'],TIER=['gift','bits','raid'];
 function read(){const n=id=>Number($(id).value);const look={pos:$('look-pos').value,align:$('look-align').value,size:n('look-size'),hold:n('look-hold'),exit:$('look-exit').value,big:{},huge:{}};
   for(const k of BOOL)look[k]=$('look-'+k).checked;for(const k of TIER){look.big[k]=n('look-big-'+k);look.huge[k]=n('look-huge-'+k);}return look;}
 function fill(look){$('look-pos').value=look.pos;$('look-align').value=look.align;$('look-size').value=look.size;$('look-hold').value=look.hold;$('look-exit').value=look.exit;

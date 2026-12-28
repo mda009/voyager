@@ -4,7 +4,7 @@
 import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
 import {join} from 'node:path';
 
-export const LOOK_DEFAULTS=Object.freeze({pos:'top',align:'center',size:1,hold:8,sound:true,tick:true,exit:'retract',fold:true,messages:true,points:true,subathon:true,
+export const LOOK_DEFAULTS=Object.freeze({pos:'top',align:'center',size:1,hold:8,sound:true,tick:true,exit:'retract',fold:true,messages:true,points:true,subathon:true,fireworks:true,
   big:Object.freeze({gift:10,bits:1000,raid:1}),huge:Object.freeze({gift:50,bits:10000,raid:100})});
 const pick=(v,list,d)=>list.includes(v)?v:d;
 const num=(v,min,max,d)=>{const n=Number(v);return Number.isFinite(n)?Math.max(min,Math.min(max,n)):d;};
@@ -13,7 +13,7 @@ export function normalizeLook(raw={},base=LOOK_DEFAULTS){
   const r=raw&&typeof raw==='object'?raw:{},b=base||LOOK_DEFAULTS,flag=k=>typeof r[k]==='boolean'?r[k]:b[k]!==false;
   const tier=(k)=>{const x=r[k]&&typeof r[k]==='object'?r[k]:{},y=b[k]||LOOK_DEFAULTS[k];return {gift:whole(x.gift,1,100000,y.gift),bits:whole(x.bits,1,100000000,y.bits),raid:whole(x.raid,1,1000000,y.raid)};};
   const out={pos:pick(r.pos,['top','middle','bottom'],b.pos),align:pick(r.align,['left','center','right'],b.align),size:Math.round(num(r.size,.6,2,b.size)*10)/10,hold:whole(r.hold,4,8,b.hold),
-    sound:flag('sound'),tick:flag('tick'),exit:pick(r.exit,['retract','fade'],b.exit),fold:flag('fold'),messages:flag('messages'),points:flag('points'),subathon:flag('subathon'),big:tier('big'),huge:tier('huge')};
+    sound:flag('sound'),tick:flag('tick'),exit:pick(r.exit,['retract','fade'],b.exit),fold:flag('fold'),messages:flag('messages'),points:flag('points'),subathon:flag('subathon'),fireworks:flag('fireworks'),big:tier('big'),huge:tier('huge')};
   for(const k of ['gift','bits','raid'])if(out.huge[k]<out.big[k])out.huge[k]=out.big[k]; // the largest line never starts below the large one
   return out;
 }
