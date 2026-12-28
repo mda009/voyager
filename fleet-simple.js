@@ -20,7 +20,11 @@ function applyLook(){const pos=q.get('pos'),al=q.get('align'),k=Number(q.get('si
   document.body.dataset.pos=['top','middle','bottom'].includes(pos)?pos:look.pos;document.body.dataset.align=['left','center','right'].includes(al)?al:look.align;
   slot.style.setProperty('--k',String(q.has('size')&&Number.isFinite(k)?Math.max(.6,Math.min(2,k)):look.size));}
 function setLook(l){if(!l||typeof l!=='object')return;look={...DEFAULTS,...l,big:{...DEFAULTS.big,...(l.big||{})},huge:{...DEFAULTS.huge,...(l.huge||{})}};applyLook();}
-async function pollLook(){if(!/^https?:$/.test(location.protocol))return;try{const r=await fetch('/api/fleet/look',{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!preview||!pollLook.held)setLook(j.look);tie={surge:j.surge||null,rates:j.rates||null,subathon:j.subathon||null,party:j.party===true};}catch{}}
+async function pollLook(){if(!/^https?:$/.test(location.protocol))return;try{const r=await fetch('/api/fleet/look',{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!preview||!pollLook.held)setLook(j.look);tie={surge:j.surge||null,rates:j.rates||null,subathon:j.subathon||null,party:j.party===true};liveTest(j.test,j.serverAt);}catch{}}
+// 3.21.6: a test alert sent from the Subathon tab plays here, on the live source, with the subathon fireworks. It is not in the Streamer.bot queue and counts for nothing.
+function liveTest(t,serverAt){if(preview||demo||!t||liveTest.seen===t.id)return;liveTest.seen=t.id;if((Number(serverAt)||Date.now())-t.at>10000||activeId||localEvent)return;
+  const stage=Math.max(1,Math.min(6,Number(t.stage)||1)),startAt=Date.now()+offset,duration=Math.max(durations[stage],Math.ceil(look.hold*(stage===6?1.5:1))+1);
+  localEvent={platform:t.platform||'twitch',source:'',id:'tab-test-'+t.id,stage,name:String(t.name||'MDA009'),amount:Number(t.amount)||1,months:Number(t.months)||1,tier:'',startAt,endAt:startAt+duration*1000,duration,test:true,local:true,_party:true};poll();}
 function fit(){$('simple').style.transform='scale('+Math.min(innerWidth/1920,innerHeight/1080)+')';}addEventListener('resize',fit);fit();applyLook();
 // ---- what the line says
 function tidy(text,source){let t=String(text||'').replace(/https?:\/\/\S+|www\.\S+/gi,'').replace(/\s+/g,' ').trim();if(source==='TwitchCheer')t=t.replace(/\b[A-Za-z]{3,24}\d{1,7}\b/g,'').replace(/\s+/g,' ').trim();
@@ -77,12 +81,12 @@ const CHIMES={follow:[[659,0],[988,.11]],sub:[[523,0],[659,.1],[784,.2]],gift:[[
 function chime(kind){for(const [f,at,type,g] of CHIMES[kind]||CHIMES.follow)tone(f,at,kind==='raid'?1.1:.8,type,g||1);}
 let tk=0;function tick(){if(look.tick&&++tk%2)tone(1500+Math.random()*500,0,.035,'square',.12);}
 // ---- playback cues (Lumia lights and the camera spotlight), as the ship overlay sent them
-function cueStart(e){if(preview||demo||!client?.transportReady||cueAttempts.has(e.id))return;const wantLumia=!!state?.lumia?.enabled&&!!state.lumia.commands?.[e.stage],wantCamera=!!state?.camera?.enabled;if(!wantLumia&&!wantCamera)return;
+function cueStart(e){if(e.local||preview||demo||!client?.transportReady||cueAttempts.has(e.id))return;const wantLumia=!!state?.lumia?.enabled&&!!state.lumia.commands?.[e.stage],wantCamera=!!state?.camera?.enabled;if(!wantLumia&&!wantCamera)return;
   cueAttempts.add(e.id);if(cueAttempts.size>500)cueAttempts.delete(cueAttempts.values().next().value);if(Date.now()+offset-e.startAt>5000)return;
   if(wantCamera)health?.update({camera:'Start cue sent for '+(e.name||'alert')+'…'});
   client.call('playback',{fleetEventId:e.id,fleetExpiresAt:Date.now()+offset+15000}).catch(error=>health?.update({lumia:'Cue not confirmed: '+error.message,camera:wantCamera?'Start cue not confirmed: '+error.message:'Off'}));}
 // 3.17.0: the spotlight ends when the line has left (plus the saved hold), not at the end of the queue slot
-function cueEnd(e){if(preview||demo||!client?.transportReady||!state?.camera?.enabled||cueEnd.sent===e.id)return;cueEnd.sent=e.id;const hold=Math.max(0,Math.min(30,Number(state.camera.hold)||0))*1000;
+function cueEnd(e){if(e.local||preview||demo||!client?.transportReady||!state?.camera?.enabled||cueEnd.sent===e.id)return;cueEnd.sent=e.id;const hold=Math.max(0,Math.min(30,Number(state.camera.hold)||0))*1000;
   setTimeout(()=>{health?.update({camera:'End cue sent…'});client?.call('playback',{fleetEventId:e.id,fleetPhase:'end',fleetExpiresAt:Date.now()+offset+15000}).catch(error=>health?.update({camera:'End cue not confirmed: '+error.message}));},hold);}
 // ---- the line itself
 // 3.19.0 glass style: a round badge with a symbol for the kind of support and a ring that runs down while the alert shows.

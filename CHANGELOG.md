@@ -2,6 +2,20 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.21.6 (29 December 2026)
+
+**Subathon: the usual alerts do the job, with the fireworks.**
+
+Changed
+- **Follows, subs, resubs, gifted subs, cheers and raids are always shown by the usual alert line** (the Voyager Fleet Alerts source) during a subathon, with fireworks. The subathon overlay no longer has alert cards of its own for them, so nothing can show twice.
+- **Kept on the subathon overlay:** the bar, the banner, the stops and their giveaways, the power window, last call, and the Happy New Year alert with fireworks at each stop's time.
+- **Subathon tab › Try an alert:** a follow, sub, resub, gift, cheer or raid now plays on the alert line with fireworks: in the tab's preview straight away, and on the Voyager Fleet Alerts source in OBS within a few seconds. It does not go through Streamer.bot and counts for nothing. Midnight still plays on the subathon overlay.
+- **The tick box in the rules** now reads "Fireworks on the usual alerts while the subathon is on, and a Happy New Year alert at each stop's time". Off means the usual alerts play without fireworks.
+
+On the night: keep the Voyager Fleet Alerts source visible.
+
+Checked here: a test gift from the tab plays in the tab's preview and on a live copy of the alert source with fireworks; with a subathon on, the subathon overlay receives only the midnight alert. Not checked in OBS or with real Streamer.bot events.
+
 ## 3.21.5 (29 December 2026)
 
 **Voyager app pages laid out properly again; alerts can stay on screen up to 20 seconds.**

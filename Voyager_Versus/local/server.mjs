@@ -351,6 +351,8 @@ const subathon=await new Subathon({dataDir,say:text=>runActionResult('Voyager - 
 moments.onSupport=(kind,name,extra)=>{subathon.support(kind,name,extra);};
 const sctcLog=new SctcLog({dataDir}); // 3.18.1: keeps the SCTC chat bot's own lines (sctc-lines.jsonl) so its key events can be turned into notifications later
 const fleetLook=await new FleetLook({dataDir}).load(); // 3.17.0: how the slim support alert line looks (Support alerts page)
+// 3.21.6: test alerts from the Subathon tab, played by the alert line. kind → [stage, sample name, amount, months]
+const FLEET_TEST={follow:[1,'OrbitOtter',1,1],sub:[2,'NebulaKnight',1,1],gift:[3,'AuroraFox',5,1],resub:[4,'StarlingVex',1,14],bits:[5,'QuasarJo',1000,1],raid:[6,'CometCass',42,1]};let fleetTest=null;
 // 2.24.0 viewer requests from the companion website: read from the site's Worker, checked here, shown on an overlay and in chat.
 // 2.42.0: viewers call a game from chat or the website; one shared cooldown for all games.
 const crewName=name=>{const k=String(name||'').toLowerCase();try{return cards.crewRows(5000).find(r=>String(r.name||'').toLowerCase()===k)?.name||null;}catch{return null;}};
@@ -511,7 +513,8 @@ const server=http.createServer(async(req,res)=>{
     }
     if(url.pathname==='/api/subathon/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');const o=subathon.overlay();
       // 3.18.0: while the support alert line adds its own fireworks, the subathon overlay keeps only its own moments (a city's midnight); follows, subs, gifts, bits and raids are shown once, by the alert line.
-      if(o.on&&fleetLook.look.fireworks&&Array.isArray(o.alerts))o.alerts=o.alerts.filter(a=>!['follow','sub','resub','gift','bits','raid'].includes(a.kind)||a.test);
+      // 3.21.6: always. The subathon overlay no longer has alert cards of its own for support; the usual alert line shows every one, with fireworks.
+      if(o.on&&Array.isArray(o.alerts))o.alerts=o.alerts.filter(a=>!FLEET_TEST[a.kind]);
       response(res,200,o);return;} // OBS overlay: names, numbers and the route
     if(url.pathname.startsWith('/api/subathon')){
       if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Subathon.'});return;}
@@ -524,7 +527,10 @@ const server=http.createServer(async(req,res)=>{
           if(url.pathname==='/api/subathon/adjust'){response(res,200,{ok:true,...subathon.adjust(input?.amount)});return;}
           if(url.pathname==='/api/subathon/run'){response(res,200,{ok:true,...subathon.run(String(input?.stop||''))});return;}
           if(url.pathname==='/api/subathon/reset'){response(res,200,{ok:true,...subathon.reset()});return;}
-          if(url.pathname==='/api/subathon/test'){response(res,200,{ok:true,...subathon.testAlert(String(input?.kind||''))});return;}
+          if(url.pathname==='/api/subathon/test'){const kind=String(input?.kind||''),t=FLEET_TEST[kind];
+            // 3.21.6: a support test plays on the usual alert line (the OBS source picks it up from /api/fleet/look), with the subathon fireworks
+            if(t){fleetTest={id:Date.now(),at:Date.now(),kind,stage:t[0],name:t[1],amount:t[2],months:t[3],platform:'twitch'};response(res,200,{ok:true,...subathon.view(),line:true});return;}
+            response(res,200,{ok:true,...subathon.testAlert(kind)});return;}
         }catch(error){response(res,400,{ok:false,message:error.message});return;}
       }
       response(res,404,{message:'Not found.'});return;
@@ -777,8 +783,8 @@ const server=http.createServer(async(req,res)=>{
     // 3.19.0: the rank insignia artwork (sleeve lace), for the promotion ceremony in the glass style
     if(url.pathname==='/api/ranks/insignia'&&req.method==='GET'){res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Cache-Control','max-age=3600');response(res,200,{order:['mid','aslt','slt','lt','lcdr','cdr','capt','cdre','radm','vadm','adml','af'],insignia:RANK_INSIGNIA});return;}
     if(url.pathname==='/api/fleet/look'&&req.method==='GET'){res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Cache-Control','no-store');
-      const sg=moments.surge(),ss=moments.settings.surge;let sub=null,party=false;try{const o=subathon.overlay();if(o.on&&!o.ended){party=true;const n=(o.stops||[]).find(x=>x.id===o.next);if(n)sub={total:o.total,target:n.target,name:n.name,prize:n.prize,counts:o.counts,bitsPer:o.bitsPer};}}catch{}
-      response(res,200,{serverAt:Date.now(),...fleetLook.view(),surge:{active:!!sg.active,multiplier:sg.bonus||0,label:sg.label},rates:{gift:Number(ss.pointsPerGift)||0,bit:Number(ss.pointsPerBit)||0},subathon:sub,party});return;}
+      const sg=moments.surge(),ss=moments.settings.surge;let sub=null,party=false;try{const o=subathon.overlay();if(o.on&&!o.ended){party=subathon.settings.alerts!==false;const n=(o.stops||[]).find(x=>x.id===o.next);if(n)sub={total:o.total,target:n.target,name:n.name,prize:n.prize,counts:o.counts,bitsPer:o.bitsPer};}}catch{}
+      response(res,200,{serverAt:Date.now(),...fleetLook.view(),surge:{active:!!sg.active,multiplier:sg.bonus||0,label:sg.label},rates:{gift:Number(ss.pointsPerGift)||0,bit:Number(ss.pointsPerBit)||0},subathon:sub,party,test:fleetTest&&Date.now()-fleetTest.at<8000?fleetTest:null});return;}
     if(url.pathname==='/api/fleet/look'&&req.method==='POST'){
       if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Support alerts.'});return;}
       const input=await body(req,16384);response(res,200,{ok:true,...(input?.reset===true?fleetLook.reset():fleetLook.save(input?.look||{}))});return;}

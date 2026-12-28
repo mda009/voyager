@@ -63,6 +63,6 @@ body[data-align=left] #slot{align-items:flex-start}body[data-align=right] #slot{
 /* 3.17.0: the slim alert line by default; ?ships=1 loads the earlier ship scenes (and their 3D renderer) instead. */
 (function(){var ships=new URLSearchParams(location.search).get('ships')==='1';document.body.classList.add(ships?'ships':'simple');
 var list=ships?['fleet-health.js?v=1.15','config.js','giveaway-connection.js','fleet-compat.js?v=1.14','fleet-connection.js?v=1.14','fleet-assets/surface-data.js?v=1.14','fleet-assets/fleet-renderer.js?v=1.14','fleet-render-settings.js?v=1.14','fleet-events.js?v=1.14','fleet-overlay.js?v=1.15']
- :['fleet-health.js?v=1.15','config.js','giveaway-connection.js','fleet-compat.js?v=1.14','fleet-connection.js?v=1.14','fleet-events.js?v=1.14','voyager-platform.js?v=3.10.2','fleet-simple.js?v=3.21.5'];
+ :['fleet-health.js?v=1.15','config.js','giveaway-connection.js','fleet-compat.js?v=1.14','fleet-connection.js?v=1.14','fleet-events.js?v=1.14','voyager-platform.js?v=3.10.2','fleet-simple.js?v=3.21.6'];
 list.forEach(function(src){var s=document.createElement('script');s.src=src;s.async=false;document.body.appendChild(s);});})();
 </script></body></html>

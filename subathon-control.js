@@ -69,7 +69,7 @@ function render(){
 }
 async function act(path,body,ok){try{const d=await api(path,body);view={...view,...d};if(!['/api/subathon/adjust','/api/subathon/run','/api/subathon/test'].includes(path)){routeDirty=false;rulesDirty=false;}render();notice(ok);}catch(e){notice(e.message,true);}}
 async function load(){if(!hosted){$('not-hosted').hidden=false;return;}try{view=await api('/api/subathon');render();}catch(e){notice(e.message,true);}}
-function scale(){const f=$('frame'),p=$('preview');p.style.transform='scale('+f.clientWidth/1920+')';}
+function scale(){const f=$('frame');for(const id of ['preview','line-preview']){const p=$(id);if(p)p.style.transform='scale('+f.clientWidth/1920+')';}}
 $('power').onclick=()=>{const on=!view.settings.enabled;if(on&&!view.settings.stops.length){notice('Add a stop first, or load the New Year\'s Eve route.',true);return;}act('/api/subathon/settings',{enabled:on},on?'The subathon is on. Support counts from now and the overlay is showing.':'The subathon is off. Nothing is counted and the overlay is hidden.');};
 $('add-stop').onclick=()=>{const last=draft[draft.length-1];draft.push({id:'',name:'Stop '+(draft.length+1),code:'',at:0,target:(last?last.target:0)+10,prize:'',qty:1,who:'everyone',guaranteed:false});routeDirty=true;$('route-note').textContent='Not saved yet.';buildStops();};
 $('save-route').onclick=()=>act('/api/subathon/settings',{stops:draft},'Route saved.');
@@ -82,7 +82,11 @@ $('save-rules').onclick=()=>{const f=$('rules'),n=k=>Number(f.elements[k].value)
 $('adjust-add').onclick=()=>act('/api/subathon/adjust',{amount:Math.abs(Math.round(Number($('adjust-n').value)||0))},'Added to the crew total.');
 $('adjust-take').onclick=()=>act('/api/subathon/adjust',{amount:-Math.abs(Math.round(Number($('adjust-n').value)||0))},'Taken off the crew total.');
 $('reset').onclick=()=>{if(Date.now()-resetArmed>5000){resetArmed=Date.now();notice('Press Start over again within 5 seconds to clear the total, winners and stamps.',true);return;}resetArmed=0;act('/api/subathon/reset',{},'Started over. The route and rules are kept.');};
-for(const b of document.querySelectorAll('[data-test]'))b.onclick=()=>act('/api/subathon/test',{kind:b.dataset.test},'Test alert sent to the overlay.');
+// 3.21.6: support tests play on the usual alert line (here in the preview, and on the OBS source); midnight stays on the subathon overlay
+const LINE_TEST={follow:[1,'OrbitOtter',1,1],sub:[2,'NebulaKnight',1,1],gift:[3,'AuroraFox',5,1],resub:[4,'StarlingVex',1,14],bits:[5,'QuasarJo',1000,1],raid:[6,'CometCass',42,1]};
+for(const b of document.querySelectorAll('[data-test]'))b.onclick=()=>{const t=LINE_TEST[b.dataset.test];
+  if(t)$('line-preview')?.contentWindow?.postMessage({type:'voyager.fleet.preview',stage:t[0],name:t[1],amount:t[2],months:t[3],platform:'twitch',extra:'fireworks'},'*');
+  act('/api/subathon/test',{kind:b.dataset.test},t?'Test alert sent to the alert line. It shows on the Voyager Fleet Alerts source in OBS within a few seconds.':'Test alert sent to the overlay.');};
 for(const b of document.querySelectorAll('[data-copy]'))b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.copy).textContent);notice('Address copied. Paste it into an OBS Browser source.');}catch{notice('Select the address and copy it.',true);}};
 $('overlay-url').textContent=location.origin+'/control/Voyager_Subathon_Overlay.html';
 addEventListener('resize',scale);scale();
