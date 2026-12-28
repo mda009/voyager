@@ -1,4 +1,6 @@
-// Voyager Fleet Alerts v1.8. One action: Voyager - Fleet Alerts.
+// Voyager Fleet Alerts v1.9. One action: Voyager - Fleet Alerts.
+// v1.9 (Voyager 3.17.0): each alert holds a 9 second slot (13 for a raid) instead of 14 to 28, to suit the slim alert line,
+// and the viewer's message on a sub, resub, cheer or Super Chat is kept with the alert so the overlay can show it.
 // Separate blocking queue: Voyager Fleet. No delay/wait; animation timing is saved.
 using System;using System.Collections.Generic;using System.Globalization;using System.Linq;using Newtonsoft.Json;using Newtonsoft.Json.Linq;
 public class CPHInline {
@@ -6,7 +8,7 @@ public class CPHInline {
  static readonly Dictionary<string,int> Stages=new Dictionary<string,int>{{"TwitchFollow",1},{"TwitchSub",2},{"TwitchGiftSub",3},{"TwitchGiftBomb",3},{"TwitchReSub",4},{"TwitchCheer",5},{"TwitchRaid",6},
  {"YouTubeNewSubscriber",1},{"YouTubeNewSponsor",2},{"YouTubeMembershipGift",3},{"YouTubeGiftMembershipReceived",2},{"YouTubeMemberMileStone",4},{"YouTubeSuperChat",5},{"YouTubeSuperSticker",5},{"YouTubeJewelsGifted",5},
  {"KickFollow",1},{"KickSubscription",2},{"KickGiftSubscription",3},{"KickMassGiftSubscription",3},{"KickResubscription",4},{"KickKicksGifted",5}};
- static readonly int[] Durations={0,16,16,18,20,14,28};
+ static readonly int[] Durations={0,9,9,9,9,9,13};
  public bool Execute(){string kind=CPH.GetEventType().ToString(),op=Read("fleetOperation"),requestId=Read("requestId");bool native=Stages.ContainsKey(kind);if(kind=="CommandTriggered"||Flag("isTest")||Flag("isInternal")||Flag("isFromSharedChatGuest"))return true;if(!native&&!new[]{"sync","settings","test","skip","clear","replay","lumiaSettings","lumiaTest","playback","cameraSettings","cameraTest"}.Contains(op))return true;Guid rid;if(!native&&!Guid.TryParse(requestId,out rid))return false;
  lock(Gate){JObject s=null;try{long now=Now();s=Load();bool trimmed=Prune(s,now);if(native){if(kind=="TwitchGiftSub"&&(Flag("fromGiftBomb")||ArgOr("subBombCount",0)>0))return true;
  JObject e=NativeEvent(kind,now);string id=(string)e["userId"],login=(string)e["login"],sourceId=(string)e["sourceId"];
@@ -127,6 +129,7 @@ public class CPHInline {
  if(kind=="KickResubscription")months=Math.Max(1,ArgOr("monthsSubscribed",1));
  if(kind=="YouTubeMemberMileStone")months=Math.Max(1,ArgOr("months",1));
  var e=Event(stage,name,amount,months,Clean(First("levelName","tier"),80),false,now);e["platform"]=platform;e["userId"]=id;e["login"]=login;e["source"]=kind;
+ if(kind=="TwitchSub"||kind=="TwitchReSub"||kind=="TwitchCheer"||kind=="YouTubeSuperChat"||kind=="YouTubeMemberMileStone"||kind=="KickSubscription"||kind=="KickResubscription")e["message"]=Clean(First("messageCheermotesStripped","messageStripped","rawInput","message"),200);
  e["sourceId"]=Clean(First("msgId","messageId","eventId"),250);
  if(kind=="YouTubeMembershipGift"||kind=="YouTubeGiftMembershipReceived")e["sourceId"]=Clean(First("messageId","eventId","id"),250);
  if(kind=="TwitchGiftSub")e["recipient"]=Clean(First("recipientUser","recipientUserName"),80);
@@ -140,7 +143,7 @@ public class CPHInline {
  }
 
  void Save(JObject s){s["revision"]=N(s["revision"])+1;s["updatedAt"]=Now();CPH.SetGlobalVar(Store,s.ToString(Formatting.None),true);}
- void Broadcast(JObject s,string id,string error){try{JObject state=s==null?null:(JObject)s.DeepClone();if(state!=null){state["backendVersion"]="1.8";state.Remove("requests");state.Remove("seen");}CPH.WebsocketBroadcastJson(new JObject{["type"]="voyager.fleet.alerts.v1",["schema"]=1,["ok"]=error.Length==0,["error"]=error,["requestId"]=id,["serverAt"]=Now(),["state"]=state}.ToString(Formatting.None));}catch(Exception e){CPH.LogWarn("[Voyager Fleet] State saved; broadcast unavailable: "+e.Message);}}
+ void Broadcast(JObject s,string id,string error){try{JObject state=s==null?null:(JObject)s.DeepClone();if(state!=null){state["backendVersion"]="1.9";state.Remove("requests");state.Remove("seen");}CPH.WebsocketBroadcastJson(new JObject{["type"]="voyager.fleet.alerts.v1",["schema"]=1,["ok"]=error.Length==0,["error"]=error,["requestId"]=id,["serverAt"]=Now(),["state"]=state}.ToString(Formatting.None));}catch(Exception e){CPH.LogWarn("[Voyager Fleet] State saved; broadcast unavailable: "+e.Message);}}
  static string Clean(string s,int max){s=new String((s??"").Where(c=>!Char.IsControl(c)).ToArray()).Trim();return s.Length>max?s.Substring(0,max):s;}
  static long N(JToken t){long n;if(t==null)return 0;if(!Int64.TryParse(t.ToString(),out n)||n<0||n>9007199254740991L)throw new Exception("Invalid fleet number.");return n;}
  long Arg(string k,long min,long max){long n;if(!Int64.TryParse(Read(k),NumberStyles.Integer,CultureInfo.InvariantCulture,out n)||n<min||n>max)throw new Exception("Invalid "+k+".");return n;}

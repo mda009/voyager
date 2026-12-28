@@ -8,6 +8,12 @@ public class FakeGroupUser { public string Id, Login, Username, Type; }
 public class FakeTwitchUser { public string ProfileImageUrl = ""; }
 public class FakeCph
 {
+    // OBS and Lumia calls used by Voyager_Fleet_Alerts.cs (compile check only)
+    public string ObsGetCurrentScene(int connection=0){return "";}
+    public void ObsSetSourceVisibility(string scene,string source,bool visible,int connection=0){}
+    public string ObsSendRaw(string requestType,string data,int connection=0){return "{}";}
+    public void LumiaSendCommand(string command){}
+
     public Dictionary<string, object> Globals = new Dictionary<string, object>();
     public Dictionary<string, object> Args = new Dictionary<string, object>();
     public Dictionary<string, List<FakeGroupUser>> Groups = new Dictionary<string, List<FakeGroupUser>>();

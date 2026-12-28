@@ -18,37 +18,51 @@
 body.look-space #backdrop{display:block;background:radial-gradient(ellipse 62% 70% at 50% 46%,rgba(14,24,48,.62) 0%,rgba(8,12,26,.5) 45%,rgba(0,0,0,0) 72%),radial-gradient(ellipse 30% 26% at 66% 30%,rgba(90,60,160,.16),transparent 70%),radial-gradient(ellipse 28% 22% at 34% 62%,rgba(30,90,160,.14),transparent 70%)}
 body.look-space #backdrop:before{content:'';position:absolute;inset:0;background-image:radial-gradient(1.4px 1.4px at 12% 18%,#fff,transparent),radial-gradient(1px 1px at 82% 12%,#cfe8ff,transparent),radial-gradient(1.6px 1.6px at 70% 34%,#fff,transparent),radial-gradient(1px 1px at 26% 46%,#9fd4ff,transparent),radial-gradient(1px 1px at 90% 52%,#fff,transparent),radial-gradient(1.3px 1.3px at 8% 62%,#fff,transparent),radial-gradient(1px 1px at 40% 8%,#fff,transparent),radial-gradient(1px 1px at 58% 58%,#bfe2ff,transparent),radial-gradient(1.2px 1.2px at 18% 84%,#fff,transparent),radial-gradient(1px 1px at 94% 80%,#fff,transparent),radial-gradient(1px 1px at 50% 92%,#cfe8ff,transparent),radial-gradient(1px 1px at 33% 27%,#fff,transparent),radial-gradient(1px 1px at 64% 22%,#fff,transparent),radial-gradient(1px 1px at 76% 70%,#fff,transparent),radial-gradient(1px 1px at 22% 36%,#fff,transparent),radial-gradient(1px 1px at 47% 73%,#fff,transparent),radial-gradient(1.5px 1.5px at 86% 44%,#fff,transparent);opacity:.55;mask-image:radial-gradient(ellipse 60% 66% at 50% 48%,#000 20%,transparent 75%);-webkit-mask-image:radial-gradient(ellipse 60% 66% at 50% 48%,#000 20%,transparent 75%)}
 
-/* 3.16.0: the simple card is the default look. The ship scenes are still here behind ?ships=1. */
+/* 3.17.0: the slim alert line is the default look (one thin row in the goals strip's family). The ship scenes are still here behind ?ships=1. */
 body.simple #backdrop,body.simple #space,body.simple #hud,body.simple #error{display:none!important}
 body.ships #simple{display:none}
-#simple{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;pointer-events:none;font-family:Rajdhani,'Arial Narrow','Segoe UI',sans-serif;--cyan:#72d8ff;--gold:#f2cd73;--orange:#ff9a4a;--green:#7ff0b5;--text:#edf6ff;--muted:#92aabe;--ac:var(--gold)}
-#alert{position:absolute;left:50%;top:96px;--tx:-50%;transform:translate(var(--tx),-14px) scale(calc(var(--k,1) * .97));transform-origin:50% 0;display:flex;align-items:stretch;min-width:420px;max-width:1100px;clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%);opacity:0;transition:opacity .35s,transform .45s cubic-bezier(.2,1.2,.4,1);isolation:isolate;text-shadow:0 2px 6px rgba(0,0,0,.7)}
-#alert.show{opacity:1;transform:translate(var(--tx),0) scale(var(--k,1))}
-body[data-pos=middle] #alert{top:470px}body[data-pos=bottom] #alert{top:auto;bottom:96px;transform-origin:50% 100%}
-body[data-align=left] #alert{left:96px;--tx:0%;transform-origin:0 0}body[data-align=right] #alert{left:auto;right:96px;--tx:0%;transform-origin:100% 0}
-#alert-bg{position:absolute;inset:0;z-index:-2;background:linear-gradient(180deg,rgba(10,18,30,.9),rgba(6,10,18,.94));opacity:0;transition:opacity .45s .3s}
-#alert-box{position:absolute;inset:0;z-index:-1;width:100%;height:100%;overflow:visible;fill:none;stroke:var(--ac);stroke-width:2;stroke-dasharray:1;stroke-dashoffset:1;opacity:.85}
-#alert-bar{flex:none;width:6px;background:var(--ac);box-shadow:0 0 18px var(--ac);transform:scaleY(0);transform-origin:50% 0;transition:transform .4s .15s cubic-bezier(.2,.9,.3,1)}
-#alert.in #alert-bg{opacity:1}#alert.in #alert-bar{transform:scaleY(1)}
-#alert.in #alert-box{stroke-dashoffset:0;stroke:rgba(114,216,255,.34);transition:stroke-dashoffset .7s cubic-bezier(.5,0,.2,1),stroke .6s .7s}
-#alert.now #alert-bg,#alert.now #alert-bar,#alert.now #alert-box{transition:none}
-#alert .off{visibility:hidden}#alert .vplat{opacity:0;transform:scale(.6);transition:opacity .2s,transform .25s cubic-bezier(.2,1.4,.4,1)}#alert .vplat.on{opacity:1;transform:none}
-#alert .caret{display:inline-block;width:0;overflow:visible}#alert .caret::after{content:'';display:inline-block;width:.09em;height:.82em;margin-left:.06em;background:var(--ac);vertical-align:-.06em;box-shadow:0 0 10px var(--ac)}
-#alert .lead{color:var(--ac)}
-#alert-body{position:relative;flex:1;min-width:0;padding:16px 34px 18px 24px;display:flex;flex-direction:column;gap:6px}
-#alert-top{font:700 15px/1 Rajdhani,sans-serif;letter-spacing:5px;text-transform:uppercase;color:var(--ac)}
-#alert-row{display:flex;align-items:baseline;gap:18px;min-width:0}
-#alert-name{display:flex;align-items:center;gap:12px;min-width:0;font:700 46px/1.05 Rajdhani,sans-serif;letter-spacing:1px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#alert-name .vplat{flex:none;font-size:20px;margin-right:0}
-#alert-line{flex:none;font:600 26px/1.1 Rajdhani,sans-serif;color:#d7e6f5;white-space:nowrap}#alert-line:empty{display:none}
-#alert-run{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--ac);opacity:.75;transform-origin:0 50%}
-#alert-test{position:absolute;right:30px;top:14px;font:700 11px/1 Rajdhani,sans-serif;letter-spacing:3px;color:var(--muted)}#alert-test[hidden]{display:none}
-#alert[data-kind=follow]{--ac:var(--cyan)}#alert[data-kind=bits]{--ac:var(--orange)}#alert[data-kind=raid]{--ac:var(--green)}
-@media(prefers-reduced-motion:reduce){#alert{transition:opacity .2s}}
-</style></head><body><div id="simple"><div id="alert" data-kind="follow"><i id="alert-bg"></i><svg id="alert-box" aria-hidden="true"><path id="alert-path" pathLength="1"/></svg><i id="alert-bar"></i><div id="alert-body"><span id="alert-top"></span><div id="alert-row"><span id="alert-name"></span><span id="alert-line"></span></div><span id="alert-test" hidden>TEST</span><i id="alert-run"></i></div></div></div><div id="backdrop"></div><canvas id="space"></canvas><div id="hud"><div class="brand"><img src="brand-assets/voyager.png" alt="Voyager">VOYAGER <span style="font-weight:400;color:#8da8c5">/ FLEET</span></div><div class="stamp"><b>RSI POLARIS</b><span id="mission">ORBITAL CONSTRUCTION YARD</span></div><i class="reticle tl"></i><i class="reticle tr"></i><i class="reticle bl"></i><i class="reticle br"></i><div class="readout"><span id="readout-label">ASSEMBLY SEQUENCE</span><strong id="readout">00%</strong><span id="readout-detail">HULL SYSTEMS / INITIALISING</span></div><div class="caption"><div class="eyebrow"><i></i><span id="eyebrow">01 / NEW FOLLOWER</span></div><h1 id="headline">Thank you for the follow!</h1><div id="pilot"></div><div id="support-detail"></div><div id="stages"><span class="step">01 / BUILD</span><span class="step">02 / LAUNCH</span><span class="step">03 / FLEET</span><span class="step">04 / BATTLE</span><span class="step">05 / REPAIR</span></div></div><div class="partners"><img src="brand-assets/mda009.png" alt="MDA009"><img src="brand-assets/unprofessionals.png" alt="The Unprofessionals"></div><div class="scanbar"><i id="progress"></i></div><div id="sample" hidden>PREVIEW / SAMPLE EVENT</div></div><div id="error"></div><script>
-/* 3.16.0: the simple card by default; ?ships=1 loads the earlier ship scenes (and their 3D renderer) instead. */
+#simple{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;pointer-events:none;font-family:Rajdhani,'Arial Narrow','Segoe UI',sans-serif;--cyan:#72d8ff;--gold:#f2cd73;--orange:#ff9a4a;--green:#7ff0b5;--muted:#92aabe;--head:Rajdhani,'Arial Narrow','Segoe UI',sans-serif}
+#slot{position:absolute;inset:0;padding:96px;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:flex-start;--k:1}
+body[data-pos=middle] #slot{justify-content:center}body[data-pos=bottom] #slot{justify-content:flex-end}
+body[data-align=left] #slot{align-items:flex-start}body[data-align=right] #slot{align-items:flex-end}
+.card{position:relative;display:flex;align-items:stretch;max-width:1700px;font-size:calc(16px*var(--k)*var(--t,1));--ac:var(--gold);opacity:0;transform:translateY(-.4em);transition:opacity .35s,transform .45s cubic-bezier(.2,1.2,.4,1);clip-path:polygon(0 0,100% 0,100% calc(100% - .7em),calc(100% - .7em) 100%,0 100%);isolation:isolate;text-shadow:0 .08em .25em rgba(0,0,0,.8);flex:none}
+.card.show{opacity:1;transform:none}
+.card[data-kind=follow]{--ac:var(--cyan)}.card[data-kind=bits]{--ac:var(--orange)}.card[data-kind=raid]{--ac:var(--green)}
+.card.big{--t:1.3}.card.huge{--t:1.6}
+.card .bg{position:absolute;inset:0;z-index:-2;background:rgba(8,15,24,.76);opacity:0;transition:opacity .45s .3s}
+.card .box{position:absolute;inset:0;z-index:-1;width:100%;height:100%;overflow:visible;fill:none;stroke:var(--ac);stroke-width:1.5;stroke-dasharray:1;stroke-dashoffset:1;opacity:.9;transition:stroke-dashoffset .5s cubic-bezier(.5,0,.2,1)}
+.card .bar{flex:none;width:.26em;background:var(--ac);box-shadow:0 0 .8em var(--ac);transform:scaleY(0);transform-origin:50% 0;transition:transform .4s .15s cubic-bezier(.2,.9,.3,1)}
+.card.in .bg{opacity:1}.card.in .bar{transform:scaleY(1)}
+.card.in .box{stroke-dashoffset:0;stroke:rgba(114,216,255,.3);transition:stroke-dashoffset .7s cubic-bezier(.5,0,.2,1),stroke .6s .7s}
+.card.out .bg{transition-delay:0s}.card.out .bar{transition-delay:0s;transform-origin:50% 100%}
+.card.now,.card.now *{transition:none!important}
+.card .body{position:relative;flex:1;min-width:0;padding:.62em 1.5em .7em 1em;display:flex;flex-direction:column;gap:.3em}
+.card .row{display:flex;align-items:center;gap:1em;min-width:0;min-height:2.3em}
+.card .top{font:700 .86em/1 var(--head);letter-spacing:.3em;text-transform:uppercase;color:var(--ac);white-space:nowrap;padding-right:1em;border-right:1px solid rgba(114,216,255,.22);align-self:stretch;display:flex;align-items:center}
+.card .chips{display:flex;gap:.5em;margin-left:.4em}.card .chips:empty{display:none}
+.card .chip{font:700 .8em/1 var(--head);letter-spacing:.12em;text-transform:uppercase;padding:.36em .6em;border:1px solid var(--ac);color:var(--ac);opacity:0;transform:scale(.7);transition:opacity .2s,transform .3s cubic-bezier(.2,1.5,.4,1);white-space:nowrap}
+.card .chip.surge{border-color:var(--orange);color:#1a0d02;background:var(--orange);text-shadow:none}
+.card .chip.test{border-color:rgba(146,170,190,.5);color:var(--muted)}
+.card .chip.on{opacity:1;transform:none}
+.card .name{display:flex;align-items:center;gap:.24em;font:700 2.05em/1 var(--head);letter-spacing:.02em;color:#edf6ff;white-space:nowrap}
+.card .name .vplat{flex:none;font-size:.44em;margin-right:.25em;opacity:0;transform:scale(.6);transition:opacity .2s,transform .25s cubic-bezier(.2,1.4,.4,1)}
+.card .name .vplat.on{opacity:1;transform:none}
+.card .line{flex:none;font:600 1.3em/1 var(--head);color:#c7d8ea;white-space:nowrap}.card .line:empty{display:none}
+.card .msg{font:500 1.12em/1.3 var(--head);color:#c4d6e8;max-width:44em;padding:.1em 0;overflow-wrap:anywhere}.card .msg:empty,.card .goal:empty{display:none}
+.card .goal{display:flex;align-items:center;gap:.8em;padding:.1em 0 .15em;font:700 .8em/1 var(--head);letter-spacing:.2em;text-transform:uppercase;color:var(--muted);opacity:0;transition:opacity .3s;white-space:nowrap}
+.card .goal.on{opacity:1}
+.card .goal .track{flex:1;min-width:9em;height:.5em;background:rgba(255,255,255,.12);transform:skewX(-20deg);overflow:hidden}
+.card .goal .fill{display:block;height:100%;width:0;background:var(--gold);transition:width .9s cubic-bezier(.3,.8,.3,1)}
+.card .goal b{color:var(--gold);font-weight:700;letter-spacing:.06em}
+.card .run{position:absolute;left:0;right:0;bottom:0;height:.14em;background:var(--ac);opacity:.75;transform-origin:0 50%;transform:scaleX(0)}
+.card .sweep{position:absolute;top:0;bottom:0;left:-30%;width:26%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.2),transparent);transform:skewX(-20deg);opacity:0;pointer-events:none}
+.card.swept .sweep{opacity:1;left:110%;transition:left .9s cubic-bezier(.4,0,.2,1)}
+.card .off{visibility:hidden}.card .lead{color:var(--ac)}
+.card .caret{display:inline-block;width:0;overflow:visible}.card .caret::after{content:'';display:inline-block;width:.09em;height:.82em;margin-left:.06em;background:var(--ac);vertical-align:-.06em;box-shadow:0 0 .4em var(--ac)}
+</style></head><body><div id="simple"><div id="slot"></div></div><div id="backdrop"></div><canvas id="space"></canvas><div id="hud"><div class="brand"><img src="brand-assets/voyager.png" alt="Voyager">VOYAGER <span style="font-weight:400;color:#8da8c5">/ FLEET</span></div><div class="stamp"><b>RSI POLARIS</b><span id="mission">ORBITAL CONSTRUCTION YARD</span></div><i class="reticle tl"></i><i class="reticle tr"></i><i class="reticle bl"></i><i class="reticle br"></i><div class="readout"><span id="readout-label">ASSEMBLY SEQUENCE</span><strong id="readout">00%</strong><span id="readout-detail">HULL SYSTEMS / INITIALISING</span></div><div class="caption"><div class="eyebrow"><i></i><span id="eyebrow">01 / NEW FOLLOWER</span></div><h1 id="headline">Thank you for the follow!</h1><div id="pilot"></div><div id="support-detail"></div><div id="stages"><span class="step">01 / BUILD</span><span class="step">02 / LAUNCH</span><span class="step">03 / FLEET</span><span class="step">04 / BATTLE</span><span class="step">05 / REPAIR</span></div></div><div class="partners"><img src="brand-assets/mda009.png" alt="MDA009"><img src="brand-assets/unprofessionals.png" alt="The Unprofessionals"></div><div class="scanbar"><i id="progress"></i></div><div id="sample" hidden>PREVIEW / SAMPLE EVENT</div></div><div id="error"></div><script>
+/* 3.17.0: the slim alert line by default; ?ships=1 loads the earlier ship scenes (and their 3D renderer) instead. */
 (function(){var ships=new URLSearchParams(location.search).get('ships')==='1';document.body.classList.add(ships?'ships':'simple');
 var list=ships?['fleet-health.js?v=1.15','config.js','giveaway-connection.js','fleet-compat.js?v=1.14','fleet-connection.js?v=1.14','fleet-assets/surface-data.js?v=1.14','fleet-assets/fleet-renderer.js?v=1.14','fleet-render-settings.js?v=1.14','fleet-events.js?v=1.14','fleet-overlay.js?v=1.15']
- :['fleet-health.js?v=1.15','config.js','giveaway-connection.js','fleet-compat.js?v=1.14','fleet-connection.js?v=1.14','fleet-events.js?v=1.14','voyager-platform.js?v=3.10.2','fleet-simple.js?v=3.16.1'];
+ :['fleet-health.js?v=1.15','config.js','giveaway-connection.js','fleet-compat.js?v=1.14','fleet-connection.js?v=1.14','fleet-events.js?v=1.14','voyager-platform.js?v=3.10.2','fleet-simple.js?v=3.17.0'];
 list.forEach(function(src){var s=document.createElement('script');s.src=src;s.async=false;document.body.appendChild(s);});})();
 </script></body></html>

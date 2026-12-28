@@ -46,6 +46,7 @@ import {SlipstreamRace} from './race.mjs';
 import {Battleship} from './battleship.mjs';
 import {Raffle} from './raffle.mjs';
 import {Subathon} from './subathon.mjs';
+import {FleetLook} from './fleet-look.mjs';
 import {TicketGranter} from './tickets.mjs';
 let VERSION='unknown';try{VERSION=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version;}catch{}
 const major=Number(process.versions.node.split('.')[0]);
@@ -338,6 +339,7 @@ const subathon=await new Subathon({dataDir,say:text=>runActionResult('Voyager - 
   onBoarding:p=>{try{medals.flag(p.key,p,'boardingpass');}catch{}},
   onPassport:p=>{try{medals.flag(p.key,p,'passport');}catch{}if(p.tickets>0)try{ticketGranter.grant({id:'subathon-passport-'+p.key,reason:'Subathon passport',grants:[{key:p.key,name:p.name,login:p.login,tickets:p.tickets}]});}catch{}}}).load();
 moments.onSupport=(kind,name,extra)=>{subathon.support(kind,name,extra);};
+const fleetLook=await new FleetLook({dataDir}).load(); // 3.17.0: how the slim support alert line looks (Support alerts page)
 // 2.24.0 viewer requests from the companion website: read from the site's Worker, checked here, shown on an overlay and in chat.
 // 2.42.0: viewers call a game from chat or the website; one shared cooldown for all games.
 const crewName=name=>{const k=String(name||'').toLowerCase();try{return cards.crewRows(5000).find(r=>String(r.name||'').toLowerCase()===k)?.name||null;}catch{return null;}};
@@ -455,7 +457,7 @@ const csVersions={};for(const i of INSTALL){try{csVersions[i.file]=csVersion(awa
 const actions=new Actions({bot,medalsSince:()=>medals.exportSince(),version:VERSION,versions:csVersions});
 const server=http.createServer(async(req,res)=>{
   if(!allowedHosts.has(req.headers.host)){response(res,403,{message:'Invalid host.'});return;}
-  const origin=req.headers.origin,goalPoll=req.method==='GET'&&(req.url.startsWith('/api/goalfx/overlay')||req.url.startsWith('/api/fleet/overlay')||req.url.startsWith('/api/cards/ranks/overlay')||req.url.startsWith('/api/moments/overlay'));if(origin&&!goalPoll&&!['http://127.0.0.1:'+port,'http://localhost:'+port].includes(origin)){response(res,403,{message:'Cross-origin requests are not allowed.'});return;}
+  const origin=req.headers.origin,goalPoll=req.method==='GET'&&(req.url.startsWith('/api/goalfx/overlay')||req.url.startsWith('/api/fleet/overlay')||req.url.startsWith('/api/fleet/look')||req.url.startsWith('/api/cards/ranks/overlay')||req.url.startsWith('/api/moments/overlay'));if(origin&&!goalPoll&&!['http://127.0.0.1:'+port,'http://localhost:'+port].includes(origin)){response(res,403,{message:'Cross-origin requests are not allowed.'});return;}
   if(req.headers['sec-fetch-site']==='cross-site'&&!goalPoll){response(res,403,{message:'Cross-site requests are not allowed.'});return;}
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');
   const url=new URL(req.url,'http://127.0.0.1:'+port);
@@ -756,6 +758,14 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/api/fleet/overlay'&&req.method==='GET'){res.setHeader('Access-Control-Allow-Origin','*');const st=fleetState?.state;
       response(res,200,{serverAt:Date.now(),fleetAt:fleetState?.at||0,connected:bot.status.connected,hostCue:fleetCamera.view(),
         state:st?{enabled:st.enabled!==false,queue:(st.queue||[]).filter(e=>e&&e.status==='queued').map(e=>({id:e.id,stage:e.stage,startAt:Number(e.startAt),endAt:Number(e.endAt)})),camera:st.camera||null,cameraLast:st.cameraLast||null}:null});return;}
+    // 3.17.0 Support alerts: the saved look of the slim alert line, with what the card may add from the rest of Voyager
+    // (a running crew surge, the points rates the surge uses, the next subathon giveaway). Read by the OBS overlay.
+    if(url.pathname==='/api/fleet/look'&&req.method==='GET'){res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Cache-Control','no-store');
+      const sg=moments.surge(),ss=moments.settings.surge;let sub=null;try{const o=subathon.overlay();if(o.on&&!o.ended){const n=(o.stops||[]).find(x=>x.id===o.next);if(n)sub={total:o.total,target:n.target,name:n.name,prize:n.prize,counts:o.counts,bitsPer:o.bitsPer};}}catch{}
+      response(res,200,{serverAt:Date.now(),...fleetLook.view(),surge:{active:!!sg.active,multiplier:sg.bonus||0,label:sg.label},rates:{gift:Number(ss.pointsPerGift)||0,bit:Number(ss.pointsPerBit)||0},subathon:sub});return;}
+    if(url.pathname==='/api/fleet/look'&&req.method==='POST'){
+      if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Support alerts.'});return;}
+      const input=await body(req,16384);response(res,200,{ok:true,...(input?.reset===true?fleetLook.reset():fleetLook.save(input?.look||{}))});return;}
     if(url.pathname==='/api/goalfx/overlay'&&req.method==='GET'){res.setHeader('Access-Control-Allow-Origin','*');response(res,200,actions.goalOverlay(url.searchParams.get('since')));return;}
     if(url.pathname.startsWith('/api/streamerbot')||url.pathname==='/api/goalfx/control'){
       if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Streamer.bot actions.'});return;}

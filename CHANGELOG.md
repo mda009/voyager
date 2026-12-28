@@ -2,6 +2,26 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.17.0 (28 December 2026)
+
+**Support alerts are now one slim line, with nine upgrades.**
+
+Changed
+- **Voyager Fleet Alerts** is redrawn as a single thin line in the same family as the goals strip: the kind of support, the platform mark and name, and one detail, drawn in and typed out as before. About half the height of the 3.16 card.
+- **Shorter gaps (needs the new script).** Fleet Alerts v1.9 gives each alert a 9 second place in the queue (13 for a raid) instead of 14 to 28, so a burst plays one after another without empty screen. Until v1.9 is pasted into Streamer.bot the old spacing stays.
+- **Bursts of follows fold into one line** ("3 new followers", the first name, then the others) when they are already waiting in the queue.
+- **Larger support, larger line.** Gifts, cheers and raids over a threshold get a bigger line, a light sweep and a number that counts up. Defaults: large from 10 gifted subs, 1,000 bits or any raid; largest from 50 gifted subs, 10,000 bits or 100 raiders.
+- **The viewer's message** on a sub, resub, cheer or Super Chat types out on a second row (needs v1.9). Links are removed, cheer emote codes are removed from cheers, and it is cut at 140 characters.
+- **Sound.** A different chime for each kind of support and a soft tick under the typing. Volume follows the Support alerts slider.
+- **Exit.** The line un-types and its outline retracts instead of fading.
+- **Tie-ins.** A "Surge" marker while a crew surge runs, the points for gifted subs and bits (from the rates in Crew surge, times the surge multiplier), and progress to the next subathon giveaway while a subathon is on.
+- **Settings on the Support alerts page** ("How the alert sits on stream"): position, side, size, time on screen, exit, sound, typing tick, folding, messages, points, subathon progress and the thresholds. Changes show in the preview straight away and reach OBS a few seconds after saving. Options written on the OBS address still win.
+- **Tidy-up.** The camera spotlight ends when the line leaves (plus the saved hold). The roster and Lumia fields use plain names (Follower, Subscriber, Gifter, Returning sub, Supporter) instead of the ship stages.
+- The preview on the Support alerts page can add a viewer message, a burst of follows, a crew surge or subathon progress to the sample.
+
+To do in Streamer.bot
+- Paste **Voyager - Fleet Alerts** v1.9 (Settings & Streamer.bot › Copy C#) and compile. Without it the line still works, with the old gaps and no viewer messages.
+
 ## 3.16.1 (28 December 2026)
 
 **The support alert card is drawn in and its words are typed out.**
