@@ -2,6 +2,14 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.18.1 (28 December 2026)
+
+**Groundwork for SCTC notifications: a quiet recorder.**
+
+Added
+- Voyager now keeps the chat lines posted by the SCTC bot (sctc_atc), and nothing else, in `sctc-lines.jsonl` in the data folder: the time, the bot's line and the command word typed just before it (not who typed it). SCTC has no events feed, so these lines are how its key events (Cross Stream Events, wins, rank-ups) will be recognised and turned into on-screen notifications in a later update.
+- Nothing changes on stream and nothing is sent anywhere. The file stops at 5 MB and can be deleted at any time.
+
 ## 3.18.0 (28 December 2026)
 
 **One alert system on subathon night, and a rehearsal button.**

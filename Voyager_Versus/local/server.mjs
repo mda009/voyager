@@ -47,6 +47,7 @@ import {Battleship} from './battleship.mjs';
 import {Raffle} from './raffle.mjs';
 import {Subathon} from './subathon.mjs';
 import {FleetLook} from './fleet-look.mjs';
+import {SctcLog} from './sctc-log.mjs';
 import {TicketGranter} from './tickets.mjs';
 let VERSION='unknown';try{VERSION=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version;}catch{}
 const major=Number(process.versions.node.split('.')[0]);
@@ -187,6 +188,7 @@ const bot=new StreamerBot({onOtherChat:chat=>{
   try{if(battleship.chat(chat))gameLine=true;}catch{}
   try{if(raffle.chat(chat))gameLine=true;}catch{}
   try{subathon.chat(chat,engage.key(chat));}catch{}
+  try{sctcLog.chat(chat);}catch{}
   try{stage.chat({...chat,game:gameLine});}catch{}
   if(!raced)try{gameCalls.chat(chat);}catch{}
   // Kick and YouTube (2.20.8): same direct commands as Twitch, except Voyager Versus (Twitch only).
@@ -219,6 +221,7 @@ onStats:p=>{try{const m=p?.metrics?.twitch?.subscriptions;if(p?.ok!==false&&m&&m
   try{if(battleship.chat({...chat,platform:chat.platform||'twitch'}))gameLine=true;}catch{}
   try{if(raffle.chat({...chat,platform:chat.platform||'twitch'}))gameLine=true;}catch{}
   try{subathon.chat({...chat,platform:chat.platform||'twitch'},engage.key({...chat,platform:chat.platform||'twitch'}));}catch{}
+  try{sctcLog.chat(chat);}catch{}
   try{stage.chat({...chat,platform:'twitch',game:gameLine});}catch{}
   if(!raced)try{gameCalls.chat({...chat,platform:chat.platform||'twitch'});}catch{}
   // Dreadnought (2.20.3): Twitch !join and !fire also work straight from chat, so a missing Streamer.bot command trigger
@@ -339,6 +342,7 @@ const subathon=await new Subathon({dataDir,say:text=>runActionResult('Voyager - 
   onBoarding:p=>{try{medals.flag(p.key,p,'boardingpass');}catch{}},
   onPassport:p=>{try{medals.flag(p.key,p,'passport');}catch{}if(p.tickets>0)try{ticketGranter.grant({id:'subathon-passport-'+p.key,reason:'Subathon passport',grants:[{key:p.key,name:p.name,login:p.login,tickets:p.tickets}]});}catch{}}}).load();
 moments.onSupport=(kind,name,extra)=>{subathon.support(kind,name,extra);};
+const sctcLog=new SctcLog({dataDir}); // 3.18.1: keeps the SCTC chat bot's own lines (sctc-lines.jsonl) so its key events can be turned into notifications later
 const fleetLook=await new FleetLook({dataDir}).load(); // 3.17.0: how the slim support alert line looks (Support alerts page)
 // 2.24.0 viewer requests from the companion website: read from the site's Worker, checked here, shown on an overlay and in chat.
 // 2.42.0: viewers call a game from chat or the website; one shared cooldown for all games.
