@@ -2,6 +2,17 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.21.3 (29 December 2026)
+
+**Glass style: no backgrounds.**
+
+Changed (Glass style only)
+- Panels have **no fill, no sheen and no shadow below**. What remains sits straight over the game: the hairline edge, the badges, the bars and the lettering.
+- Text carries a stronger dark shadow so it reads with nothing behind it; bars sit in a thin outlined track.
+- Applies to the alert line, goals strip, on-screen moments, live stats, Versus timer and squadron war.
+
+Checked here in a browser over a bright stand-in backdrop. Not seen in OBS over a game.
+
 ## 3.21.2 (29 December 2026)
 
 **Glass style: clear, sleek glass, closer to the panels on the last stream.**
