@@ -120,6 +120,7 @@ function settle(b,o){b.chipEls.forEach((x,j)=>later(j*140,()=>x.classList.add('o
 function complete(b,o){b.mark?.classList.add('on');for(const p of b.parts)p.t.set(p.t.n);b.chipEls.forEach(x=>x.classList.add('on'));if(o.goal){b.goal.classList.add('on');b.fill.style.width=Math.min(100,o.goal.have/o.goal.need*100)+'%';}}
 function leave(b,o,done){const c=b.c,end=()=>{c.remove();done&&done();};
   if(b.w){b.rise.forEach(x=>x.classList.remove('rise'));b.chipEls.forEach(x=>x.classList.remove('on'));b.goal.classList.remove('on');later(280,()=>{c.style.width=b.ow+'px';later(640,()=>{c.classList.remove('show');later(320,end);});});return;} // glass: fold back into the badge
+  if(isGlass()){c.classList.remove('show');later(380,end);return;} // glass, joined part-way: no badge fold to undo, so fade
   if(look.exit!=='retract'||still){c.classList.remove('show');later(380,end);return;}
   c.classList.add('out');b.chipEls.forEach(x=>x.classList.remove('on'));b.mark?.classList.remove('on');b.goal.classList.remove('on');if(b.counter)b.counter.textContent='\u200b';
   const parts=b.parts,total=parts.reduce((a,p)=>a+p.t.n,0),per=Math.max(1,Math.ceil(total/26));let i=parts.length-1,k=parts[i].t.n;

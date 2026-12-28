@@ -2,6 +2,19 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.19.1 (28 December 2026)
+
+**Glass style: fixes after a sweep of every restyled overlay.**
+
+Fixed
+- Switching Overlay style while a promotion card is on screen now redraws that card (insignia in Glass, lace bars in Classic) instead of leaving the other style's badge until the next promotion.
+- A glass alert joined part-way through (a source refreshed mid-alert) now fades out instead of running the classic un-typing exit.
+- The On-screen moments preview placed the crew surge chip partly off the right edge; its sample position now matches the real default.
+
+Changed
+- Medal toast (Glass): the medal's icon is white on a deeper tone of its grade colour, matching the other badges.
+- Dreadnought board (Glass): the target symbol sits beside its title during a fight.
+
 ## 3.19.0 (28 December 2026)
 
 **Glass style for the stream.**
