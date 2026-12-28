@@ -16,6 +16,13 @@ const stagePage=params.get('stage')==='1',always=params.get('always')==='1'||(pr
 const controlled=!always&&!preview&&!params.has('every')&&!params.has('show');
 const hosted=location.protocol==='http:'&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname),base=hosted?'':'http://127.0.0.1:'+(Number(params.get('voyager'))||8740);
 let visible=always,cycleTimer=0,hideTimer=0,shownOnce=false,hideAt=0,wanted=null,hostOk=0;
+// 3.15.0 slim strip. ?size= scales it, ?align=center|right places it, ?detail=1 adds the points figures. When the strip is
+// switched from Voyager or runs on a timer it starts hidden (the "cycle" class), so switching it off really takes it off screen.
+{const k=Number(params.get('size'));if(params.has('size')&&Number.isFinite(k))document.documentElement.style.setProperty('--k',String(Math.max(.6,Math.min(2.5,k))));
+ const al=params.get('align');if(al==='center'||al==='right')document.body.classList.add('align-'+al);
+ if(params.get('detail')==='1')document.body.classList.add('detail');
+ if(stagePage){document.body.classList.add('stage');if(!params.has('size'))document.documentElement.style.setProperty('--k','1.3');}
+ if(!always)document.body.classList.add('cycle');}
 function showNow(){if(visible)return;visible=true;shownOnce=true;strip.classList.remove('out');strip.classList.add('on');render();}
 function hideNow(){if(!visible||always)return;strip.classList.add('out');setTimeout(()=>{strip.classList.remove('on','out');visible=false;hideAt=0;render();},700);}
 function show(){if(visible||always)return;showNow();hideAt=Date.now()+showMs;hideTimer=setTimeout(hideNow,showMs);}

@@ -2,6 +2,28 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.15.0 (28 December 2026)
+
+**The giveaway goals strip is now one slim line.**
+
+Changed
+- **Voyager - Goals (`Voyager_Bucket_Overlay.html`)** is redrawn as a single thin strip in the game overlays' style: for each of Silver, Gold and Platinum a label, a slanted bar and the percentage. The heading, the three logos, the status text and the points figures are gone. At the usual 900 × 110 source it is 636 × 29 instead of 868 × 103, about a sixth of the area, and sits at the top left of the source.
+- A small amber dot appears beside it only when the figures are not live. A goal that is met glows in its tier colour.
+- Nothing to change in OBS: same source, same address, same data.
+
+New address options
+- `?size=1.3` makes it bigger or smaller (0.6 to 2.5).
+- `?align=center` or `?align=right` places it in the source.
+- `?detail=1` adds the points figures (for example 8,400 / 72,000 pts).
+- `?classic=1` brings back the earlier three-tile strip.
+
+Fixed
+- Switching the strip off under On-screen moments now takes it off screen. Before, only the bars emptied.
+
+Notes
+- The strip now waits for its first figures before it appears, so it stays hidden while Streamer.bot is not connected.
+- Checked with sample figures on a test host; not seen in OBS or with live figures.
+
 ## 3.14.2 (27 December 2026)
 
 **The Subathon overlay can stand in for your alert overlay on the night: fireworks alerts for every kind of support, a Happy New Year finale at each midnight, and a New Year's Eve banner.**

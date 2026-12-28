@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Voyager • Giveaway goals HD</title>
-  <meta name="voyager-overlay-version" content="goals-glass-4">
+  <meta name="voyager-overlay-version" content="goals-slim-1">
   <link rel="stylesheet" href="voyager-brand.css">
-  <link rel="stylesheet" href="bucket-overlay.css?v=goals-glass-4"><link rel="icon" href="brand-assets/voyager.png" type="image/png"></head>
+  <link rel="stylesheet" id="goal-skin" href="bucket-overlay-slim.css?v=goals-slim-1">
+  <script>/* ?classic=1: the earlier three-tile strip */if(new URLSearchParams(location.search).get('classic')==='1')document.getElementById('goal-skin').href='bucket-overlay.css?v=goals-glass-4';</script><link rel="icon" href="brand-assets/voyager.png" type="image/png"></head>
 <body class="voyager-onair bucket-hd">
   <main class="goal-strip" id="goal-strip" aria-label="Voyager giveaway goals">
     <header class="strip-heading">
@@ -36,6 +37,6 @@
   <script src="points-model.js"></script>
   <script src="points-connection.js"></script>
   <script src="bucket-overlay-model.js"></script>
-  <script src="bucket-overlay.js?v=2.20.84"></script>
+  <script src="bucket-overlay.js?v=3.15.0"></script>
 </body>
 </html>
