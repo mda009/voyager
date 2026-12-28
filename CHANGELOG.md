@@ -2,6 +2,20 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.16.0 (28 December 2026)
+
+**Support alerts are now one clean card instead of the ship scenes.**
+
+Changed
+- **Voyager Fleet Alerts (`Voyager_Fleet_Overlay.html`)** now shows each follow, subscription, gift, resub, cheer or Super, and raid as a single compact card in the game overlays' style: the kind of support in small letters, the platform mark and name, and one line of detail (5 gifted, 14 months, 500 bits, 150 raiders). A thin line runs down while it shows. Cyan for follows, gold for subs and gifts, orange for bits and Supers, green for raids.
+- The card shows for 8 seconds (12 for a raid) at the top centre of the source, with a short chime. The ship scenes, their captions and the battle sounds are no longer loaded, so the source uses far less of the graphics card.
+- Nothing to change in OBS or Streamer.bot: same source, same address, same alert queue, and the Lumia lights and camera spotlight cues are sent as before.
+- Address options: `?pos=top|middle|bottom`, `?align=left|center|right`, `?size=0.6` to `2`, `?mute=1`. `?ships=1` brings back the ship scenes exactly as they were.
+- **Support alerts page**: the preview and its buttons are relabelled for the card (Follow, Subscription, Gifts, Resub, Bits, Raid).
+
+Not changed
+- The alert queue still gives each alert its original slot (14 to 28 seconds), so alerts that arrive together are spaced as before; the card is simply off screen for the rest of the slot. Shortening the slots needs a change to the Fleet Alerts C# in Streamer.bot.
+
 ## 3.15.0 (28 December 2026)
 
 **The giveaway goals strip is now one slim line.**
