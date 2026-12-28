@@ -1,0 +1,118 @@
+/* Voyager glass style for the stream overlays (3.19.0; this file was voyager-glass.css until 3.21.5, which gave that name back to the app theme). A skin over the existing on-stream pieces, active when <html data-style="glass">
+   (voyager-style.js sets it from Support alerts › Overlay style). Frosted capsules, round badges, a thin aurora edge.
+   OBS draws a browser source apart from the game, so nothing here blurs the game: panels are translucent instead.
+   Covers: support alert line, giveaway goals strip, on-screen moments, live stats, Versus timer. */
+html[data-style=glass]{--vg-bg:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,0) 46%),rgba(12,22,38,.66);--vg-edge:rgba(151,223,255,.26);--vg-hi:inset 0 1px 0 rgba(255,255,255,.2);--vg-blue:#4169e1;--vg-cyan:#97dfff;--vg-text:#e6eef7;--vg-muted:#9ab0c5}
+
+/* ---------- giveaway goals strip ---------- */
+html[data-style=glass] .goal-strip .goals{clip-path:none;border-radius:999px;background:var(--vg-bg);border:1px solid var(--vg-edge);box-shadow:var(--vg-hi),0 calc(14 * var(--s)) calc(30 * var(--s)) calc(-14 * var(--s)) rgba(0,0,0,.7);-webkit-backdrop-filter:none;backdrop-filter:none;height:calc(42 * var(--s));padding:0 calc(6 * var(--s))}
+html[data-style=glass] .goal-strip .goal{border-left:0;padding:0 calc(14 * var(--s))}
+html[data-style=glass] .goal-strip .track{clip-path:none;border-radius:99px;background:rgba(255,255,255,.14)}
+html[data-style=glass] .goal-strip .fill{border-radius:99px}
+
+/* ---------- on-screen moments ---------- */
+html[data-style=glass] .glass{--ac:var(--vg-cyan);background:var(--vg-bg);border:0;border-radius:22px;box-shadow:var(--vg-hi),0 26px 50px -24px rgba(0,0,0,.8);-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-style=glass] .glass::before{display:block;inset:0;z-index:0;padding:1px;background:linear-gradient(115deg,var(--ac),rgba(65,105,225,.6) 30%,rgba(255,255,255,.1) 58%,rgba(151,223,255,.45));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+html[data-style=glass] .eyebrow::before{border-radius:50%;transform:none}
+html[data-style=glass] #hints{border-radius:999px;padding:0 20px 0 8px}
+html[data-style=glass] #hints .k{background:var(--vg-blue);border:1px solid rgba(151,223,255,.5);border-radius:999px;box-shadow:inset 0 1px 0 rgba(255,255,255,.25);padding:9px 15px 8px;text-shadow:none}
+html[data-style=glass] #hints .dots i{border-radius:99px;width:6px;height:6px}
+html[data-style=glass] #surge{--ac:#ffb366;border-radius:999px;padding:0 24px 0 10px;background:var(--vg-bg);box-shadow:var(--vg-hi),0 26px 50px -24px rgba(0,0,0,.8),0 0 40px -14px #ffb366;animation:none}
+html[data-style=glass] #surge.on{animation:vgsurge 2.4s ease-in-out infinite}@keyframes vgsurge{50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 26px 50px -24px rgba(0,0,0,.8),0 0 56px -8px #ffb366}}
+html[data-style=glass] #surge .x{flex:none;min-width:50px;height:50px;padding:0 6px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:19px;letter-spacing:0;color:#fff;-webkit-background-clip:border-box;background-clip:border-box;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),#e8873a;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 0 18px -4px #ffb366;filter:none;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+html[data-style=glass] #surge .t span{color:#ffb366}html[data-style=glass] #surge .t small{color:#d8e4f0}
+html[data-style=glass] #surge .bar{left:70px;right:28px;bottom:7px;border-radius:99px}html[data-style=glass] #surge .bar i{background:linear-gradient(90deg,#ffb366,#ffe2bd);animation:none;border-radius:99px}
+html[data-style=glass] #dread{--ac:#ff7a87;padding:16px 18px 14px}html[data-style=glass] #dread.lobby{--ac:#f2cd73}html[data-style=glass] #dread.shield{--ac:#97dfff}
+html[data-style=glass] #dread .hull{height:8px;border:0;border-radius:99px;background:rgba(255,255,255,.14);box-shadow:none;margin-top:18px;overflow:visible}
+html[data-style=glass] #dread .hull::after{display:none}html[data-style=glass] #dread .hull i{border-radius:99px;background:linear-gradient(90deg,#ff7a87,#ffb366);box-shadow:none}
+html[data-style=glass] #dread .hull b{top:-17px;right:0;font-size:12px;line-height:14px}
+html[data-style=glass] #dread td{border-top:0;padding:6px 0}
+html[data-style=glass] #dread td.n{width:36px}html[data-style=glass] #dread td.n>span,html[data-style=glass] #dread td.n{color:#fff}
+html[data-style=glass] #dread tr td.n::before{content:'';position:absolute;z-index:-1;width:26px;height:26px;margin:-4px 0 0 -6px;border-radius:50%;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),#2c4a6e;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+html[data-style=glass] #dread tr:nth-child(1) td.n::before{background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),#b98a2a}
+html[data-style=glass] #dread tr:nth-child(2) td.n::before{background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),#8fa3b8}
+html[data-style=glass] #dread tr:nth-child(3) td.n::before{background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),#b9703a}
+html[data-style=glass] #dread td.n{position:relative;z-index:0;text-align:center;padding-right:10px;font-size:13px}
+html[data-style=glass] #dread .dmg{border-radius:99px;background:rgba(255,255,255,.12)}html[data-style=glass] #dread .dmg i{border-radius:99px;background:linear-gradient(90deg,#4169e1,#97dfff);box-shadow:none}
+html[data-style=glass] #toast{--ac:var(--tag,#e8a36a);border-radius:999px;padding:0 30px 0 14px;box-shadow:var(--vg-hi),0 26px 50px -24px rgba(0,0,0,.8),0 0 40px -14px var(--tag,#e8a36a)}
+html[data-style=glass] #toast .ribbon{display:none}
+/* the medal's icon in white on a deeper tone of its grade colour, as on the alert badges */
+html[data-style=glass] #toast .disc{background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),#8a6a4a;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),color-mix(in srgb,var(--tag,#e8a36a) 58%,#182233)}
+html[data-style=glass] #toast .disc svg{stroke:#fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}
+/* the Dreadnought board carries the Dreadnought Slayer target beside its title */
+html[data-style=glass] #dread:not(.lobby):not(.shield) .eyebrow::before{width:15px;height:15px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff7a87' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v4M12 18v4M2 12h4M18 12h4'/%3E%3C/svg%3E") center/contain no-repeat;animation:none}
+html[data-style=glass] #toast .disc{box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 0 20px -4px var(--tag,#e8a36a)}html[data-style=glass] #toast .disc::after{display:none}
+html[data-style=glass] #promo{--ac:#f2cd73;background:var(--vg-bg);border-radius:26px;box-shadow:var(--vg-hi),0 26px 50px -24px rgba(0,0,0,.8),0 0 60px -18px #f2cd73}
+html[data-style=glass] #promo::before{display:block}
+html[data-style=glass] #promo .lace.ins{width:122px;height:auto;border:0;border-radius:0;background:none;box-shadow:none;filter:drop-shadow(0 0 18px rgba(242,193,78,.45))}
+html[data-style=glass] #promo .lace.ins svg{width:122px;height:auto;overflow:visible}
+html[data-style=glass] #promo .t b{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#fff;filter:none;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+html[data-style=glass] #promo .seal{display:none}html[data-style=glass] #promo .t .eyebrow{white-space:nowrap}
+html[data-style=glass] #next{--ac:var(--tc);background:var(--vg-bg);border:0;box-shadow:var(--vg-hi),0 20px 40px -20px rgba(0,0,0,.8),0 0 30px -14px var(--tc)}
+html[data-style=glass] #next::after{left:14px;right:14px;bottom:4px;height:3px;width:auto;border-radius:99px;background:linear-gradient(90deg,var(--tc) var(--prog,88%),rgba(255,255,255,.14) var(--prog,88%));box-shadow:none}
+html[data-style=glass] #ticker{--ac:var(--vg-cyan);border:0;border-radius:999px;background:var(--vg-bg);box-shadow:var(--vg-hi),0 20px 40px -20px rgba(0,0,0,.8);font-size:24px;letter-spacing:1.6px}
+html[data-style=glass] #ticker::before{display:block}html[data-style=glass] #ticker::after{display:none}
+html[data-style=glass] #ticker .tag{background:none;color:#ff7a87;padding:0 18px 0 28px}html[data-style=glass] #ticker .tag i{background:#ff7a87;box-shadow:0 0 8px #ff7a87}html[data-style=glass] #ticker .tag::after{display:none}
+html[data-style=glass] #ticker .items-wrap{-webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
+html[data-style=glass] #ticker .items span::after{width:5px;height:5px;border:0;border-radius:50%;background:var(--vg-cyan);transform:none;opacity:.6;margin:0 26px 3px}
+html[data-style=glass] #ticker .items b.vi{display:inline-flex;width:24px;height:24px;margin-right:12px;vertical-align:-4px;font-size:1em}html[data-style=glass] #ticker .items b.vi svg{width:100%;height:100%}
+html[data-style=glass] .pchip{background:var(--vg-bg);border:1px solid rgba(94,232,164,.4);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:var(--vg-hi),0 0 22px -8px rgba(94,232,164,.5),0 14px 26px -14px rgba(0,0,0,.7)}
+html[data-style=glass] .pchip.sum{border-color:rgba(151,223,255,.4);box-shadow:var(--vg-hi),0 0 22px -8px rgba(151,223,255,.5),0 14px 26px -14px rgba(0,0,0,.7)}
+html[data-style=glass] .pchip .av{background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),#2f9e1c;color:#fff;border:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+html[data-style=glass] .pchip .av{font-size:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v10'/%3E%3C/svg%3E"),radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%);background-size:62%,100%;background-position:center;background-repeat:no-repeat;background-color:#2f9e1c}
+html[data-style=glass] .pchip.sum .av{background-color:#2f6f9a}
+html[data-style=glass] #streak .head{background:var(--vg-bg);border:1px solid rgba(255,179,102,.5);-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* ---------- live stats ---------- */
+html[data-style=glass] .live-strip{border:1px solid var(--vg-edge);border-radius:22px;background:var(--vg-bg);box-shadow:var(--vg-hi),0 26px 50px -24px rgba(0,0,0,.8)}
+html[data-style=glass] .live-strip .strip-header{border-bottom:0;background:none;height:52px}
+html[data-style=glass] .live-strip .combined,html[data-style=glass] .live-strip .partner{border-left:0}
+html[data-style=glass] .live-strip .platform-strip{gap:10px;padding:0 12px 4px}
+html[data-style=glass] .live-strip .platform{background:rgba(255,255,255,.05);border:1px solid rgba(151,223,255,.12);border-radius:16px;padding:11px 16px 12px}
+html[data-style=glass] .live-strip .platform+.platform{border-left:1px solid rgba(151,223,255,.12)}
+html[data-style=glass] .live-strip .platform:before{display:none}
+html[data-style=glass] .live-strip .goal-track{height:5px;border-radius:99px;background:rgba(255,255,255,.14)}html[data-style=glass] .live-strip .goal-fill{border-radius:99px;box-shadow:none}
+html[data-style=glass] .live-strip footer{border-top:0}
+
+/* ---------- Versus timer ---------- */
+html[data-style=glass] #cooldown{margin:8px;width:624px;height:224px;padding:14px 24px 12px;border-radius:26px;background:var(--vg-bg);border:1px solid var(--vg-edge);box-shadow:var(--vg-hi),0 26px 50px -24px rgba(0,0,0,.8);text-shadow:0 1px 3px rgba(3,9,22,.7)}
+html[data-style=glass] #cooldown .command strong{display:inline-block;font-size:26px;color:#fff;background:var(--vg-blue);border:1px solid rgba(151,223,255,.5);border-radius:999px;padding:4px 16px;margin-top:4px;text-shadow:none}
+html[data-style=glass] #cooldown .progress{height:5px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;margin:8px 0 10px}
+html[data-style=glass] #cooldown .progress span{border-radius:99px;background:linear-gradient(90deg,var(--vg-blue),var(--vg-cyan));box-shadow:none}
+html[data-style=glass] #cooldown #timer-value{font-size:62px}
+
+/* ---------- support alert line ---------- */
+.card .orb{display:none}
+html[data-style=glass] .card{--ac:#f2cd73;clip-path:none;overflow:hidden;border-radius:1.6em;align-items:center;transform:none;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,0) 48%),rgba(12,22,38,.68);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 1.4em 2.8em -1.2em rgba(0,0,0,.8),0 0 2.4em -.7em var(--ac);text-shadow:0 1px 2px rgba(0,0,0,.45);transition:opacity .3s,width .7s cubic-bezier(.2,.9,.2,1)}
+html[data-style=glass] .card[data-kind=follow]{--ac:#97dfff;--pc:#2f6f9a}html[data-style=glass] .card[data-kind=bits]{--ac:#ffb366;--pc:#c96a1e}html[data-style=glass] .card[data-kind=raid]{--ac:#5ee8a4;--pc:#1f8f5c}
+html[data-style=glass] .card::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(115deg,var(--ac),rgba(65,105,225,.7) 30%,rgba(255,255,255,.1) 58%,rgba(151,223,255,.55));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none;z-index:2}
+html[data-style=glass] .card .bg,html[data-style=glass] .card .box,html[data-style=glass] .card .bar,html[data-style=glass] .card .run{display:none}
+html[data-style=glass] .card .orb{display:flex;flex:none;position:relative;width:2.5em;height:2.5em;margin:.5em 0 .5em .5em;border-radius:50%;align-items:center;justify-content:center;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),var(--pc,#b98a2a);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 0 1.3em -.2em var(--ac)}
+html[data-style=glass] .card .orb svg.sym{width:60%;height:60%;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+html[data-style=glass] .card .orb svg.ring{position:absolute;inset:-.34em;width:calc(100% + .68em);height:calc(100% + .68em);transform:rotate(-90deg);fill:none;stroke:var(--ac);stroke-width:5;stroke-linecap:round;stroke-dasharray:1;opacity:.95}
+html[data-style=glass] .card .body{padding:.5em 1.6em .55em .95em;flex:none}
+html[data-style=glass] .card .row{min-height:2.2em}
+html[data-style=glass] .card .top{border-right:0;padding-right:0;font-size:.8em;letter-spacing:.26em}
+html[data-style=glass] .card .top,html[data-style=glass] .card .name,html[data-style=glass] .card .line,html[data-style=glass] .card .msg{opacity:0;filter:blur(7px);transform:translateX(-.6em);transition:opacity .35s,filter .45s,transform .5s cubic-bezier(.2,.9,.2,1)}
+html[data-style=glass] .card .rise{opacity:1;filter:none;transform:none}
+html[data-style=glass] .card.now .top,html[data-style=glass] .card.now .name,html[data-style=glass] .card.now .line,html[data-style=glass] .card.now .msg{opacity:1;filter:none;transform:none}
+html[data-style=glass] .card .name{font-weight:600;letter-spacing:.01em}html[data-style=glass] .card .name .vplat{opacity:1;transform:none}
+html[data-style=glass] .card .line{color:#c9d8e8}
+html[data-style=glass] .card .chip{border-radius:999px;padding:.4em .8em;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.24);color:#e6eef7;letter-spacing:.1em}
+html[data-style=glass] .card .chip.surge{background:#ffb366;border-color:#ffb366;color:#2a1503}
+html[data-style=glass] .card .goal .track{transform:none;border-radius:99px;background:rgba(255,255,255,.14)}html[data-style=glass] .card .goal .fill{border-radius:99px;background:linear-gradient(90deg,#4169e1,#97dfff)}
+html[data-style=glass] .card .goal b{color:#97dfff}
+html[data-style=glass] .card .sweep{width:34%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent)}
+@media(prefers-reduced-motion:reduce){html[data-style=glass] #surge.on{animation:none}}
+
+/* ---------- 3.21.4 boxed panels ----------
+   The same glass, with squared-off boxes in place of the pill "bubbles". Corners are only slightly softened.
+   Round badges stay round; bars keep a small radius. */
+html[data-style=glass] .goal-strip .goals{border-radius:calc(8 * var(--s))}
+html[data-style=glass] :is(.glass,#promo,#surge,#toast,#ticker,#hints,.live-strip,#cooldown){border-radius:10px}
+html[data-style=glass] .live-strip .platform{border-radius:8px}
+html[data-style=glass] :is(#hints .k,#cooldown .command strong){border-radius:6px}
+html[data-style=glass] .pchip,html[data-style=glass] #streak .head{border-radius:8px}
+html[data-style=glass] .card{border-radius:.45em}
+html[data-style=glass] .card .chip{border-radius:.3em}
+html[data-style=glass] #toast{padding-left:12px}html[data-style=glass] #surge{padding-left:12px}html[data-style=glass] #hints{padding-left:10px}

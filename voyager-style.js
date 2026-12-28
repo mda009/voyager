@@ -1,6 +1,6 @@
 /* Voyager stream style (3.19.0). One setting, saved by the Support alerts page (/api/fleet/look → look.style), decides how
    the on-stream pieces are drawn: "glass" (frosted capsules, round badges, soft edges) or "classic" (the cut-corner look).
-   This file reads it every few seconds and sets <html data-style="…">; voyager-glass.css does the rest.
+   This file reads it every few seconds and sets <html data-style="…">; voyager-glass-overlay.css does the rest.
    ?style=glass or ?style=classic on a source's address pins that source whatever is saved. */
 (()=>{'use strict';
 const forced=new URLSearchParams(location.search).get('style'),root=document.documentElement,subs=[];let style='';

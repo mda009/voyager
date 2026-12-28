@@ -1,118 +1,196 @@
-/* Voyager glass style (3.19.0). A skin over the existing on-stream pieces, active when <html data-style="glass">
-   (voyager-style.js sets it from Support alerts › Overlay style). Frosted capsules, round badges, a thin aurora edge.
-   OBS draws a browser source apart from the game, so nothing here blurs the game: panels are translucent instead.
-   Covers: support alert line, giveaway goals strip, on-screen moments, live stats, Versus timer. */
-html[data-style=glass]{--vg-bg:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,0) 46%),rgba(12,22,38,.66);--vg-edge:rgba(151,223,255,.26);--vg-hi:inset 0 1px 0 rgba(255,255,255,.2);--vg-blue:#4169e1;--vg-cyan:#97dfff;--vg-text:#e6eef7;--vg-muted:#9ab0c5}
+/* Voyager glass theme (2.10). Floating frosted panels over soft blue and cyan glows.
+   Loaded after each control page's own styles; everything is scoped to body.voyager-console
+   so OBS overlays and on-stream pages are never affected. Colours and fonts are the
+   existing Voyager brand: navy #080f18, Voyager blue #4169e1, cyan #00d8ff, Rajdhani + Segoe UI. */
+body.voyager-console{
+ --vg-glass:rgba(16,26,41,.58);--vg-glass-strong:rgba(14,24,38,.82);--vg-edge:rgba(151,223,255,.15);--vg-edge-hi:rgba(151,223,255,.32);
+ --vg-sheen:linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,0) 42%);--vg-blur:blur(22px) saturate(165%);
+ --vg-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 26px 60px -26px rgba(0,0,0,.75);--vg-radius:22px;
+ background:
+  radial-gradient(760px 560px at 22% -8%,rgba(65,105,225,.30),transparent 70%),
+  radial-gradient(640px 520px at 100% 104%,rgba(0,216,255,.13),transparent 70%),
+  radial-gradient(420px 380px at 72% 38%,rgba(65,105,225,.10),transparent 70%),
+  linear-gradient(rgba(65,105,225,.035) 1px,transparent 1px),#080f18;
+ background-size:auto,auto,auto,100% 56px,auto;background-attachment:fixed;
+}
 
-/* ---------- giveaway goals strip ---------- */
-html[data-style=glass] .goal-strip .goals{clip-path:none;border-radius:999px;background:var(--vg-bg);border:1px solid var(--vg-edge);box-shadow:var(--vg-hi),0 calc(14 * var(--s)) calc(30 * var(--s)) calc(-14 * var(--s)) rgba(0,0,0,.7);-webkit-backdrop-filter:none;backdrop-filter:none;height:calc(42 * var(--s));padding:0 calc(6 * var(--s))}
-html[data-style=glass] .goal-strip .goal{border-left:0;padding:0 calc(14 * var(--s))}
-html[data-style=glass] .goal-strip .track{clip-path:none;border-radius:99px;background:rgba(255,255,255,.14)}
-html[data-style=glass] .goal-strip .fill{border-radius:99px}
+/* Floating sidebar */
+body.voyager-console .shell{grid-template-columns:276px minmax(0,1fr)}
+body.voyager-console :is(.rail,.sidebar){
+ background:var(--vg-sheen),var(--vg-glass);-webkit-backdrop-filter:var(--vg-blur);backdrop-filter:var(--vg-blur);
+ border:1px solid var(--vg-edge);border-radius:26px;box-shadow:var(--vg-shadow);padding:20px 14px;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#2b4058 transparent;
+}
+body.voyager-console .rail{position:sticky;top:16px;height:calc(100vh - 32px);margin:16px 0 16px 16px}
+body.voyager-console .sidebar{position:fixed;inset:16px auto 16px 16px;width:248px;z-index:30}
+body.voyager-console .sidebar~main,body.voyager-console>main{margin-left:280px}
+body.voyager-console :is(.rail,.sidebar)>.brand{padding:0 6px;margin-bottom:14px}
+body.voyager-console :is(.rail,.sidebar) .rail-bottom{display:none}
 
-/* ---------- on-screen moments ---------- */
-html[data-style=glass] .glass{--ac:var(--vg-cyan);background:var(--vg-bg);border:0;border-radius:22px;box-shadow:var(--vg-hi),0 26px 50px -24px rgba(0,0,0,.8);-webkit-backdrop-filter:none;backdrop-filter:none}
-html[data-style=glass] .glass::before{display:block;inset:0;z-index:0;padding:1px;background:linear-gradient(115deg,var(--ac),rgba(65,105,225,.6) 30%,rgba(255,255,255,.1) 58%,rgba(151,223,255,.45));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-html[data-style=glass] .eyebrow::before{border-radius:50%;transform:none}
-html[data-style=glass] #hints{border-radius:999px;padding:0 20px 0 8px}
-html[data-style=glass] #hints .k{background:var(--vg-blue);border:1px solid rgba(151,223,255,.5);border-radius:999px;box-shadow:inset 0 1px 0 rgba(255,255,255,.25);padding:9px 15px 8px;text-shadow:none}
-html[data-style=glass] #hints .dots i{border-radius:99px;width:6px;height:6px}
-html[data-style=glass] #surge{--ac:#ffb366;border-radius:999px;padding:0 24px 0 10px;background:var(--vg-bg);box-shadow:var(--vg-hi),0 26px 50px -24px rgba(0,0,0,.8),0 0 40px -14px #ffb366;animation:none}
-html[data-style=glass] #surge.on{animation:vgsurge 2.4s ease-in-out infinite}@keyframes vgsurge{50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 26px 50px -24px rgba(0,0,0,.8),0 0 56px -8px #ffb366}}
-html[data-style=glass] #surge .x{flex:none;min-width:50px;height:50px;padding:0 6px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:19px;letter-spacing:0;color:#fff;-webkit-background-clip:border-box;background-clip:border-box;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),#e8873a;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 0 18px -4px #ffb366;filter:none;text-shadow:0 1px 2px rgba(0,0,0,.4)}
-html[data-style=glass] #surge .t span{color:#ffb366}html[data-style=glass] #surge .t small{color:#d8e4f0}
-html[data-style=glass] #surge .bar{left:70px;right:28px;bottom:7px;border-radius:99px}html[data-style=glass] #surge .bar i{background:linear-gradient(90deg,#ffb366,#ffe2bd);animation:none;border-radius:99px}
-html[data-style=glass] #dread{--ac:#ff7a87;padding:16px 18px 14px}html[data-style=glass] #dread.lobby{--ac:#f2cd73}html[data-style=glass] #dread.shield{--ac:#97dfff}
-html[data-style=glass] #dread .hull{height:8px;border:0;border-radius:99px;background:rgba(255,255,255,.14);box-shadow:none;margin-top:18px;overflow:visible}
-html[data-style=glass] #dread .hull::after{display:none}html[data-style=glass] #dread .hull i{border-radius:99px;background:linear-gradient(90deg,#ff7a87,#ffb366);box-shadow:none}
-html[data-style=glass] #dread .hull b{top:-17px;right:0;font-size:12px;line-height:14px}
-html[data-style=glass] #dread td{border-top:0;padding:6px 0}
-html[data-style=glass] #dread td.n{width:36px}html[data-style=glass] #dread td.n>span,html[data-style=glass] #dread td.n{color:#fff}
-html[data-style=glass] #dread tr td.n::before{content:'';position:absolute;z-index:-1;width:26px;height:26px;margin:-4px 0 0 -6px;border-radius:50%;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),#2c4a6e;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
-html[data-style=glass] #dread tr:nth-child(1) td.n::before{background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),#b98a2a}
-html[data-style=glass] #dread tr:nth-child(2) td.n::before{background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),#8fa3b8}
-html[data-style=glass] #dread tr:nth-child(3) td.n::before{background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),#b9703a}
-html[data-style=glass] #dread td.n{position:relative;z-index:0;text-align:center;padding-right:10px;font-size:13px}
-html[data-style=glass] #dread .dmg{border-radius:99px;background:rgba(255,255,255,.12)}html[data-style=glass] #dread .dmg i{border-radius:99px;background:linear-gradient(90deg,#4169e1,#97dfff);box-shadow:none}
-html[data-style=glass] #toast{--ac:var(--tag,#e8a36a);border-radius:999px;padding:0 30px 0 14px;box-shadow:var(--vg-hi),0 26px 50px -24px rgba(0,0,0,.8),0 0 40px -14px var(--tag,#e8a36a)}
-html[data-style=glass] #toast .ribbon{display:none}
-/* the medal's icon in white on a deeper tone of its grade colour, as on the alert badges */
-html[data-style=glass] #toast .disc{background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),#8a6a4a;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),color-mix(in srgb,var(--tag,#e8a36a) 58%,#182233)}
-html[data-style=glass] #toast .disc svg{stroke:#fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}
-/* the Dreadnought board carries the Dreadnought Slayer target beside its title */
-html[data-style=glass] #dread:not(.lobby):not(.shield) .eyebrow::before{width:15px;height:15px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff7a87' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v4M12 18v4M2 12h4M18 12h4'/%3E%3C/svg%3E") center/contain no-repeat;animation:none}
-html[data-style=glass] #toast .disc{box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 0 20px -4px var(--tag,#e8a36a)}html[data-style=glass] #toast .disc::after{display:none}
-html[data-style=glass] #promo{--ac:#f2cd73;background:var(--vg-bg);border-radius:26px;box-shadow:var(--vg-hi),0 26px 50px -24px rgba(0,0,0,.8),0 0 60px -18px #f2cd73}
-html[data-style=glass] #promo::before{display:block}
-html[data-style=glass] #promo .lace.ins{width:122px;height:auto;border:0;border-radius:0;background:none;box-shadow:none;filter:drop-shadow(0 0 18px rgba(242,193,78,.45))}
-html[data-style=glass] #promo .lace.ins svg{width:122px;height:auto;overflow:visible}
-html[data-style=glass] #promo .t b{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#fff;filter:none;text-shadow:0 2px 6px rgba(0,0,0,.6)}
-html[data-style=glass] #promo .seal{display:none}html[data-style=glass] #promo .t .eyebrow{white-space:nowrap}
-html[data-style=glass] #next{--ac:var(--tc);background:var(--vg-bg);border:0;box-shadow:var(--vg-hi),0 20px 40px -20px rgba(0,0,0,.8),0 0 30px -14px var(--tc)}
-html[data-style=glass] #next::after{left:14px;right:14px;bottom:4px;height:3px;width:auto;border-radius:99px;background:linear-gradient(90deg,var(--tc) var(--prog,88%),rgba(255,255,255,.14) var(--prog,88%));box-shadow:none}
-html[data-style=glass] #ticker{--ac:var(--vg-cyan);border:0;border-radius:999px;background:var(--vg-bg);box-shadow:var(--vg-hi),0 20px 40px -20px rgba(0,0,0,.8);font-size:24px;letter-spacing:1.6px}
-html[data-style=glass] #ticker::before{display:block}html[data-style=glass] #ticker::after{display:none}
-html[data-style=glass] #ticker .tag{background:none;color:#ff7a87;padding:0 18px 0 28px}html[data-style=glass] #ticker .tag i{background:#ff7a87;box-shadow:0 0 8px #ff7a87}html[data-style=glass] #ticker .tag::after{display:none}
-html[data-style=glass] #ticker .items-wrap{-webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
-html[data-style=glass] #ticker .items span::after{width:5px;height:5px;border:0;border-radius:50%;background:var(--vg-cyan);transform:none;opacity:.6;margin:0 26px 3px}
-html[data-style=glass] #ticker .items b.vi{display:inline-flex;width:24px;height:24px;margin-right:12px;vertical-align:-4px;font-size:1em}html[data-style=glass] #ticker .items b.vi svg{width:100%;height:100%}
-html[data-style=glass] .pchip{background:var(--vg-bg);border:1px solid rgba(94,232,164,.4);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:var(--vg-hi),0 0 22px -8px rgba(94,232,164,.5),0 14px 26px -14px rgba(0,0,0,.7)}
-html[data-style=glass] .pchip.sum{border-color:rgba(151,223,255,.4);box-shadow:var(--vg-hi),0 0 22px -8px rgba(151,223,255,.5),0 14px 26px -14px rgba(0,0,0,.7)}
-html[data-style=glass] .pchip .av{background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),#2f9e1c;color:#fff;border:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
-html[data-style=glass] .pchip .av{font-size:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v10'/%3E%3C/svg%3E"),radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%);background-size:62%,100%;background-position:center;background-repeat:no-repeat;background-color:#2f9e1c}
-html[data-style=glass] .pchip.sum .av{background-color:#2f6f9a}
-html[data-style=glass] #streak .head{background:var(--vg-bg);border:1px solid rgba(255,179,102,.5);-webkit-backdrop-filter:none;backdrop-filter:none}
+/* Grouped navigation built by voyager-shell.js */
+body.voyager-console nav.vg-nav{display:flex;flex-direction:column;gap:3px;margin:0}
+body.voyager-console .vg-nav .vg-group{font:700 11px/1 var(--brand-display);letter-spacing:1.8px;text-transform:uppercase;color:#8ea6bd;padding:9px 14px 4px}
+body.voyager-console .vg-nav a{display:flex;align-items:center;gap:12px;min-height:36px;padding:0 12px;border-radius:13px;border:1px solid transparent;color:#a7bccf;text-decoration:none;font:600 15px/1.2 var(--brand-display);letter-spacing:.35px;transition:background .15s,border-color .15s,color .15s}
+body.voyager-console .vg-nav a:hover{background:rgba(255,255,255,.055);color:#fff}
+body.voyager-console .vg-nav a.active{color:#eef8ff;background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0)),rgba(65,105,225,.26);border-color:var(--vg-edge-hi);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 8px 22px -10px rgba(65,105,225,.85)}
+body.voyager-console .vg-nav a .vg-ico{width:20px;flex:none;text-align:center;color:#7fb6d9;font-size:15px}
+body.voyager-console .vg-nav a.active .vg-ico{color:#00d8ff}
+body.voyager-console .vg-jump{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;margin:4px 0 6px;padding:0 12px;border-radius:14px;border:1px solid var(--vg-edge);background:rgba(8,15,24,.45);color:#9ab0c5;font:500 14px 'Segoe UI',Arial,sans-serif;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.05);letter-spacing:0}
+body.voyager-console .vg-jump:hover{border-color:var(--vg-edge-hi);color:#e6eef7}
+body.voyager-console .vg-jump span{flex:1;text-align:left}
+body.voyager-console kbd{font:600 11px 'Segoe UI',sans-serif;padding:2px 7px;border-radius:6px;border:1px solid rgba(151,223,255,.25);color:#c9d8e8;background:rgba(255,255,255,.04)}
+body.voyager-console .vg-page-tools{margin-top:8px;padding-top:12px;border-top:1px solid rgba(151,223,255,.10)}
 
-/* ---------- live stats ---------- */
-html[data-style=glass] .live-strip{border:1px solid var(--vg-edge);border-radius:22px;background:var(--vg-bg);box-shadow:var(--vg-hi),0 26px 50px -24px rgba(0,0,0,.8)}
-html[data-style=glass] .live-strip .strip-header{border-bottom:0;background:none;height:52px}
-html[data-style=glass] .live-strip .combined,html[data-style=glass] .live-strip .partner{border-left:0}
-html[data-style=glass] .live-strip .platform-strip{gap:10px;padding:0 12px 4px}
-html[data-style=glass] .live-strip .platform{background:rgba(255,255,255,.05);border:1px solid rgba(151,223,255,.12);border-radius:16px;padding:11px 16px 12px}
-html[data-style=glass] .live-strip .platform+.platform{border-left:1px solid rgba(151,223,255,.12)}
-html[data-style=glass] .live-strip .platform:before{display:none}
-html[data-style=glass] .live-strip .goal-track{height:5px;border-radius:99px;background:rgba(255,255,255,.14)}html[data-style=glass] .live-strip .goal-fill{border-radius:99px;box-shadow:none}
-html[data-style=glass] .live-strip footer{border-top:0}
+/* Glass surfaces */
+body.voyager-console :is(.card,.security-intro,.pool-selector,.identity-bar,.home-intro,.points-intro){
+ background:var(--vg-sheen),var(--vg-glass);-webkit-backdrop-filter:var(--vg-blur);backdrop-filter:var(--vg-blur);
+ border:1px solid var(--vg-edge);border-radius:var(--vg-radius);box-shadow:var(--vg-shadow);
+}
+body.voyager-console .card .card,body.voyager-console .card :is(.stat,.home-kpi,.bucket,.detail-stat){-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(255,255,255,.035);border:1px solid rgba(151,223,255,.10);border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+body.voyager-console :is(.stat,.home-kpi,.bucket,.detail-stat,.group-option,.preset,.platform-counts>div){border-radius:16px}
+body.voyager-console .home-kpi.featured{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0) 50%),rgba(65,105,225,.22);border-color:var(--vg-edge-hi)}
+body.voyager-console .bucket{background:var(--vg-sheen),rgba(16,26,41,.5);border:1px solid var(--vg-edge)}
 
-/* ---------- Versus timer ---------- */
-html[data-style=glass] #cooldown{margin:8px;width:624px;height:224px;padding:14px 24px 12px;border-radius:26px;background:var(--vg-bg);border:1px solid var(--vg-edge);box-shadow:var(--vg-hi),0 26px 50px -24px rgba(0,0,0,.8);text-shadow:0 1px 3px rgba(3,9,22,.7)}
-html[data-style=glass] #cooldown .command strong{display:inline-block;font-size:26px;color:#fff;background:var(--vg-blue);border:1px solid rgba(151,223,255,.5);border-radius:999px;padding:4px 16px;margin-top:4px;text-shadow:none}
-html[data-style=glass] #cooldown .progress{height:5px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;margin:8px 0 10px}
-html[data-style=glass] #cooldown .progress span{border-radius:99px;background:linear-gradient(90deg,var(--vg-blue),var(--vg-cyan));box-shadow:none}
-html[data-style=glass] #cooldown #timer-value{font-size:62px}
+body.voyager-console :is(.home-intro,.points-intro,.pool-selector){padding:22px 26px;box-sizing:border-box}
 
-/* ---------- support alert line ---------- */
-.card .orb{display:none}
-html[data-style=glass] .card{--ac:#f2cd73;clip-path:none;overflow:hidden;border-radius:1.6em;align-items:center;transform:none;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,0) 48%),rgba(12,22,38,.68);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 1.4em 2.8em -1.2em rgba(0,0,0,.8),0 0 2.4em -.7em var(--ac);text-shadow:0 1px 2px rgba(0,0,0,.45);transition:opacity .3s,width .7s cubic-bezier(.2,.9,.2,1)}
-html[data-style=glass] .card[data-kind=follow]{--ac:#97dfff;--pc:#2f6f9a}html[data-style=glass] .card[data-kind=bits]{--ac:#ffb366;--pc:#c96a1e}html[data-style=glass] .card[data-kind=raid]{--ac:#5ee8a4;--pc:#1f8f5c}
-html[data-style=glass] .card::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(115deg,var(--ac),rgba(65,105,225,.7) 30%,rgba(255,255,255,.1) 58%,rgba(151,223,255,.55));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none;z-index:2}
-html[data-style=glass] .card .bg,html[data-style=glass] .card .box,html[data-style=glass] .card .bar,html[data-style=glass] .card .run{display:none}
-html[data-style=glass] .card .orb{display:flex;flex:none;position:relative;width:2.5em;height:2.5em;margin:.5em 0 .5em .5em;border-radius:50%;align-items:center;justify-content:center;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 44%),var(--pc,#b98a2a);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 0 1.3em -.2em var(--ac)}
-html[data-style=glass] .card .orb svg.sym{width:60%;height:60%;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
-html[data-style=glass] .card .orb svg.ring{position:absolute;inset:-.34em;width:calc(100% + .68em);height:calc(100% + .68em);transform:rotate(-90deg);fill:none;stroke:var(--ac);stroke-width:5;stroke-linecap:round;stroke-dasharray:1;opacity:.95}
-html[data-style=glass] .card .body{padding:.5em 1.6em .55em .95em;flex:none}
-html[data-style=glass] .card .row{min-height:2.2em}
-html[data-style=glass] .card .top{border-right:0;padding-right:0;font-size:.8em;letter-spacing:.26em}
-html[data-style=glass] .card .top,html[data-style=glass] .card .name,html[data-style=glass] .card .line,html[data-style=glass] .card .msg{opacity:0;filter:blur(7px);transform:translateX(-.6em);transition:opacity .35s,filter .45s,transform .5s cubic-bezier(.2,.9,.2,1)}
-html[data-style=glass] .card .rise{opacity:1;filter:none;transform:none}
-html[data-style=glass] .card.now .top,html[data-style=glass] .card.now .name,html[data-style=glass] .card.now .line,html[data-style=glass] .card.now .msg{opacity:1;filter:none;transform:none}
-html[data-style=glass] .card .name{font-weight:600;letter-spacing:.01em}html[data-style=glass] .card .name .vplat{opacity:1;transform:none}
-html[data-style=glass] .card .line{color:#c9d8e8}
-html[data-style=glass] .card .chip{border-radius:999px;padding:.4em .8em;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.24);color:#e6eef7;letter-spacing:.1em}
-html[data-style=glass] .card .chip.surge{background:#ffb366;border-color:#ffb366;color:#2a1503}
-html[data-style=glass] .card .goal .track{transform:none;border-radius:99px;background:rgba(255,255,255,.14)}html[data-style=glass] .card .goal .fill{border-radius:99px;background:linear-gradient(90deg,#4169e1,#97dfff)}
-html[data-style=glass] .card .goal b{color:#97dfff}
-html[data-style=glass] .card .sweep{width:34%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent)}
-@media(prefers-reduced-motion:reduce){html[data-style=glass] #surge.on{animation:none}}
+/* Floating page header */
+body.voyager-console :is(.top,.page-head){position:sticky;top:12px;z-index:20;padding:14px 22px;margin-bottom:22px;border:1px solid var(--vg-edge);border-radius:var(--vg-radius);background:var(--vg-sheen),var(--vg-glass-strong);-webkit-backdrop-filter:var(--vg-blur);backdrop-filter:var(--vg-blur);box-shadow:var(--vg-shadow)}
+body.voyager-console :is(.top,.page-head) h1{font-size:28px;text-transform:none;letter-spacing:.6px}
 
-/* ---------- 3.21.4 boxed panels ----------
-   The same glass, with squared-off boxes in place of the pill "bubbles". Corners are only slightly softened.
-   Round badges stay round; bars keep a small radius. */
-html[data-style=glass] .goal-strip .goals{border-radius:calc(8 * var(--s))}
-html[data-style=glass] :is(.glass,#promo,#surge,#toast,#ticker,#hints,.live-strip,#cooldown){border-radius:10px}
-html[data-style=glass] .live-strip .platform{border-radius:8px}
-html[data-style=glass] :is(#hints .k,#cooldown .command strong){border-radius:6px}
-html[data-style=glass] .pchip,html[data-style=glass] #streak .head{border-radius:8px}
-html[data-style=glass] .card{border-radius:.45em}
-html[data-style=glass] .card .chip{border-radius:.3em}
-html[data-style=glass] #toast{padding-left:12px}html[data-style=glass] #surge{padding-left:12px}html[data-style=glass] #hints{padding-left:10px}
+/* Controls */
+body.voyager-console :is(button,a.button){border-radius:12px}
+body.voyager-console button.primary,body.voyager-console a.primary{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 55%),#4169e1;border-color:rgba(151,223,255,.5);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 12px 28px -12px rgba(65,105,225,.95)}
+body.voyager-console button.primary:hover:enabled,body.voyager-console a.primary:hover{background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 55%),#4f77ea;border-color:#9edfff}
+body.voyager-console :is(input,select,textarea){border-radius:10px}
+body.voyager-console :is(.pill,.badge,.version){border-radius:999px}
+body.voyager-console dialog{border-radius:24px;background:var(--vg-sheen),var(--vg-glass-strong);-webkit-backdrop-filter:var(--vg-blur);backdrop-filter:var(--vg-blur);border-color:var(--vg-edge-hi)}
+body.voyager-console dialog::backdrop{background:rgba(2,9,19,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+
+/* Giveaway step bar */
+body.voyager-console .vg-steps{display:flex;gap:6px;flex-wrap:wrap;list-style:none;margin:0 0 20px;padding:6px;width:fit-content;max-width:100%;border-radius:999px;border:1px solid var(--vg-edge);background:var(--vg-sheen),var(--vg-glass);-webkit-backdrop-filter:var(--vg-blur);backdrop-filter:var(--vg-blur);box-shadow:var(--vg-shadow)}
+body.voyager-console .vg-steps li{display:flex;align-items:center;gap:8px;height:38px;padding:0 16px 0 5px;border-radius:999px;border:1px solid transparent;color:#9ab0c5;font:700 14px/1 var(--brand-display);letter-spacing:.5px}
+body.voyager-console .vg-steps li b{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.06);font-size:13px}
+body.voyager-console .vg-steps li[data-state=done]{color:#e6eef7}
+body.voyager-console .vg-steps li[data-state=done] b{background:rgba(94,232,164,.18);color:#5ee8a4}
+body.voyager-console .vg-steps li[data-state=current]{color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 60%),#4169e1;border-color:rgba(151,223,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 8px 22px -8px rgba(65,105,225,.9)}
+body.voyager-console .vg-steps li[data-state=current] b{background:rgba(255,255,255,.2)}
+body.voyager-console .vg-steps li[data-state=skip]{display:none}
+
+/* Jump anywhere (Ctrl K) */
+.vg-palette{position:fixed;inset:0;z-index:1000;display:flex;align-items:flex-start;justify-content:center;padding:12vh 16px 16px;background:rgba(2,8,15,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.vg-palette[hidden]{display:none}
+.vg-palette .vg-box{width:min(640px,100%);max-height:72vh;display:flex;flex-direction:column;border-radius:26px;padding:12px;box-sizing:border-box;background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0) 38%),rgba(14,24,38,.86);border:1px solid rgba(151,223,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 40px 90px -20px rgba(0,0,0,.85);-webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%);color:#e6eef7;font:14px/1.4 'Segoe UI',Arial,sans-serif}
+.vg-palette .vg-box .vg-search{display:flex;align-items:center;gap:12px;height:56px;padding:0 16px;flex-direction:row;margin:0;text-align:left;font:inherit;color:#9ab0c5;box-sizing:border-box;width:100%}
+.vg-palette .vg-box .vg-search input{display:block;width:auto;min-width:0;margin:0;padding:0;border-radius:0;box-shadow:none;text-align:left}
+.vg-palette .vg-box{text-align:left;line-height:1.4}
+.vg-palette .vg-search{display:flex;align-items:center;gap:12px;height:56px;padding:0 16px;border-radius:18px;background:rgba(8,15,24,.55);border:1px solid rgba(151,223,255,.24)}
+.vg-palette .vg-search input{flex:1;height:100%;border:0;outline:none;background:transparent;color:#e6eef7;font:18px 'Segoe UI',Arial,sans-serif}
+.vg-palette .vg-search input::placeholder{color:#8ea6bd}
+.vg-palette ul{list-style:none;margin:6px 0 0;padding:0;overflow:auto}
+.vg-palette .vg-head{font:700 11px/1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:1.8px;text-transform:uppercase;color:#8ea6bd;padding:14px 14px 6px}
+.vg-palette .vg-item{display:flex;align-items:center;gap:14px;min-height:46px;padding:0 12px;border-radius:14px;border:1px solid transparent;cursor:pointer}
+.vg-palette .vg-item .vg-ico{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(151,223,255,.14);color:#97dfff}
+.vg-palette .vg-item .vg-label{flex:1}
+.vg-palette .vg-item .vg-hint{font-size:12px;color:#9ab0c5}
+.vg-palette .vg-item[aria-selected=true]{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0)),rgba(65,105,225,.28);border-color:rgba(151,223,255,.34)}
+.vg-palette .vg-empty{padding:22px 14px;color:#9ab0c5}
+.vg-palette .vg-foot-keys{display:flex;gap:16px;padding:10px 14px 2px;margin-top:6px;border-top:1px solid rgba(151,223,255,.10);font-size:12px;color:#9ab0c5}
+.vg-palette kbd{font:600 11px 'Segoe UI',sans-serif;padding:2px 7px;border-radius:6px;border:1px solid rgba(151,223,255,.25);color:#c9d8e8}
+
+@media(max-width:900px){
+ body.voyager-console .shell{display:block}
+ body.voyager-console .rail{position:static;height:auto;margin:12px}
+ body.voyager-console .sidebar{position:static;width:auto;margin:12px;inset:auto}
+ body.voyager-console .sidebar~main,body.voyager-console>main{margin-left:0}
+ body.voyager-console nav.vg-nav{flex-direction:row;flex-wrap:wrap}
+ body.voyager-console .vg-nav .vg-group{display:none}
+ body.voyager-console :is(.top,.page-head){position:static}
+}
+@media(prefers-reduced-transparency:reduce){
+ body.voyager-console{--vg-glass:#101a29;--vg-glass-strong:#0e1826}
+}
+@media(prefers-reduced-motion:reduce){body.voyager-console .vg-nav a{transition:none}}
+
+/* ── 2.11: one header, logos placed once, status card, help panel, giveaway tabs ── */
+/* The "Voyager Control" banner with three logos is no longer repeated on control pages.
+   The Entrant board (a display screen) keeps it. */
+body.voyager-console:not(.entrant-monitor) main>:is(.identity-bar,.identity){display:none}
+/* Home: the sidebar already links to these, so the duplicate launch cards and tool list are hidden. */
+body.voyager-home .dashboard-destinations,body.voyager-home .dashboard-tools{display:none}
+body.voyager-home .overview-grid{grid-template-columns:minmax(0,1fr)}
+
+/* Sidebar footer */
+body.voyager-console .vg-foot{margin-top:auto;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(151,223,255,.10);box-shadow:inset 0 1px 0 rgba(255,255,255,.05);display:flex;flex-direction:column;gap:8px}
+body.voyager-console :is(.rail,.sidebar)>.vg-foot{margin-top:auto}
+body.voyager-console :is(.rail,.sidebar){display:flex;flex-direction:column}
+body.voyager-console .vg-status{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;font:12px/1.3 'Segoe UI',Arial,sans-serif}
+body.voyager-console .vg-status li{display:flex;align-items:center;gap:8px;color:#cfe0f2}
+body.voyager-console .vg-status .vg-name{flex:1}
+body.voyager-console .vg-status .vg-state{color:#9ab0c5}
+body.voyager-console .vg-dot{width:8px;height:8px;border-radius:50%;flex:none;background:#53687e}
+body.voyager-console .vg-status [data-state=ok] .vg-dot{background:#5ee8a4;box-shadow:0 0 8px #5ee8a4}
+body.voyager-console .vg-status [data-state=ok] .vg-state{color:#7ff0b5}
+body.voyager-console .vg-status [data-state=error] .vg-dot{background:#ff7a87;box-shadow:0 0 8px #ff7a8799}
+body.voyager-console .vg-status [data-state=error] .vg-state{color:#ff9aa6}
+body.voyager-console .vg-status [data-state=wait] .vg-dot{background:#ffd27a}
+body.voyager-console .vg-status [data-state=demo] .vg-dot{background:#ffd27a}
+body.voyager-console .vg-foot-links{display:flex;gap:12px;padding-top:6px;border-top:1px solid rgba(151,223,255,.08)}
+body.voyager-console .vg-foot-links a{font:600 13px/1.2 var(--brand-display);letter-spacing:.3px;color:#97dfff;text-decoration:none}
+body.voyager-console .vg-foot-links a:hover,body.voyager-console .vg-foot-links a.active{color:#fff}
+body.voyager-console .vg-presented{display:flex;align-items:center;gap:10px;padding:10px 8px 0}
+body.voyager-console .vg-presented[hidden]{display:none}
+body.voyager-console .vg-presented span{flex:1;font:600 10px/1 var(--brand-display);letter-spacing:1.3px;color:#8ea6bd}
+body.voyager-console .vg-presented img{height:26px;width:auto;opacity:.5;filter:grayscale(.35);transition:opacity .2s,filter .2s}
+body.voyager-console .vg-presented:hover img{opacity:1;filter:none}
+
+/* Home: partner logos once, in the welcome panel */
+body.voyager-console .home-intro{display:flex;align-items:center;gap:24px}
+body.voyager-console .vg-home-partners{margin-left:auto;padding-left:26px;border-left:1px solid rgba(151,223,255,.12)}
+body.voyager-console .vg-home-partners[hidden]{display:none}
+body.voyager-console .vg-home-partners span{font:600 10px/1 var(--brand-display);letter-spacing:1.6px;color:#8ea6bd}
+body.voyager-console .vg-home-partners img{height:52px;width:auto}
+body.voyager-console .vg-home-partners{display:grid;grid-template-columns:auto auto;column-gap:22px;row-gap:10px;justify-items:center}
+body.voyager-console .vg-home-partners span{grid-column:1/-1}
+
+/* Giveaway tabs */
+body.voyager-console .vg-subtabs{display:flex;gap:6px;flex-wrap:wrap;width:fit-content;max-width:100%;margin:0 0 18px;padding:5px;border-radius:999px;border:1px solid var(--vg-edge);background:var(--vg-sheen),var(--vg-glass);-webkit-backdrop-filter:var(--vg-blur);backdrop-filter:var(--vg-blur)}
+body.voyager-console .vg-subtabs a{display:flex;align-items:center;min-height:36px;padding:0 16px;border-radius:999px;border:1px solid transparent;color:#a7bccf;text-decoration:none;font:700 14px/1 var(--brand-display);letter-spacing:.4px}
+body.voyager-console .vg-subtabs a:hover{color:#fff;background:rgba(255,255,255,.05)}
+body.voyager-console .vg-subtabs a.active{color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0)),rgba(65,105,225,.3);border-color:var(--vg-edge-hi)}
+
+/* Help for this page */
+body.voyager-console .vg-help-btn{width:40px;height:40px;min-width:40px;padding:0;border-radius:12px;font:700 17px/1 var(--brand-display);margin-left:8px;cursor:pointer;color:#e6eef7;border:1px solid rgba(151,223,255,.22);background:rgba(255,255,255,.06)}
+body.voyager-console .vg-help-btn[aria-expanded=true]{background:rgba(65,105,225,.35);border-color:var(--vg-edge-hi)}
+.vg-help{position:fixed;top:16px;right:16px;bottom:16px;width:min(480px,calc(100vw - 32px));z-index:900;display:flex;flex-direction:column;border-radius:24px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0) 30%),rgba(14,24,38,.92);border:1px solid rgba(151,223,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 40px 90px -20px rgba(0,0,0,.85);-webkit-backdrop-filter:blur(24px) saturate(165%);backdrop-filter:blur(24px) saturate(165%)}
+.vg-help[hidden]{display:none}
+.vg-help-head{display:flex;align-items:center;gap:12px;padding:14px 14px 12px 20px;border-bottom:1px solid rgba(151,223,255,.12)}
+.vg-help-title{flex:1;font:700 13px/1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:#97dfff}
+.vg-help-head a{font:13px 'Segoe UI',sans-serif;color:#97dfff}
+.vg-help-close{width:36px;height:36px;border-radius:11px;border:1px solid rgba(151,223,255,.2);background:rgba(255,255,255,.06);color:#e6eef7;cursor:pointer;font-size:15px}
+.vg-help iframe{flex:1;width:100%;border:0;background:#080f18}
+body.voyager-console .shell>main{align-self:start}
+body.voyager-console nav.vg-subtabs{display:flex;flex-direction:row}
+body.voyager-console .shell>main{margin-top:0;margin-bottom:0}
+body.voyager-console :is(.top,.page-head).vg-has-help{padding-right:72px}
+body.voyager-console .vg-has-help>.vg-help-btn{position:absolute;right:16px;top:50%;transform:translateY(-50%);margin:0}
+
+/* 2.21.0: status bar under every page title, folded set-up cards, sidebar version */
+body.voyager-console :is(.top,.page-head).vg-has-bar{flex-wrap:wrap;row-gap:10px}
+body.voyager-console .vg-bar{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;padding-top:10px;border-top:1px solid rgba(151,223,255,.10)}
+body.voyager-console .vg-pill{display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:0 11px;border-radius:999px;border:1px solid rgba(151,223,255,.14);background:rgba(8,15,24,.45);color:#9ab0c5;text-decoration:none;font:700 11.5px/1 var(--brand-display);letter-spacing:1.1px;text-transform:uppercase}
+body.voyager-console .vg-pill:hover{border-color:rgba(151,223,255,.4);color:#fff}
+body.voyager-console .vg-pill i{width:7px;height:7px;border-radius:50%;background:#6b7d90;flex:none}
+body.voyager-console .vg-pill .vg-state{color:#cfe0f2;letter-spacing:.4px;text-transform:none;font:600 12px/1 'Segoe UI',Arial,sans-serif}
+body.voyager-console .vg-pill[data-state=ok]{border-color:rgba(94,232,164,.3)}body.voyager-console .vg-pill[data-state=ok] i{background:#5ee8a4;box-shadow:0 0 8px #5ee8a4}body.voyager-console .vg-pill[data-state=ok] .vg-state{color:#7ff0b5}
+body.voyager-console .vg-pill[data-state=warn]{border-color:rgba(255,210,122,.35)}body.voyager-console .vg-pill[data-state=warn] i{background:#ffd27a;box-shadow:0 0 8px #ffd27a99}body.voyager-console .vg-pill[data-state=warn] .vg-state{color:#ffe1a6}
+body.voyager-console .vg-pill[data-state=error]{border-color:rgba(255,122,135,.4)}body.voyager-console .vg-pill[data-state=error] i{background:#ff7a87;box-shadow:0 0 8px #ff7a8799}body.voyager-console .vg-pill[data-state=error] .vg-state{color:#ff9aa6}
+body.voyager-console .vg-pill[data-state=wait] i{background:#ffd27a}
+body.voyager-console .vg-fold{margin-top:6px}
+body.voyager-console .vg-fold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;border:1px dashed rgba(151,223,255,.22);color:#9ab0c5;font:700 13px/1.2 var(--brand-display);letter-spacing:.4px}
+body.voyager-console .vg-fold>summary::-webkit-details-marker{display:none}
+body.voyager-console .vg-fold>summary::before{content:'▸';color:#7fb6d9}
+body.voyager-console .vg-fold[open]>summary::before{content:'▾'}
+body.voyager-console .vg-fold>summary small{font:500 12px/1.2 'Segoe UI',Arial,sans-serif;color:#8ea6bd}
+body.voyager-console .vg-fold>summary a{color:#97dfff;text-decoration:none}
+body.voyager-console .vg-fold>summary:hover{border-color:rgba(151,223,255,.45);color:#fff}
+body.voyager-console .vg-fold-body{padding-top:12px;display:flex;flex-direction:column;gap:10px}
+body.voyager-console .vg-version{font:600 12px/1.2 'Segoe UI',Arial,sans-serif;color:#8ea6bd;flex:1}

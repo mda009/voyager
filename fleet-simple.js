@@ -1,4 +1,4 @@
-/* Voyager support alerts: the slim alert line (3.17.0), with the glass style on top (3.19.0, voyager-glass.css). The default look of Voyager_Fleet_Overlay.html.
+/* Voyager support alerts: the slim alert line (3.17.0), with the glass style on top (3.19.0, voyager-glass-overlay.css). The default look of Voyager_Fleet_Overlay.html.
    One thin row in the goals strip's family: the kind of support, the platform mark and name, one detail, drawn in and typed out.
    Same Fleet Alerts queue, same connection, same Lumia and camera cues as the ship scenes (?ships=1 brings those back).
    3.17.0 adds: larger lines for larger support (with a count-up and a light sweep), the viewer's message on a second row,
@@ -16,7 +16,7 @@ const cueAttempts=new Set(),fmt=n=>Number(n||0).toLocaleString();
 // timers that belong to the alert on screen; stop() clears them all
 const later=(ms,fn)=>{const g=gen,t=setTimeout(()=>{timers.delete(t);if(g===gen)fn();},ms);timers.add(t);return t;};
 function applyLook(){const pos=q.get('pos'),al=q.get('align'),k=Number(q.get('size')),fs=q.get('style');
-  document.documentElement.dataset.style=fs==='glass'||fs==='classic'?fs:look.style==='classic'?'classic':'glass'; // 3.19.0: the glass style (voyager-glass.css)
+  document.documentElement.dataset.style=fs==='glass'||fs==='classic'?fs:look.style==='classic'?'classic':'glass'; // 3.19.0: the glass style (voyager-glass-overlay.css)
   document.body.dataset.pos=['top','middle','bottom'].includes(pos)?pos:look.pos;document.body.dataset.align=['left','center','right'].includes(al)?al:look.align;
   slot.style.setProperty('--k',String(q.has('size')&&Number.isFinite(k)?Math.max(.6,Math.min(2,k)):look.size));}
 function setLook(l){if(!l||typeof l!=='object')return;look={...DEFAULTS,...l,big:{...DEFAULTS.big,...(l.big||{})},huge:{...DEFAULTS.huge,...(l.huge||{})}};applyLook();}
@@ -158,16 +158,16 @@ const EXTRA={message:e=>{e.message='Fourteen months already. Best crew on the pl
   fireworks:e=>{e._party=true;},surge:e=>{e._tie={surge:{active:true,multiplier:1.5},rates:{gift:100,bit:1},subathon:null};},subathon:e=>{e._tie={surge:null,rates:tie.rates,subathon:{total:18,target:25,counts:{gift:true,sub:true,bits:true}}};}};
 function sample(stage=1,values={}){if(!demo&&!preview)return;stage=Math.max(1,Math.min(6,Number(stage)||1));offset=0;stop();
   const e={platform:values.platform||q.get('platform')||'twitch',source:values.source||q.get('source')||'',id:window.VoyagerFleetCrypto.uuid(),stage,name:values.name||q.get('name')||'MDA009',amount:Number(values.amount||q.get('amount'))||(stage===3?5:stage===5?1000:stage===6?42:1),months:Number(values.months||q.get('months'))||12,tier:values.tier||'',startAt:Date.now(),test:true};
-  const extra=values.extra||q.get('extra');if(EXTRA[extra])EXTRA[extra](e);e.duration=durations[e.stage];e.endAt=e.startAt+e.duration*1000;localEvent=e;poll();}
+  const extra=values.extra||q.get('extra');if(EXTRA[extra])EXTRA[extra](e);e.duration=Math.max(durations[e.stage],Math.ceil(look.hold*(e.stage===6?1.5:1))+1);e.endAt=e.startAt+e.duration*1000;localEvent=e;poll();}
 function halt(){localEvent=null;stop();}
 addEventListener('message',e=>{if(!preview||e.source!==parent)return;const d=e.data||{};if(d.type==='voyager.fleet.preview')sample(d.stage,d);if(d.type==='voyager.fleet.stop')halt();if(d.type==='voyager.fleet.look'){pollLook.held=true;setLook(d.look);}});
 if(!preview&&!demo){try{
   client=new window.VoyagerFleetConnection({...window.VOYAGER_CONFIG,readOnly:true});
   client.addEventListener('status',e=>health?.update({connection:e.detail.message,connectionError:e.detail.state==='error'?e.detail.message:''}));
   client.addEventListener('notice',e=>health?.update({connectionError:String(e.detail)}));
-  client.addEventListener('fleet',e=>{state=e.detail.state;offset=e.detail.offset;volume=Math.min(1,Math.max(0,state.volume??.32));const old=Number(state.backendVersion||0)<1.9;
+  client.addEventListener('fleet',e=>{state=e.detail.state;offset=e.detail.offset;volume=Math.min(1,Math.max(0,state.volume??.32));const bv=Number(state.backendVersion||0),old=bv<1.9;
     health?.update({enabled:!!state.enabled,queue:(state.queue||[]).length,lastSync:Date.now(),lumia:!state.lumia?.enabled?'Off':state.lumiaLast?state.lumiaLast.command+' · '+state.lumiaLast.message:'Cues enabled; waiting for playback',camera:!state.camera?.enabled?'Off (Support alerts › Camera spotlight)':state.cameraLast?(state.cameraLast.error?'Error: '+state.cameraLast.error:(state.cameraLast.visible?'Shown':'Hidden')+' · '+(state.cameraLast.source||'')):'On · waiting for the first alert',
-      error:old?'Paste Fleet Alerts v2.0 into Streamer.bot for the short gaps between alerts and viewer messages.':''});
+      error:old?'Paste Fleet Alerts v2.1 into Streamer.bot for the short gaps between alerts and viewer messages.':look.hold>8&&bv<2.1?'Paste Fleet Alerts v2.1 into Streamer.bot to keep alerts on screen longer than 8 seconds.':''});
     if(!state.enabled)halt();else poll();});
   client.connect();
 }catch(e){health?.update({connection:'Error',connectionError:e.message});}}

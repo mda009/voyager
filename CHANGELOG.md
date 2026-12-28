@@ -2,6 +2,20 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.21.5 (29 December 2026)
+
+**Voyager app pages laid out properly again; alerts can stay on screen up to 20 seconds.**
+
+Fixed
+- **Every page in the Voyager app had lost part of its layout** since 3.19.0: headings cut off under the side menu, status items and tabs run together. Cause: the stream's glass style was saved over `voyager-glass.css`, the file that carries the app's own theme. The app theme is back in that file, and the stream style now lives in its own file, `voyager-glass-overlay.css`. The stream's look is unchanged from 3.21.4.
+
+Changed
+- **Time on screen** (Support alerts › How the alert sits on stream) now goes from 4 to **20 seconds**. A raid stays half as long again.
+- **Fleet Alerts v2.1** (Streamer.bot): each alert's place in the queue follows that setting, so the next alert waits its turn. Saving the look sends the time to Streamer.bot. **Until v2.1 is pasted, alerts stay 8 seconds**, and the page says so when you save a longer time.
+- The alert type buttons show the current time ("LINE · 14S").
+
+Checked here: the Support alerts page and the home dashboard drawn at two window widths; slider to 20 saves; a 20-second preview alert stays up and leaves on time; C# v2.1 compiles with the other scripts and the 61 existing C# checks pass. Not checked: v2.1 running in Streamer.bot, and a real queue of alerts at a longer time.
+
 ## 3.21.4 (29 December 2026)
 
 **Glass style back to the look in the "Voyager stream in glass" mock-up, with boxed panels.**
