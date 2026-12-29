@@ -184,7 +184,9 @@ export class Stage{
   async resend(boss,versus,games){this.cue.on=!this.active(boss,versus,games);this.cue.dueAt=this.cue.on?0:1;return this.tick(boss,versus,games);}
   // What OBS did, reported by the Streamer.bot action.
   result(r){this.cue.obs={at:Number(r.at)||this.now(),phase:String(r.phase||''),ok:!!r.ok,message:String(r.message||'').slice(0,300),version:String(r.backendVersion||'')};return this.cue.obs;}
-  view(){return {settings:this.settings,defaults:STAGE_DEFAULTS,slotKinds:SLOT_KINDS,stackKinds:STACK_KINDS,layouts:LAYOUTS,fits:FITS,geometry:geometryFor(this.settings.layout,this.settings.pip),cue:this.cue.last,obs:this.cue.obs||null,forced:this.forcedUntil>this.now(),forcedMode:this.forcedMode,chatCount:this.messages.length,versusRewards:this.versusRewards.slice(-5)};}
+  // 3.21.8: the stage action's last answer says OBS did not respond (no scene list, or an empty current scene): Streamer.bot is not connected to OBS.
+  obsLink(){const o=this.cue.obs;if(!o||o.ok)return {down:false};const down=/not found in OBS|Not found in '':/.test(o.message);return down?{down:true,at:o.at}:{down:false};}
+  view(){return {obsLink:this.obsLink(),settings:this.settings,defaults:STAGE_DEFAULTS,slotKinds:SLOT_KINDS,stackKinds:STACK_KINDS,layouts:LAYOUTS,fits:FITS,geometry:geometryFor(this.settings.layout,this.settings.pip),cue:this.cue.last,obs:this.cue.obs||null,forced:this.forcedUntil>this.now(),forcedMode:this.forcedMode,chatCount:this.messages.length,versusRewards:this.versusRewards.slice(-5)};}
   // Shrink / restore cue to Streamer.bot: once when the stage comes up, once when it goes down. Needs the scene and the
   // nested scene / group that holds the streamer's game, named on the Dreadnought page.
   async tick(boss,versus,games){

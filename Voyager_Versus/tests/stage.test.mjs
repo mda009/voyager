@@ -276,3 +276,12 @@ test('3.12.0 balanced layout: the game is largest, your scene next, two equal ca
   assert.deepEqual([c.stageX,c.stageY,c.stageW,c.stageH],[908,507,1004,565]);assert.equal(c.stageCam,'BRIO CAM');assert.deepEqual([c.stageCamX,c.stageCamY,c.stageCamW,c.stageCamH],[8,666,438,246]);assert.equal(c.stageCam2,'DOG CAM');assert.deepEqual([c.stageCam2X,c.stageCam2Y,c.stageCam2W,c.stageCam2H],[454,666,438,246]);
   assert.match(String(c.stageHide),/MDA CAM Link/,'the camera inside the scene is hidden, so the scene window shows the game only');
 });
+
+test('3.21.8: a stage answer that shows OBS did not respond is flagged as the Streamer.bot to OBS link being down', async()=>{
+  const {Stage}=await import('../local/stage.mjs');const s=new Stage({dataDir:'/tmp/none-'+Date.now(),version:'t'});
+  assert.equal(s.obsLink().down,false);
+  s.result({ok:false,phase:'on',message:"'GAME' is not directly in the scene 'MDA Solo'. Items in that scene: (scene 'MDA Solo' not found in OBS: check the scene name)."});assert.equal(s.obsLink().down,true);
+  s.result({ok:false,phase:'show',message:" Not found in '': SC Ref."});assert.equal(s.obsLink().down,true);
+  s.result({ok:false,phase:'show',message:" Not found in 'MDA Solo': SC Ref."});assert.equal(s.obsLink().down,false,'a missing source in a scene OBS did report is not a link fault');
+  s.result({ok:true,phase:'on',message:"'GAME' moved."});assert.equal(s.obsLink().down,false);
+});

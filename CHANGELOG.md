@@ -2,6 +2,17 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.21.8 (29 December 2026)
+
+**Voyager now says when Streamer.bot cannot reach OBS.**
+
+Found (29 December): the scene and cameras did not move for Versus or the games because Streamer.bot had no connection to OBS. Its log shows it retrying `192.168.50.120:4455` every 30 seconds without success since 28 December 11:22; the stage worked on the stream before that. Voyager sent every cue and Streamer.bot ran the action, but OBS never received anything. The fix is in Streamer.bot (Stream Apps › OBS), not in Voyager.
+
+Added
+- **Status strip:** when the last stage cue came back showing OBS did not answer, the "OBS sources" item turns red and reads "Streamer.bot can't reach OBS", with what to do. It clears on the next cue that works (press Move my scene to check).
+
+Checked here with the two messages from the owner's log (test added). Not checked against a live Streamer.bot.
+
 ## 3.21.7 (29 December 2026)
 
 **Missions page: changes no longer reset themselves.**

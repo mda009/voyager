@@ -211,6 +211,8 @@ async function refresh(){
  if(!hosted){setStatus('host','off','Not running','Start Voyager to see live status.');for(const k of ['obs','site','owed'])setStatus(k,'off','—');return;}
  let h;try{h=await local('/api/health');setStatus('host','ok','v'+h.version);const v=statusCard?.querySelector('.vg-version');if(v)v.textContent='Voyager '+h.version;}catch{setStatus('host','error','Stopped');for(const k of ['obs','site','owed'])setStatus(k,'off','—');return;}
  if(h.sources){const {loaded,stale=0}=h.sources;setStatus('obs',stale?'warn':loaded?'ok':'wait',loaded+' loaded'+(stale?' · '+stale+' stopped':''),stale?'An overlay page that was loaded has stopped asking Voyager for data: hidden, or OBS has an old copy. Screen & overlays says which.':'Overlay pages OBS is asking Voyager for right now. Screen & overlays lists every source.');}else setStatus('obs','off','—');
+ // 3.21.8: the last time Voyager asked Streamer.bot to move the scene, OBS did not answer it
+ if(h.obsLink?.down)setStatus('obs','error','Streamer.bot can\'t reach OBS','The last time a game asked for your scene to move, Streamer.bot had no connection to OBS, so nothing moved. In Streamer.bot open Stream Apps › OBS and connect it (same PC: host 127.0.0.1, port 4455). Then press Move my scene on Voyager Dreadnought › Stage to check.');
  try{const v=await local('/api/public-site',true),u=v.upload||{};
   if(!u.enabled)setStatus('site','off','Off','Set up in Public website.');
   else if(u.lastError)setStatus('site','error','Problem',u.lastError);
