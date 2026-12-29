@@ -2,6 +2,21 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.21.7 (29 December 2026)
+
+**Missions page: changes no longer reset themselves.**
+
+Fixed
+- **Edits to the missions were being thrown away.** The page refreshes itself every 30 seconds, and unless the cursor happened to be in a text box that refresh replaced your changes with the saved missions. Removing a mission, switching one off, changing its type or platform, or adding an idea all lost focus, so the list snapped back. Now any change marks the list as unsaved and the refresh leaves it alone until you save or discard.
+- **Changing a mission's type could block the save**: a goal left over from the old type (for example 300 points on a mission changed to "streams attended") was refused. The goal now fits itself to the new type.
+- A failed save now says "Not saved:" with the reason.
+
+Added
+- **Save missions (unsaved changes)** on the button while there is something to save, a **Discard changes** button, and a warning if you leave the page with unsaved changes.
+- **Move up / Move down** on each mission, to change their order.
+
+Checked here in a test copy: removed, retyped and reordered missions, waited past the refresh (kept), saved, reopened the page (kept), discarded (restored). Not checked on your PC with your own missions.
+
 ## 3.21.6 (29 December 2026)
 
 **Subathon: the usual alerts do the job, with the fireworks.**

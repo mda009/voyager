@@ -3,7 +3,13 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),hosted=location.protocol==='http:'&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname);
 const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!==undefined)n.textContent=x;return n;};
-let token='',view=null,missions=[],paying=false,points=null,medalNames={};
+let token='',view=null,missions=[],paying=false,points=null,medalNames={},dirty=false;
+// 3.21.7: edits used to be thrown away by the page's own 30-second refresh unless a text box happened to have the cursor in it.
+// Now any change marks the list as unsaved, and the refresh leaves the list alone until it is saved or discarded.
+const pick=v=>v.missions.map(({id,title,type,target,reward,platform,enabled})=>({id,title,type,target,reward,platform,enabled}));
+function showDirty(){const b=$('save-missions');if(b){b.textContent=dirty?'Save missions (unsaved changes)':'Save missions';b.classList.toggle('primary',true);}const d=$('discard-missions');if(d)d.hidden=!dirty;}
+const touch=()=>{if(!dirty){dirty=true;showDirty();}};
+addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 const notice=(text,bad)=>{const n=$('notice');n.hidden=!text;n.textContent=text||'';n.dataset.state=bad?'error':'ok';};
 async function api(path,body){
   if(!token)token=(await(await fetch('/api/admin')).json()).token;
@@ -20,20 +26,21 @@ function render(){
     const live=view.missions.find(x=>x.id===m.id);
     const card=el('article','card cm-mission'+(m.enabled?'':' off'));
     const head=el('div','cm-mhead');
-    const title=el('input','cm-title');title.value=m.title;title.maxLength=40;title.setAttribute('aria-label','Mission name');title.oninput=()=>{m.title=title.value;};
-    const on=el('label','cm-on');const cb=el('input');cb.type='checkbox';cb.checked=m.enabled;cb.onchange=()=>{m.enabled=cb.checked;render();};on.append(cb,' On');
-    const del=el('button','link','Remove');del.type='button';del.onclick=()=>{missions.splice(i,1);render();};
-    head.append(title,on,del);card.append(head);
+    const title=el('input','cm-title');title.value=m.title;title.maxLength=40;title.setAttribute('aria-label','Mission name');title.oninput=()=>{m.title=title.value;touch();};
+    const on=el('label','cm-on');const cb=el('input');cb.type='checkbox';cb.checked=m.enabled;cb.onchange=()=>{m.enabled=cb.checked;touch();render();};on.append(cb,' On');
+    const del=el('button','link','Remove');del.type='button';del.onclick=()=>{missions.splice(i,1);touch();render();};
+    const mv=(label,to,tip)=>{const b=el('button','link',label);b.type='button';b.title=tip;b.setAttribute('aria-label',tip);b.disabled=to<0||to>=missions.length;b.onclick=()=>{missions.splice(to,0,missions.splice(i,1)[0]);touch();render();};return b;};
+    head.append(title,on,mv('↑',i-1,'Move up'),mv('↓',i+1,'Move down'),del);card.append(head);
     const row=el('div','cm-fields');
-    const type=el('select');for(const [k,t] of Object.entries(view.types)){const o=el('option','',t.label);o.value=k;o.selected=k===m.type;type.append(o);}type.onchange=()=>{m.type=type.value;render();};
+    const type=el('select');for(const [k,t] of Object.entries(view.types)){const o=el('option','',t.label);o.value=k;o.selected=k===m.type;type.append(o);}type.onchange=()=>{m.type=type.value;const nt=view.types[m.type]||{},mx=m.type==='earnPoints'?10000000:nt.max||7;if(!(m.target>=1))m.target=1;if(m.target>mx)m.target=mx;/* 3.21.7: a goal left over from the old type no longer blocks the save */touch();render();};
     const lt=el('label','','What to do');lt.append(type);
     const mid=view.missionMedals?.[m.type];if(mid){const tag=el('span','cm-medal','⬢ Works toward '+(medalNames[mid]||mid));tag.title='Progress this week counts toward the '+(medalNames[mid]||mid)+' medal too.';lt.append(tag);}
     const t=view.types[m.type]||{},max=m.type==='earnPoints'?10000000:t.max||7;if(t.max===1)m.target=1;
-    const goal=el('input');goal.type='number';goal.min='1';goal.max=String(max);goal.value=m.target;goal.disabled=max===1;goal.oninput=()=>{m.target=Number(goal.value);};
+    const goal=el('input');goal.type='number';goal.min='1';goal.max=String(max);goal.value=m.target;goal.disabled=max===1;goal.oninput=()=>{m.target=Number(goal.value);touch();};
     const lg=el('label','','Goal ('+(view.types[m.type]?.unit||'')+')');lg.append(goal);
-    const reward=el('input');reward.type='number';reward.min='0';reward.max=String(view.rewardMax||50);reward.value=m.reward;reward.oninput=()=>{m.reward=Math.min(view.rewardMax||50,Number(reward.value));};reward.onchange=()=>{reward.value=m.reward;};
+    const reward=el('input');reward.type='number';reward.min='0';reward.max=String(view.rewardMax||50);reward.value=m.reward;reward.oninput=()=>{m.reward=Math.min(view.rewardMax||50,Number(reward.value));touch();};reward.onchange=()=>{reward.value=m.reward;};
     const lr=el('label','','Reward (max '+(view.rewardMax||50)+' points)');lr.append(reward);
-    const plat=el('select');for(const [k,label] of Object.entries(view.platforms||{all:'All platforms'})){const o=el('option','',label);o.value=k;o.selected=k===(m.platform||'all');plat.append(o);}plat.onchange=()=>{m.platform=plat.value;};
+    const plat=el('select');for(const [k,label] of Object.entries(view.platforms||{all:'All platforms'})){const o=el('option','',label);o.value=k;o.selected=k===(m.platform||'all');plat.append(o);}plat.onchange=()=>{m.platform=plat.value;touch();};
     const lp=el('label','','Platform');lp.append(plat);
     row.append(lt,lg,lr,lp);card.append(row);
     if(t.support)card.append(el('p','st-hint cm-sub-hint',m.type==='subscribe'?'Counts a new sub, a renewal (resub / membership milestone) or a gifted sub received this week.':m.type==='giftSubs'?'Counts subs or memberships gifted this week. Anonymous gifts can\'t be credited.':'Counts anyone who renews this week with at least this many months.'));
@@ -81,10 +88,10 @@ function render(){
     else if(ap.pending){pill.dataset.state='wait';pill.textContent=ap.pending+' waiting · pays when Streamer.bot is connected';}
     else{pill.dataset.state='ok';pill.textContent='On · '+(ap.last?.at?'last paid '+ago(ap.last.at):'nothing owed');}}
 }
-async function load(){try{view=await api('/api/community');if(!missions.length||!document.querySelector('.cm-missions input:focus'))missions=view.missions.map(({id,title,type,target,reward,platform,enabled})=>({id,title,type,target,reward,platform,enabled}));render();}catch(e){notice(e.message,true);}}
+async function load(){try{view=await api('/api/community');if(!dirty)missions=pick(view);render();}catch(e){notice(e.message,true);}}
 $('show-missions').onclick=async()=>{try{const showing=view?.panel?.visible&&view.panel.config.kind==='missions';const r=await api('/api/community/panel',showing?{visible:false}:{config:{...(view?.panel?.config||{}),kind:'missions'},visible:true});view.panel=r.panel;notice(showing?'Missions panel hidden.':'Missions panel is on stream. Change its size and position in Seasons › Show on stream.');renderShow();}catch(e){notice(e.message,true);}};
 function renderShow(){const on=view?.panel?.visible&&view.panel.config.kind==='missions';$('show-missions').textContent=on?'Hide from stream':'Show on stream';}
-$('add-mission').onclick=()=>{missions.push({id:'m'+Date.now().toString(36),title:'New mission',type:'earnPoints',target:300,reward:25,enabled:true});render();};
+$('add-mission').onclick=()=>{missions.push({id:'m'+Date.now().toString(36),title:'New mission',type:'earnPoints',target:300,reward:25,platform:'all',enabled:true});touch();render();};
 // 2.20.21: mission ideas, each tied to a medal. Add one, then Save missions.
 function renderIdeas(){
   const box=$('ideas');if(!box||!view?.ideas)return;box.textContent='';
@@ -93,12 +100,13 @@ function renderIdeas(){
     const mid=view.missionMedals?.[idea.type];
     card.append(el('b','',idea.title),el('span','cm-idea-what',idea.blurb),el('span','cm-medal','⬢ '+(medalNames[mid]||mid||'')+' · +'+idea.reward+' pts'));
     const b=el('button','',have?'Added':'+ Add');b.type='button';b.disabled=have||missions.length>=8;
-    b.onclick=()=>{missions.push({id:idea.id,title:idea.title,type:idea.type,target:idea.target,reward:idea.reward,platform:'all',enabled:true});render();notice(idea.title+' added. Save missions to start it (up to 8 missions).');};
+    b.onclick=()=>{missions.push({id:idea.id,title:idea.title,type:idea.type,target:idea.target,reward:idea.reward,platform:'all',enabled:true});touch();render();notice(idea.title+' added. Save missions to start it (up to 8 missions).');};
     card.append(b);box.append(card);
   }
 }
 (async()=>{try{if(!hosted)return;const r=await fetch('/api/admin');token=token||(await r.json()).token;const m=await(await fetch('/api/medals',{headers:{'X-Voyager-Token':token}})).json();medalNames=Object.fromEntries((m.catalogue||[]).map(x=>[x.id,x.name]));if(view)render();}catch{}})();
-$('save-missions').onclick=async()=>{try{view=await api('/api/community/missions',{missions});missions=view.missions.map(({id,title,type,target,reward,platform,enabled})=>({id,title,type,target,reward,platform,enabled}));notice('Missions saved.');render();}catch(e){notice(e.message,true);}};
+$('save-missions').onclick=async()=>{try{view=await api('/api/community/missions',{missions});missions=pick(view);dirty=false;showDirty();notice('Missions saved.');render();}catch(e){notice('Not saved: '+e.message,true);}};
+if($('discard-missions'))$('discard-missions').onclick=()=>{if(!view)return;missions=pick(view);dirty=false;showDirty();render();notice('Changes discarded. The list is back to the saved missions.');};
 $('autopay').onchange=async()=>{try{const r=await api('/api/community/autopay',{enabled:$('autopay').checked});view.autoPay=r.autoPay;render();notice($('autopay').checked?'Auto-pay on: owed points are paid as they come.':'Auto-pay off: use Pay all owed now.');}catch(e){notice(e.message,true);}};
 // 3.11.0: Pay all owed now runs in Voyager's own guarded queue (the same one auto-pay uses). This page no longer pays through its
 // own connection, so a slow answer cannot pay a reward twice and two open pages cannot pay the same list at once.
@@ -134,7 +142,7 @@ async function applyAlign(gift,sub,auto){
   const G=Number.isInteger(gift)&&gift>=0?gift:sub,S=Number.isInteger(sub)&&sub>=0?sub:gift;if(!Number.isInteger(G)||!Number.isInteger(S))throw new Error('Enter the points per gifted sub (and per sub if different).');
   const cap=v=>Math.min(view?.rewardMax||50,v);// missions are capped at 50 points (2.20.21); season goals keep the full payout
   const next=missions.map(m=>m.type==='subscribe'?{...m,reward:cap(S)}:m.type==='giftSubs'?{...m,reward:cap(G)}:m.type==='loyalSub'?{...m,reward:cap(Math.round(S/2))}:m);
-  view=await api('/api/community/missions',{missions:next});missions=view.missions.map(({id,title,type,target,reward,platform,enabled})=>({id,title,type,target,reward,platform,enabled}));
+  view=await api('/api/community/missions',{missions:next});missions=pick(view);dirty=false;showDirty();
   // 2.20.48: community goals keep the rewards you set on the Community goals page; only the supporter bonus follows.
   view=await api('/api/community/season',{supportBonus:G});
   $('align-note').textContent=(auto?'Matched automatically: ':'Saved: ')+'Crew Supporter '+cap(S)+', Fleet Gifter '+cap(G)+', Veteran Crew '+cap(Math.round(S/2))+' (missions max '+(view?.rewardMax||50)+'), supporter bonus '+G+'.';
@@ -147,7 +155,7 @@ async function detectAllocation(){
   if(detected.gift===null&&detected.sub===null)return;
   // Untouched defaults are matched automatically once; anything you edited yourself is left for the button.
   const untouched=missions.filter(m=>ALIGN_DEFAULTS[m.id]!==undefined).every(m=>m.reward===ALIGN_DEFAULTS[m.id])&&(view.goals||[]).filter(g=>ALIGN_DEFAULTS[g.id]!==undefined).every(g=>g.reward===ALIGN_DEFAULTS[g.id]);
-  if(untouched)try{await applyAlign(detected.gift,detected.sub,true);notice('Subscriber rewards were matched to your Currency System ('+(detected.gift??detected.sub)+' per gift).');}catch(e){notice(e.message,true);}
+  if(untouched&&!dirty)try{await applyAlign(detected.gift,detected.sub,true);notice('Subscriber rewards were matched to your Currency System ('+(detected.gift??detected.sub)+' per gift).');}catch(e){notice(e.message,true);}
 }
 setInterval(()=>{if(!autoTried)detectAllocation();},3000);
 // 2.49.0: end-of-stream points check (reads the Points Ledger; reports only).
