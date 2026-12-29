@@ -2,6 +2,15 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.21.9 (29 December 2026)
+
+**The ticker's label reads LIVE.**
+
+Changed
+- The label at the left of the bottom ticker reads **LIVE**, in red with a red dot, in both overlay styles. Until now the Classic style still said "RIGHT NOW", and a source that had not picked up its style yet could show it too. The same ticker is used on the stage.
+
+Checked here in both styles in a browser. Not seen in OBS.
+
 ## 3.21.8 (29 December 2026)
 
 **Voyager now says when Streamer.bot cannot reach OBS.**

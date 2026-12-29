@@ -98,7 +98,8 @@
   background:linear-gradient(115deg,rgba(8,15,24,.52),rgba(15,30,45,.42));box-shadow:0 0 18px #00d8ff10,0 8px 24px #0003;color:var(--bt);font:600 28px/1.1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:2px;text-transform:uppercase;transform:translateY(8px)}#ticker.on{transform:none}
 #ticker::before{display:none}#ticker::after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;background:repeating-linear-gradient(0deg,transparent,transparent 3px,#d9e5ef0a 3px,#d9e5ef0a 4px);opacity:.36}
 #ticker .tag{flex:none;height:100%;display:flex;align-items:center;padding:0 22px 0 26px;font:600 20px Rajdhani;letter-spacing:3px;color:var(--bb);text-shadow:0 1px 3px #0009;background:linear-gradient(90deg,rgba(167,216,255,.10),transparent)}
-#ticker .tag i{width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:12px;box-shadow:0 0 8px var(--green);animation:live 1.4s ease-in-out infinite}
+#ticker .tag{color:#ff7a87}/* 3.21.9: the label reads LIVE, in red, in both styles */
+#ticker .tag i{width:8px;height:8px;border-radius:50%;background:#ff7a87;margin-right:12px;box-shadow:0 0 8px #ff7a87;animation:live 1.4s ease-in-out infinite}
 #ticker .tag::after{content:'';display:inline-block;width:.24em;height:.24em;margin-left:22px;transform:rotate(45deg);border:1px solid var(--bb);opacity:.8}
 #ticker .items-wrap{flex:1;overflow:hidden;height:100%;display:flex;align-items:center}#ticker .items{display:flex;white-space:nowrap;will-change:transform;text-shadow:0 1px 3px #0009,0 0 10px rgba(167,216,255,.12)}
 #ticker .items span{display:inline-block}#ticker .items span::after{content:'';display:inline-block;width:.24em;height:.24em;margin:0 25px 2px;vertical-align:middle;transform:rotate(45deg);border:1px solid var(--bb);opacity:.8}
