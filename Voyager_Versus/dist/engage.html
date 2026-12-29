@@ -76,6 +76,27 @@ body.stage-squadron #toasts,body.stage-squadron #quiz{display:none!important}bod
 /* 3.21.4 boxed panels: squared-off boxes with softened corners in place of pills; badges stay round */
 .wg,#war-board,#war-toast{border-radius:10px}#war-card .tc{border-radius:8px}#war-card .ch,#war-toast .gs span{border-radius:6px}.wc .n i{border-radius:3px}
 #war-board{padding:0 10px}#war-toast{padding-left:10px}
+/* 3.21.10 bigger, and all inside the top 400 px of the page. The owner's OBS scene shows this source twice, cropped: the top 429 px
+   and the bottom 457 px. The cards used to start at 190 px and run past 429, so they were cut off; the type was also too small once
+   the source is scaled onto the stream. Now: a taller scoreboard, a larger result line under it, and wide, shallow cards that take the
+   scoreboard's place while they show. */
+#war-board{top:14px;width:1080px;margin-left:-540px;height:96px;padding:0 14px}
+#war-board .t{padding:0 20px 0 12px;font-size:14px;line-height:1.4}#war-board .t b{font-size:19px}
+.wc{gap:14px;padding:0 12px}.wc .wl{width:58px;height:58px}
+.wc .n{font-size:17px;letter-spacing:.16em}.wc .n i{font-size:11px;padding:3px 7px;margin-left:8px;vertical-align:2px}
+.wc .s{font-size:46px;margin-top:3px}.wc .g{left:84px;top:-2px;font-size:26px}
+#war-toast{top:124px;gap:16px;padding:10px 28px 10px 12px;font-size:29px}#war-toast .wl{width:56px;height:56px}
+#war-toast small{font-size:15px;margin-bottom:5px}#war-toast .gs{gap:10px;margin-left:12px}#war-toast .gs span{font-size:21px;padding:7px 12px}
+#war-card{top:14px;width:1360px;margin-left:-680px;padding:22px 36px 24px}
+#war-card .eb2{font-size:17px}#war-card h3{font-size:66px;margin:8px 0 4px}#war-card p{font-size:25px}
+#war-card .trio{gap:18px;margin:16px 0 0}
+#war-card .tc{display:flex;align-items:center;justify-content:center;gap:16px;padding:12px 16px;text-align:left}#war-card .tc .wl{width:60px;height:60px}
+#war-card .tc b{display:inline;font-size:28px;margin:0}#war-card .tc small{display:block;font-size:19px;margin-top:2px}
+#war-card.res{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"lens eb tb" "lens h tb" "lens ch tb";column-gap:30px;align-items:center;text-align:left}
+#war-card.res>.wl{grid-area:lens;width:112px!important;height:112px!important}#war-card.res>.eb2{grid-area:eb;align-self:end}#war-card.res>h3{grid-area:h;font-size:58px;margin:6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#war-card.res>.ch{grid-area:ch;justify-self:start;align-self:start;font-size:19px;padding:9px 16px}
+#war-card.res>.tb{grid-area:tb;margin:0;max-width:none;gap:10px 34px;font-size:30px}#war-card .tb .h{font-size:15px}#war-card .tb i{width:13px;height:13px;margin-right:12px}
+#war.carding #war-board,#war.carding #war-toast{opacity:0!important}
 body.stage-squadron #war{display:none!important}
 </style></head>
 <body><div id="stage"><div id="toasts"></div><div id="quiz" class="glass cut"></div><div id="panel" class="glass cut"></div><div id="war"><div class="wg" id="war-board"></div><div class="wg" id="war-toast"></div><div class="wg" id="war-card"></div></div></div>
@@ -140,7 +161,7 @@ function warToast(e){const box=document.getElementById('war-toast');box.textCont
   const tx=el('div');tx.append(el('small','',e.title+(e.test?' · test':'')),el('span','',(e.lines&&e.lines[0])||''));box.append(tx);
   if(!e.small){const gs=el('div','gs');for(const k of WINGS)if(e.gains[k]){const s=el('span','','+'+e.gains[k].toLocaleString('en'));s.dataset.sq=k;gs.append(s);}box.append(gs);}
   if(!e.winner)box.style.paddingLeft='22px';else box.style.paddingLeft='';box.classList.add('on');return e.small?4000:7000;}
-function warCard(e){const box=document.getElementById('war-card');box.textContent='';box.className='wg';box.dataset.sq='';
+function warCard(e){const box=document.getElementById('war-card');box.textContent='';box.className='wg';box.dataset.sq='';document.getElementById('war').classList.add('carding');if(e.kind!=='called')box.classList.add('res');
   if(e.kind==='called'){box.append(el('div','eb2','Game called · squadron war'),el('h3','',e.title),el('p','','All three wings score. Play for yours.'));const trio=el('div','trio');
     for(const k of WINGS){const c=el('div','tc');c.dataset.sq=k;c.append(wlens(k),el('b','',warNames[k]||k),el('small','',(e.crew?.[k]||0)+' pilots'));trio.append(c);}box.append(trio);box.classList.add('on');return 7000;}
   const season=e.kind==='season',w=season?e.champion:e.winner;if(w){box.dataset.sq=w;box.classList.add('win');box.style.setProperty('--ac','var(--sq)');box.append(wlens(w));}
@@ -152,7 +173,7 @@ function warCard(e){const box=document.getElementById('war-card');box.textConten
   box.classList.add('on');return 14000;}
 function renderWar(w,quizOn){warBoard(w,quizOn);if(!w)return;warNames=w.names||warNames;
   for(const e of w.events||[]){if(e.id<=warSeen)continue;warSeen=e.id;if(warFirst&&Date.now()+offset-e.at>8000)continue;warQueue.push(e);}warFirst=false;
-  if(Date.now()>=warBusyUntil){document.getElementById('war-toast').classList.remove('on');document.getElementById('war-card').classList.remove('on');
+  if(Date.now()>=warBusyUntil){document.getElementById('war-toast').classList.remove('on');document.getElementById('war-card').classList.remove('on');document.getElementById('war').classList.remove('carding');
     const e=warQueue.shift();if(e){const ms=e.kind==='result'?warToast(e):warCard(e);warBusyUntil=Date.now()+ms+500;}}}
 setInterval(renderQuiz,200);poll();
 })();

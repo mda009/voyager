@@ -2,6 +2,20 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.21.10 (29 December 2026)
+
+**Squadron war: bigger panels that are no longer cut off.**
+
+Found: in the OBS scene the Voyager - Engage source is shown twice, each copy cropped: one shows the top 429 px of the page and one the bottom 457 px. The squadron war cards started 190 px down and ran past 429, so their lower half was cut off. The type was also small once the source is scaled onto the stream.
+
+Changed
+- **Scoreboard:** wider and taller (1080 × 96), scores nearly twice the size, larger wing names and badges.
+- **Result line** after each game: larger, directly under the scoreboard.
+- **Cards** (game called, the night's winner, season champion): wide and shallow, at the top of the page, so they sit wholly inside the visible part. The night and season cards put the winner on the left and the table on the right. While a card shows, it takes the scoreboard's place; the scoreboard returns after it.
+- Everything now sits within the top 300 px of the Engage page.
+
+Checked here in a browser with the cropped area marked, using sample scores: scoreboard, result line and all three cards. Not seen in OBS.
+
 ## 3.21.9 (29 December 2026)
 
 **The ticker's label reads LIVE.**
