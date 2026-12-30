@@ -46,6 +46,7 @@ import {SlipstreamRace} from './race.mjs';
 import {Battleship} from './battleship.mjs';
 import {Raffle} from './raffle.mjs';
 import {Subathon} from './subathon.mjs';
+import {pledgeStore} from './pledge-store.mjs';
 import {FleetLook} from './fleet-look.mjs';
 import {SctcLog} from './sctc-log.mjs';
 import {SquadronWar} from './squadron-war.mjs';
@@ -520,8 +521,10 @@ const server=http.createServer(async(req,res)=>{
       if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Subathon.'});return;}
       if(url.pathname==='/api/subathon'&&req.method==='GET'){response(res,200,{...subathon.view(),connected:bot.status.connected,raffleOn:raffle.settings.enabled});return;}
       if(req.method==='GET'&&url.pathname==='/api/subathon/ship-catalogue'){try{response(res,200,{ok:true,...(await intel.catalogue())});}catch(e){response(res,502,{ok:false,message:'The pledge store list could not be read: '+(e.message||'failed')});}return;}
+      // 3.22.2: the dated pledge-store snapshot (gear, weapons, paints, add-ons, packs, ships) for the prize list
+      if(req.method==='GET'&&url.pathname==='/api/subathon/pledge-store'){response(res,200,{ok:true,...pledgeStore()});return;}
       if(req.method==='POST'){
-        const input=await body(req,262144);
+        const input=await body(req,786432);
         try{
           if(url.pathname==='/api/subathon/settings'){response(res,200,{ok:true,...subathon.configure(input||{})});return;}
           if(url.pathname==='/api/subathon/new-year'){response(res,200,{ok:true,...subathon.loadNewYear(input?.year)});return;}

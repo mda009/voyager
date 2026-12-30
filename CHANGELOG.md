@@ -2,6 +2,19 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.22.2 (30 December 2026)
+
+- **Prize wheel: add anything from the pledge store.** The Subathon tab's prize wheel card has a new chooser and
+  **+ Add from the pledge store** button. Pick a kind (armour, suits and gear packs · weapons and weapons packs · paints ·
+  ship modules, bodykits and extras · ship packs and the game package · every ship and vehicle · everything) and the
+  rows are added with their standard US price, switched off. Prizes under $25 are always open and can be won again;
+  dearer ones get a suggested unlock number and leave the wheel once won.
+- The list comes from a snapshot saved inside Voyager (656 items, read on 30 December 2026); Voyager does not contact
+  the store. Not included: the Subscribers Store (needs a subscriber sign-in), gift cards and physical merchandise.
+  Sale and warbond prices can be lower, and whether an item can be gifted is only shown at checkout.
+- The prize list now holds 1,500 rows (was 400), prize names can be 60 characters (was 40), the filter box also matches
+  a kind (for example "paint"), and only the first 150 matching rows are drawn so the page stays quick.
+
 ## 3.22.1 (30 December 2026)
 
 **Prize wheel: add every ship in the pledge store with one button.**

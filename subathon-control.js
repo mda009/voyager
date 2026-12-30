@@ -45,12 +45,15 @@ function buildStops(){
 }
 // 3.22.0 prize wheel: the slice list is edited as a draft, like the route
 const GROUPS={sub:'Subscriber store',gear:'Weapons and gear',paint:'Paint',bundle:'Bundle',merch:'Merch',ship:'Ship',other:'Other'};
+const ROWS_SHOWN=150; // 3.22.2: the list can hold the whole pledge store, so only the first 150 matching rows are drawn
 function buildSlices(){
   const box=$('slices');box.textContent='';const live=new Map((view.wheel?.slices||[]).map(x=>[x.id,x]));
   if(!wdraft.length)box.append(el('p','st-hint','No slices yet. Add one, or load the New Year\'s Eve wheel plan.'));
   const q=($('slice-filter')?.value||'').trim().toLowerCase(),onCount=wdraft.filter(x=>x.on!==false).length;$('slice-count').textContent=onCount+' of '+wdraft.length+' on the wheel (40 at most)';$('slice-count').style.color=onCount>40?'#ff9a8a':'';
-  wdraft.forEach((x,i)=>{if(q&&!(x.label||'').toLowerCase().includes(q)&&!(q==='on'&&x.on!==false)&&!(q==='off'&&x.on===false))return;const row=el('div','sb-slice'),touch=()=>{wheelDirty=true;$('wheel-note').textContent='Not saved yet.';},set=(k,f)=>e=>{x[k]=f(e.target);touch();};
-    const label=input('text',x.label,{maxlength:40});label.oninput=set('label',t=>t.value);
+  let shown=0,hidden=0;
+  wdraft.forEach((x,i)=>{if(q&&!(x.label||'').toLowerCase().includes(q)&&!(GROUPS[x.group]||'').toLowerCase().includes(q)&&!(q==='on'&&x.on!==false)&&!(q==='off'&&x.on===false))return;
+    if(shown>=ROWS_SHOWN){hidden++;return;}shown++;const row=el('div','sb-slice'),touch=()=>{wheelDirty=true;$('wheel-note').textContent='Not saved yet.';},set=(k,f)=>e=>{x[k]=f(e.target);touch();};
+    const label=input('text',x.label,{maxlength:60});label.title=x.label;label.oninput=set('label',t=>t.value);
     const group=el('select');for(const [k,v] of Object.entries(GROUPS)){const o=el('option','',v);o.value=k;if(k===x.group)o.selected=true;group.append(o);}group.onchange=set('group',t=>t.value);
     const cost=input('number',x.cost,{min:0,max:100000,step:'0.5'});cost.oninput=set('cost',t=>Number(t.value)||0);
     const unlock=input('number',x.unlock||'',{min:0,max:1000000,placeholder:'always'});unlock.oninput=set('unlock',t=>Math.max(0,Math.round(Number(t.value)||0)));
@@ -59,6 +62,7 @@ function buildSlices(){
     const L=live.get(x.id),pill=el('span','st-pill',x.on===false?'Off':!L?'New':L.state==='won'?'Won':L.state==='locked'?'Locked':'Open');pill.dataset.state=x.on===false||!L?'wait':L.state==='open'?'ok':L.state==='won'?'error':'wait';
     const rm=el('button','','Remove');rm.type='button';rm.onclick=()=>{wdraft.splice(i,1);touch();buildSlices();};
     row.append(ul,field('w-label','Prize',label),field('w-group','Kind',group),field('w-cost','Cost ($)',cost),field('w-unlock','Unlock at',unlock),ol,pill,rm);box.append(row);});
+  if(hidden)box.append(el('p','st-hint',hidden+' more rows match and are not drawn. Type in the filter box (a name, a kind such as paint, or on / off) to narrow the list.'));
 }
 function renderWheel(){const w=view.wheel||{slices:[],spins:[],spend:0},s=view.settings.wheel||{enabled:false,cap:0,slices:[]},open=w.slices.filter(x=>x.state==='open').length,locked=w.slices.filter(x=>x.state==='locked').length;
   const p=$('wheel-pill');p.dataset.state=!s.enabled?'wait':open?'ok':'error';p.textContent=!s.enabled?'Off':open+' open · '+locked+' locked'+(w.capped?' · cap reached':'');
@@ -107,9 +111,19 @@ $('slice-filter').oninput=()=>buildSlices();
 // Suggested "unlock at" = cost / $2.50 rounded up to the next 5 (a 60% sub split with 30% kept); change it freely.
 $('add-ships').onclick=async()=>{const b=$('add-ships');b.disabled=true;notice('Reading the pledge store list…');
   try{const d=await api('/api/subathon/ship-catalogue'),have=new Set(wdraft.map(x=>(x.label||'').trim().toLowerCase()));let added=0;
-    for(const ship of d.ships){if(have.has(ship.name.toLowerCase()))continue;if(wdraft.length>=400)break;wdraft.push({id:'',label:ship.name.slice(0,40),group:'ship',cost:ship.price,unlock:Math.ceil(ship.price/2.5/5)*5,once:true,on:false});added++;}
+    for(const ship of d.ships){if(have.has(ship.name.toLowerCase()))continue;if(wdraft.length>=1500)break;wdraft.push({id:'',label:ship.name.slice(0,60),group:'ship',cost:ship.price,unlock:Math.ceil(ship.price/2.5/5)*5,once:true,on:false});added++;}
     if(added){wheelTouch();buildSlices();}
     notice(added?added+' ships and vehicles added from the pledge store ('+d.total+' on sale, one per family, cheapest variant). They are switched off: tick "On the wheel" for the ones you want, then Save the wheel.':'Every family on sale ('+d.ships.length+') is already in the list.');}
+  catch(e){notice(e.message,true);}finally{b.disabled=false;}};
+// 3.22.2: everything in the pledge-store snapshot, by kind. Rows arrive switched off. Small prizes (under $25) are always
+// open and can be won again; dearer ones get a suggested unlock number and leave the wheel once won.
+const KIND_NOTE={armour:'armour, suit and gear pack rows',weapons:'weapon rows',paints:'paint rows',addons:'module, bodykit and extra rows',packs:'pack rows',ships:'ship and vehicle rows',all:'rows'};
+$('add-store').onclick=async()=>{const b=$('add-store'),kind=$('store-kind').value;b.disabled=true;
+  try{const d=await api('/api/subathon/pledge-store'),have=new Set(wdraft.map(x=>(x.label||'').trim().toLowerCase()));let added=0,full=false;
+    for(const it of d.items){if(kind!=='all'&&it.kind!==kind)continue;const label=it.name.slice(0,60);if(have.has(label.toLowerCase()))continue;if(wdraft.length>=1500){full=true;break;}
+      const big=it.price>=25;have.add(label.toLowerCase());wdraft.push({id:'',label,group:it.group,cost:it.price,unlock:big?Math.ceil(it.price/2.5/5)*5:0,once:big,on:false});added++;}
+    if(added){wheelTouch();$('slice-filter').value=kind==='all'?'off':GROUPS[kind==='ships'?'ship':kind==='paints'?'paint':kind==='packs'?'bundle':kind==='addons'?'other':'gear'].toLowerCase();buildSlices();}
+    notice(added?added+' '+KIND_NOTE[kind]+' added from the pledge store as it was on '+d.date+', switched off. Tick "On the wheel" for the ones you want, then Save the wheel.'+(full?' The list is full (1,500 rows).':''):'Everything of that kind is already in the list.');}
   catch(e){notice(e.message,true);}finally{b.disabled=false;}};
 $('save-wheel').onclick=()=>act('/api/subathon/settings',{wheel:{enabled:$('wheel-on').checked,cap:Number($('wheel-cap').value)||0,slices:wdraft}},'Wheel saved.');
 $('wheel-test').onclick=()=>{if(wheelDirty){notice('Save the wheel first, then test it.',true);return;}act('/api/subathon/wheel-test',{},'Test spin sent to the subathon overlay. It starts in a few seconds and counts for nothing.');};

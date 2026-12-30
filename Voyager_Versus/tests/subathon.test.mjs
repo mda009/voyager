@@ -165,3 +165,16 @@ test('3.22.1 prize list: a row switched off stays in the list but never on the w
   const intel=new Intel({dataDir:'/tmp/voyager-test-intel-'+process.pid,fetchJson:async url=>{const p=Number(/page=(\d+)/.exec(url)[1]);asked.push(p);return pages[p]||{items:[]};}});const c=await intel.catalogue();
   assert.deepEqual(asked,[1,2]);assert.equal(c.total,102);assert.equal(c.ships.length,101);assert.ok(c.ships.some(x=>x.name==='Zeus Mk II CL'));
 });
+
+test('3.22.2 pledge store snapshot: every item once with a price, kind and wheel group; the list holds it all switched off',async()=>{
+  const {Subathon,WHEEL_GROUPS,WHEEL_STORE}=await import('../local/subathon.mjs');const {pledgeStore,PLEDGE_KINDS}=await import('../local/pledge-store.mjs');
+  const d=pledgeStore();assert.match(d.date,/^\d{4}-\d\d-\d\d$/);assert.equal(d.items.length,656);assert.deepEqual(d.counts,{armour:73,weapons:23,addons:14,packs:7,ships:92,paints:447});
+  assert.equal(new Set(d.items.map(x=>x.name.toLowerCase())).size,d.items.length);
+  for(const x of d.items){assert.ok(x.name.length>0&&x.name.length<=60,x.name);assert.ok(x.price>=3&&x.price<=1000,x.name);assert.ok(PLEDGE_KINDS[x.kind],x.name);assert.ok(WHEEL_GROUPS.includes(x.group),x.name);}
+  const by=n=>d.items.find(x=>x.name===n);assert.deepEqual([by('Mining Career Kit').price,by('Mining Career Kit').kind],[10,'armour']);assert.equal(by('2955 Racing Weapons Pack').kind,'weapons');
+  assert.equal(by('Hyūn').price,220);assert.equal(by('Liberator').group,'ship');assert.equal(by('Carrack - Polar Paint').price,19);
+  const s=new Subathon({now:()=>1e12});const rows=[{label:'Always',on:true},...d.items.map(x=>({label:x.name,group:x.group,cost:x.price,on:false}))];assert.ok(rows.length<=WHEEL_STORE);
+  s.configure({wheel:{enabled:true,slices:rows},enabled:true});assert.equal(s.settings.wheel.slices.length,657);assert.deepEqual(s.view().wheel.slices.map(x=>x.label),['Always']);
+  assert.equal(s.settings.wheel.slices.find(x=>x.label==='Constellation Mk IV - UEE Distinguished Service Paint').cost,11);
+  assert.ok(JSON.stringify({wheel:{enabled:true,cap:1000,slices:s.settings.wheel.slices}}).length<786432);
+});
