@@ -2,6 +2,14 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.22.3 (30 December 2026)
+
+- **Subathon overlay: the progress bar now follows the crew total in real time.** On a route with times (such as the
+  New Year's Eve plan) the bar used to show how far the stream was guaranteed to run, so with every stop guaranteed it
+  sat full all night. It now fills with each gifted sub, sub and bit: each stretch between two stops fills as the total
+  climbs toward the next target and reaches that stop's marker exactly when the target is met. The white marker still
+  shows the time. The overlay also checks for new support every second instead of every two.
+
 ## 3.22.2 (30 December 2026)
 
 - **Prize wheel: add anything from the pledge store.** The Subathon tab's prize wheel card has a new chooser and

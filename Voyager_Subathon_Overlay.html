@@ -175,7 +175,9 @@ function nodes(d){
 // Where a stop sits on the line: by time when every stop has a deadline (the line starts at most 3 hours before the first
 // stop), otherwise by target.
 function place(d){const timed=d.stops.length&&d.stops.every(s=>s.at),last=d.stops[d.stops.length-1];
-  if(timed){const first=d.stops[0].at,lead=Math.min(3*3600000,Math.max(1800000,first-d.startedAt)),a=first-lead,span=Math.max(1,last.at-a);return {timed,x:s=>(s.at-a)/span*100,now:Math.min(100,Math.max(0,(now()-a)/span*100)),fill:id=>{const s=d.stops.find(x=>x.id===id);return s?(s.at-a)/span*100:0;}};}
+  if(timed){const first=d.stops[0].at,lead=Math.min(3*3600000,Math.max(1800000,first-d.startedAt)),a=first-lead,span=Math.max(1,last.at-a);return {timed,x:s=>(s.at-a)/span*100,now:Math.min(100,Math.max(0,(now()-a)/span*100)),// 3.22.3: the fill follows the crew total in real time. Each stretch of the line between two stops fills as the total climbs
+    // from the earlier stop's target to the later one's, so it reaches a stop's marker exactly when that target is met.
+    fill:()=>{let px=0,pt=0;for(const s of d.stops){const x=(s.at-a)/span*100,T=Number(s.target)||0;if(T>pt){if(d.total<T)return px+(x-px)*Math.max(0,d.total-pt)/(T-pt);pt=T;}px=Math.max(px,x);}return px;}};}
   const max=last?last.target:1;return {timed,x:s=>s.target/max*100,now:0,fill:()=>Math.min(100,d.total/max*100)};}
 // ---- 3.22.0 prize wheel: the host picks the slice; this draws the wheel and lands on it ----
 const SPIN_MS=9000,GROUP={sub:['#1f6fb5'],gear:['#4a5d73'],paint:['#6a3fb0'],bundle:['#1f8a5c'],merch:['#b5631f'],ship:['#b08a1c'],other:['#35506e']};
@@ -200,7 +202,7 @@ function render(){
   const d=data,stage=$('stage');if(!d||!d.on){stage.hidden=true;return;}stage.hidden=false;$('bar').style.display=showBar?'':'none';$('tag').style.display=showBar?'':'none';alerts(d);wheel(d);const W=!!d.wheel;
   const t=now(),stops=d.stops,clock=stops.find(s=>s.id===d.clock),next=stops.find(s=>s.id===d.next),live=stops.find(s=>s.id===d.liveUntil),P=place(d);
   nodes(d);for(const s of stops){const n=$('n-'+s.id);if(n){n.style.left=P.x(s).toFixed(2)+'%';n.dataset.s=s.state;}}
-  $('fill').style.width=(P.timed?P.fill(d.liveUntil):P.fill()).toFixed(2)+'%';const nm=$('nowmark');nm.hidden=!P.timed;nm.style.left=P.now.toFixed(2)+'%';
+  $('fill').style.width=Math.min(100,P.fill()).toFixed(2)+'%';const nm=$('nowmark');nm.hidden=!P.timed;nm.style.left=P.now.toFixed(2)+'%';
   const done=stops.filter(s=>s.at&&s.at<=t).length;
   const tb=$('tag-banner');tb.hidden=!d.banner;tb.textContent=d.banner||'';if(d.banner)$('tag').dataset.banner='1';else delete $('tag').dataset.banner;
   $('tag-name').textContent=d.name;$('tag-line').textContent=d.ended?(d.ended.reason==='complete'?'Route complete':'The route has ended'):P.timed?'Stop '+Math.min(stops.length,done+1)+' of '+stops.length:units(d.total)+' so far';
@@ -241,6 +243,6 @@ if(preview){data=sample();setInterval(render,500);render();
   const demo=[['gift','AuroraFox',{amount:5,units:5}],['bits','QuasarJo',{amount:1000,units:2}],['resub','StarlingVex',{months:14,units:1}],['follow','OrbitOtter',{}],['raid','CometCass',{amount:42}],['sub','NebulaKnight',{units:1}],['midnight','Auckland',{}]];let i=0,id=100;
   const next=()=>{const [kind,name,x]=demo[i++%demo.length];data.alerts=[{id:++id,at:now(),kind,name,platform:kind==='midnight'?'':['twitch','youtube','kick'][i%3],amount:0,months:0,tier:'',units:0,...x}];};
   if(q.get('demo')!=='0'){setTimeout(next,800);setInterval(next,9000);}}
-else{poll().then(render);setInterval(poll,2000);setInterval(render,500);}
+else{poll().then(render);setInterval(poll,1000);setInterval(render,500);}
 })();
 </script></body></html>
