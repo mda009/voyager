@@ -2,7 +2,7 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),hosted=location.protocol==='http:'&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname);
 const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!==undefined)n.textContent=x;return n;};
-let token='',view=null,routeDirty=false,rulesDirty=false,draft=null,resetArmed=0;
+let token='',view=null,routeDirty=false,rulesDirty=false,draft=null,resetArmed=0,wheelDirty=false,wdraft=null;
 const notice=(text,bad)=>{const n=$('notice');n.hidden=!text;n.textContent=text||'';n.dataset.state=bad?'error':'ok';};
 async function api(path,body){
   if(!token)token=(await(await fetch('/api/admin')).json()).token;
@@ -16,7 +16,7 @@ const toLocal=ms=>{if(!ms)return '';const d=new Date(ms-new Date(ms).getTimezone
 const fromLocal=v=>v?new Date(v).getTime():0;
 const when=ms=>new Date(ms).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'});
 const PLATFORM={twitch:'Twitch',youtube:'YouTube',kick:'Kick'};
-const STATE={drawn:['Drawn','ok'],drawing:['Drawing now','ok'],ready:['Reached · ready to draw','ok'],reached:['Reached · draw at its time','ok'],lastcall:['Last call','wait'],missed:['Missed','error'],closed:['Route ended','error'],next:['Next','wait'],locked:['Locked','wait']};
+const STATE={drawn:['Drawn','ok'],drawing:['Drawing now','ok'],ready:['Ready to draw','ok'],reached:['Reached · draw at its time','ok'],lastcall:['Last call','wait'],missed:['Missed','error'],closed:['Route ended','error'],next:['Next','wait'],locked:['Locked','wait']};
 function field(cls,text,input){const l=el('label',cls);l.append(document.createTextNode(text),input);return l;}
 function input(type,value,attrs={}){const i=el('input');i.type=type;if(type==='checkbox')i.checked=!!value;else i.value=value??'';for(const [k,v] of Object.entries(attrs))i.setAttribute(k,v);return i;}
 // The route editor is built from a draft copy, so typing is never overwritten by the two-second refresh.
@@ -37,11 +37,33 @@ function buildStops(){
     a.append(field('w-target','Target',target),field('w-name','Stop',name),field('w-code','Code',code),field('w-at','Reach it by (your time)',at),field('w-qty','Quantity',qty));
     const [text,state]=STATE[L.state]||['New · not saved','wait'],pill=el('span','st-pill',text+(L.state==='next'?' · '+units(Math.max(0,s.target-view.total))+' to go':''));pill.dataset.state=state;
     b.append(field('w-prize','Prize',prize),field('w-who','Who can enter',who),gl,el('span','grow'),pill);
-    if(L.winners&&L.winners.length)b.append(el('span','won','Won by '+L.winners.map(w=>w.name).join(', ')));
+    if(L.winners&&L.winners.length)b.append(el('span','won','Won by '+L.winners.map(w=>w.name).join(', ')+(L.won?' · '+L.won:'')));
     if(L.state==='ready'||L.state==='reached'){const run=el('button','primary','Run giveaway');run.type='button';run.disabled=view.drawing;run.onclick=()=>act('/api/subathon/run',{stop:s.id},'The '+s.name+' giveaway is open. Chat has been told to type !join.');b.append(run);}
     if(!drawn){const rm=el('button','','Remove');rm.type='button';rm.onclick=()=>{draft.splice(i,1);routeDirty=true;$('route-note').textContent='Not saved yet.';buildStops();};b.append(rm);}
     row.append(a,b);box.append(row);
   });
+}
+// 3.22.0 prize wheel: the slice list is edited as a draft, like the route
+const GROUPS={sub:'Subscriber store',gear:'Weapons and gear',paint:'Paint',bundle:'Bundle',merch:'Merch',ship:'Ship',other:'Other'};
+function buildSlices(){
+  const box=$('slices');box.textContent='';const live=new Map((view.wheel?.slices||[]).map(x=>[x.id,x]));
+  if(!wdraft.length)box.append(el('p','st-hint','No slices yet. Add one, or load the New Year\'s Eve wheel plan.'));
+  wdraft.forEach((x,i)=>{const row=el('div','sb-slice'),touch=()=>{wheelDirty=true;$('wheel-note').textContent='Not saved yet.';},set=(k,f)=>e=>{x[k]=f(e.target);touch();};
+    const label=input('text',x.label,{maxlength:40});label.oninput=set('label',t=>t.value);
+    const group=el('select');for(const [k,v] of Object.entries(GROUPS)){const o=el('option','',v);o.value=k;if(k===x.group)o.selected=true;group.append(o);}group.onchange=set('group',t=>t.value);
+    const cost=input('number',x.cost,{min:0,max:100000,step:'0.5'});cost.oninput=set('cost',t=>Number(t.value)||0);
+    const unlock=input('number',x.unlock||'',{min:0,max:1000000,placeholder:'always'});unlock.oninput=set('unlock',t=>Math.max(0,Math.round(Number(t.value)||0)));
+    const once=input('checkbox',x.once);once.onchange=set('once',t=>t.checked);const ol=el('label','check');ol.append(once,document.createTextNode('Once'));
+    const L=live.get(x.id),pill=el('span','st-pill',!L?'New':L.state==='won'?'Won':L.state==='locked'?'Locked':'On the wheel');pill.dataset.state=!L?'wait':L.state==='open'?'ok':L.state==='won'?'error':'wait';
+    const rm=el('button','','Remove');rm.type='button';rm.onclick=()=>{wdraft.splice(i,1);touch();buildSlices();};
+    row.append(field('w-label','Prize',label),field('w-group','Kind',group),field('w-cost','Cost ($)',cost),field('w-unlock','Unlock at',unlock),ol,pill,rm);box.append(row);});
+}
+function renderWheel(){const w=view.wheel||{slices:[],spins:[],spend:0},s=view.settings.wheel||{enabled:false,cap:0,slices:[]},open=w.slices.filter(x=>x.state==='open').length,locked=w.slices.filter(x=>x.state==='locked').length;
+  const p=$('wheel-pill');p.dataset.state=!s.enabled?'wait':open?'ok':'error';p.textContent=!s.enabled?'Off':open+' open · '+locked+' locked'+(w.capped?' · cap reached':'');
+  if(!wheelDirty){wdraft=s.slices.map(x=>({...x}));$('wheel-on').checked=s.enabled;$('wheel-cap').value=s.cap;$('wheel-note').textContent='';buildSlices();}
+  const L=$('spins');L.textContent='';if(!w.spins.length)L.append(el('li','muted','No spins yet. Each winner and the prize they won is listed here, so you know what to send.'));
+  for(const x of w.spins){const li=el('li');li.append(el('span','',x.winner.name+(x.winner.platform?' · '+(PLATFORM[x.winner.platform]||x.winner.platform):'')+' won '+x.label+(x.stopName?' · '+x.stopName:'')+(x.cost?' · $'+x.cost:'')),el('small','',ago(x.at)));L.append(li);}
+  if(w.spins.length){const li=el('li','muted','Prizes won so far: $'+w.spend.toLocaleString(undefined,{maximumFractionDigits:2})+(s.cap?' of a $'+s.cap.toLocaleString()+' cap':''));L.append(li);}
 }
 function fillRules(){const f=$('rules'),s=view.settings;f.elements.name.value=s.name;f.banner.value=s.banner;f.alerts.checked=s.alerts;for(const k of ['gift','sub','bits','twitch','youtube','kick'])f.elements[k].checked=s.count[k];f.bitsPer.value=s.count.bitsPer;
   f.powerMinutes.value=s.power.minutes;f.powerMultiplier.value=s.power.multiplier;f.lastWithin.value=s.lastCall.within;f.lastMinutes.value=s.lastCall.minutes;f.entryMinutes.value=s.entryMinutes;
@@ -60,14 +82,14 @@ function render(){
   const rp=$('route-pill');rp.dataset.state=!on?'error':view.ended?'error':'ok';rp.textContent=!on?'Off':view.ended?(view.ended.reason==='complete'?'Route complete':'Route ended'):view.powerUntil>view.serverAt?'Power window':'Running';
   if(!routeDirty){draft=s.stops.map(x=>({...x}));$('route-note').textContent='';buildStops();}
   else{const pills=document.querySelectorAll('#stops .sb-stop');void pills;}
-  if(!rulesDirty)fillRules();
+  if(!rulesDirty)fillRules();renderWheel();
   const L=$('log');L.textContent='';$('log-pill').textContent=String(view.log.length);$('log-pill').dataset.state=view.log.length?'ok':'wait';
   if(!view.log.length)L.append(el('li','muted',on?'Nothing yet. Gifted subs, subs and bits appear here as they arrive.':'Turn the subathon on to start counting.'));
   for(const e of view.log){const li=el('li');li.append(el('span','',e.kind==='manual'?(e.amount>0?'Added by hand: +':'Taken off by hand: ')+e.amount:e.name+' · '+(e.kind==='gift'?'gifted '+e.amount:e.kind==='sub'?'subscribed':e.amount.toLocaleString()+' bits')+' · +'+units(e.units)+(e.power?' (power window)':'')+(e.platform?' · '+(PLATFORM[e.platform]||e.platform):'')),el('small','',ago(e.at)));L.append(li);}
   const T=$('top');T.textContent='';if(!view.top.length)T.append(el('li','muted','Nobody yet.'));
   for(const p of view.top){const li=el('li');li.append(el('span','',p.name+(p.platform?' · '+(PLATFORM[p.platform]||p.platform):'')),el('small','',units(p.units)));T.append(li);}
 }
-async function act(path,body,ok){try{const d=await api(path,body);view={...view,...d};if(!['/api/subathon/adjust','/api/subathon/run','/api/subathon/test'].includes(path)){routeDirty=false;rulesDirty=false;}render();notice(ok);}catch(e){notice(e.message,true);}}
+async function act(path,body,ok){try{const d=await api(path,body);view={...view,...d};if(!['/api/subathon/adjust','/api/subathon/run','/api/subathon/test','/api/subathon/wheel-test'].includes(path)){routeDirty=false;rulesDirty=false;wheelDirty=false;}render();notice(ok);}catch(e){notice(e.message,true);}}
 async function load(){if(!hosted){$('not-hosted').hidden=false;return;}try{view=await api('/api/subathon');render();}catch(e){notice(e.message,true);}}
 function scale(){const f=$('frame');for(const id of ['preview','line-preview']){const p=$(id);if(p)p.style.transform='scale('+f.clientWidth/1920+')';}}
 $('power').onclick=()=>{const on=!view.settings.enabled;if(on&&!view.settings.stops.length){notice('Add a stop first, or load the New Year\'s Eve route.',true);return;}act('/api/subathon/settings',{enabled:on},on?'The subathon is on. Support counts from now and the overlay is showing.':'The subathon is off. Nothing is counted and the overlay is hidden.');};
@@ -75,6 +97,13 @@ $('add-stop').onclick=()=>{const last=draft[draft.length-1];draft.push({id:'',na
 $('save-route').onclick=()=>act('/api/subathon/settings',{stops:draft},'Route saved.');
 $('new-year').onclick=()=>{if(routeDirty||view.settings.stops.length){if($('new-year').dataset.armed!=='1'){$('new-year').dataset.armed='1';$('new-year').textContent='Replace the route? Press again';setTimeout(()=>{$('new-year').dataset.armed='';$('new-year').textContent='Load the New Year\'s Eve route';},5000);return;}}
   $('new-year').dataset.armed='';$('new-year').textContent='Load the New Year\'s Eve route';act('/api/subathon/new-year',{},'New Year\'s Eve route loaded: nine city midnights from Auckland to London, shown in your own time. Change any target, prize or time and save.');};
+const wheelTouch=()=>{wheelDirty=true;$('wheel-note').textContent='Not saved yet.';};
+$('wheel-on').onchange=wheelTouch;$('wheel-cap').oninput=wheelTouch;
+$('add-slice').onclick=()=>{wdraft.push({id:'',label:'New prize',group:'other',cost:0,unlock:0,once:false});wheelTouch();buildSlices();};
+$('save-wheel').onclick=()=>act('/api/subathon/settings',{wheel:{enabled:$('wheel-on').checked,cap:Number($('wheel-cap').value)||0,slices:wdraft}},'Wheel saved.');
+$('wheel-test').onclick=()=>{if(wheelDirty){notice('Save the wheel first, then test it.',true);return;}act('/api/subathon/wheel-test',{},'Test spin sent to the subathon overlay. It starts in a few seconds and counts for nothing.');};
+$('new-year-wheel').onclick=()=>{const b=$('new-year-wheel');if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Replace the route and the wheel? Press again';setTimeout(()=>{b.dataset.armed='';b.textContent='Load the New Year\'s Eve wheel plan';},5000);return;}
+  b.dataset.armed='';b.textContent='Load the New Year\'s Eve wheel plan';act('/api/subathon/new-year-wheel',{},'New Year\'s Eve wheel plan loaded: eight stops two hours apart from Auckland to London, 24 slices, a ship unlocked at each target. Change anything and save.');};
 $('rules').addEventListener('input',()=>{rulesDirty=true;});
 $('save-rules').onclick=()=>{const f=$('rules'),n=k=>Number(f.elements[k].value);
   act('/api/subathon/settings',{name:f.elements.name.value,banner:f.banner.value,alerts:f.alerts.checked,announce:f.announce.checked,count:{gift:f.gift.checked,sub:f.sub.checked,bits:f.bits.checked,bitsPer:n('bitsPer'),twitch:f.twitch.checked,youtube:f.youtube.checked,kick:f.kick.checked},

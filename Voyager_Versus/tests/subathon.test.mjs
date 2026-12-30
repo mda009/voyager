@@ -121,3 +121,30 @@ test('3.14.2 subathon: alerts for every kind of support, a midnight alert, and t
   assert.equal(s.share().alerts,undefined,'the website feed carries no alerts');
   s.configure({alerts:false});s.support('follow','Orbit',{platform:'twitch',userId:'5'});assert.equal(s.overlay().alerts.length,1);assert.throws(()=>s.testAlert('gift'),/switched off/);
 });
+
+test('3.22.0 prize wheel: locked slices open at their crew total, one winner, a spin picks an open slice, ships leave when won, the cap locks ships, missed stops still spin',async()=>{
+  const {Subathon,newYearWheel,normalizeWheel}=await import('../local/subathon.mjs');
+  let now=Date.UTC(2026,11,31,9,0,0);const said=[],draws=[];
+  const s=new Subathon({now:()=>now,say:t=>said.push(t),draw:o=>draws.push(o)});
+  const plan=newYearWheel(2027);assert.equal(plan.stops.length,8);assert.equal(plan.wheel.slices.length,24);assert.ok(plan.stops.every(x=>x.guaranteed&&x.qty===1));
+  for(let i=1;i<plan.stops.length;i++)assert.ok(plan.stops[i].at-plan.stops[i-1].at<=2*3600000&&plan.stops[i].at>plan.stops[i-1].at,'two hours apart at most');
+  s.loadNewYearWheel(2027);s.configure({enabled:true});
+  let v=s.view();assert.equal(v.wheel.on,true);assert.equal(v.wheel.slices.filter(x=>x.state==='open').length,15,'small prizes only at the start');assert.equal(v.wheel.slices.filter(x=>x.state==='locked').length,9);
+  assert.throws(()=>s.run('akl'),/not been reached/);
+  s.adjust(30);v=s.view();assert.equal(v.wheel.slices.find(x=>x.label==='Cutter').state,'open');assert.equal(v.wheel.slices.find(x=>x.label==='Avenger Titan').state,'locked');assert.ok(said.some(t=>/Cutter is now unlocked on the prize wheel/.test(t)));
+  s.run('akl');assert.equal(draws[0].winners,1);assert.match(draws[0].label,/a spin of the prize wheel/);
+  s.drawn('subathon:akl',[{name:'NebulaKnight',platform:'twitch'},{name:'Second',platform:'kick'}]);
+  v=s.view();assert.equal(v.wheel.spins.length,1);assert.equal(v.wheel.spins[0].winner.name,'NebulaKnight');const o=s.overlay();assert.ok(o.spin&&o.spin.slices[o.spin.index].state==='open'&&o.spin.label===v.wheel.spins[0].label);
+  assert.equal(v.stops[0].won,v.wheel.spins[0].label);assert.equal(s.share().spin,undefined);assert.equal(s.share().wheel,undefined);
+  // a missed guaranteed stop still has its giveaway with the wheel on
+  now=plan.stops[2].at+1;s.tick();now+=11*60000;s.tick();v=s.view();assert.equal(v.stops[2].state,'ready','Tokyo missed its target but the wheel still spins');assert.equal(v.ended,null);
+  s.run('tyo');s.drawn('subathon:tyo',[{name:'AuroraFox',platform:'youtube'}]);assert.equal(s.view().wheel.spins.length,2);
+  // a won ship leaves the wheel; the cap locks every slice that has an unlock number
+  s.state.wheel.won[s.settings.wheel.slices.find(x=>x.label==='Cutter').id]=true;assert.equal(s.view().wheel.slices.find(x=>x.label==='Cutter').state,'won');
+  s.adjust(400);s.state.wheel.spend=1000;v=s.view();assert.equal(v.wheel.capped,true);assert.ok(v.wheel.slices.filter(x=>x.unlock>0&&x.state!=='won').every(x=>x.state==='locked'));assert.equal(v.wheel.slices.filter(x=>x.state==='open').length,15);
+  // a test spin records nothing
+  const before=s.view().wheel.spins.length;s.testSpin();assert.equal(s.view().wheel.spins.length,before);assert.equal(s.overlay().spin.test,true);
+  assert.throws(()=>normalizeWheel({slices:[{label:''}]}),/needs a name/);assert.equal(normalizeWheel({slices:[{label:'A',cost:'5.555',unlock:''}]}).slices[0].cost,5.56);
+  // wheel off: the old rules are untouched
+  const t=new Subathon({now:()=>now,draw:o=>draws.push(o)});t.configure({stops:[{name:'One',target:5,prize:'Thing',qty:2,guaranteed:true,at:now+1000}],enabled:true});now+=20*60000;t.tick();assert.equal(t.view().stops[0].state,'missed');
+});

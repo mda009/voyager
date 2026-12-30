@@ -32,6 +32,10 @@
 .sb-form h3{grid-column:1/-1;margin:6px 0 0;font:700 12px/1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:1.6px;color:#8ea6bd;text-transform:uppercase}
 .sb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;max-height:300px;overflow:auto}
 .sb-list li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid rgba(151,223,255,.1);font-size:13px;color:#c9d7e4}.sb-list li small{color:#8ea6bd;white-space:nowrap}.sb-list .muted{color:#8ea6bd}
+.sb-slice{display:flex;flex-wrap:wrap;gap:8px;align-items:end;padding:8px 0;border-top:1px solid rgba(151,223,255,.12)}
+.sb-slice label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#9ab0c5;min-width:0}
+.sb-slice input[type=text],.sb-slice input[type=number],.sb-slice select{height:34px;padding:0 8px;border:1px solid rgba(151,223,255,.18);background:rgba(8,15,24,.55);color:#e6eef7;font:14px 'Segoe UI',sans-serif;border-radius:6px;box-sizing:border-box;min-width:0}
+.sb-slice{padding:6px 0}.sb-slice .w-label{flex:1 1 130px}.sb-slice .w-group{width:118px}.sb-slice .w-cost{width:66px}.sb-slice .w-unlock{width:74px}.sb-slice button{height:34px;padding:0 10px}.sb-slice .check{flex-direction:row;align-items:center;gap:6px;font-size:13px;color:#c9d7e4;height:34px}.sb-slice .st-pill{margin-bottom:6px}
 .sb-power{display:inline-flex;align-items:center;gap:8px}
 .sb-power i{width:34px;height:18px;border-radius:9px;background:#2a3648;position:relative;transition:background .2s}
 .sb-power i::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#8ea6bd;transition:transform .2s,background .2s}
@@ -60,6 +64,15 @@
 <p class="st-hint">Each stop has a target (the crew total that unlocks it), an optional time it must be reached by, a prize, how many are given away and who can enter. A <b>guaranteed</b> stop is one you stream to whatever happens: only its giveaway is at stake. From the first stop that is not guaranteed, a missed target ends the route. Leave the time empty for a plain target with no deadline. A stop that has been drawn keeps its target; everything else can be changed at any time.</p>
 <div id="stops"></div>
 <div class="sb-row"><button type="button" class="primary" id="save-route">Save the route</button><button type="button" id="add-stop">+ Add a stop</button><button type="button" id="new-year">Load the New Year's Eve route</button><span class="st-note" id="route-note"></span></div>
+</section>
+<section class="card sb-card" id="wheel-card">
+<div class="card-heading"><div><span class="eyebrow">PRIZE WHEEL</span><h2>One winner per giveaway, the wheel picks the prize</h2></div><span class="st-pill" id="wheel-pill" data-state="wait">—</span></div>
+<p class="st-hint">With the wheel on, each stop's giveaway has <b>one winner</b>. After the draw the wheel spins on the subathon overlay and lands on that winner's prize; every open slice has the same chance. A slice with an <b>Unlock at</b> number is padlocked until the crew total reaches it (use it for the ships). Tick <b>Once</b> for a prize that leaves the wheel when it is won. With the wheel on, a guaranteed stop whose target was missed still has its giveaway: only what the target unlocks is lost. Costs are for your own tally and are never shown on stream.</p>
+<div class="sb-row" style="margin-bottom:10px"><label class="check" style="display:flex;align-items:center;gap:8px;font-size:13px;color:#c9d7e4"><input type="checkbox" id="wheel-on"> Use the prize wheel</label><label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#9ab0c5">Lock the unlockable slices once prizes won reach (0 = no cap) <input type="number" id="wheel-cap" min="0" max="1000000" step="1" style="width:100px;height:34px;padding:0 8px;border:1px solid rgba(151,223,255,.18);background:rgba(8,15,24,.55);color:#e6eef7;border-radius:6px"></label></div>
+<div id="slices"></div>
+<div class="sb-row"><button type="button" class="primary" id="save-wheel">Save the wheel</button><button type="button" id="add-slice">+ Add a slice</button><button type="button" id="wheel-test">Test spin</button><button type="button" id="new-year-wheel">Load the New Year's Eve wheel plan</button><span class="st-note" id="wheel-note"></span></div>
+<h3 style="margin:16px 0 4px;font:700 12px/1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:1.6px;color:#8ea6bd;text-transform:uppercase">Prizes won</h3>
+<ul class="sb-list" id="spins"></ul>
 </section>
 <section class="card sb-card">
 <div class="card-heading"><div><span class="eyebrow">ON STREAM</span><h2>The overlay</h2></div></div>
@@ -121,8 +134,8 @@
 </div>
 </main>
 </div>
-<script src="subathon-control.js?v=3.21.6"></script>
-<script src="voyager-shell.js?v=3.21.10"></script>
+<script src="subathon-control.js?v=3.22.0"></script>
+<script src="voyager-shell.js?v=3.22.0"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>

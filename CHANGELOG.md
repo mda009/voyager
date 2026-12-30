@@ -2,6 +2,24 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.22.0 (30 December 2026)
+
+**Subathon prize wheel: one winner per giveaway, the wheel picks the prize, ships locked behind the crew total.**
+
+Added (Subathon tab › Prize wheel)
+- **The wheel.** With it on, each stop's giveaway has one winner (free `!join`, as before). After the draw, the wheel spins on the subathon overlay and lands on that winner's prize. Voyager picks the slice; every open slice has the same chance.
+- **Locked slices.** A slice with an "Unlock at" number is padlocked until the crew total reaches it, which is how the ships sit behind the gifted-sub targets. A slice ticked "Once" leaves the wheel when it is won.
+- **Spend cap.** Each slice can carry a cost (never shown on stream). Once the prizes won reach the cap, every unlockable slice locks again.
+- **Every celebration spins.** With the wheel on, a guaranteed stop whose target was missed still has its giveaway; only what the target would have unlocked stays locked.
+- **Prizes won** list on the tab: who won what at which stop, with a running total, so you know what to send.
+- **Test spin** button: plays on the overlay with a sample name and records nothing.
+- **Load the New Year's Eve wheel plan:** eight stops two hours apart (Auckland 10 pm to London 11 am Sydney time) with targets 10, 30, 50, 85, 130, 185, 255 and 355; 24 slices (subscriber store items, gear, paints, bundles, three Unprofessionals merch slices to rename, and seven ships from the Cutter to the Corsair, each unlocked at its stop's target); cap $1,000. Everything can be edited.
+- The overlay's wording follows the wheel: "UNLOCKED ON THE WHEEL", "Cutlass Black on the wheel", "The prize wheel spins at midnight".
+
+To use it in OBS: refresh the Voyager subathon overlay source once after updating, so it loads the new page.
+
+Checked here: unit test for locking, unlocking, the cap, one winner, missed stops and test spins; the plan loaded in a test copy, a test spin watched from start to result (the wheel stops with the chosen slice under the pointer), the tab's editor and winners list drawn. Not checked: in OBS, or a real draw with chat entering.
+
 ## 3.21.10 (29 December 2026)
 
 **Squadron war: bigger panels that are no longer cut off.**

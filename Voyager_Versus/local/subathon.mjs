@@ -10,6 +10,7 @@
    Giveaways are drawn with the Raffle (free !join, one entry each). Support never adds entries. */
 import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
 import {join} from 'node:path';
+import {randomInt} from 'node:crypto';
 
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const int=(v,min,max,label)=>{const n=Number(v);if(!Number.isInteger(n)||n<min||n>max)throw new Error(label+' must be a whole number from '+min+' to '+max+'.');return n;};
@@ -17,7 +18,30 @@ export const WHO=['everyone','subs','silver','gold'],WHO_LABEL={everyone:'Everyo
 export const SUBATHON_DEFAULTS={enabled:false,name:'Subathon',banner:'',alerts:true,announce:true,
   count:{gift:true,sub:true,bits:true,bitsPer:500,twitch:true,youtube:true,kick:true},
   power:{minutes:15,multiplier:2},lastCall:{within:5,minutes:10},entryMinutes:2,
-  passport:{windowMinutes:5,stamps:5,tickets:10},hardStop:'',stops:[]};
+  passport:{windowMinutes:5,stamps:5,tickets:10},hardStop:'',stops:[],wheel:{enabled:false,cap:0,slices:[]}};
+/* 3.22.0 Prize wheel. With the wheel on, every stop's giveaway has one winner, and the prize is decided by a spin. A slice with an
+   "unlock at" number stays padlocked until the crew total reaches it (the ships); a slice marked "once" leaves the wheel when it is won.
+   With the wheel on, a guaranteed stop whose target was missed still has its giveaway: only what the target unlocks is lost. */
+export const WHEEL_GROUPS=['sub','gear','paint','bundle','merch','ship','other'],WHEEL_LIMIT=40,SPIN_LEAD_MS=6000,SPIN_MS=9000;
+export function normalizeWheel(raw={},base=SUBATHON_DEFAULTS.wheel){
+  const r=raw&&typeof raw==='object'?raw:{},list=Array.isArray(r.slices)?r.slices:base.slices;if(list.length>WHEEL_LIMIT)throw new Error('The wheel can have '+WHEEL_LIMIT+' slices at most.');
+  const ids=new Set(),cap=Number(r.cap===undefined?base.cap:r.cap);if(!Number.isFinite(cap)||cap<0||cap>1000000)throw new Error('The spend cap must be from 0 to 1,000,000.');
+  const slices=list.map((x,i)=>{const label=clean(x?.label,40);if(!label)throw new Error('Wheel slice '+(i+1)+' needs a name.');
+    let id=clean(x?.id,24).toLowerCase().replace(/[^a-z0-9-]/g,'');if(!id||ids.has(id)){id='w'+(i+1);while(ids.has(id))id+='x';}ids.add(id);
+    const cost=Number(x?.cost||0);if(!Number.isFinite(cost)||cost<0||cost>100000)throw new Error(label+': the cost must be from 0 to 100,000.');
+    return {id,label,group:WHEEL_GROUPS.includes(x?.group)?x.group:'other',cost:Math.round(cost*100)/100,unlock:int(x?.unlock===undefined||x?.unlock===''?0:x.unlock,0,1000000,label+': unlock at'),once:!!x?.once};});
+  return {enabled:r.enabled===undefined?!!base.enabled:!!r.enabled,cap:Math.round(cap*100)/100,slices};
+}
+// The New Year's Eve wheel plan of 30 Dec 2026: a stop every two hours, small prizes always open, a ship unlocked at each target.
+export const NEW_YEAR_WHEEL_ROUTE=[['Auckland','AKL','Pacific/Auckland',10,'Bundles'],['Sydney','SYD','Australia/Sydney',30,'Cutter'],['Tokyo','TYO','Asia/Tokyo',50,'Avenger Titan'],['Bangkok','BKK','Asia/Bangkok',85,'Nomad'],
+  ['Karachi','KHI','Asia/Karachi',130,'Cutlass Black'],['Moscow','MOW','Europe/Moscow',185,'Freelancer MAX'],['Paris','PAR','Europe/Paris',255,'F7C Hornet Mk II'],['London','LON','Europe/London',355,'Corsair']];
+export const NEW_YEAR_WHEEL=[['F7C Toy Pistol','sub',3],['Paladin Helmet','sub',4],['Overlord Helmets Pack','sub',5],['Hornet Kiddie Ride','sub',7],['F7C Hornet Play Kit','sub',10],
+  ['Aegis Gear Pack','gear',3.5],['Kruger Flight Suit','gear',8],['Mining Career Kit','gear',10],['Star Kitten Racing Gear','gear',13],['Racing Weapons Pack','gear',15],
+  ['Ship paint of your choice','paint',7],['Ship paint of your choice','paint',7],['Greycat Paint & Armor Kit','bundle',18,10],['Streamline Bundle','bundle',23,10],
+  ['Unprofessionals merch','merch',0],['Unprofessionals merch','merch',0],['Unprofessionals merch','merch',0],
+  ['Cutter','ship',45,30,true],['Avenger Titan','ship',60,50,true],['Nomad','ship',80,85,true],['Cutlass Black','ship',110,130,true],['Freelancer MAX','ship',150,185,true],['F7C Hornet Mk II','ship',175,255,true],['Corsair','ship',250,355,true]];
+export function newYearWheel(year){return {stops:NEW_YEAR_WHEEL_ROUTE.map(([name,code,zone,target,prize])=>({id:code.toLowerCase(),name,code,at:midnightIn(zone,year),target,prize,qty:1,who:'everyone',guaranteed:true})),
+  wheel:{enabled:true,cap:1000,slices:NEW_YEAR_WHEEL.map(([label,group,cost,unlock=0,once=false],i)=>({id:'w'+(i+1),label,group,cost,unlock,once}))}};}
 export const STAMP_LIMIT=20000,LOG_LIMIT=200,ALERT_LIMIT=40,ALERT_KINDS=['follow','sub','resub','gift','bits','raid'];
 
 // The instant a city's clock reads 1 January 00:00 of the given year.
@@ -53,9 +77,10 @@ export function normalizeSubathonSettings(raw={},base=SUBATHON_DEFAULTS){
   });
   for(let i=1;i<out.stops.length;i++){const a=out.stops[i-1],b=out.stops[i];if(a.at&&b.at&&b.at<=a.at)throw new Error(b.name+' must be later than '+a.name+'.');}
   const hs=clean(r.hardStop===undefined?base.hardStop:r.hardStop,24);out.hardStop=out.stops.some(s=>s.id===hs)?hs:'';
+  out.wheel=normalizeWheel(r.wheel===undefined?base.wheel:r.wheel,base.wheel||SUBATHON_DEFAULTS.wheel);
   return out;
 }
-const freshState=()=>({startedAt:0,total:0,bitsCarry:0,counts:{gift:0,sub:0,bits:0,manual:0},stops:{},people:{},stamps:{},log:[],alerts:[],ended:null,powerUntil:0,powerStop:'',seq:0,event:null});
+const freshState=()=>({startedAt:0,total:0,bitsCarry:0,counts:{gift:0,sub:0,bits:0,manual:0},stops:{},people:{},stamps:{},log:[],alerts:[],ended:null,powerUntil:0,powerStop:'',seq:0,event:null,wheel:{won:{},spins:[],spend:0},spin:null});
 
 export class Subathon{
   // say(text): chat. draw({stop,minutes,allow}): start the giveaway for a stop (the Raffle). onBoarding / onPassport: medals and tickets.
@@ -63,7 +88,7 @@ export class Subathon{
     this.dataDir=dataDir;this.file=join(dataDir||'.','subathon.json');this.now=now;this.say=say;this.draw=draw;this.drawing=drawing;this.onBoarding=onBoarding;this.onPassport=onPassport;this.tierOf=tierOf;
     this.settings=normalizeSubathonSettings({});this.state=freshState();this.saving=Promise.resolve();
   }
-  async load(){try{const raw=JSON.parse(await readFile(this.file,'utf8'));this.settings=normalizeSubathonSettings(raw.settings||{});this.state={...freshState(),...(raw.state||{})};}catch{}return this;}
+  async load(){try{const raw=JSON.parse(await readFile(this.file,'utf8'));this.settings=normalizeSubathonSettings(raw.settings||{});this.state={...freshState(),...(raw.state||{})};if(!this.state.wheel||typeof this.state.wheel!=='object')this.state.wheel={won:{},spins:[],spend:0};}catch{}return this;}
   persist(){if(!this.dataDir)return this.saving;const body=JSON.stringify({schema:1,settings:this.settings,state:this.state},null,1);
     this.saving=this.saving.then(async()=>{try{await mkdir(this.dataDir,{recursive:true});const tmp=this.file+'.tmp';await writeFile(tmp,body);await rename(tmp,this.file);}catch{}});return this.saving;}
   tell(text){if(this.settings.announce)try{this.say(text);}catch{}}
@@ -80,6 +105,25 @@ export class Subathon{
   loadNewYear(year){const y=Number(year)||new Date(this.now()).getFullYear()+(new Date(this.now()).getMonth()>=6?1:0);
     if(Object.values(this.state.stops).some(s=>s.drawnAt))throw new Error('A giveaway on this route has been drawn. Start over first.');
     return this.configure({name:'Chasing midnight',banner:'New Year\'s Eve Subathon '+y,stops:newYearStops(y),hardStop:'lon'});}
+  loadNewYearWheel(year){const y=Number(year)||new Date(this.now()).getFullYear()+(new Date(this.now()).getMonth()>=6?1:0);
+    if(Object.values(this.state.stops).some(s=>s.drawnAt))throw new Error('A giveaway on this route has been drawn. Start over first.');
+    return this.configure({name:'Chasing midnight',banner:'New Year\'s Eve Subathon '+y,...newYearWheel(y),hardStop:'lon'});}
+  // ---- 3.22.0 prize wheel ----
+  wheelOn(){const w=this.settings.wheel;return !!w&&w.enabled&&w.slices.length>0;}
+  // Every slice with where it stands: open, locked (crew total below its number, or the spend cap reached) or won.
+  wheelSlices(){const w=this.settings.wheel,W=this.state.wheel,capped=w.cap>0&&W.spend>=w.cap;
+    return w.slices.map(x=>{const won=x.once&&!!W.won[x.id],locked=!won&&x.unlock>0&&(this.state.total<x.unlock||capped);return {...x,state:won?'won':locked?'locked':'open'};});}
+  // One spin: every open slice has the same chance. A test spin is shown but nothing is recorded.
+  spin(stop,winner,test=false){
+    const S=this.state,slices=this.wheelSlices(),open=slices.map((x,i)=>[x,i]).filter(([x])=>x.state==='open');if(!open.length)return null;
+    const [slice,index]=open[randomInt(open.length)],now=this.now(),who={name:clean(winner?.name,40)||'Winner',platform:winner?.platform||''};
+    S.spin={id:++S.seq,at:now+SPIN_LEAD_MS,stop:stop?.id||'',stopName:stop?.name||'',winner:who,index,label:slice.label,group:slice.group,slices:slices.map(({label,group,unlock,state})=>({label,group,unlock,state})),...(test?{test:true}:{})};
+    if(!test){const W=S.wheel;W.spins.unshift({at:now,stop:stop?.id||'',stopName:stop?.name||'',slice:slice.id,label:slice.label,cost:slice.cost,winner:who});W.spins=W.spins.slice(0,100);if(slice.once)W.won[slice.id]=true;W.spend=Math.round((W.spend+slice.cost)*100)/100;
+      const t=setTimeout(()=>this.tell('🎡 @'+who.name+' spun the prize wheel and won: '+slice.label+'! Congratulations.'),SPIN_LEAD_MS+SPIN_MS+1500);t.unref?.();}
+    return {slice,index};
+  }
+  testSpin(){if(!this.settings.enabled)throw new Error('Turn the subathon on first.');if(!this.wheelOn())throw new Error('Turn the prize wheel on and add a slice first.');
+    if(!this.spin({id:'',name:'Test'},{name:'NebulaKnight',platform:'twitch'},true))throw new Error('Every slice is locked or won.');void this.persist();return this.view();}
   reset(){this.state={...freshState(),startedAt:this.settings.enabled?this.now():0};void this.persist();return this.view();}
   inPower(now=this.now()){return now<this.state.powerUntil&&this.settings.power.multiplier>1;}
   person(key,name,platform){if(!key)return null;const p=this.state.people[key]||(this.state.people[key]={name:'',platform:'',units:0,gift:0,sub:0,bits:0});if(name)p.name=clean(name,40);if(platform)p.platform=platform;return p;}
@@ -125,7 +169,7 @@ export class Subathon{
   // Where a stop stands: drawn, drawing, ready (reached and its time has come), reached, lastcall, missed, closed (route ended before it), next or locked.
   status(stop,now=this.now()){
     const st=this.state.stops[stop.id]||{},S=this.state;
-    if(st.drawnAt)return 'drawn';if(st.drawing)return 'drawing';if(st.missedAt)return 'missed';
+    if(st.drawnAt)return 'drawn';if(st.drawing)return 'drawing';if(st.missedAt)return this.wheelOn()&&stop.guaranteed?'ready':'missed';
     if(st.reachedAt)return !stop.at||now>=stop.at?'ready':'reached';
     if(S.ended)return 'closed';if(st.lastCallUntil&&now<st.lastCallUntil)return 'lastcall';
     const next=this.settings.stops.find(x=>!this.state.stops[x.id]?.reachedAt&&!this.state.stops[x.id]?.missedAt);return next&&next.id===stop.id?'next':'locked';
@@ -138,7 +182,8 @@ export class Subathon{
       const st=this.st(stop.id);
       if(!S.ended&&!st.reachedAt&&!st.missedAt&&S.total>=stop.target){
         st.reachedAt=now;changed=true;this.event('reached',stop);
-        this.tell('🎯 '+stop.target+' reached! The '+stop.name+' giveaway is unlocked'+(stop.prize?': '+(stop.qty>1?stop.qty+' × ':'')+stop.prize:'')+'. '+(stop.at&&now<stop.at?'It is drawn after '+stop.name+'’s midnight.':'Everyone can enter when it opens.'));
+        if(this.wheelOn())this.tell('🎯 '+stop.target+' reached! '+(stop.prize?stop.prize+' is now unlocked on the prize wheel.':'The '+stop.name+' target is in.')+' Everyone can enter the '+stop.name+' giveaway with !join when it opens.');
+        else this.tell('🎯 '+stop.target+' reached! The '+stop.name+' giveaway is unlocked'+(stop.prize?': '+(stop.qty>1?stop.qty+' × ':'')+stop.prize:'')+'. '+(stop.at&&now<stop.at?'It is drawn after '+stop.name+'’s midnight.':'Everyone can enter when it opens.'));
       }
       if(stop.at&&now>=stop.at&&!st.passedAt){
         st.passedAt=now;changed=true;
@@ -155,7 +200,7 @@ export class Subathon{
   }
   miss(stop,st,now){
     const S=this.state;st.missedAt=now;this.event('missed',stop);
-    if(stop.guaranteed){this.tell('The '+stop.name+' target was missed, so there is no '+stop.name+' giveaway. The stream carries on.');return;}
+    if(stop.guaranteed){this.tell(this.wheelOn()?'The '+stop.name+' target was missed'+(stop.prize?', so '+stop.prize+' stays locked for now':'')+'. The prize wheel still spins for '+stop.name+'.':'The '+stop.name+' target was missed, so there is no '+stop.name+' giveaway. The stream carries on.');return;}
     S.ended={at:now,stop:stop.id,reason:'missed'};this.tell('🛑 The '+stop.name+' target was missed. The route ends here. Thank you, crew!');
   }
   // Who may enter a stop's giveaway. Support never matters here.
@@ -164,16 +209,17 @@ export class Subathon{
   run(id){
     const stop=this.settings.stops.find(s=>s.id===id);if(!stop)throw new Error('That stop is not on the route.');const st=this.st(id),state=this.status(stop);
     if(state==='drawn')throw new Error(stop.name+' has already been drawn.');if(state==='drawing'||this.drawing())throw new Error('A giveaway is already running.');
-    if(!st.reachedAt)throw new Error(stop.name+' has not been reached yet.');
-    this.draw({stop,minutes:this.settings.entryMinutes,winners:stop.qty,label:stop.name+' giveaway'+(stop.prize?': '+stop.prize:''),allow:(chat,key)=>this.allows(stop,chat,key),tag:'subathon:'+stop.id});
+    const wheel=this.wheelOn();if(!st.reachedAt&&!(wheel&&state==='ready'))throw new Error(stop.name+' has not been reached yet.');
+    if(wheel&&!this.wheelSlices().some(x=>x.state==='open'))throw new Error('Every slice on the wheel is locked or won. Add a slice first.');
+    this.draw({stop,minutes:this.settings.entryMinutes,winners:wheel?1:stop.qty,label:stop.name+' giveaway'+(wheel?': a spin of the prize wheel':stop.prize?': '+stop.prize:''),allow:(chat,key)=>this.allows(stop,chat,key),tag:'subathon:'+stop.id});
     st.drawing=this.now();this.event('drawing',stop);void this.persist();return this.view();
   }
   // The Raffle's result for a draw this module started.
   drawn(tag,winners=[]){const id=String(tag||'').startsWith('subathon:')?String(tag).slice(9):'';const stop=this.settings.stops.find(s=>s.id===id);if(!stop)return false;
-    const st=this.st(id);delete st.drawing;if(winners.length){st.drawnAt=this.now();st.winners=winners.map(w=>({name:clean(w.name,40),platform:w.platform||''}));this.event('drawn',stop,{winners:st.winners});}
+    const st=this.st(id);delete st.drawing;if(winners.length){st.drawnAt=this.now();st.winners=winners.map(w=>({name:clean(w.name,40),platform:w.platform||''}));if(this.wheelOn()){const r=this.spin(stop,st.winners[0]);if(r)st.won=r.slice.label;}this.event('drawn',stop,{winners:st.winners});}
     void this.persist();return true;}
   cancelled(tag){const id=String(tag||'').startsWith('subathon:')?String(tag).slice(9):'';const st=this.state.stops[id];if(st){delete st.drawing;void this.persist();}}
-  stopsView(now=this.now()){return this.settings.stops.map(s=>{const st=this.state.stops[s.id]||{};return {...s,state:this.status(s,now),reachedAt:st.reachedAt||0,missedAt:st.missedAt||0,lastCallUntil:st.lastCallUntil||0,drawnAt:st.drawnAt||0,winners:st.winners||[]};});}
+  stopsView(now=this.now()){return this.settings.stops.map(s=>{const st=this.state.stops[s.id]||{};return {...s,state:this.status(s,now),reachedAt:st.reachedAt||0,missedAt:st.missedAt||0,lastCallUntil:st.lastCallUntil||0,drawnAt:st.drawnAt||0,winners:st.winners||[],won:st.won||''};});}
   // The stream is live until this stop: every guaranteed stop, then each later stop reached in turn.
   liveUntil(stops){let last=null;for(const s of stops){if(s.guaranteed||['reached','ready','drawing','drawn'].includes(s.state)||s.reachedAt)last=s;else break;}return last;}
   top(n=5){return Object.values(this.state.people).filter(p=>p.units>0).sort((a,b)=>b.units-a.units).slice(0,n).map(p=>({name:p.name,platform:p.platform,units:p.units}));}
@@ -183,9 +229,11 @@ export class Subathon{
     const stops=this.stopsView(now),next=stops.find(x=>['next','lastcall'].includes(x.state))||null,clock=stops.find(x=>x.at&&x.at>now)||null,live=this.liveUntil(stops);
     return {serverAt:now,on:true,name:s.name,total:S.total,startedAt:S.startedAt,stops:stops.map(({id,name,code,at,target,prize,qty,who,guaranteed,state,lastCallUntil,winners})=>({id,name,code,at,target,prize,qty,who,guaranteed,state,lastCallUntil,winners})),
       next:next?next.id:'',clock:clock?clock.id:'',liveUntil:live?live.id:'',power:this.inPower(now)?{until:S.powerUntil,multiplier:s.power.multiplier}:null,
+      wheel:this.wheelOn()?{on:true,slices:this.wheelSlices().map(({label,group,unlock,state})=>({label,group,unlock,state}))}:null,spin:S.spin&&now-S.spin.at<120000?S.spin:null,
       banner:s.banner,alerts:S.alerts.filter(a=>now-a.at<120000),ended:S.ended,event:S.event&&now-S.event.at<600000?S.event:null,latest:S.log.find(e=>e.kind!=='manual')||null,top:this.top(5),bitsPer:s.count.bits?s.count.bitsPer:0,counts:{gift:s.count.gift,sub:s.count.sub,bits:s.count.bits}};
   }
-  share(){const o=this.overlay();if(!o.on)return null;const {serverAt,event,alerts,...rest}=o;return {...rest,stamps:Object.keys(this.state.stamps).length,passport:this.settings.passport.stamps};}
+  share(){const o=this.overlay();if(!o.on)return null;const {serverAt,event,alerts,wheel,spin,...rest}=o;return {...rest,stamps:Object.keys(this.state.stamps).length,passport:this.settings.passport.stamps};}
   view(){const now=this.now(),S=this.state;return {serverAt:now,settings:this.settings,who:WHO_LABEL,total:S.total,counts:S.counts,bitsCarry:S.bitsCarry,startedAt:S.startedAt,ended:S.ended,powerUntil:S.powerUntil,
-    stops:this.stopsView(now),log:S.log.slice(0,40),top:this.top(10),people:Object.keys(S.people).length,stamps:Object.keys(S.stamps).length,passports:Object.values(S.stamps).filter(p=>p.passportAt).length,drawing:!!this.drawing()};}
+    stops:this.stopsView(now),log:S.log.slice(0,40),top:this.top(10),people:Object.keys(S.people).length,stamps:Object.keys(S.stamps).length,passports:Object.values(S.stamps).filter(p=>p.passportAt).length,drawing:!!this.drawing(),
+    wheel:{on:this.wheelOn(),slices:this.wheelSlices(),spend:S.wheel.spend,capped:this.settings.wheel.cap>0&&S.wheel.spend>=this.settings.wheel.cap,spins:S.wheel.spins.slice(0,40),groups:WHEEL_GROUPS}};}
 }

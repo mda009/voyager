@@ -78,6 +78,19 @@ html,body{margin:0;background:transparent;height:100%;overflow:hidden;font-famil
 #card[data-kind=lastcall]{border-color:rgba(255,154,74,.7);box-shadow:0 0 80px rgba(255,154,74,.25)}#card[data-kind=lastcall] small,#card[data-kind=lastcall] strong{color:var(--orange)}
 #card[data-kind=missed]{border-color:rgba(255,90,100,.45);box-shadow:0 0 60px rgba(255,60,80,.2)}#card[data-kind=missed] small{color:var(--red)}
 @media (prefers-reduced-motion:reduce){#card,#fill,#alert{transition:none}#power,.node i{animation:none}#fx{display:none}}
+/* 3.22.0 prize wheel */
+#wheel{position:absolute;left:50%;top:46%;width:1480px;height:700px;transform:translate(-50%,-50%) scale(.95);opacity:0;transition:opacity .5s,transform .5s cubic-bezier(.2,1.2,.4,1);display:flex;align-items:center;gap:44px;pointer-events:none}
+#wheel.show{opacity:1;transform:translate(-50%,-50%)}
+#wheel-box{position:relative;flex:none;width:690px;height:690px;filter:drop-shadow(0 20px 50px rgba(0,0,0,.7))}
+#wheel-c{display:block;width:690px;height:690px}
+#wheel-pin{position:absolute;left:50%;top:-10px;margin-left:-24px;width:0;height:0;border-left:24px solid transparent;border-right:24px solid transparent;border-top:50px solid #f2cd73;filter:drop-shadow(0 4px 6px rgba(0,0,0,.8))}
+#wheel-side{flex:1;min-width:0;padding:34px 40px;background:linear-gradient(180deg,rgba(10,18,30,.9),rgba(6,10,18,.94));border:1px solid rgba(114,216,255,.5);clip-path:polygon(28px 0,100% 0,100% calc(100% - 28px),calc(100% - 28px) 100%,0 100%,0 28px)}
+#wheel-side small{display:block;font:700 20px/1 Rajdhani,sans-serif;letter-spacing:5px;color:#72d8ff;text-transform:uppercase}
+#wheel-side h1{margin:16px 0 6px;font:700 76px/1 Rajdhani,sans-serif;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:14px}
+#wheel-side p{margin:0;font:600 30px/1.2 Rajdhani,sans-serif;color:#c9d7e4}
+#wheel-side strong{display:block;margin-top:22px;font:700 62px/1.05 Rajdhani,sans-serif;color:#f2cd73;opacity:0;transform:translateY(14px);transition:opacity .5s,transform .5s}
+#wheel.won #wheel-side{border-color:rgba(242,205,115,.75);box-shadow:0 0 80px rgba(242,205,115,.25)}#wheel.won #wheel-side strong{opacity:1;transform:none}
+#wheel-side em{display:block;margin-top:18px;font:600 20px/1.3 Rajdhani,sans-serif;font-style:normal;color:#8ea6bd}
 </style></head><body>
 <div id="stage" hidden>
 <canvas id="fx" width="1920" height="1080"></canvas>
@@ -85,6 +98,7 @@ html,body{margin:0;background:transparent;height:100%;overflow:hidden;font-famil
 <div id="alert" data-kind=""><small id="alert-top"></small><h2 id="alert-name"></h2><p id="alert-text"></p></div>
 <div id="power" hidden></div>
 <div id="latest" hidden></div>
+<div id="wheel"><div id="wheel-box"><canvas id="wheel-c" width="820" height="820"></canvas><div id="wheel-pin"></div></div><div id="wheel-side"><small id="wheel-top"></small><h1 id="wheel-who"></h1><p id="wheel-line"></p><strong id="wheel-prize"></strong><em id="wheel-note"></em></div></div>
 <div id="card" data-kind=""><small id="card-top"></small><h1 id="card-title"></h1><strong id="card-prize"></strong><p id="card-how"></p><div id="crew"></div></div>
 <div id="bar">
 <div id="left"><span class="lab" id="left-lab"></span><span id="clock"></span><span class="sub" id="left-sub"></span></div>
@@ -163,8 +177,27 @@ function nodes(d){
 function place(d){const timed=d.stops.length&&d.stops.every(s=>s.at),last=d.stops[d.stops.length-1];
   if(timed){const first=d.stops[0].at,lead=Math.min(3*3600000,Math.max(1800000,first-d.startedAt)),a=first-lead,span=Math.max(1,last.at-a);return {timed,x:s=>(s.at-a)/span*100,now:Math.min(100,Math.max(0,(now()-a)/span*100)),fill:id=>{const s=d.stops.find(x=>x.id===id);return s?(s.at-a)/span*100:0;}};}
   const max=last?last.target:1;return {timed,x:s=>s.target/max*100,now:0,fill:()=>Math.min(100,d.total/max*100)};}
+// ---- 3.22.0 prize wheel: the host picks the slice; this draws the wheel and lands on it ----
+const SPIN_MS=9000,GROUP={sub:['#1f6fb5'],gear:['#4a5d73'],paint:['#6a3fb0'],bundle:['#1f8a5c'],merch:['#b5631f'],ship:['#b08a1c'],other:['#35506e']};
+let spinId=0,spinState=null;
+function drawWheel(sl,rot,hit){const x=$('wheel-c').getContext('2d'),R=398,n=sl.length,a=Math.PI*2/n;x.clearRect(0,0,820,820);x.save();x.translate(410,410);x.rotate(rot);
+  for(let i=0;i<n;i++){const s=sl[i],a0=-Math.PI/2+i*a,off=s.state!=='open',col=(GROUP[s.group]||GROUP.other)[0];
+    x.beginPath();x.moveTo(0,0);x.arc(0,0,R,a0,a0+a);x.closePath();const gr=x.createRadialGradient(0,0,70,0,0,R);gr.addColorStop(0,'#0a1320');gr.addColorStop(1,off?'#1a2230':col);x.fillStyle=gr;x.fill();
+    if(hit===i){x.fillStyle='rgba(255,255,255,.28)';x.fill();}x.strokeStyle='rgba(255,255,255,.3)';x.lineWidth=2;x.stroke();
+    x.save();x.rotate(a0+a/2);x.textAlign='right';x.textBaseline='middle';x.font='700 '+(n>28?16:n>20?19:23)+'px Rajdhani, sans-serif';x.fillStyle=off?'#7b8da3':'#fff';x.shadowColor='rgba(0,0,0,.8)';x.shadowBlur=4;
+    let label=s.state==='won'?'WON · '+s.label:s.state==='locked'?'LOCKED · '+s.label+' · AT '+s.unlock:s.label;if(label.length>34)label=label.slice(0,33)+'…';x.fillText(label,R-20,1);x.restore();}
+  x.beginPath();x.arc(0,0,R,0,7);x.strokeStyle='#f2cd73';x.lineWidth=7;x.stroke();x.beginPath();x.arc(0,0,62,0,7);x.fillStyle='#0a1320';x.fill();x.strokeStyle='#72d8ff';x.lineWidth=3;x.stroke();x.restore();}
+function wheelFrame(){const S=spinState;if(!S)return;const k=Math.max(0,Math.min(1,(now()-S.sp.at)/SPIN_MS)),e=1-Math.pow(1-k,4);drawWheel(S.sp.slices,S.to*e,k>=1?S.sp.index:-1);
+  if(k>0&&!S.started){S.started=true;$('wheel-line').textContent='spins the prize wheel…';}
+  if(k>=1&&!S.done){S.done=true;S.doneAt=Date.now();$('wheel-line').textContent='wins';$('wheel-prize').textContent=S.sp.label;$('wheel').classList.add('won');launch(S.sp.group==='ship'?24:10,'party');}
+  if(S.done&&Date.now()-S.doneAt>12000){$('wheel').classList.remove('show','won');spinState=null;return;}requestAnimationFrame(wheelFrame);}
+function wheel(d){const sp=d.spin;if(!sp||sp.id===spinId||now()-sp.at>60000)return;spinId=sp.id;
+  const n=sp.slices.length,a=Math.PI*2/n,jit=(((sp.id*37)%100)/100-.5)*a*.6;spinState={sp,to:Math.PI*2*7-(sp.index+.5)*a+jit};
+  $('wheel-top').textContent=(sp.stopName&&!sp.test?sp.stopName+' · ':'')+'Prize wheel'+(sp.test?' · test':'');const who=$('wheel-who');who.textContent='';const m=mark(sp.winner.platform);if(m)who.append(m);who.append(document.createTextNode(sp.winner.name));
+  $('wheel-line').textContent='is about to spin the prize wheel';$('wheel-prize').textContent='';const locked=sp.slices.filter(x=>x.state==='locked').length;$('wheel-note').textContent=locked?locked+' locked '+(locked===1?'slice opens':'slices open')+' as the crew total climbs':'Every slice is in play';
+  $('wheel').classList.remove('won');$('wheel').classList.add('show');$('card').classList.remove('show');cardUntil=0;drawWheel(sp.slices,0,-1);requestAnimationFrame(wheelFrame);}
 function render(){
-  const d=data,stage=$('stage');if(!d||!d.on){stage.hidden=true;return;}stage.hidden=false;$('bar').style.display=showBar?'':'none';$('tag').style.display=showBar?'':'none';alerts(d);
+  const d=data,stage=$('stage');if(!d||!d.on){stage.hidden=true;return;}stage.hidden=false;$('bar').style.display=showBar?'':'none';$('tag').style.display=showBar?'':'none';alerts(d);wheel(d);const W=!!d.wheel;
   const t=now(),stops=d.stops,clock=stops.find(s=>s.id===d.clock),next=stops.find(s=>s.id===d.next),live=stops.find(s=>s.id===d.liveUntil),P=place(d);
   nodes(d);for(const s of stops){const n=$('n-'+s.id);if(n){n.style.left=P.x(s).toFixed(2)+'%';n.dataset.s=s.state;}}
   $('fill').style.width=(P.timed?P.fill(d.liveUntil):P.fill()).toFixed(2)+'%';const nm=$('nowmark');nm.hidden=!P.timed;nm.style.left=P.now.toFixed(2)+'%';
@@ -173,14 +206,14 @@ function render(){
   $('tag-name').textContent=d.name;$('tag-line').textContent=d.ended?(d.ended.reason==='complete'?'Route complete':'The route has ended'):P.timed?'Stop '+Math.min(stops.length,done+1)+' of '+stops.length:units(d.total)+' so far';
   // left: the countdown to the next deadline, or the crew total
   if(clock&&!d.ended){$('left-lab').textContent=clock.name+' midnight in';$('clock').textContent=hms(clock.at-t);const st=clock.state;
-    $('left-sub').textContent=st==='reached'?(clock.prize||'Giveaway')+' draw at midnight':st==='next'||st==='lastcall'?(clock.target-d.total>0?units(clock.target-d.total)+' to go for the '+clock.name+' draw':''):clock.guaranteed?'We are live for this one':'Unlock it to stay live';}
+    $('left-sub').textContent=W?(st==='next'||st==='lastcall')&&clock.target-d.total>0?units(clock.target-d.total)+' to go to unlock '+(clock.prize||'the next prize'):'The prize wheel spins at midnight':st==='reached'?(clock.prize||'Giveaway')+' draw at midnight':st==='next'||st==='lastcall'?(clock.target-d.total>0?units(clock.target-d.total)+' to go for the '+clock.name+' draw':''):clock.guaranteed?'We are live for this one':'Unlock it to stay live';}
   else{$('left-lab').textContent=d.ended?'Final total':'Crew total';$('clock').textContent=units(d.total);$('left-sub').textContent='gift subs, subs'+(d.bitsPer?' and bits':'');}
   $('count').textContent='';const b=el('b','',units(d.total));$('count').append(b,document.createTextNode('CREW TOTAL'+(live&&P.timed&&!d.ended?' · LIVE UNTIL '+live.name.toUpperCase():'')));
   $('legend').textContent='gift sub 1 · sub 1'+(d.bitsPer?' · '+d.bitsPer+' bits 1':'');
   // right: what the next target unlocks
   if(d.ended){$('right-lab').textContent='Thank you, crew';$('prize').textContent=d.ended.reason==='complete'?'Every stop reached the end':'See you next time';$('togo').textContent='';}
   else if(next){const short=Math.max(0,next.target-d.total);$('right-lab').textContent=(next.state==='lastcall'?'Last call · '+hms(next.lastCallUntil-t):'Next to unlock'+(next.at?' · by '+clockTime(next.at):''));
-    $('prize').textContent=next.name+(next.prize?': '+(next.qty>1?next.qty+' × ':'')+next.prize:' giveaway');const after=stops[stops.indexOf(next)+1];
+    $('prize').textContent=W?(next.prize?next.prize+' on the wheel':next.name+' target'):next.name+(next.prize?': '+(next.qty>1?next.qty+' × ':'')+next.prize:' giveaway');const after=stops[stops.indexOf(next)+1];
     $('togo').textContent=units(short)+' to go'+(after?' · then '+after.name+' at '+after.target:'');}
   else{$('right-lab').textContent='Every target reached';$('prize').textContent='Giveaways to draw';$('togo').textContent='';}
   // latest support
@@ -189,12 +222,13 @@ function render(){
   const pw=$('power');pw.hidden=!d.power||d.power.until<=t;if(!pw.hidden){pw.textContent='';pw.append(document.createTextNode('POWER WINDOW · EVERYTHING COUNTS ×'+d.power.multiplier+' · '),el('b','',hms(d.power.until-t)));}
   // centre card
   const ev=d.event,card=$('card');
-  if(ev&&ev.id!==cardId&&['reached','lastcall','missed'].includes(ev.kind)&&t-ev.at<60000){cardId=ev.id;cardUntil=Date.now()+(ev.kind==='reached'?14000:10000);card.dataset.kind=ev.kind;
+  if(ev&&ev.id!==cardId&&!spinState&&['reached','lastcall','missed'].includes(ev.kind)&&t-ev.at<60000){cardId=ev.id;cardUntil=Date.now()+(ev.kind==='reached'?14000:10000);card.dataset.kind=ev.kind;
     const stop=stops.find(s=>s.id===ev.stop)||{};
     $('card-top').textContent=ev.kind==='reached'?'Target reached · '+ev.target:ev.kind==='lastcall'?'Last call · '+ev.name:ev.name+' target missed';
-    $('card-title').textContent=ev.kind==='reached'?'GIVEAWAY UNLOCKED':ev.kind==='lastcall'?units(ev.short||0)+' SHORT':stop.guaranteed?'NO GIVEAWAY':'ROUTE ENDS';
+    $('card-title').textContent=ev.kind==='reached'?(W?'UNLOCKED ON THE WHEEL':'GIVEAWAY UNLOCKED'):ev.kind==='lastcall'?units(ev.short||0)+' SHORT':stop.guaranteed?(W?'STAYS LOCKED':'NO GIVEAWAY'):'ROUTE ENDS';
     $('card-prize').textContent=ev.kind==='reached'?(stop.qty>1?stop.qty+' × ':'')+(ev.prize||ev.name+' giveaway'):ev.kind==='lastcall'?(ev.prize||ev.name+' giveaway')+' is still in reach':'';
-    const how=$('card-how');how.textContent='';if(ev.kind==='reached'){if(stop.at&&stop.at>t)how.append(document.createTextNode('Drawn after '+ev.name+'’s midnight · everyone can enter'));else how.append(document.createTextNode('Type '),el('b','','!join'),document.createTextNode(' when it opens · everyone can enter'));}
+    const how=$('card-how');how.textContent='';if(ev.kind==='reached'&&W)how.append(document.createTextNode('In play from the next spin · everyone can enter the giveaway'));else if(ev.kind==='missed'&&W&&stop.guaranteed)how.append(document.createTextNode('The prize wheel still spins for '+ev.name));
+    else if(ev.kind==='reached'){if(stop.at&&stop.at>t)how.append(document.createTextNode('Drawn after '+ev.name+'’s midnight · everyone can enter'));else how.append(document.createTextNode('Type '),el('b','','!join'),document.createTextNode(' when it opens · everyone can enter'));}
     else if(ev.kind==='lastcall')how.append(document.createTextNode('Gift subs, subs and bits all count'));else how.append(document.createTextNode(stop.guaranteed?'The stream carries on':'Thank you, crew'));
     const crew=$('crew');crew.textContent='';if(ev.kind==='reached')for(const p of (d.top||[]).slice(0,4)){const s=el('span');const m=mark(p.platform);if(m)s.append(m);s.append(document.createTextNode(p.name),el('em','','×'+units(p.units)));crew.append(s);}
     card.classList.add('show');if(ev.kind==='reached')launch(14,'party');}
