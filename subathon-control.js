@@ -2,7 +2,7 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),hosted=location.protocol==='http:'&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname);
 const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!==undefined)n.textContent=x;return n;};
-let token='',view=null,routeDirty=false,rulesDirty=false,draft=null,resetArmed=0,wheelDirty=false,wdraft=null;
+let earlyArmed={id:'',at:0},token='',view=null,routeDirty=false,rulesDirty=false,draft=null,resetArmed=0,wheelDirty=false,wdraft=null;
 const notice=(text,bad)=>{const n=$('notice');n.hidden=!text;n.textContent=text||'';n.dataset.state=bad?'error':'ok';};
 async function api(path,body){
   if(!token)token=(await(await fetch('/api/admin')).json()).token;
@@ -38,7 +38,9 @@ function buildStops(){
     const [text,state]=STATE[L.state]||['New · not saved','wait'],pill=el('span','st-pill',text+(L.state==='next'?' · '+units(Math.max(0,s.target-view.total))+' to go':''));pill.dataset.state=state;
     b.append(field('w-prize','Prize',prize),field('w-who','Who can enter',who),gl,el('span','grow'),pill);
     if(L.winners&&L.winners.length)b.append(el('span','won','Won by '+L.winners.map(w=>w.name).join(', ')+(L.won?' · '+L.won:'')));
-    if(L.state==='ready'||L.state==='reached'){const run=el('button','primary','Run giveaway');run.type='button';run.disabled=view.drawing;run.onclick=()=>act('/api/subathon/run',{stop:s.id},'The '+s.name+' giveaway is open. Chat has been told to type !join.');b.append(run);}
+    // 3.22.6: every saved stop that has not been drawn has the button; before its target is reached it asks for a second press
+    if(L.state&&L.state!=='drawn'&&L.state!=='drawing'){const due=L.state==='ready'||L.state==='reached',run=el('button',due?'primary':'',due?'Run giveaway':'Run giveaway now');run.type='button';run.disabled=view.drawing;
+      run.onclick=()=>{if(!due&&!(earlyArmed.id===s.id&&Date.now()-earlyArmed.at<5000)){earlyArmed={id:s.id,at:Date.now()};notice(s.name+' has not reached its target yet. Press Run giveaway now again within 5 seconds to run it anyway. Each stop can be drawn once.',true);return;}earlyArmed={id:'',at:0};act('/api/subathon/run',{stop:s.id},'The '+s.name+' giveaway is open. Chat has been told to type !join.');};b.append(run);}
     if(!drawn){const rm=el('button','','Remove');rm.type='button';rm.onclick=()=>{draft.splice(i,1);routeDirty=true;$('route-note').textContent='Not saved yet.';buildStops();};b.append(rm);}
     row.append(a,b);box.append(row);
   });
@@ -96,7 +98,7 @@ function render(){
   const T=$('top');T.textContent='';if(!view.top.length)T.append(el('li','muted','Nobody yet.'));
   for(const p of view.top){const li=el('li');li.append(el('span','',p.name+(p.platform?' · '+(PLATFORM[p.platform]||p.platform):'')),el('small','',units(p.units)));T.append(li);}
 }
-async function act(path,body,ok){try{const d=await api(path,body);view={...view,...d};if(!['/api/subathon/adjust','/api/subathon/run','/api/subathon/test','/api/subathon/wheel-test','/api/subathon/wheel-reset'].includes(path)){routeDirty=false;rulesDirty=false;wheelDirty=false;}render();notice(ok);}catch(e){notice(e.message,true);}}
+async function act(path,body,ok){try{const d=await api(path,body);view={...view,...d};if(!['/api/subathon/adjust','/api/subathon/run','/api/subathon/run-bonus','/api/subathon/test','/api/subathon/wheel-test','/api/subathon/wheel-reset'].includes(path)){routeDirty=false;rulesDirty=false;wheelDirty=false;}render();notice(ok);}catch(e){notice(e.message,true);}}
 async function load(){if(!hosted){$('not-hosted').hidden=false;return;}try{view=await api('/api/subathon');render();}catch(e){notice(e.message,true);}}
 function scale(){const f=$('frame');for(const id of ['preview','line-preview']){const p=$(id);if(p)p.style.transform='scale('+f.clientWidth/1920+')';}}
 $('power').onclick=()=>{const on=!view.settings.enabled;if(on&&!view.settings.stops.length){notice('Add a stop first, or load the New Year\'s Eve route.',true);return;}act('/api/subathon/settings',{enabled:on},on?'The subathon is on. Support counts from now and the overlay is showing.':'The subathon is off. Nothing is counted and the overlay is hidden.');};
@@ -151,6 +153,7 @@ $('fill-wheel').onclick=()=>{const pool=fillPool(),kinds=Object.keys(FILL).filte
 $('clear-wheel').onclick=()=>{if(!wdraft.some(x=>x.on!==false)){notice('Nothing is on the wheel.');return;}for(const x of wdraft)x.on=false;wheelTouch();$('slice-filter').value='';buildSlices();notice('Everything is off the wheel. The rows are still in the list. Save the wheel to keep it that way.');};
 $('prune-wheel').onclick=()=>{const before=wdraft.length;wdraft=wdraft.filter(x=>x.on!==false);if(wdraft.length===before){notice('No rows are switched off.');return;}wheelTouch();$('slice-filter').value='';buildSlices();notice((before-wdraft.length)+' switched-off rows removed from the list. Save the wheel to keep it that way.');};
 let wheelResetArmed=0;$('reset-wheel').onclick=()=>{if(Date.now()-wheelResetArmed>5000){wheelResetArmed=Date.now();notice('Press Reset prizes won again within 5 seconds. It forgets which prizes were won, the spend tally and the Prizes won list. The prize list and the crew total stay.',true);return;}wheelResetArmed=0;act('/api/subathon/wheel-reset',{},'Prizes won cleared. Every prize is back in play.');};
+$('run-bonus').onclick=()=>act('/api/subathon/run-bonus',{},'A bonus giveaway is open. Chat has been told to type !join. The wheel spins for the winner.');
 $('save-wheel').onclick=()=>act('/api/subathon/settings',{wheel:{enabled:$('wheel-on').checked,cap:Number($('wheel-cap').value)||0,slices:wdraft}},'Wheel saved.');
 $('wheel-test').onclick=()=>{if(wheelDirty){notice('Save the wheel first, then test it.',true);return;}act('/api/subathon/wheel-test',{},'Test spin sent to the subathon overlay. It starts in a few seconds and counts for nothing.');};
 $('new-year-wheel').onclick=()=>{const b=$('new-year-wheel');if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Replace the route and the wheel? Press again';setTimeout(()=>{b.dataset.armed='';b.textContent='Load the New Year\'s Eve wheel plan';},5000);return;}

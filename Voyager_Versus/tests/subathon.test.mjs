@@ -79,7 +79,7 @@ test('3.14.0 subathon: the giveaway runs through the raffle and the winners come
   raffle.settings.enabled=false; // the raffle page switched off does not stop a subathon draw
   sub=new Subathon({now:()=>clock.t,say:()=>{},draw:o=>raffle.start(o),drawing:()=>!!raffle.raffle,tierOf:key=>key==='twitch:2'?'Gold':''});
   sub.configure({enabled:true,stops:[{id:'a',name:'Alpha',target:5,prize:'Flight suit',qty:2,who:'gold'},{id:'b',name:'Beta',target:9}]});
-  assert.throws(()=>sub.run('a'),/not been reached/);
+  /* 3.22.6: a stop can be run before its target is reached (covered by the 3.22.6 test) */
   gift(sub,5);sub.run('a');assert.equal(sub.view().stops[0].state,'drawing');assert.throws(()=>sub.run('a'),/already running/);
   assert.ok(said[0].startsWith('🎟 ALPHA GIVEAWAY: FLIGHT SUIT!'));assert.equal(raffle.raffle.prize,0);assert.equal(raffle.raffle.want,2);
   assert.equal(raffle.chat({platform:'twitch',userId:'1',name:'Blue',text:'!join'}).barred,true,'Gold tier and above only');
@@ -130,7 +130,7 @@ test('3.22.0 prize wheel: locked slices open at their crew total, one winner, a 
   for(let i=1;i<plan.stops.length;i++)assert.ok(plan.stops[i].at-plan.stops[i-1].at<=2*3600000&&plan.stops[i].at>plan.stops[i-1].at,'two hours apart at most');
   s.loadNewYearWheel(2027);s.configure({enabled:true});
   let v=s.view();assert.equal(v.wheel.on,true);assert.equal(v.wheel.slices.filter(x=>x.state==='open').length,15,'small prizes only at the start');assert.equal(v.wheel.slices.filter(x=>x.state==='locked').length,9);
-  assert.throws(()=>s.run('akl'),/not been reached/);
+  /* 3.22.6: running before the target is allowed */
   s.adjust(30);v=s.view();assert.equal(v.wheel.slices.find(x=>x.label==='Cutter').state,'open');assert.equal(v.wheel.slices.find(x=>x.label==='Avenger Titan').state,'locked');assert.ok(said.some(t=>/Cutter is now unlocked on the prize wheel/.test(t)));
   s.run('akl');assert.equal(draws[0].winners,1);assert.match(draws[0].label,/a spin of the prize wheel/);
   s.drawn('subathon:akl',[{name:'NebulaKnight',platform:'twitch'},{name:'Second',platform:'kick'}]);
@@ -184,4 +184,19 @@ test('3.22.4 reset prizes won: won marks, spend and spins are cleared; the prize
   s.configure({stops:[{name:'One',target:5,guaranteed:true}],wheel:{enabled:true,slices:[{label:'Only',cost:20,once:true}]},enabled:true});s.adjust(7);
   s.spin({id:'x',name:'One'},'NebulaKnight');let v=s.view();assert.equal(v.wheel.spins.length,1);assert.equal(v.wheel.spend,20);assert.equal(v.wheel.slices[0].state,'won');
   v=s.resetWheel();assert.equal(v.wheel.spins.length,0);assert.equal(v.wheel.spend,0);assert.equal(v.wheel.slices[0].state,'open');assert.equal(v.total,7);assert.equal(s.settings.wheel.slices.length,1);assert.equal(s.overlay().spin,null);
+});
+
+test('3.22.6 run a giveaway at any time: a stop before its target, and bonus giveaways that belong to no stop',async()=>{
+  const {Subathon}=await import('../local/subathon.mjs');const draws=[];let running=false;
+  const s=new Subathon({now:()=>1e12,draw:o=>{draws.push(o);running=true;},drawing:()=>running});
+  assert.throws(()=>s.runBonus(),/Turn the subathon on/);
+  s.configure({stops:[{name:'One',target:50},{name:'Two',target:90}],wheel:{enabled:true,slices:[{label:'Kit',cost:10},{label:'Ship',cost:100,unlock:60,once:true}]},enabled:true});
+  const [one,two]=s.settings.stops;assert.equal(s.view().total,0);
+  s.run(two.id);assert.equal(draws.length,1);assert.equal(draws[0].tag,'subathon:'+two.id);assert.equal(draws[0].winners,1);assert.equal(s.view().stops[1].state,'drawing');
+  assert.throws(()=>s.run(one.id),/already running/);assert.throws(()=>s.runBonus(),/already running/);
+  running=false;assert.equal(s.drawn(draws[0].tag,[{name:'NebulaKnight',platform:'twitch'}]),true);assert.equal(s.view().stops[1].state,'drawn');assert.equal(s.view().wheel.spins[0].label,'Kit');
+  assert.throws(()=>s.run(two.id),/already been drawn/);
+  s.runBonus();assert.equal(draws[1].tag,'subathon:bonus');assert.equal(draws[1].allow({},'k'),true);running=false;s.drawn('subathon:bonus',[{name:'AuroraFox',platform:'kick'}]);
+  s.runBonus();running=false;s.drawn('subathon:bonus',[]);s.cancelled('subathon:bonus');
+  const v=s.view();assert.equal(v.wheel.spins.length,2);assert.equal(v.wheel.spins[0].winner?.name||v.wheel.spins[0].name,'AuroraFox');assert.equal(v.stops[0].state,'next');
 });

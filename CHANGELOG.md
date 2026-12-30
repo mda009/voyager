@@ -2,6 +2,16 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.22.6 (30 December 2026)
+
+- **Run a giveaway at any time.** Two ways on the Subathon tab:
+  - **Run a bonus giveaway now** (prize wheel card): a giveaway that belongs to no stop. Chat types `!join`, one winner
+    is drawn and the wheel spins for them. Press it whenever you like, as often as you like. Needs the subathon and the
+    prize wheel on, with at least one open slice.
+  - Every stop in The route now always has its button. Before the target is reached it reads **Run giveaway now** and
+    asks for a second press within 5 seconds. Each stop is still drawn once, and running it early does not change
+    whether its target counts as reached or missed.
+
 ## 3.22.5 (30 December 2026)
 
 - **Prize wheel: a 60-second spin.** The wheel now spins for 60 seconds (was 9): fast at the start, about a turn and a

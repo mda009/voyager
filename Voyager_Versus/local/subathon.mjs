@@ -213,13 +213,20 @@ export class Subathon{
   run(id){
     const stop=this.settings.stops.find(s=>s.id===id);if(!stop)throw new Error('That stop is not on the route.');const st=this.st(id),state=this.status(stop);
     if(state==='drawn')throw new Error(stop.name+' has already been drawn.');if(state==='drawing'||this.drawing())throw new Error('A giveaway is already running.');
-    const wheel=this.wheelOn();if(!st.reachedAt&&!(wheel&&state==='ready'))throw new Error(stop.name+' has not been reached yet.');
+    // 3.22.6: the owner can run a stop's giveaway at any time, also before its target is reached. Each stop is still drawn once.
+    const wheel=this.wheelOn();if(!this.settings.enabled)throw new Error('Turn the subathon on first.');
     if(wheel&&!this.wheelSlices().some(x=>x.state==='open'))throw new Error('Every slice on the wheel is locked or won. Add a slice first.');
     this.draw({stop,minutes:this.settings.entryMinutes,winners:wheel?1:stop.qty,label:stop.name+' giveaway'+(wheel?': a spin of the prize wheel':stop.prize?': '+stop.prize:''),allow:(chat,key)=>this.allows(stop,chat,key),tag:'subathon:'+stop.id});
     st.drawing=this.now();this.event('drawing',stop);void this.persist();return this.view();
   }
+  // 3.22.6: a bonus giveaway that belongs to no stop: one winner, a spin of the wheel, as often as the owner likes.
+  runBonus(){if(!this.settings.enabled)throw new Error('Turn the subathon on first.');if(!this.wheelOn())throw new Error('Turn the prize wheel on and put a slice on it first.');
+    if(this.drawing())throw new Error('A giveaway is already running.');if(!this.wheelSlices().some(x=>x.state==='open'))throw new Error('Every slice on the wheel is locked or won. Add a slice first.');
+    const stop={id:'bonus',name:'Bonus',who:'everyone'};this.draw({stop,minutes:this.settings.entryMinutes,winners:1,label:'Bonus giveaway: a spin of the prize wheel',allow:(chat,key)=>this.allows(stop,chat,key),tag:'subathon:bonus'});return this.view();}
   // The Raffle's result for a draw this module started.
-  drawn(tag,winners=[]){const id=String(tag||'').startsWith('subathon:')?String(tag).slice(9):'';const stop=this.settings.stops.find(s=>s.id===id);if(!stop)return false;
+  drawn(tag,winners=[]){const id=String(tag||'').startsWith('subathon:')?String(tag).slice(9):'';
+    if(id==='bonus'){if(winners.length&&this.wheelOn())this.spin({id:'',name:'Bonus'},{name:clean(winners[0].name,40),platform:winners[0].platform||''});void this.persist();return true;}
+    const stop=this.settings.stops.find(s=>s.id===id);if(!stop)return false;
     const st=this.st(id);delete st.drawing;if(winners.length){st.drawnAt=this.now();st.winners=winners.map(w=>({name:clean(w.name,40),platform:w.platform||''}));if(this.wheelOn()){const r=this.spin(stop,st.winners[0]);if(r)st.won=r.slice.label;}this.event('drawn',stop,{winners:st.winners});}
     void this.persist();return true;}
   cancelled(tag){const id=String(tag||'').startsWith('subathon:')?String(tag).slice(9):'';const st=this.state.stops[id];if(st){delete st.drawing;void this.persist();}}
