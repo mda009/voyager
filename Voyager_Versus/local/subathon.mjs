@@ -22,7 +22,7 @@ export const SUBATHON_DEFAULTS={enabled:false,name:'Subathon',banner:'',alerts:t
 /* 3.22.0 Prize wheel. With the wheel on, every stop's giveaway has one winner, and the prize is decided by a spin. A slice with an
    "unlock at" number stays padlocked until the crew total reaches it (the ships); a slice marked "once" leaves the wheel when it is won.
    With the wheel on, a guaranteed stop whose target was missed still has its giveaway: only what the target unlocks is lost. */
-export const WHEEL_GROUPS=['sub','gear','paint','bundle','merch','ship','other'],WHEEL_LIMIT=40,WHEEL_STORE=1500,SPIN_LEAD_MS=6000,SPIN_MS=9000;
+export const WHEEL_GROUPS=['sub','gear','paint','bundle','merch','ship','other'],WHEEL_LIMIT=40,WHEEL_STORE=1500,SPIN_LEAD_MS=6000,SPIN_MS=60000; // 3.22.5: a 60-second spin (was 9)
 export function normalizeWheel(raw={},base=SUBATHON_DEFAULTS.wheel){
   const r=raw&&typeof raw==='object'?raw:{},list=Array.isArray(r.slices)?r.slices:base.slices;if(list.length>WHEEL_STORE)throw new Error('The prize list can hold '+WHEEL_STORE+' rows at most.');
   const ids=new Set(),cap=Number(r.cap===undefined?base.cap:r.cap);if(!Number.isFinite(cap)||cap<0||cap>1000000)throw new Error('The spend cap must be from 0 to 1,000,000.');

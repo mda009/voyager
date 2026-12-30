@@ -2,6 +2,13 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.22.5 (30 December 2026)
+
+- **Prize wheel: a 60-second spin.** The wheel now spins for 60 seconds (was 9): fast at the start, about a turn and a
+  half every second, then a long slow-down. In the last 10 seconds it creeps roughly one or two slices, and barely moves
+  in the last 5. During the slow part the slice under the pointer is lit, and it can stop close to a slice's edge.
+  The chat line with the prize is sent after the wheel stops. Refresh the subathon overlay source in OBS once.
+
 ## 3.22.4 (30 December 2026)
 
 - **Prize wheel: Fill the wheel for me.** A new box at the top of the prize wheel card: tick the kinds of prize you want
