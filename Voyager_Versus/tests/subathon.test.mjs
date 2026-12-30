@@ -178,3 +178,10 @@ test('3.22.2 pledge store snapshot: every item once with a price, kind and wheel
   assert.equal(s.settings.wheel.slices.find(x=>x.label==='Constellation Mk IV - UEE Distinguished Service Paint').cost,11);
   assert.ok(JSON.stringify({wheel:{enabled:true,cap:1000,slices:s.settings.wheel.slices}}).length<786432);
 });
+
+test('3.22.4 reset prizes won: won marks, spend and spins are cleared; the prize list, route and total stay',async()=>{
+  const {Subathon}=await import('../local/subathon.mjs');const s=new Subathon({now:()=>1e12});
+  s.configure({stops:[{name:'One',target:5,guaranteed:true}],wheel:{enabled:true,slices:[{label:'Only',cost:20,once:true}]},enabled:true});s.adjust(7);
+  s.spin({id:'x',name:'One'},'NebulaKnight');let v=s.view();assert.equal(v.wheel.spins.length,1);assert.equal(v.wheel.spend,20);assert.equal(v.wheel.slices[0].state,'won');
+  v=s.resetWheel();assert.equal(v.wheel.spins.length,0);assert.equal(v.wheel.spend,0);assert.equal(v.wheel.slices[0].state,'open');assert.equal(v.total,7);assert.equal(s.settings.wheel.slices.length,1);assert.equal(s.overlay().spin,null);
+});

@@ -51,7 +51,7 @@ function buildSlices(){
   if(!wdraft.length)box.append(el('p','st-hint','No slices yet. Add one, or load the New Year\'s Eve wheel plan.'));
   const q=($('slice-filter')?.value||'').trim().toLowerCase(),onCount=wdraft.filter(x=>x.on!==false).length;$('slice-count').textContent=onCount+' of '+wdraft.length+' on the wheel (40 at most)';$('slice-count').style.color=onCount>40?'#ff9a8a':'';
   let shown=0,hidden=0;
-  wdraft.forEach((x,i)=>{if(q&&!(x.label||'').toLowerCase().includes(q)&&!(GROUPS[x.group]||'').toLowerCase().includes(q)&&!(q==='on'&&x.on!==false)&&!(q==='off'&&x.on===false))return;
+  wdraft.forEach((x,i)=>{if(q==='on'||q==='off'){if((x.on!==false)!==(q==='on'))return;}else if(q&&!(x.label||'').toLowerCase().includes(q)&&!(GROUPS[x.group]||'').toLowerCase().includes(q))return;
     if(shown>=ROWS_SHOWN){hidden++;return;}shown++;const row=el('div','sb-slice'),touch=()=>{wheelDirty=true;$('wheel-note').textContent='Not saved yet.';},set=(k,f)=>e=>{x[k]=f(e.target);touch();};
     const label=input('text',x.label,{maxlength:60});label.title=x.label;label.oninput=set('label',t=>t.value);
     const group=el('select');for(const [k,v] of Object.entries(GROUPS)){const o=el('option','',v);o.value=k;if(k===x.group)o.selected=true;group.append(o);}group.onchange=set('group',t=>t.value);
@@ -62,6 +62,7 @@ function buildSlices(){
     const L=live.get(x.id),pill=el('span','st-pill',x.on===false?'Off':!L?'New':L.state==='won'?'Won':L.state==='locked'?'Locked':'Open');pill.dataset.state=x.on===false||!L?'wait':L.state==='open'?'ok':L.state==='won'?'error':'wait';
     const rm=el('button','','Remove');rm.type='button';rm.onclick=()=>{wdraft.splice(i,1);touch();buildSlices();};
     row.append(ul,field('w-label','Prize',label),field('w-group','Kind',group),field('w-cost','Cost ($)',cost),field('w-unlock','Unlock at',unlock),ol,pill,rm);box.append(row);});
+  renderFill();
   if(hidden)box.append(el('p','st-hint',hidden+' more rows match and are not drawn. Type in the filter box (a name, a kind such as paint, or on / off) to narrow the list.'));
 }
 function renderWheel(){const w=view.wheel||{slices:[],spins:[],spend:0},s=view.settings.wheel||{enabled:false,cap:0,slices:[]},open=w.slices.filter(x=>x.state==='open').length,locked=w.slices.filter(x=>x.state==='locked').length;
@@ -95,7 +96,7 @@ function render(){
   const T=$('top');T.textContent='';if(!view.top.length)T.append(el('li','muted','Nobody yet.'));
   for(const p of view.top){const li=el('li');li.append(el('span','',p.name+(p.platform?' · '+(PLATFORM[p.platform]||p.platform):'')),el('small','',units(p.units)));T.append(li);}
 }
-async function act(path,body,ok){try{const d=await api(path,body);view={...view,...d};if(!['/api/subathon/adjust','/api/subathon/run','/api/subathon/test','/api/subathon/wheel-test'].includes(path)){routeDirty=false;rulesDirty=false;wheelDirty=false;}render();notice(ok);}catch(e){notice(e.message,true);}}
+async function act(path,body,ok){try{const d=await api(path,body);view={...view,...d};if(!['/api/subathon/adjust','/api/subathon/run','/api/subathon/test','/api/subathon/wheel-test','/api/subathon/wheel-reset'].includes(path)){routeDirty=false;rulesDirty=false;wheelDirty=false;}render();notice(ok);}catch(e){notice(e.message,true);}}
 async function load(){if(!hosted){$('not-hosted').hidden=false;return;}try{view=await api('/api/subathon');render();}catch(e){notice(e.message,true);}}
 function scale(){const f=$('frame');for(const id of ['preview','line-preview']){const p=$(id);if(p)p.style.transform='scale('+f.clientWidth/1920+')';}}
 $('power').onclick=()=>{const on=!view.settings.enabled;if(on&&!view.settings.stops.length){notice('Add a stop first, or load the New Year\'s Eve route.',true);return;}act('/api/subathon/settings',{enabled:on},on?'The subathon is on. Support counts from now and the overlay is showing.':'The subathon is off. Nothing is counted and the overlay is hidden.');};
@@ -125,6 +126,31 @@ $('add-store').onclick=async()=>{const b=$('add-store'),kind=$('store-kind').val
     if(added){wheelTouch();$('slice-filter').value=kind==='all'?'off':GROUPS[kind==='ships'?'ship':kind==='paints'?'paint':kind==='packs'?'bundle':kind==='addons'?'other':'gear'].toLowerCase();buildSlices();}
     notice(added?added+' '+KIND_NOTE[kind]+' added from the pledge store as it was on '+d.date+', switched off. Tick "On the wheel" for the ones you want, then Save the wheel.'+(full?' The list is full (1,500 rows).':''):'Everything of that kind is already in the list.');}
   catch(e){notice(e.message,true);}finally{b.disabled=false;}};
+// 3.22.4 fill the wheel at random from the kinds ticked. The pool is every row in the list plus everything in the saved
+// pledge-store list; picks are spread evenly across the ticked kinds, random within each.
+const FILL={sub:'Subscriber store',armour:'Armour and gear packs',weapons:'Weapons',paints:'Paints',packs:'Bundles and ship packs',ships:'Ships and vehicles',merch:'Merch',extras:'Modules and other'},WEAPON=/(Rifle|SMG|LMG|Shotgun|Pistol)$|Weapons Pack|Combat Pack|Weapons Kit/;
+const fillKind=(label,group)=>group==='ship'?'ships':group==='paint'?'paints':group==='bundle'?'packs':group==='sub'?'sub':group==='merch'?'merch':WEAPON.test(label||'')?'weapons':group==='gear'?'armour':'extras';
+let storeItems=[],fillTicked=new Set(['sub','armour','weapons','merch']);
+function fillPool(){const rows=wdraft||[],have=new Set(rows.map(x=>(x.label||'').trim().toLowerCase())),pool={};for(const k of Object.keys(FILL))pool[k]=[];
+  for(const x of rows)pool[fillKind(x.label,x.group)].push({row:x,cost:Number(x.cost)||0});
+  for(const it of storeItems){const label=it.name.slice(0,60);if(!have.has(label.toLowerCase()))pool[fillKind(label,it.group)].push({item:it,label,cost:it.price});}return pool;}
+let storeAsked=false;
+function renderFill(){const box=$('fill-groups');if(!box)return;if(!storeAsked){storeAsked=true;api('/api/subathon/pledge-store').then(d=>{storeItems=d.items||[];renderFill();}).catch(()=>{storeAsked=false;});}const pool=fillPool();box.textContent='';
+  for(const [k,name] of Object.entries(FILL)){const l=el('label'),c=input('checkbox',fillTicked.has(k));c.onchange=()=>{c.checked?fillTicked.add(k):fillTicked.delete(k);};c.disabled=!pool[k].length;if(c.disabled)c.checked=false;l.append(c,document.createTextNode(name),el('em','',String(pool[k].length)));box.append(l);}}
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n;},shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;};
+$('fill-wheel').onclick=()=>{const pool=fillPool(),kinds=Object.keys(FILL).filter(k=>fillTicked.has(k)&&pool[k].length);if(!kinds.length){notice('Tick at least one kind of prize first.',true);return;}
+  const n=Math.max(1,Math.min(40,Math.round(Number($('fill-n').value)||20))),cap=$('fill-max').value===''?Infinity:Math.max(0,Number($('fill-max').value)||0),keep=$('fill-keep').checked;
+  const kept=keep?wdraft.filter(x=>x.on!==false):[],slots=n-kept.length;if(slots<=0){notice('The wheel already has '+kept.length+' slices on. Raise the number of slices, or untick "Keep what is already on the wheel".',true);return;}
+  const lists=kinds.map(k=>shuffle(pool[k].filter(c=>c.cost<=cap&&!(keep&&c.row&&c.row.on!==false)))),picks=[],tally={};
+  for(let more=true;more&&picks.length<slots;){more=false;for(let i=0;i<kinds.length&&picks.length<slots;i++){const c=lists[i].pop();if(!c)continue;more=true;picks.push(c);tally[kinds[i]]=(tally[kinds[i]]||0)+1;}}
+  if(!picks.length){notice('Nothing in those kinds costs $'+cap+' or less.',true);return;}
+  if(!keep)for(const x of wdraft)x.on=false;let spend=0;
+  for(const c of picks){spend+=c.cost;if(c.row){c.row.on=true;continue;}if(wdraft.length>=1500)continue;const big=c.cost>=25;wdraft.push({id:'',label:c.label,group:c.item.group,cost:c.cost,unlock:big?Math.ceil(c.cost/2.5/5)*5:0,once:big,on:true});}
+  wheelTouch();$('slice-filter').value='on';buildSlices();const on=wdraft.filter(x=>x.on!==false).length;
+  notice(on+' prizes on the wheel: '+kinds.filter(k=>tally[k]).map(k=>tally[k]+' '+FILL[k].toLowerCase()).join(', ')+'. The new picks cost $'+Math.round(spend).toLocaleString()+' in all'+(picks.length<slots?' (only '+picks.length+' matched)':'')+'. Press Fill again for a different mix, then Save the wheel.');};
+$('clear-wheel').onclick=()=>{if(!wdraft.some(x=>x.on!==false)){notice('Nothing is on the wheel.');return;}for(const x of wdraft)x.on=false;wheelTouch();$('slice-filter').value='';buildSlices();notice('Everything is off the wheel. The rows are still in the list. Save the wheel to keep it that way.');};
+$('prune-wheel').onclick=()=>{const before=wdraft.length;wdraft=wdraft.filter(x=>x.on!==false);if(wdraft.length===before){notice('No rows are switched off.');return;}wheelTouch();$('slice-filter').value='';buildSlices();notice((before-wdraft.length)+' switched-off rows removed from the list. Save the wheel to keep it that way.');};
+let wheelResetArmed=0;$('reset-wheel').onclick=()=>{if(Date.now()-wheelResetArmed>5000){wheelResetArmed=Date.now();notice('Press Reset prizes won again within 5 seconds. It forgets which prizes were won, the spend tally and the Prizes won list. The prize list and the crew total stay.',true);return;}wheelResetArmed=0;act('/api/subathon/wheel-reset',{},'Prizes won cleared. Every prize is back in play.');};
 $('save-wheel').onclick=()=>act('/api/subathon/settings',{wheel:{enabled:$('wheel-on').checked,cap:Number($('wheel-cap').value)||0,slices:wdraft}},'Wheel saved.');
 $('wheel-test').onclick=()=>{if(wheelDirty){notice('Save the wheel first, then test it.',true);return;}act('/api/subathon/wheel-test',{},'Test spin sent to the subathon overlay. It starts in a few seconds and counts for nothing.');};
 $('new-year-wheel').onclick=()=>{const b=$('new-year-wheel');if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Replace the route and the wheel? Press again';setTimeout(()=>{b.dataset.armed='';b.textContent='Load the New Year\'s Eve wheel plan';},5000);return;}

@@ -126,6 +126,8 @@ export class Subathon{
   }
   testSpin(){if(!this.settings.enabled)throw new Error('Turn the subathon on first.');if(!this.wheelOn())throw new Error('Turn the prize wheel on and add a slice first.');
     if(!this.spin({id:'',name:'Test'},{name:'NebulaKnight',platform:'twitch'},true))throw new Error('Every slice is locked or won.');void this.persist();return this.view();}
+  // 3.22.4: forget which prizes were won, the spend tally and the spins list; the route, total and prize list stay
+  resetWheel(){this.state.wheel={won:{},spins:[],spend:0};this.state.spin=null;void this.persist();return this.view();}
   reset(){this.state={...freshState(),startedAt:this.settings.enabled?this.now():0};void this.persist();return this.view();}
   inPower(now=this.now()){return now<this.state.powerUntil&&this.settings.power.multiplier>1;}
   person(key,name,platform){if(!key)return null;const p=this.state.people[key]||(this.state.people[key]={name:'',platform:'',units:0,gift:0,sub:0,bits:0});if(name)p.name=clean(name,40);if(platform)p.platform=platform;return p;}

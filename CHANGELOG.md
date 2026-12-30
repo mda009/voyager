@@ -2,6 +2,18 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.22.4 (30 December 2026)
+
+- **Prize wheel: Fill the wheel for me.** A new box at the top of the prize wheel card: tick the kinds of prize you want
+  (subscriber store, armour and gear packs, weapons, paints, bundles and ship packs, ships and vehicles, merch, modules
+  and other), set how many slices and, if you like, a top price, then press **Fill the wheel at random**. Voyager picks
+  that many prizes at random, spread evenly across the kinds you ticked, from your own rows and the saved pledge-store
+  list. Press again for a different mix. Tick **Keep what is already on the wheel** to top up instead of replace.
+- **Resets.** **Take everything off the wheel** switches every row off; **Remove rows that are off** shortens the list;
+  **Reset prizes won** (press twice) forgets which prizes were won, the spend tally and the Prizes won list, and leaves
+  the prize list, route and crew total alone.
+- Typing `on` or `off` in the filter box now shows exactly the rows that are on or off the wheel.
+
 ## 3.22.3 (30 December 2026)
 
 - **Subathon overlay: the progress bar now follows the crew total in real time.** On a route with times (such as the
