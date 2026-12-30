@@ -22,14 +22,16 @@ export const SUBATHON_DEFAULTS={enabled:false,name:'Subathon',banner:'',alerts:t
 /* 3.22.0 Prize wheel. With the wheel on, every stop's giveaway has one winner, and the prize is decided by a spin. A slice with an
    "unlock at" number stays padlocked until the crew total reaches it (the ships); a slice marked "once" leaves the wheel when it is won.
    With the wheel on, a guaranteed stop whose target was missed still has its giveaway: only what the target unlocks is lost. */
-export const WHEEL_GROUPS=['sub','gear','paint','bundle','merch','ship','other'],WHEEL_LIMIT=40,SPIN_LEAD_MS=6000,SPIN_MS=9000;
+export const WHEEL_GROUPS=['sub','gear','paint','bundle','merch','ship','other'],WHEEL_LIMIT=40,WHEEL_STORE=400,SPIN_LEAD_MS=6000,SPIN_MS=9000;
 export function normalizeWheel(raw={},base=SUBATHON_DEFAULTS.wheel){
-  const r=raw&&typeof raw==='object'?raw:{},list=Array.isArray(r.slices)?r.slices:base.slices;if(list.length>WHEEL_LIMIT)throw new Error('The wheel can have '+WHEEL_LIMIT+' slices at most.');
+  const r=raw&&typeof raw==='object'?raw:{},list=Array.isArray(r.slices)?r.slices:base.slices;if(list.length>WHEEL_STORE)throw new Error('The prize list can hold '+WHEEL_STORE+' rows at most.');
   const ids=new Set(),cap=Number(r.cap===undefined?base.cap:r.cap);if(!Number.isFinite(cap)||cap<0||cap>1000000)throw new Error('The spend cap must be from 0 to 1,000,000.');
   const slices=list.map((x,i)=>{const label=clean(x?.label,40);if(!label)throw new Error('Wheel slice '+(i+1)+' needs a name.');
     let id=clean(x?.id,24).toLowerCase().replace(/[^a-z0-9-]/g,'');if(!id||ids.has(id)){id='w'+(i+1);while(ids.has(id))id+='x';}ids.add(id);
     const cost=Number(x?.cost||0);if(!Number.isFinite(cost)||cost<0||cost>100000)throw new Error(label+': the cost must be from 0 to 100,000.');
-    return {id,label,group:WHEEL_GROUPS.includes(x?.group)?x.group:'other',cost:Math.round(cost*100)/100,unlock:int(x?.unlock===undefined||x?.unlock===''?0:x.unlock,0,1000000,label+': unlock at'),once:!!x?.once};});
+    return {id,label,group:WHEEL_GROUPS.includes(x?.group)?x.group:'other',cost:Math.round(cost*100)/100,unlock:int(x?.unlock===undefined||x?.unlock===''?0:x.unlock,0,1000000,label+': unlock at'),once:!!x?.once,on:x?.on!==false};});
+  // 3.22.1: a row can be kept in the list but left off the wheel (the ships added from the pledge store start that way)
+  const shown=slices.filter(x=>x.on).length;if(shown>WHEEL_LIMIT)throw new Error('The wheel can show '+WHEEL_LIMIT+' slices at most; '+shown+' are switched on. Switch some off.');
   return {enabled:r.enabled===undefined?!!base.enabled:!!r.enabled,cap:Math.round(cap*100)/100,slices};
 }
 // The New Year's Eve wheel plan of 30 Dec 2026: a stop every two hours, small prizes always open, a ship unlocked at each target.
@@ -109,10 +111,10 @@ export class Subathon{
     if(Object.values(this.state.stops).some(s=>s.drawnAt))throw new Error('A giveaway on this route has been drawn. Start over first.');
     return this.configure({name:'Chasing midnight',banner:'New Year\'s Eve Subathon '+y,...newYearWheel(y),hardStop:'lon'});}
   // ---- 3.22.0 prize wheel ----
-  wheelOn(){const w=this.settings.wheel;return !!w&&w.enabled&&w.slices.length>0;}
+  wheelOn(){const w=this.settings.wheel;return !!w&&w.enabled&&w.slices.some(x=>x.on);}
   // Every slice with where it stands: open, locked (crew total below its number, or the spend cap reached) or won.
   wheelSlices(){const w=this.settings.wheel,W=this.state.wheel,capped=w.cap>0&&W.spend>=w.cap;
-    return w.slices.map(x=>{const won=x.once&&!!W.won[x.id],locked=!won&&x.unlock>0&&(this.state.total<x.unlock||capped);return {...x,state:won?'won':locked?'locked':'open'};});}
+    return w.slices.filter(x=>x.on).map(x=>{const won=x.once&&!!W.won[x.id],locked=!won&&x.unlock>0&&(this.state.total<x.unlock||capped);return {...x,state:won?'won':locked?'locked':'open'};});}
   // One spin: every open slice has the same chance. A test spin is shown but nothing is recorded.
   spin(stop,winner,test=false){
     const S=this.state,slices=this.wheelSlices(),open=slices.map((x,i)=>[x,i]).filter(([x])=>x.state==='open');if(!open.length)return null;
@@ -235,5 +237,5 @@ export class Subathon{
   share(){const o=this.overlay();if(!o.on)return null;const {serverAt,event,alerts,wheel,spin,...rest}=o;return {...rest,stamps:Object.keys(this.state.stamps).length,passport:this.settings.passport.stamps};}
   view(){const now=this.now(),S=this.state;return {serverAt:now,settings:this.settings,who:WHO_LABEL,total:S.total,counts:S.counts,bitsCarry:S.bitsCarry,startedAt:S.startedAt,ended:S.ended,powerUntil:S.powerUntil,
     stops:this.stopsView(now),log:S.log.slice(0,40),top:this.top(10),people:Object.keys(S.people).length,stamps:Object.keys(S.stamps).length,passports:Object.values(S.stamps).filter(p=>p.passportAt).length,drawing:!!this.drawing(),
-    wheel:{on:this.wheelOn(),slices:this.wheelSlices(),spend:S.wheel.spend,capped:this.settings.wheel.cap>0&&S.wheel.spend>=this.settings.wheel.cap,spins:S.wheel.spins.slice(0,40),groups:WHEEL_GROUPS}};}
+    wheel:{on:this.wheelOn(),slices:this.wheelSlices(),limit:WHEEL_LIMIT,spend:S.wheel.spend,capped:this.settings.wheel.cap>0&&S.wheel.spend>=this.settings.wheel.cap,spins:S.wheel.spins.slice(0,40),groups:WHEEL_GROUPS}};}
 }

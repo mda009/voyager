@@ -67,10 +67,11 @@
 </section>
 <section class="card sb-card" id="wheel-card">
 <div class="card-heading"><div><span class="eyebrow">PRIZE WHEEL</span><h2>One winner per giveaway, the wheel picks the prize</h2></div><span class="st-pill" id="wheel-pill" data-state="wait">—</span></div>
-<p class="st-hint">With the wheel on, each stop's giveaway has <b>one winner</b>. After the draw the wheel spins on the subathon overlay and lands on that winner's prize; every open slice has the same chance. A slice with an <b>Unlock at</b> number is padlocked until the crew total reaches it (use it for the ships). Tick <b>Once</b> for a prize that leaves the wheel when it is won. With the wheel on, a guaranteed stop whose target was missed still has its giveaway: only what the target unlocks is lost. Costs are for your own tally and are never shown on stream.</p>
+<p class="st-hint">With the wheel on, each stop's giveaway has <b>one winner</b>. After the draw the wheel spins on the subathon overlay and lands on that winner's prize; every open slice has the same chance. A slice with an <b>Unlock at</b> number is padlocked until the crew total reaches it (use it for the ships). Tick <b>Once</b> for a prize that leaves the wheel when it is won. With the wheel on, a guaranteed stop whose target was missed still has its giveaway: only what the target unlocks is lost. Costs are for your own tally and are never shown on stream. <b>+ Add every ship in the pledge store</b> reads the ships and ground vehicles on sale right now (from fleetyards.net) and adds one of each family, the cheapest variant, with its price and a suggested unlock number. They arrive switched off: tick <b>On the wheel</b> for the ones you want. The wheel shows 40 slices at most.</p>
 <div class="sb-row" style="margin-bottom:10px"><label class="check" style="display:flex;align-items:center;gap:8px;font-size:13px;color:#c9d7e4"><input type="checkbox" id="wheel-on"> Use the prize wheel</label><label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#9ab0c5">Lock the unlockable slices once prizes won reach (0 = no cap) <input type="number" id="wheel-cap" min="0" max="1000000" step="1" style="width:100px;height:34px;padding:0 8px;border:1px solid rgba(151,223,255,.18);background:rgba(8,15,24,.55);color:#e6eef7;border-radius:6px"></label></div>
-<div id="slices"></div>
-<div class="sb-row"><button type="button" class="primary" id="save-wheel">Save the wheel</button><button type="button" id="add-slice">+ Add a slice</button><button type="button" id="wheel-test">Test spin</button><button type="button" id="new-year-wheel">Load the New Year's Eve wheel plan</button><span class="st-note" id="wheel-note"></span></div>
+<div class="sb-row" style="margin-bottom:6px"><input type="text" id="slice-filter" placeholder="Filter the list (a name, or on / off)" aria-label="Filter the prize list" style="flex:1 1 220px;height:34px;padding:0 10px;border:1px solid rgba(151,223,255,.18);background:rgba(8,15,24,.55);color:#e6eef7;border-radius:6px"><span class="st-note" id="slice-count"></span></div>
+<div id="slices" style="max-height:620px;overflow:auto"></div>
+<div class="sb-row"><button type="button" class="primary" id="save-wheel">Save the wheel</button><button type="button" id="add-slice">+ Add a slice</button><button type="button" id="add-ships" title="One ship or ground vehicle of every family on sale, with its pledge price">+ Add every ship in the pledge store</button><button type="button" id="wheel-test">Test spin</button><button type="button" id="new-year-wheel">Load the New Year's Eve wheel plan</button><span class="st-note" id="wheel-note"></span></div>
 <h3 style="margin:16px 0 4px;font:700 12px/1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:1.6px;color:#8ea6bd;text-transform:uppercase">Prizes won</h3>
 <ul class="sb-list" id="spins"></ul>
 </section>
@@ -134,8 +135,8 @@
 </div>
 </main>
 </div>
-<script src="subathon-control.js?v=3.22.0"></script>
-<script src="voyager-shell.js?v=3.22.0"></script>
+<script src="subathon-control.js?v=3.22.1"></script>
+<script src="voyager-shell.js?v=3.22.1"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>

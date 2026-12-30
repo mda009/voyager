@@ -519,6 +519,7 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname.startsWith('/api/subathon')){
       if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Subathon.'});return;}
       if(url.pathname==='/api/subathon'&&req.method==='GET'){response(res,200,{...subathon.view(),connected:bot.status.connected,raffleOn:raffle.settings.enabled});return;}
+      if(req.method==='GET'&&url.pathname==='/api/subathon/ship-catalogue'){try{response(res,200,{ok:true,...(await intel.catalogue())});}catch(e){response(res,502,{ok:false,message:'The pledge store list could not be read: '+(e.message||'failed')});}return;}
       if(req.method==='POST'){
         const input=await body(req,262144);
         try{

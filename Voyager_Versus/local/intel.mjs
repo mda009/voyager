@@ -41,6 +41,19 @@ export function parseSales(json){
       price:Number(m.pledgePrice)||0,priceLabel:clean(m.pledgePriceLabel||'',20),status:clean(m.productionStatus||'',30),url:clean(m.links?.storeUrl||'',300),image:clean(m.media?.storeImage?.smallUrl||m.media?.storeImage?.url||'',400),updated:Date.parse(m.lastUpdatedAt)||0}))
     .filter(s=>s.name&&s.price>0&&(!s.url||/^https:\/\/robertsspaceindustries\.com\//.test(s.url))).sort((a,b)=>b.updated-a.updated||a.name.localeCompare(b.name)).slice(0,60);
 }
+// 3.22.1: every ship and ground vehicle on sale, one per family, for the subathon prize wheel's "add from the pledge store".
+// A family is told from the name: a known family word (Hornet, Hercules, Spirit, Pisces, Wolf, ROC), the Origin number series
+// (100i, 125a, 135c are one family), each Hull by its letter, otherwise the first word. The cheapest variant on sale stands for the family.
+const FAMILY_WORDS=['Hornet','Hercules','Spirit','Pisces','Wolf','ROC'];
+export function familyOf(name){const n=String(name||'').replace(/\bMk\.?\s?[IVX0-9]+\b/gi,' ').replace(/\s+/g,' ').trim();
+  for(const w of FAMILY_WORDS)if(new RegExp('(^|[^A-Za-z])'+w+'($|[^A-Za-z])').test(n))return w;
+  const series=/^(\d)\d\d[a-z]?\b/i.exec(n);if(series)return series[1]+'00 series';
+  if(/^Hull [A-Z]\b/i.test(n))return n.slice(0,6);
+  return n.split(' ')[0]||n;}
+export function parseCatalogue(json){const rows=Array.isArray(json)?json:Array.isArray(json?.items)?json.items:Array.isArray(json?.data)?json.data:[];
+  return {count:rows.length,rows:rows.map(m=>({name:clean(m.name,60),price:Number(m.pledgePrice)||0})).filter(s=>s.name&&s.price>0)};}
+export function oneOfEach(rows){const best=new Map();for(const r of rows){const k=familyOf(r.name).toLowerCase(),b=best.get(k);if(!b||r.price<b.price||(r.price===b.price&&r.name.length<b.name.length))best.set(k,{name:r.name,price:r.price,family:familyOf(r.name)});}
+  return [...best.values()].sort((a,b)=>a.price-b.price||a.name.localeCompare(b.name));}
 export function normalizeIntelSettings(raw={},base=INTEL_DEFAULTS){
   const r=raw&&typeof raw==='object'?raw:{},p={...base.panel,...(r.panel||{})},c={...base.commands,...(r.commands||{})};
   return {enabled:r.enabled===undefined?base.enabled:!!r.enabled,
@@ -122,6 +135,9 @@ export class Intel{
     finally{this.busy.news=false;}
     return n;
   }
+  // Every page of the store list (the panel only keeps the 60 most recently changed), reduced to one vehicle per family.
+  async catalogue(){const all=[];for(let page=1;page<=10;page++){const g=parseCatalogue(await this.fetchJson(SALES_URL+'&page='+page));all.push(...g.rows);if(g.count<100)break;}
+    if(!all.length)throw new Error('Fleetyards listed no ships in the store. Try again shortly.');return {at:this.now(),total:all.length,ships:oneOfEach(all),source:'fleetyards.net'};}
   async refreshSales(force=false){
     const now=this.now(),s=this.sales;if(this.busy.sales)return s;if(!force&&now-s.at<SALES_MS&&s.ok)return s;if(!force&&s.ok===false&&now-s.tried<RETRY_MS)return s;
     this.busy.sales=true;s.tried=now;

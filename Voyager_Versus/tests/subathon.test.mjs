@@ -148,3 +148,20 @@ test('3.22.0 prize wheel: locked slices open at their crew total, one winner, a 
   // wheel off: the old rules are untouched
   const t=new Subathon({now:()=>now,draw:o=>draws.push(o)});t.configure({stops:[{name:'One',target:5,prize:'Thing',qty:2,guaranteed:true,at:now+1000}],enabled:true});now+=20*60000;t.tick();assert.equal(t.view().stops[0].state,'missed');
 });
+
+test('3.22.1 prize list: a row switched off stays in the list but never on the wheel; 40 on at most; the ship catalogue is one per family',async()=>{
+  const {Subathon,normalizeWheel}=await import('../local/subathon.mjs');const {oneOfEach,familyOf,Intel}=await import('../local/intel.mjs');
+  const s=new Subathon({now:()=>1e12});s.configure({stops:[{name:'One',target:5,guaranteed:true}],wheel:{enabled:true,slices:[{label:'A'},{label:'Liberator',cost:600,unlock:240,once:true,on:false}]},enabled:true});
+  assert.equal(s.settings.wheel.slices.length,2);assert.deepEqual(s.view().wheel.slices.map(x=>x.label),['A']);assert.deepEqual(s.overlay().wheel.slices.map(x=>x.label),['A']);
+  for(let i=0;i<30;i++)assert.equal(s.spin({id:'one',name:'One'},{name:'x'},true).slice.label,'A');
+  assert.throws(()=>normalizeWheel({slices:Array.from({length:41},(_,i)=>({label:'S'+i}))}),/40 slices at most/);
+  assert.equal(normalizeWheel({slices:Array.from({length:120},(_,i)=>({label:'S'+i,on:i<40}))}).slices.length,120);
+  const s2=new Subathon({now:()=>1e12});s2.configure({wheel:{enabled:true,slices:[{label:'Off',on:false}]}});assert.equal(s2.wheelOn(),false,'nothing switched on means no wheel');
+  assert.deepEqual(['F7C-M Super Hornet Mk II','C2 Hercules','A1 Spirit','C8R Pisces','ROC-DS','Hull C','125a','Constellation Mk IV Aquila','Cutlass Steel'].map(familyOf),['Hornet','Hercules','Spirit','Pisces','ROC','Hull C','100 series','Constellation','Cutlass']);
+  const one=oneOfEach([{name:'Cutlass Steel',price:235},{name:'Cutlass Black',price:110},{name:'Hull A',price:100},{name:'Hull B',price:260},{name:'ROC-DS',price:75},{name:'ROC',price:55}]);
+  assert.deepEqual(one.map(x=>x.name),['ROC','Hull A','Cutlass Black','Hull B']);
+  // every page is read until a short one
+  const pages={1:{items:Array.from({length:100},(_,i)=>({name:'Ship'+i+' Base',pledgePrice:50+i}))},2:{items:[{name:'Zeus Mk II CL',pledgePrice:150},{name:'Zeus Mk II ES',pledgePrice:160},{name:'Free thing',pledgePrice:0}]}},asked=[];
+  const intel=new Intel({dataDir:'/tmp/voyager-test-intel-'+process.pid,fetchJson:async url=>{const p=Number(/page=(\d+)/.exec(url)[1]);asked.push(p);return pages[p]||{items:[]};}});const c=await intel.catalogue();
+  assert.deepEqual(asked,[1,2]);assert.equal(c.total,102);assert.equal(c.ships.length,101);assert.ok(c.ships.some(x=>x.name==='Zeus Mk II CL'));
+});

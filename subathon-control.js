@@ -48,15 +48,17 @@ const GROUPS={sub:'Subscriber store',gear:'Weapons and gear',paint:'Paint',bundl
 function buildSlices(){
   const box=$('slices');box.textContent='';const live=new Map((view.wheel?.slices||[]).map(x=>[x.id,x]));
   if(!wdraft.length)box.append(el('p','st-hint','No slices yet. Add one, or load the New Year\'s Eve wheel plan.'));
-  wdraft.forEach((x,i)=>{const row=el('div','sb-slice'),touch=()=>{wheelDirty=true;$('wheel-note').textContent='Not saved yet.';},set=(k,f)=>e=>{x[k]=f(e.target);touch();};
+  const q=($('slice-filter')?.value||'').trim().toLowerCase(),onCount=wdraft.filter(x=>x.on!==false).length;$('slice-count').textContent=onCount+' of '+wdraft.length+' on the wheel (40 at most)';$('slice-count').style.color=onCount>40?'#ff9a8a':'';
+  wdraft.forEach((x,i)=>{if(q&&!(x.label||'').toLowerCase().includes(q)&&!(q==='on'&&x.on!==false)&&!(q==='off'&&x.on===false))return;const row=el('div','sb-slice'),touch=()=>{wheelDirty=true;$('wheel-note').textContent='Not saved yet.';},set=(k,f)=>e=>{x[k]=f(e.target);touch();};
     const label=input('text',x.label,{maxlength:40});label.oninput=set('label',t=>t.value);
     const group=el('select');for(const [k,v] of Object.entries(GROUPS)){const o=el('option','',v);o.value=k;if(k===x.group)o.selected=true;group.append(o);}group.onchange=set('group',t=>t.value);
     const cost=input('number',x.cost,{min:0,max:100000,step:'0.5'});cost.oninput=set('cost',t=>Number(t.value)||0);
     const unlock=input('number',x.unlock||'',{min:0,max:1000000,placeholder:'always'});unlock.oninput=set('unlock',t=>Math.max(0,Math.round(Number(t.value)||0)));
     const once=input('checkbox',x.once);once.onchange=set('once',t=>t.checked);const ol=el('label','check');ol.append(once,document.createTextNode('Once'));
-    const L=live.get(x.id),pill=el('span','st-pill',!L?'New':L.state==='won'?'Won':L.state==='locked'?'Locked':'On the wheel');pill.dataset.state=!L?'wait':L.state==='open'?'ok':L.state==='won'?'error':'wait';
+    const use=input('checkbox',x.on!==false);use.onchange=e=>{x.on=e.target.checked;touch();buildSlices();};const ul=el('label','check');ul.append(use,document.createTextNode('On the wheel'));if(x.on===false)row.style.opacity='.62';
+    const L=live.get(x.id),pill=el('span','st-pill',x.on===false?'Off':!L?'New':L.state==='won'?'Won':L.state==='locked'?'Locked':'Open');pill.dataset.state=x.on===false||!L?'wait':L.state==='open'?'ok':L.state==='won'?'error':'wait';
     const rm=el('button','','Remove');rm.type='button';rm.onclick=()=>{wdraft.splice(i,1);touch();buildSlices();};
-    row.append(field('w-label','Prize',label),field('w-group','Kind',group),field('w-cost','Cost ($)',cost),field('w-unlock','Unlock at',unlock),ol,pill,rm);box.append(row);});
+    row.append(ul,field('w-label','Prize',label),field('w-group','Kind',group),field('w-cost','Cost ($)',cost),field('w-unlock','Unlock at',unlock),ol,pill,rm);box.append(row);});
 }
 function renderWheel(){const w=view.wheel||{slices:[],spins:[],spend:0},s=view.settings.wheel||{enabled:false,cap:0,slices:[]},open=w.slices.filter(x=>x.state==='open').length,locked=w.slices.filter(x=>x.state==='locked').length;
   const p=$('wheel-pill');p.dataset.state=!s.enabled?'wait':open?'ok':'error';p.textContent=!s.enabled?'Off':open+' open · '+locked+' locked'+(w.capped?' · cap reached':'');
@@ -99,7 +101,16 @@ $('new-year').onclick=()=>{if(routeDirty||view.settings.stops.length){if($('new-
   $('new-year').dataset.armed='';$('new-year').textContent='Load the New Year\'s Eve route';act('/api/subathon/new-year',{},'New Year\'s Eve route loaded: nine city midnights from Auckland to London, shown in your own time. Change any target, prize or time and save.');};
 const wheelTouch=()=>{wheelDirty=true;$('wheel-note').textContent='Not saved yet.';};
 $('wheel-on').onchange=wheelTouch;$('wheel-cap').oninput=wheelTouch;
-$('add-slice').onclick=()=>{wdraft.push({id:'',label:'New prize',group:'other',cost:0,unlock:0,once:false});wheelTouch();buildSlices();};
+$('add-slice').onclick=()=>{wdraft.push({id:'',label:'New prize',group:'other',cost:0,unlock:0,once:false,on:true});wheelTouch();buildSlices();};
+$('slice-filter').oninput=()=>buildSlices();
+// 3.22.1: one ship or ground vehicle of every family on sale in the pledge store, added switched off so the wheel is not flooded.
+// Suggested "unlock at" = cost / $2.50 rounded up to the next 5 (a 60% sub split with 30% kept); change it freely.
+$('add-ships').onclick=async()=>{const b=$('add-ships');b.disabled=true;notice('Reading the pledge store list…');
+  try{const d=await api('/api/subathon/ship-catalogue'),have=new Set(wdraft.map(x=>(x.label||'').trim().toLowerCase()));let added=0;
+    for(const ship of d.ships){if(have.has(ship.name.toLowerCase()))continue;if(wdraft.length>=400)break;wdraft.push({id:'',label:ship.name.slice(0,40),group:'ship',cost:ship.price,unlock:Math.ceil(ship.price/2.5/5)*5,once:true,on:false});added++;}
+    if(added){wheelTouch();buildSlices();}
+    notice(added?added+' ships and vehicles added from the pledge store ('+d.total+' on sale, one per family, cheapest variant). They are switched off: tick "On the wheel" for the ones you want, then Save the wheel.':'Every family on sale ('+d.ships.length+') is already in the list.');}
+  catch(e){notice(e.message,true);}finally{b.disabled=false;}};
 $('save-wheel').onclick=()=>act('/api/subathon/settings',{wheel:{enabled:$('wheel-on').checked,cap:Number($('wheel-cap').value)||0,slices:wdraft}},'Wheel saved.');
 $('wheel-test').onclick=()=>{if(wheelDirty){notice('Save the wheel first, then test it.',true);return;}act('/api/subathon/wheel-test',{},'Test spin sent to the subathon overlay. It starts in a few seconds and counts for nothing.');};
 $('new-year-wheel').onclick=()=>{const b=$('new-year-wheel');if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Replace the route and the wheel? Press again';setTimeout(()=>{b.dataset.armed='';b.textContent='Load the New Year\'s Eve wheel plan';},5000);return;}

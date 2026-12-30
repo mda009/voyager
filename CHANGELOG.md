@@ -2,6 +2,20 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.22.1 (30 December 2026)
+
+**Prize wheel: add every ship in the pledge store with one button.**
+
+Added (Subathon tab › Prize wheel)
+- **+ Add every ship in the pledge store.** Voyager reads the ships and ground vehicles on sale right now (every page of the fleetyards.net list, the same source as SC Intel) and adds **one of each family**: the cheapest variant on sale, with its pledge price as the cost, "Once" ticked and a suggested "Unlock at" number (cost ÷ $2.50, rounded up to the next 5). Anything already in your list is skipped, so it is safe to press again.
+- **On the wheel tick box** on every row. The ships arrive **switched off**, so the wheel is not flooded: tick the ones you want. A row that is off stays in the list and is never spun.
+- **The wheel shows 40 slices at most** (the list can hold 400 rows). The count is shown above the list and saving is refused above 40.
+- **Filter box** above the list: type part of a name, or "on" / "off".
+
+How a family is told: by name. Avenger Titan, Stalker and Warlock are one family; so are the Cutlass, Freelancer, Hornet, Hercules and Constellation variants and the Origin number series (100i, 125a, 135c). Each Hull (A, B, C…) counts as its own ship.
+
+Checked here: family grouping against the 60 ship names in the owner's own Voyager store list (41 families); the button, the tick box, the filter and saving in a test copy with that list standing in for the store. Not checked: the live read of every store page (the test machine cannot reach fleetyards.net).
+
 ## 3.22.0 (30 December 2026)
 
 **Subathon prize wheel: one winner per giveaway, the wheel picks the prize, ships locked behind the crew total.**
