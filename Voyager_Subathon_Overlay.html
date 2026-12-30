@@ -194,13 +194,13 @@ function drawWheel(sl,rot,hit){const x=$('wheel-c').getContext('2d'),R=398,n=sl.
 function wheelFrame(){const S=spinState;if(!S)return;const k=Math.max(0,Math.min(1,(now()-S.sp.at)/SPIN_MS)),e=1-Math.pow(1-k,SPIN_POW),rot=S.to*e,n=S.sp.slices.length,TAU=Math.PI*2;
   // in the slow part the slice under the pointer is lit, so everyone can see what it is about to land on
   drawWheel(S.sp.slices,rot,k>=1?S.sp.index:k>.55?Math.floor((((-rot)%TAU)+TAU)%TAU/(TAU/n))%n:-1);
-  if(k>0&&!S.started){S.started=true;$('wheel-line').textContent='spins the prize wheel…';}
-  if(k>=1&&!S.done){S.done=true;S.doneAt=Date.now();$('wheel-line').textContent='wins';$('wheel-prize').textContent=S.sp.label;$('wheel').classList.add('won');launch(S.sp.group==='ship'?24:10,'party');}
+  if(k>0&&!S.started){S.started=true;$('wheel-line').textContent=S.sp.prize?'The wheel decides the prize…':'spins the prize wheel…';}
+  if(k>=1&&!S.done){S.done=true;S.doneAt=Date.now();$('wheel-line').textContent=S.sp.prize?'The prize is':'wins';$('wheel-prize').textContent=S.sp.label;$('wheel').classList.add('won');launch(S.sp.group==='ship'?24:10,'party');}
   if(S.done&&Date.now()-S.doneAt>12000){$('wheel').classList.remove('show','won');spinState=null;return;}requestAnimationFrame(wheelFrame);}
 function wheel(d){const sp=d.spin;if(!sp||sp.id===spinId||now()-sp.at>SPIN_MS+15000)return;spinId=sp.id;
   const n=sp.slices.length,a=Math.PI*2/n,jit=(((sp.id*37)%100)/100-.5)*a*.84;spinState={sp,to:Math.PI*2*SPIN_TURNS-(sp.index+.5)*a+jit};
-  $('wheel-top').textContent=(sp.stopName&&!sp.test?sp.stopName+' · ':'')+'Prize wheel'+(sp.test?' · test':'');const who=$('wheel-who');who.textContent='';const m=mark(sp.winner.platform);if(m)who.append(m);who.append(document.createTextNode(sp.winner.name));
-  $('wheel-line').textContent='is about to spin the prize wheel';$('wheel-prize').textContent='';const locked=sp.slices.filter(x=>x.state==='locked').length;$('wheel-note').textContent=locked?locked+' locked '+(locked===1?'slice opens':'slices open')+' as the crew total climbs':'Every slice is in play';
+  $('wheel-top').textContent=(sp.stopName&&!sp.test?sp.stopName+' · ':'')+'Prize wheel'+(sp.test?' · test':'');const who=$('wheel-who');who.textContent='';const m=sp.prize?null:mark(sp.winner.platform);if(m)who.append(m);who.append(document.createTextNode(sp.prize?'Giveaway prize':sp.winner.name)); // 3.22.7: a prize-only spin names nobody
+  $('wheel-line').textContent=sp.prize?'The wheel is about to spin':'is about to spin the prize wheel';$('wheel-prize').textContent='';const locked=sp.slices.filter(x=>x.state==='locked').length;$('wheel-note').textContent=locked?locked+' locked '+(locked===1?'slice opens':'slices open')+' as the crew total climbs':'Every slice is in play';
   $('wheel').classList.remove('won');$('wheel').classList.add('show');$('card').classList.remove('show');cardUntil=0;drawWheel(sp.slices,0,-1);requestAnimationFrame(wheelFrame);}
 function render(){
   const d=data,stage=$('stage');if(!d||!d.on){stage.hidden=true;return;}stage.hidden=false;$('bar').style.display=showBar?'':'none';$('tag').style.display=showBar?'':'none';alerts(d);wheel(d);const W=!!d.wheel;

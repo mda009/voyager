@@ -116,14 +116,19 @@ export class Subathon{
   wheelSlices(){const w=this.settings.wheel,W=this.state.wheel,capped=w.cap>0&&W.spend>=w.cap;
     return w.slices.filter(x=>x.on).map(x=>{const won=x.once&&!!W.won[x.id],locked=!won&&x.unlock>0&&(this.state.total<x.unlock||capped);return {...x,state:won?'won':locked?'locked':'open'};});}
   // One spin: every open slice has the same chance. A test spin is shown but nothing is recorded.
-  spin(stop,winner,test=false){
+  // 3.22.7: prizeOnly = the wheel decides the prize and nobody is named (the owner picks the winner their own way).
+  spin(stop,winner,test=false,prizeOnly=false){
     const S=this.state,slices=this.wheelSlices(),open=slices.map((x,i)=>[x,i]).filter(([x])=>x.state==='open');if(!open.length)return null;
-    const [slice,index]=open[randomInt(open.length)],now=this.now(),who={name:clean(winner?.name,40)||'Winner',platform:winner?.platform||''};
-    S.spin={id:++S.seq,at:now+SPIN_LEAD_MS,stop:stop?.id||'',stopName:stop?.name||'',winner:who,index,label:slice.label,group:slice.group,slices:slices.map(({label,group,unlock,state})=>({label,group,unlock,state})),...(test?{test:true}:{})};
+    const [slice,index]=open[randomInt(open.length)],now=this.now(),who=prizeOnly?{name:'',platform:''}:{name:clean(winner?.name,40)||'Winner',platform:winner?.platform||''};
+    S.spin={id:++S.seq,at:now+SPIN_LEAD_MS,stop:stop?.id||'',stopName:stop?.name||'',winner:who,index,label:slice.label,group:slice.group,slices:slices.map(({label,group,unlock,state})=>({label,group,unlock,state})),...(test?{test:true}:{}),...(prizeOnly?{prize:true}:{})};
     if(!test){const W=S.wheel;W.spins.unshift({at:now,stop:stop?.id||'',stopName:stop?.name||'',slice:slice.id,label:slice.label,cost:slice.cost,winner:who});W.spins=W.spins.slice(0,100);if(slice.once)W.won[slice.id]=true;W.spend=Math.round((W.spend+slice.cost)*100)/100;
-      const t=setTimeout(()=>this.tell('🎡 @'+who.name+' spun the prize wheel and won: '+slice.label+'! Congratulations.'),SPIN_LEAD_MS+SPIN_MS+1500);t.unref?.();}
+      const t=setTimeout(()=>this.tell(prizeOnly?'🎡 The prize wheel has landed: this giveaway\'s prize is '+slice.label+'!':'🎡 @'+who.name+' spun the prize wheel and won: '+slice.label+'! Congratulations.'),SPIN_LEAD_MS+SPIN_MS+1500);t.unref?.();}
     return {slice,index};
   }
+  // 3.22.7: spin the wheel on stream to pick the prize only. No entry, no winner; it is recorded in Prizes won.
+  spinPrize(){if(!this.settings.enabled)throw new Error('Turn the subathon on first.');if(!this.wheelOn())throw new Error('Turn the prize wheel on and put a slice on it first.');
+    const S=this.state;if(S.spin&&this.now()<S.spin.at+SPIN_MS)throw new Error('The wheel is still spinning.');
+    if(!this.spin({id:'',name:''},null,false,true))throw new Error('Every slice on the wheel is locked or won.');void this.persist();return this.view();}
   testSpin(){if(!this.settings.enabled)throw new Error('Turn the subathon on first.');if(!this.wheelOn())throw new Error('Turn the prize wheel on and add a slice first.');
     if(!this.spin({id:'',name:'Test'},{name:'NebulaKnight',platform:'twitch'},true))throw new Error('Every slice is locked or won.');void this.persist();return this.view();}
   // 3.22.4: forget which prizes were won, the spend tally and the spins list; the route, total and prize list stay

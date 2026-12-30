@@ -200,3 +200,12 @@ test('3.22.6 run a giveaway at any time: a stop before its target, and bonus giv
   s.runBonus();running=false;s.drawn('subathon:bonus',[]);s.cancelled('subathon:bonus');
   const v=s.view();assert.equal(v.wheel.spins.length,2);assert.equal(v.wheel.spins[0].winner?.name||v.wheel.spins[0].name,'AuroraFox');assert.equal(v.stops[0].state,'next');
 });
+
+test('3.22.7 spin the wheel for the prize only: no winner, recorded, once-slices leave, not while it is still spinning',async()=>{
+  const {Subathon,SPIN_LEAD_MS,SPIN_MS}=await import('../local/subathon.mjs');let t=1e12;const said=[];const s=new Subathon({now:()=>t,say:m=>said.push(m)});
+  assert.throws(()=>s.spinPrize(),/Turn the subathon on/);
+  s.configure({stops:[{name:'One',target:50}],wheel:{enabled:true,slices:[{label:'Kit',cost:10,once:true},{label:'Ship',cost:100,unlock:60,once:true}]},enabled:true});
+  let v=s.spinPrize();const o=s.overlay().spin;assert.equal(o.prize,true);assert.equal(o.winner.name,'');assert.equal(o.label,'Kit');assert.equal(o.at,t+SPIN_LEAD_MS);
+  assert.equal(v.wheel.spins.length,1);assert.equal(v.wheel.spins[0].winner.name,'');assert.equal(v.wheel.spend,10);assert.equal(v.stops[0].state,'next');
+  assert.throws(()=>s.spinPrize(),/still spinning/);t+=SPIN_LEAD_MS+SPIN_MS+1;assert.throws(()=>s.spinPrize(),/locked or won/);
+});

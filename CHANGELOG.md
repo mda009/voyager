@@ -2,6 +2,16 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.22.7 (30 December 2026)
+
+- **Spin the wheel for the prize.** A new button on the prize wheel card spins the wheel on stream to decide the prize
+  only. Nobody types `!join` and Voyager draws no winner: you pick the winner with your usual giveaway. Press it
+  whenever you like, as often as you like (not while the wheel is still spinning). The wheel panel reads "Giveaway
+  prize … The prize is …", chat is told the prize when the wheel stops, and the spin is listed under Prizes won
+  (a Once prize leaves the wheel and its cost is added to the tally).
+- This replaces the "Run a bonus giveaway now" button from 3.22.6. Each stop's own Run giveaway button is unchanged.
+  Refresh the subathon overlay source in OBS once.
+
 ## 3.22.6 (30 December 2026)
 
 - **Run a giveaway at any time.** Two ways on the Subathon tab:

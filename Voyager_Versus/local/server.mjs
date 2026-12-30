@@ -532,6 +532,7 @@ const server=http.createServer(async(req,res)=>{
           if(url.pathname==='/api/subathon/wheel-reset'){response(res,200,{ok:true,...subathon.resetWheel()});return;}
           if(url.pathname==='/api/subathon/wheel-test'){response(res,200,{ok:true,...subathon.testSpin()});return;}
           if(url.pathname==='/api/subathon/adjust'){response(res,200,{ok:true,...subathon.adjust(input?.amount)});return;}
+          if(url.pathname==='/api/subathon/wheel-spin'){response(res,200,{ok:true,...subathon.spinPrize()});return;}
           if(url.pathname==='/api/subathon/run-bonus'){response(res,200,{ok:true,...subathon.runBonus()});return;}
           if(url.pathname==='/api/subathon/run'){response(res,200,{ok:true,...subathon.run(String(input?.stop||''))});return;}
           if(url.pathname==='/api/subathon/reset'){response(res,200,{ok:true,...subathon.reset()});return;}
