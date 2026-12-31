@@ -2,6 +2,13 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.24.2 (1 January 2027)
+
+- **Voyager Wrapped: Lucky Star, an eleventh award.** Most giveaways won, shown before Viewer of the Year and the MVP.
+  It adds up the prize giveaways each viewer won and confirmed and their raffle wins. The Raffle only remembers its
+  last 20 draws, so Voyager now keeps its own running tally of raffle winners from this version on; for this first
+  show the raffle part covers the last 20 raffles. The show is about 3.3 minutes.
+
 ## 3.24.1 (31 December 2026)
 
 - **Squadron war: "show on stream: off" now hides everything.** With the war's show setting off, the score pop-up

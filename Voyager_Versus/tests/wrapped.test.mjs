@@ -44,3 +44,16 @@ test('3.23.0 Voyager Wrapped: empty data, the year in January, practice names an
   await w.play();assert.equal(w.overlay().show.data.awards.at(-1).rows[0].name,'AuroraFox');t+=wrappedLength(d)+6000;assert.equal(w.overlay().show,null);
   await w.play();assert.equal(w.stop().playing,false);assert.equal(w.overlay().show,null);
 });
+
+test('3.24.2 Lucky Star: prize giveaways won plus raffle wins; the raffle tally grows as draws rotate out of the Raffle history',async()=>{
+  const none=buildWrapped(SRC,{now:NOW});assert.equal(none.awards.find(a=>a.key==='lucky'),undefined);
+  const src={...SRC,medals:{...SRC.medals,viewers:{...SRC.medals.viewers,'twitch:2':{...SRC.medals.viewers['twitch:2'],c:{...SRC.medals.viewers['twitch:2'].c,lucky:1}}}},
+    wins:{wins:{'twitch:aurorafox':{name:'AuroraFox',platform:'twitch',n:2},'kick:starlingvex':{name:'StarlingVex',platform:'kick',n:2},'twitch:streamelements':{name:'StreamElements',platform:'twitch',n:9}}}};
+  const d=buildWrapped(src,{now:NOW}),a=d.awards.find(x=>x.key==='lucky');assert.deepEqual(a.rows.map(r=>[r.name,r.value,r.text]),[['AuroraFox',3,'3 giveaways won'],['StarlingVex',2,'2 giveaways won']]);
+  assert.deepEqual(d.awards.slice(-3).map(x=>x.key),['lucky','viewer','mvp']);
+  const dataDir=await mkdtemp(join(tmpdir(),'voyager-wrapped-wins-'));const w=new Wrapped({dataDir,now:()=>NOW});const rf=h=>writeFile(join(dataDir,'raffle.json'),JSON.stringify({history:h}));
+  await rf([{id:'a',at:1,winners:[{name:'AuroraFox',platform:'twitch'},{name:'IonWake',platform:'kick'}]},{id:'b',at:2,winners:[{name:'aurorafox',platform:'twitch'}]}]);
+  let t=await w.syncWins();assert.equal(t.wins['twitch:aurorafox'].n,2);assert.equal(t.wins['kick:ionwake'].n,1);
+  await rf([{id:'c',at:3,winners:[{name:'IonWake',platform:'kick'}]},{id:'b',at:2,winners:[{name:'aurorafox',platform:'twitch'}]}]); // a rotated out, c is new, b is not counted twice
+  t=await w.syncWins();t=await w.syncWins();assert.deepEqual([t.wins['twitch:aurorafox'].n,t.wins['kick:ionwake'].n,Object.keys(t.seen).length],[2,2,3]);
+});

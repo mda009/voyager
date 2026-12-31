@@ -8,7 +8,7 @@
      rankings.json (Versus), engage.json (quiz scores, squadron weeks), and the stats of each game's own file.
    POINTS RULE (owner, 31 Dec 2026): points earned = raw captured-in points minus the points taken back by the two
    corrections. Points from subs, gifts and bits count. The raw figure alone is wrong: it still holds removed points. */
-import {readFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 
 const BOT=/bot\b|bot$|bot_|streamelements|tangia|streamlabs|soundalerts|pokemoncommunity|commanderroot|own3d|botrix|sery_|lumia/i;
@@ -35,6 +35,8 @@ export function buildWrapped(src={},{now=Date.now(),owner='mda009',top=3}={}){
   const versus=(Array.isArray(src.rankings)?src.rankings:[]).filter(r=>r&&!skip(r));
   const quiz=Object.values(src.engage?.quiz?.scores||{}).filter(s=>s&&!skip(s));
   const bs=src.battleship?.stats||{},race=src.race?.stats||{},raffle=src.raffle?.stats||{},pro=src.prospect?.stats||{};
+  const lucky=()=>{const t=new Map(),put=(name,platform,n)=>{if(!name||!(n>0)||skip({name}))return;const k=String(platform||'twitch').toLowerCase()+':'+String(name).toLowerCase(),r=t.get(k)||{name,platform:platform||'',value:0};r.value+=n;t.set(k,r);};
+    for(const [,v] of viewers)put(v.name,v.platform,c(v,'lucky'));for(const w of Object.values(src.wins?.wins||{}))put(w.name,w.platform,num(w.n));return [...t.values()];};
   const numbers=[[streams,'Streams'],[viewers.length,'Viewers through the doors'],[sum('watch')/3600,'Hours watched'],[points,'Voyager points earned',1],[sum('msgs'),'Chat messages'],[sum('gifts'),'Gifted subs',1],[sum('bits'),'Bits cheered'],[medalsTotal,'Medals awarded',1]]
     .filter(n=>n[0]>0).map(([value,label,gold])=>({value:Math.round(value),label,gold:!!gold}));
   const games=[[sum('damage'),'Dreadnought damage','dealt by '+fmt(people('damage'))+' pilots'],[num(bs.battles),'Battleship battles',fmt(bs.won)+' won, '+fmt(sum('bssinks'))+' ships sunk'],
@@ -51,6 +53,9 @@ export function buildWrapped(src={},{now=Date.now(),owner='mda009',top=3}={}){
     {key:'fleet',title:'Fleet MVP',why:'Most damage dealt to Dreadnoughts',rows:byCounter('damage','damage')},
     {key:'quiz',title:'Quiz Master',why:'Most correct Bridge Quiz answers',rows:board(quiz.map(s=>({name:s.name,platform:s.platform,value:num(s.correct)})),'correct answers')},
     {key:'arena',title:'Arena Champion',why:'Most Versus battles won',rows:board(versus.map(r=>({name:r.name,platform:r.platform||'twitch',value:num(r.wins),text:fmt(r.wins)+' wins, '+fmt(r.losses)+' losses'})))},
+    // 3.24.2 Lucky Star: most giveaways won = prize giveaways won and confirmed (the medal counter "lucky") plus raffle
+    // wins on record (src.wins: Voyager's own tally, see Wrapped.syncWins; the Raffle itself only keeps its last 20 draws).
+    {key:'lucky',title:'Lucky Star',why:'Most giveaways won',rows:board(lucky(),'giveaways won').map(r=>({...r,text:r.value+(r.value===1?' giveaway won':' giveaways won')}))},
     // 3.24.0: the year's counterpart of the end-of-stream Viewer of the Stream. Dozens of accounts sit in every minute of every
     // stream, so only viewers who also chat count (two messages per stream on average), and equal hours go to the chattier one.
     {key:'viewer',title:'Viewer of the Year',why:'Most hours watched live',rows:board(viewers.filter(([,v])=>c(v,'msgs')>=Math.max(1,streams*2)).sort((x,y)=>c(y[1],'msgs')-c(x[1],'msgs')).map(([,v])=>({name:v.name,platform:v.platform,value:Math.round(c(v,'watch')/3600)})),'hours watched')},
@@ -74,8 +79,14 @@ export const wrappedLength=d=>WRAPPED_MS.intro+(d.numbers.length?WRAPPED_MS.numb
 export class Wrapped{
   constructor({dataDir,now=Date.now,owner=()=>'mda009',log=()=>{}}={}){this.dataDir=dataDir;this.now=now;this.owner=owner;this.log=log;this.show=null;this.seq=0;this.last=null;}
   async read(name){try{return JSON.parse(await readFile(join(this.dataDir,name),'utf8'));}catch{return null;}}
-  async data(){const [medals,community,mvpFix,tierFix,rankings,engage,battleship,race,raffle,prospect]=await Promise.all(['medals.json','community.json','mvp-correction.json','tier-sub-correction.json','rankings.json','engage.json','battleship.json','race.json','raffle.json','prospect.json'].map(f=>this.read(f)));
-    return buildWrapped({medals,community,mvpFix,tierFix,rankings,engage,battleship,race,raffle,prospect},{now:this.now(),owner:this.owner()});}
+  // 3.24.2: the Raffle keeps only its last 20 draws, so Wrapped keeps its own running tally of who won them
+  // (wrapped-wins.json: every raffle id seen once). Called by the host every few minutes and before each build.
+  async syncWins(){const raffle=await this.read('raffle.json'),tally=(await this.read('wrapped-wins.json'))||{};tally.seen=tally.seen||{};tally.wins=tally.wins||{};let changed=false;
+    for(const r of Array.isArray(raffle?.history)?raffle.history:[]){const id=String(r?.id||'');if(!id||tally.seen[id])continue;tally.seen[id]=Number(r.at)||this.now();changed=true;
+      for(const w of Array.isArray(r.winners)?r.winners:[]){const name=String(w?.name||'').slice(0,40);if(!name)continue;const platform=String(w.platform||'twitch').toLowerCase(),k=platform+':'+name.toLowerCase(),x=tally.wins[k]||(tally.wins[k]={name,platform,n:0});x.n++;}}
+    if(changed){try{await writeFile(join(this.dataDir,'wrapped-wins.json'),JSON.stringify(tally));}catch(e){this.log('could not save the giveaway tally: '+e.message);}}return tally;}
+  async data(){const wins=await this.syncWins();const [medals,community,mvpFix,tierFix,rankings,engage,battleship,race,raffle,prospect]=await Promise.all(['medals.json','community.json','mvp-correction.json','tier-sub-correction.json','rankings.json','engage.json','battleship.json','race.json','raffle.json','prospect.json'].map(f=>this.read(f)));
+    return buildWrapped({medals,community,mvpFix,tierFix,rankings,engage,battleship,race,raffle,prospect,wins},{now:this.now(),owner:this.owner()});}
   async play({practice=false}={}){const real=await this.data();if(!real.awards.length&&!real.numbers.length)throw new Error('There is nothing to show yet.');const data=practice?sampleNames(real):real;
     this.show={id:this.now()*10+(++this.seq%10),at:this.now()+1500,until:this.now()+1500+wrappedLength(data)+4000,practice:!!practice,data};this.last={at:this.now(),practice:!!practice};this.log('playing'+(practice?' (practice)':''));return this.view(real);}
   stop(){this.show=null;return {playing:false};}

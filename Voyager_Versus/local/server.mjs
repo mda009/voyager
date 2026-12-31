@@ -361,6 +361,7 @@ const crewName=name=>{const k=String(name||'').toLowerCase();try{return cards.cr
 const otherGameBusy=()=>{try{return engage.quizRound()?'Bridge Quiz':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':race.active()?'Slipstream Race':battleship.active()?'Battleship':'';}catch{return '';}};
 const gameBusy=()=>engage.quizRound()?'Bridge Quiz':boss.active()?boss.settings.name||'The Dreadnought':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':race.active()?'Slipstream Race':battleship.active()?'Battleship':['calling','countdown','battle','result'].includes(game.phase)?'A Versus battle':'';
 const wrapped=new Wrapped({dataDir,log:m=>console.log('[wrapped] '+m)}); // 3.23.0: the end-of-year show
+setInterval(()=>{wrapped.syncWins().catch(()=>{});},5*60000).unref?.(); // 3.24.2: keep the raffle-wins tally for the Lucky Star award
 // 2.57.0: the end-of-stream awards show (Stream MVP by points, ticket champion, each game's winner). Reads only.
 let tierCredit=null; // 3.5.2, set further down
 const awards=await new StreamAwards({dataDir,tierCredits:()=>tierCredit?.credits(0)||[],say:text=>{void runActionResult('Voyager - Medals',{medalSay:text,medalSayPlatform:''});},log:m=>console.log('[awards] '+m),
