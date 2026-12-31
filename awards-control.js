@@ -25,6 +25,7 @@ function render(){
   const w=st.window;$('window-note').textContent=st.error?st.error:w?(w.from==='ledger'?'This stream: since '+time(w.start+5*60000):'No stream found in the Points Ledger: showing the last 8 hours'):'';
   const box=$('buttons');box.textContent='';const p=st.points?.rows||[],t=st.tickets?.rows||[];
   box.append(button('primary','🏆 Stream MVP · points',p[0]?p[0].name+' leads with '+n(p[0].value)+' points':'Nobody has earned points this stream yet',!p.length&&!sample,()=>play('points')),
+    button('primary','👀 Viewer of the Stream · watch time',(st.watch?.rows||[])[0]?st.watch.rows[0].name+' leads with '+st.watch.rows[0].note.replace(' watched',''):'No watch time recorded this stream yet',!(st.watch?.rows||[]).length&&!sample,()=>play('watch')),
     button('primary','🎟 Ticket Champion · game tickets',t[0]?t[0].name+' leads with '+n(t[0].value)+' tickets':'No game tickets won this stream yet',!t.length&&!sample,()=>play('tickets')));
   for(const g of view.games){const r=st.games?.[g.key],x=r?.rows?.[0];box.append(button('',g.label+' · '+g.title,x?(g.key==='raffle'?r.rows.length+' winning ticket'+(r.rows.length===1?'':'s')+': '+r.rows.slice(0,3).map(y=>y.name).join(', ')+(r.rows.length>3?'…':''):x.name+' ('+x.value+')'+(r.rows[1]?' · then '+r.rows[1].name:'')):r?.played?'Played '+r.played+' time'+(r.played===1?'':'s')+', no winner on record':'Not played this stream',!x&&!sample,()=>play('game',g.key)));}
   table('points-table',p,'Points');table('tickets-table',t,'Tickets');

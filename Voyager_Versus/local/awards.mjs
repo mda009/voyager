@@ -55,6 +55,23 @@ export function gameWinners(sources={},start=0,end=Infinity){
   {const rows=[];let played=0;for(const h of list('raffle')){if(!inWin(Number(h.at)||0))continue;played++;for(const w of h.winners||[])if(w?.name&&rows.length<10)rows.push({rank:rows.length+1,name:clean(w.name,40),platform:w.platform||'',value:Number(h.prize)||0,note:w.ticket?'ticket #'+w.ticket:''});}out.raffle={played,rows};}
   return out;
 }
+// 3.24.0 Viewer of the Stream: who watched longest this stream. The ledger holds a watch-time payment per member for
+// every interval they were present ("Watchtime / 1 point per 10 minutes"), so time watched = points x minutes per point,
+// read from the payment's own label. Without that wording, the usual gap between two payments is used. Payments are
+// sometimes missed, so the figure can read a little under the real time; it is the same for everyone. Ties go to
+// whoever was here first. Bots, the tier accounts and the streamer are left out.
+const WATCH_BOT=/bot\b|bot$|bot_|streamelements|tangia|streamlabs|soundalerts|pokemoncommunity|commanderroot|own3d|botrix|sery_|lumia/i;
+const perPoint=label=>{const m=/(\d+)\s*points?\s*per\s*(\d+)\s*min/i.exec(String(label||''));return m&&Number(m[1])>0?Number(m[2])/Number(m[1]):0;};
+export function watchBoard(movements,start,{n=5,owner='mda009'}={}){
+  const seen=new Map(),gaps=[];
+  for(const m of movements){if(m.at<start||!(m.delta>0)||classify(m.label).group!=='watch')continue;const name=clean(m.name,40);if(!name||BUCKET.test(name)||WATCH_BOT.test(name)||name.toLowerCase()===String(owner).toLowerCase())continue;
+    let r=seen.get(m.key);if(!r){r={key:m.key,name,mins:0,loose:0,last:0};seen.set(m.key,r);}if(r.last&&m.at-r.last>45000&&m.at-r.last<3*HOUR)gaps.push(m.at-r.last);
+    const rate=perPoint(m.label);if(rate)r.mins+=m.delta*rate;else r.loose+=1;r.last=m.at;}
+  gaps.sort((a,b)=>a-b);const step=gaps.length?Math.max(1,Math.min(60,Math.round(gaps[Math.floor(gaps.length/2)]/60000))):10,t=new Map();let total=0;
+  for(const r of seen.values()){const mins=Math.round(r.mins+r.loose*step);add(t,r.key,r.name,String(r.key).split(':')[0],mins,hm(mins)+' watched');total+=mins;}
+  return {rows:top(t,n),players:t.size,total,step};
+}
+export const hm=mins=>{const h=Math.floor(mins/60),m=Math.round(mins%60);return h?h+' h'+(m?' '+m+' min':''):m+' min';};
 // Points each member earned in the stream, from the ledger's movements.
 export function pointsBoard(movements,start,{support=false,n=5,extras=[]}={}){
   // 3.0.6: a Tier 2 / Tier 3 sub counts at its full value for the member who subscribed (they generated those points,
@@ -90,11 +107,11 @@ export class StreamAwards{
   // for it. Sixty streams are kept.
   record(start,kind,g,data){const now=this.now(),key=kind==='game'?g.key:kind,many=g?.key==='raffle';
     let e=this.hall.find(x=>Math.abs(x.start-start)<3*HOUR);if(!e){e={start,at:now,awards:[]};this.hall.unshift(e);}
-    const row={key,kind,title:kind==='points'?'Stream MVP':kind==='tickets'?'Ticket Champion':g.title,label:g?g.label:'',unit:kind==='points'?'points':kind==='tickets'?'tickets':g.unit,at:now,
+    const row={key,kind,title:kind==='points'?'Stream MVP':kind==='tickets'?'Ticket Champion':kind==='watch'?'Viewer of the Stream':g.title,label:g?g.label:'',unit:kind==='points'?'points':kind==='tickets'?'tickets':kind==='watch'?'minutes':g.unit,at:now,
       rows:data.rows.slice(0,many?5:3).map(r=>({name:clean(r.name,40),platform:clean(r.platform,12),value:Math.round(Number(r.value)||0),note:clean(r.note,40)}))};
     e.awards=e.awards.filter(a=>a.key!==key).concat(row);e.at=now;this.hall.sort((a,b)=>b.start-a.start);this.hall=this.hall.slice(0,60);}
   // For the public website: the latest streams first, each with its awards in show order.
-  share(n=12){const order=['points','tickets',...AWARD_GAMES.map(g=>g.key)];return this.hall.slice(0,n).map(e=>({start:e.start,at:e.at,awards:[...e.awards].sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key))}));}
+  share(n=12){const order=['points','tickets','watch',...AWARD_GAMES.map(g=>g.key)];return this.hall.slice(0,n).map(e=>({start:e.start,at:e.at,awards:[...e.awards].sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key))}));}
   removeStream(start){this.hall=this.hall.filter(e=>e.start!==Number(start));void this.persist();return this.view();}
   dir(){return typeof this.folder==='function'?this.folder():this.folder;}
   // The stream to report on: the latest run of watch-time points in the ledger. Without a ledger, the last 8 hours.
@@ -106,23 +123,25 @@ export class StreamAwards{
   // Everything the page needs to show what a segment would say right now.
   async standings(){
     const w=await this.window(),s=this.settings;
-    return {window:{start:w.start,end:w.end,from:w.from},points:w.from==='ledger'?pointsBoard(w.moves,w.start,{support:s.support,n:s.top,extras:this.tierCredits()}):{rows:[],players:0,total:0},tickets:this.ticketsBoard(w.start),games:gameWinners(this.sources()||{},w.start,w.end)};
+    return {window:{start:w.start,end:w.end,from:w.from},points:w.from==='ledger'?pointsBoard(w.moves,w.start,{support:s.support,n:s.top,extras:this.tierCredits()}):{rows:[],players:0,total:0},tickets:this.ticketsBoard(w.start),watch:w.from==='ledger'?watchBoard(w.moves,w.start,{n:s.top}):{rows:[],players:0,total:0},games:gameWinners(this.sources()||{},w.start,w.end)};
   }
   sample(kind,game){const v=[4120,3380,2740,1990,1520,1180,960,710,540,380],rows=n=>SAMPLE.slice(0,n).map((name,i)=>({rank:i+1,name,platform:['twitch','youtube','kick'][i%3],value:kind==='tickets'?Math.round(v[i]/60):v[i],note:''}));
     if(kind==='game'){const g=AWARD_GAMES.find(x=>x.key===game)||AWARD_GAMES[0];return {played:3,rows:g.key==='raffle'?rows(5).map((r,i)=>({...r,value:10,note:'ticket #'+(4821+i*733)})):rows(3).map((r,i)=>({...r,value:3-i,note:''}))};}
+    if(kind==='watch'){const m=[412,405,390,371,344,318,290,262,231,198];return {rows:rows(this.settings.top).map((r,i)=>({...r,value:m[i],note:hm(m[i])+' watched'})),players:42,total:9840};}
     return {rows:rows(this.settings.top),players:42,total:kind==='tickets'?386:18420};}
   // Start one segment now. kind: points | tickets | game (+ game key). preview: invented names, nothing said in chat.
   async play(kind,{game='',preview=false,queued=false}={}){
-    if(!['points','tickets','game'].includes(kind))throw new Error('Unknown award.');const g=kind==='game'?AWARD_GAMES.find(x=>x.key===game):null;if(kind==='game'&&!g)throw new Error('Unknown game.');
+    if(!['points','tickets','watch','game'].includes(kind))throw new Error('Unknown award.');const g=kind==='game'?AWARD_GAMES.find(x=>x.key===game):null;if(kind==='game'&&!g)throw new Error('Unknown game.');
     if(!queued)this.queue=[];
     const s=this.settings,now0=this.now();let data,streamStart=0;
-    if(preview)data=this.sample(kind,game);else{const st=await this.standings();streamStart=st.window.start;data=kind==='points'?st.points:kind==='tickets'?st.tickets:st.games[g.key];
-      if(!data.rows.length){const why=kind==='points'?(st.window.from==='ledger'?'Nobody has earned points this stream yet.':'The Points Ledger could not be read, so there is no points leaderboard.'):kind==='tickets'?'No game tickets have been won this stream yet.':'No '+g.label+' winner this stream.';if(queued)return null;throw new Error(why);}}
+    if(preview)data=this.sample(kind,game);else{const st=await this.standings();streamStart=st.window.start;data=kind==='points'?st.points:kind==='tickets'?st.tickets:kind==='watch'?st.watch:st.games[g.key];
+      if(!data.rows.length){const why=kind==='points'?(st.window.from==='ledger'?'Nobody has earned points this stream yet.':'The Points Ledger could not be read, so there is no points leaderboard.'):kind==='tickets'?'No game tickets have been won this stream yet.':kind==='watch'?(st.window.from==='ledger'?'No watch time has been recorded this stream yet.':'The Points Ledger could not be read, so there is no watch-time leaderboard.'):'No '+g.label+' winner this stream.';if(queued)return null;throw new Error(why);}}
     const now=this.now(),seconds=kind==='game'?s.gameSeconds+(g.key==='raffle'?Math.min(6,data.rows.length):0):s.boardSeconds;
-    this.show={id:randomUUID().slice(0,8),kind,game:g?g.key:'',label:g?g.label:'',title:kind==='points'?'Stream MVP':kind==='tickets'?'Ticket Champion':g.title,unit:kind==='points'?'points':kind==='tickets'?'tickets':g.unit,
+    this.show={id:randomUUID().slice(0,8),kind,game:g?g.key:'',label:g?g.label:'',title:kind==='points'?'Stream MVP':kind==='tickets'?'Ticket Champion':kind==='watch'?'Viewer of the Stream':g.title,unit:kind==='points'?'points':kind==='tickets'?'tickets':kind==='watch'?'minutes':g.unit,
       rows:data.rows,players:data.players||0,total:data.total||0,played:data.played||0,startedAt:now,endsAt:now+seconds*1000,seconds,preview:!!preview};
     if(!preview){this.last={at:now,kind,game:this.show.game,winner:data.rows[0]?.name||''};try{this.record(streamStart,kind,g,data);}catch{}void this.persist();this.log(kind+(g?' '+g.key:'')+' → '+(data.rows[0]?.name||''));
       if(s.announce){const w=data.rows[0],line=kind==='points'?'🏆 Stream MVP: '+w.name+' with '+w.value.toLocaleString('en-US')+' Voyager points earned this stream!'+(data.rows[1]?' Runners-up: '+data.rows.slice(1,3).map(r=>r.name).join(', ')+'.':'')
+        :kind==='watch'?'👀 Viewer of the Stream: '+w.name+' watched for '+hm(w.value)+' this stream!'+(data.rows[1]?' Runners-up: '+data.rows.slice(1,3).map(r=>r.name).join(', ')+'.':'')
         :kind==='tickets'?'🎟 Ticket Champion: '+w.name+' won '+w.value.toLocaleString('en-US')+' giveaway tickets in the games this stream!'
         :g.key==='raffle'?'🎟 Raffle winners this stream: '+data.rows.map(r=>r.name).join(', ')+'.'
         :'🎖 '+g.label+' · '+g.title+': '+w.name+' ('+w.value+' '+g.unit+(w.value===1?'':'s')+' this stream).';
@@ -132,7 +151,7 @@ export class StreamAwards{
   // The whole show: points, tickets, then every game that has a winner this stream.
   async playAll({preview=false}={}){
     const st=preview?null:await this.standings(),q=[];
-    if(preview||st.points.rows.length)q.push({kind:'points'});if(preview||st.tickets.rows.length)q.push({kind:'tickets'});
+    if(preview||st.points.rows.length)q.push({kind:'points'});if(preview||st.tickets.rows.length)q.push({kind:'tickets'});if(preview||st.watch.rows.length)q.push({kind:'watch'});
     for(const g of AWARD_GAMES)if(preview||st.games[g.key]?.rows.length)q.push({kind:'game',game:g.key});
     if(!q.length)throw new Error('There is nothing to show yet: no points, tickets or game winners this stream.');
     this.queue=q.map(x=>({...x,preview}));this.show=null;await this.advance();return this.view();

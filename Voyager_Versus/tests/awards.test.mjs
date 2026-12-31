@@ -56,9 +56,9 @@ test('The show: tickets are tallied per member as games grant them, each segment
   // a practice run uses invented names and says nothing
   const before=said.length;s=await a.play('tickets',{preview:true});assert.equal(s.preview,true);assert.equal(s.rows[0].name,'NebulaKnight');assert.equal(said.length,before);assert.equal((await a.play('game',{game:'raffle',preview:true})).rows.length,5);
   // the whole show: points, tickets, then each game with a winner; one after another
-  await a.playAll();const order=[a.overlay().show.kind];assert.deepEqual(a.view().queued,['tickets','dreadnought','battleship','quiz','versus','raffle']);
+  await a.playAll();const order=[a.overlay().show.kind];assert.deepEqual(a.view().queued,['tickets','watch','dreadnought','battleship','quiz','versus','raffle']);
   for(let i=0;i<8&&a.show;i++){const more=a.queue.length>0;now=a.show.endsAt+1300;a.tick();for(let k=0;k<100&&more&&!a.show;k++)await new Promise(r=>setTimeout(r,10));if(a.show)order.push(a.show.kind==='game'?a.show.game:a.show.kind);}
-  assert.deepEqual(order,['points','tickets','dreadnought','battleship','quiz','versus','raffle']);assert.equal(a.overlay().show,null);
+  assert.deepEqual(order,['points','tickets','watch','dreadnought','battleship','quiz','versus','raffle']);assert.equal(a.overlay().show,null);
   await a.playAll();a.stop();assert.equal(a.overlay().show,null);assert.deepEqual(a.view().queued,[]);
   // settings, and what is kept
   assert.deepEqual(normalizeAwardSettings({top:8,boardSeconds:20,support:true}),{top:5,support:true,announce:true,boardSeconds:20,gameSeconds:11});a.configure({announce:false,top:3});await a.persist();
@@ -81,4 +81,17 @@ test('3.2.0 awards shown on stream are kept per stream and published for the web
   const hidden=projectCompanion({awards:share},{...DEFAULT_SETTINGS,showNames:false},true);assert.notEqual(hidden.awards[0].awards[0].rows[0].name,'NebulaKnight','initials when names are hidden');
   assert.equal(projectCompanion({awards:share},{...DEFAULT_SETTINGS,showNames:true,sections:{...DEFAULT_SETTINGS.sections,winners:false}},true).awards,undefined);
   a.removeStream(a.hall[0].start);assert.equal(a.hall.length,0);void b;
+});
+
+test('3.24.0 Viewer of the Stream: time watched from the watch-time payments; bots, tier accounts and the streamer are out; ties go to the first arrival',async()=>{
+  const {watchBoard,hm,StreamAwards}=await import('../local/awards.mjs');const T=Date.UTC(2026,11,30,8),L='Watchtime / 1 point per 10 minutes',mv=(min,key,name,delta=1,label=L)=>({at:T+min*60000,key,name,label,delta,reason:''});
+  const moves=[mv(-60,'twitch:1','NebulaKnight'),...[0,10,20,30,40].map(m=>mv(m,'twitch:1','NebulaKnight')),...[10,20,30,40,50].map(m=>mv(m,'twitch:2','AuroraFox')),...[0,10,20].map(m=>mv(m,'kick:3','StarlingVex')),
+    ...[0,10,20,30,40,50,60].map(m=>mv(m,'twitch:8','StreamElements')),...[0,10,20,30,40,50,60].map(m=>mv(m,'twitch:9','MDA009')),...[0,10,20,30,40,50].map(m=>mv(m,'twitch:7','mdavoyagergold')),mv(15,'twitch:2','AuroraFox',500,'Mission / Chat')];
+  const b=watchBoard(moves,T-5*60000,{n:5});assert.deepEqual(b.rows.map(r=>[r.rank,r.name,r.value,r.note,r.platform]),[[1,'NebulaKnight',50,'50 min watched','twitch'],[2,'AuroraFox',50,'50 min watched','twitch'],[3,'StarlingVex',30,'30 min watched','kick']]);
+  assert.equal(b.players,3);assert.equal(b.total,130);assert.deepEqual([hm(412),hm(45),hm(120)],['6 h 52 min','45 min','2 h']);
+  // a payment without "per N minutes" in its label falls back to the usual gap between payments
+  const loose=watchBoard([0,15,30,45].map(m=>mv(m,'twitch:1','NebulaKnight',1,'Watchtime')),T-1,{});assert.equal(loose.step,15);assert.equal(loose.rows[0].value,60);
+  const dataDir=await mkdtemp(join(tmpdir(),'voyager-awards-w-'));const a=await new StreamAwards({dataDir,folder:'',now:()=>T}).load();
+  const show=await a.play('watch',{preview:true});assert.equal(show.title,'Viewer of the Stream');assert.equal(show.unit,'minutes');assert.equal(show.rows[0].note,'6 h 52 min watched');
+  await assert.rejects(a.play('watch'),/watch-time leaderboard/);
 });

@@ -311,7 +311,7 @@ export function projectCompanion(raw,settings=DEFAULT_SETTINGS,online=true,crewC
   if(show.live)out.live={onAir:online&&raw.live?.onAir===true};
   // 3.2.0 Stream awards: the MVPs and winners shown in the end-of-stream show, stream by stream. Display names follow
   // "Show viewer names" (initials otherwise). Shown with the Recent winners section.
-  if(show.winners&&Array.isArray(raw.awards)){const KIND=['points','tickets','game'],streams=[];
+  if(show.winners&&Array.isArray(raw.awards)){const KIND=['points','tickets','watch','game'],streams=[];
     for(const e of raw.awards.slice(0,12)){const at=time(e?.start);if(!at)continue;const aw=[];
       for(const a of list(e.awards).slice(0,12)){const rows=list(a?.rows).slice(0,5).map(r=>{const p=person(r);return p?{...p,value:int(r.value,0,1e9)??0,note:clean(r.note,40)}:null;}).filter(Boolean);if(!rows.length)continue;
         aw.push({key:clean(a.key,20),kind:oneOf(a.kind,KIND,'game'),title:clean(a.title,40),label:clean(a.label,30),unit:clean(a.unit,20),rows});}

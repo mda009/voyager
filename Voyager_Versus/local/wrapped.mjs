@@ -51,6 +51,9 @@ export function buildWrapped(src={},{now=Date.now(),owner='mda009',top=3}={}){
     {key:'fleet',title:'Fleet MVP',why:'Most damage dealt to Dreadnoughts',rows:byCounter('damage','damage')},
     {key:'quiz',title:'Quiz Master',why:'Most correct Bridge Quiz answers',rows:board(quiz.map(s=>({name:s.name,platform:s.platform,value:num(s.correct)})),'correct answers')},
     {key:'arena',title:'Arena Champion',why:'Most Versus battles won',rows:board(versus.map(r=>({name:r.name,platform:r.platform||'twitch',value:num(r.wins),text:fmt(r.wins)+' wins, '+fmt(r.losses)+' losses'})))},
+    // 3.24.0: the year's counterpart of the end-of-stream Viewer of the Stream. Dozens of accounts sit in every minute of every
+    // stream, so only viewers who also chat count (two messages per stream on average), and equal hours go to the chattier one.
+    {key:'viewer',title:'Viewer of the Year',why:'Most hours watched live',rows:board(viewers.filter(([,v])=>c(v,'msgs')>=Math.max(1,streams*2)).sort((x,y)=>c(y[1],'msgs')-c(x[1],'msgs')).map(([,v])=>({name:v.name,platform:v.platform,value:Math.round(c(v,'watch')/3600)})),'hours watched')},
     {key:'mvp',title:'Voyager MVP',why:'Most Voyager points earned all year',final:true,rows:board(members,'points')}
   ].filter(a=>a.rows.length);
   // squadron of the year: weeks won, with each wing's points across those weeks

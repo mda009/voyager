@@ -2,6 +2,18 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.24.0 (31 December 2026)
+
+- **Viewer of the Stream.** A new award in the end-of-stream show: who watched longest this stream, with the top five.
+  It has its own button on Stream awards and plays third in "Play the whole show", after Stream MVP and Ticket
+  Champion. Time watched comes from the watch-time payments in the Points Ledger (one point per 10 minutes); because
+  a payment is sometimes missed, the figure can read a little under the real time, the same for everyone. Ties go to
+  whoever arrived first. Bots, the tier accounts and your own account are left out. The winner is said in chat and
+  added to the website's Stream awards list like the other awards.
+- **Voyager Wrapped: Viewer of the Year.** A tenth award, shown just before the MVP: most hours watched live. Dozens of
+  accounts sit in every minute of every stream, so only viewers who also chat count (two messages per stream on
+  average), and equal hours go to the chattier viewer. The show is now about 3.1 minutes.
+
 ## 3.23.2 (31 December 2026)
 
 - **Subathon: Tier 2 and Tier 3 subs count for more.** A Twitch Tier 2 sub or gifted sub now adds 2 to the crew total

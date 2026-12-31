@@ -95,7 +95,7 @@ function big(el,name,platform){el.textContent='';const pm=name&&VP?VP.mark(platf
 'use strict';
 const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),stage=$('stage'),W=1920,H=1080;
 function fit(){const s=Math.min(innerWidth/W,innerHeight/H);stage.style.transform='translate('+((innerWidth-W*s)/2)+'px,'+((innerHeight-H*s)/2)+'px) scale('+s+')';}addEventListener('resize',fit);fit();
-const THEME={points:['#8fdcff','#ffd56a'],tickets:['#ffd56a','#fff3c4'],dreadnought:['#ff5d6c','#ffd56a'],battleship:['#6cc6ff','#ffd56a'],bounty:['#ffa24a','#fff3c4'],race:['#7de5ff','#ffd56a'],prospect:['#ffcf5a','#8fdcff'],quiz:['#b79bff','#ffd56a'],versus:['#72f0d0','#ffd56a'],raffle:['#ffd56a','#fff3c4']};
+const THEME={watch:['#9be7c4','#ffd56a'],points:['#8fdcff','#ffd56a'],tickets:['#ffd56a','#fff3c4'],dreadnought:['#ff5d6c','#ffd56a'],battleship:['#6cc6ff','#ffd56a'],bounty:['#ffa24a','#fff3c4'],race:['#7de5ff','#ffd56a'],prospect:['#ffcf5a','#8fdcff'],quiz:['#b79bff','#ffd56a'],versus:['#72f0d0','#ffd56a'],raffle:['#ffd56a','#fff3c4']};
 const fmt=n=>Math.round(n).toLocaleString('en-US'),ease=u=>1-Math.pow(1-Math.max(0,Math.min(1,u)),3),plural=(n,u)=>u?u+(n===1?'':'s'):'';
 let show=null,offset=0,built='',steps=null,fxOn=false;
 
@@ -110,9 +110,9 @@ function build(s){
   const th=THEME[s.kind==='game'?s.game:s.kind]||THEME.points;stage.style.setProperty('--acc',th[0]);stage.style.setProperty('--acc2',th[1]);stage.classList.remove('won');$('tag').hidden=!s.preview;
   const board=s.kind!=='game';$('board').hidden=!board;$('game').hidden=board;$('board').className=s.kind==='tickets'?'tix':'';$('game').className='';$('drum').className='';$('champ').className='';
   if(board){
-    $('beyebrow').textContent=s.kind==='tickets'?'Giveaway tickets won in the games':'Voyager points earned this stream';$('btitle').textContent=s.title;
+    $('beyebrow').textContent=s.kind==='tickets'?'Giveaway tickets won in the games':s.kind==='watch'?'Time watched this stream':'Voyager points earned this stream';$('btitle').textContent=s.title;
     $('bsub').textContent=(s.players?fmt(s.players)+' crew · ':'')+fmt(s.total)+' '+s.unit+' this stream';
-    $('drumtext').textContent=s.kind==='tickets'?'And the ticket champion is':'And your stream MVP is';$('ctag').textContent=s.kind==='tickets'?'TICKET CHAMPION':'MVP OF THE STREAM';$('cunit').textContent=s.unit.toUpperCase();big($('cwho'),s.rows[0].name,s.rows[0].platform);$('cval').textContent='0';
+    $('drumtext').textContent=s.kind==='tickets'?'And the ticket champion is':s.kind==='watch'?'And your viewer of the stream is':'And your stream MVP is';$('ctag').textContent=s.kind==='tickets'?'TICKET CHAMPION':s.kind==='watch'?'VIEWER OF THE STREAM':'MVP OF THE STREAM';$('cunit').textContent=s.unit.toUpperCase();big($('cwho'),s.rows[0].name,s.rows[0].platform);$('cval').textContent='0';
     const box=$('rows');box.textContent='';const rest=s.rows.slice(1);
     for(const r of rest){const d=document.createElement('div');d.className='row';const pl=document.createElement('div');pl.className='pl';pl.textContent=r.rank;const nm=document.createElement('div');nm.className='nm';VP?VP.name(nm,r.name,r.platform):(nm.textContent=r.name);const vl=document.createElement('div');vl.className='vl';vl.innerHTML='<span>0</span><small></small>';vl.lastChild.textContent=s.unit.toUpperCase();d.append(pl,nm,vl);box.append(d);}
     // the timeline, in seconds from the start: lowest place first
@@ -153,11 +153,11 @@ function play(s,t,dt){
 
 // ---------- preview loop (no host needed) ----------
 const NAMES=['NebulaKnight','AuroraFox','StarlingVex','QuasarJo','OrbitOtter'],GL={dreadnought:['The Dreadnought','Fleet MVP','MVP'],battleship:['Battleship','Top Gunner','MVP'],bounty:['Bounty Hunt','Top Hunter','MVP'],race:['Slipstream Race','Race Champion','win'],prospect:['Prospect Run','Top Prospector','MVP'],quiz:['Bridge Quiz','Quiz Master','correct answer'],versus:['Voyager Versus','Arena Champion','win'],raffle:['Raffle','Lucky Winners','']};
-function sample(kind,now){const board=kind==='points'||kind==='tickets',v=kind==='points'?[4120,3380,2740,1990,1520]:[68,54,41,33,26],sec=board?28:kind==='raffle'?16:11,G=GL[kind];
-  return {id:kind+now,kind:board?kind:'game',game:board?'':kind,label:board?'':G[0],title:kind==='points'?'Stream MVP':kind==='tickets'?'Ticket Champion':G[1],unit:kind==='points'?'points':kind==='tickets'?'tickets':G[2],
+function sample(kind,now){const board=kind==='points'||kind==='tickets'||kind==='watch',v=kind==='points'?[4120,3380,2740,1990,1520]:kind==='watch'?[412,405,390,371,344]:[68,54,41,33,26],sec=board?28:kind==='raffle'?16:11,G=GL[kind];
+  return {id:kind+now,kind:board?kind:'game',game:board?'':kind,label:board?'':G[0],title:kind==='points'?'Stream MVP':kind==='tickets'?'Ticket Champion':kind==='watch'?'Viewer of the Stream':G[1],unit:kind==='points'?'points':kind==='tickets'?'tickets':kind==='watch'?'minutes':G[2],
     rows:board?NAMES.map((name,i)=>({rank:i+1,name,platform:['twitch','youtube','kick','twitch','youtube'][i%5],value:v[i]})):kind==='raffle'?NAMES.map((name,i)=>({rank:i+1,name,platform:['twitch','youtube','kick','twitch','youtube'][i%5],value:10,note:'ticket #'+(4821+i*733)})):NAMES.slice(0,3).map((name,i)=>({rank:i+1,name,platform:['twitch','youtube','kick','twitch','youtube'][i%5],value:3-i,note:i?'':'3 hits · 1 sunk in one battle'})),
-    players:42,total:kind==='points'?18420:386,played:3,startedAt:now,endsAt:now+sec*1000,seconds:sec,preview:true};}
-const pv=q.get('preview'),PV=pv?(pv==='1'?['points','tickets',...Object.keys(GL)]:[pv]):null;let pvI=0;
+    players:42,total:kind==='points'?18420:kind==='watch'?9840:386,played:3,startedAt:now,endsAt:now+sec*1000,seconds:sec,preview:true};}
+const pv=q.get('preview'),PV=pv?(pv==='1'?['points','tickets','watch',...Object.keys(GL)]:[pv]):null;let pvI=0;
 
 async function poll(){if(PV)return;try{const t=Date.now(),r=await fetch('/api/awards/overlay',{cache:'no-store'}),d=await r.json();const o=d.serverAt-(t+Date.now())/2;offset=offset?offset+(o-offset)*.2:o;show=d.show||null;}catch{}setTimeout(poll,400);}
 let last=performance.now();
