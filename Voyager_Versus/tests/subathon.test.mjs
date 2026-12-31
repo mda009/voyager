@@ -209,3 +209,18 @@ test('3.22.7 spin the wheel for the prize only: no winner, recorded, once-slices
   assert.equal(v.wheel.spins.length,1);assert.equal(v.wheel.spins[0].winner.name,'');assert.equal(v.wheel.spend,10);assert.equal(v.stops[0].state,'next');
   assert.throws(()=>s.spinPrize(),/still spinning/);t+=SPIN_LEAD_MS+SPIN_MS+1;assert.throws(()=>s.spinPrize(),/locked or won/);
 });
+
+test('3.23.2 Tier 2 and Tier 3 Twitch subs and gifted subs count for more; other platforms and odd labels count 1',async()=>{
+  const {Subathon,tierUnits}=await import('../local/subathon.mjs');const s=new Subathon({now:()=>1e12});
+  s.configure({stops:[{name:'One',target:500}],enabled:true});assert.deepEqual([s.settings.count.tier2,s.settings.count.tier3],[2,4]);
+  assert.deepEqual(['tier 1','Tier 2','tier 3','2000','3000','3','prime','','Tier 2 Member',undefined].map(t=>tierUnits(t,s.settings.count)),[1,2,4,2,4,4,1,1,1,1]);
+  s.support('gift','AuroraFox',{amount:5,tier:'tier 1',platform:'twitch',userId:'11'});assert.equal(s.view().total,5);
+  s.support('gift','AuroraFox',{amount:5,tier:'tier 3',platform:'twitch',userId:'11'});assert.equal(s.view().total,25);
+  s.support('gift','NebulaKnight',{amount:1,tier:'tier 2',platform:'twitch',userId:'12'});assert.equal(s.view().total,27);
+  s.support('resub','StarlingVex',{months:9,tier:'tier 3',platform:'twitch',userId:'13'});assert.equal(s.view().total,31);
+  s.support('sub','QuasarJo',{tier:'tier 3',platform:'youtube',userId:'UCabc'});assert.equal(s.view().total,32);
+  s.support('bits','OrbitOtter',{amount:500,tier:'tier 3',platform:'twitch',userId:'14'});assert.equal(s.view().total,33);
+  assert.equal(s.state.counts.gift,11);assert.equal(s.state.counts.sub,2); // the plain counts stay the number of subs
+  s.configure({count:{tier2:3,tier3:6}});s.support('gift','CometCass',{amount:2,tier:'tier 2',platform:'twitch',userId:'15'});assert.equal(s.view().total,39);
+  assert.throws(()=>s.configure({count:{tier3:0}}),/Tier 3 counts as/);
+});

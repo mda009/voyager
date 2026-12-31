@@ -74,7 +74,7 @@ function renderWheel(){const w=view.wheel||{slices:[],spins:[],spend:0},s=view.s
   for(const x of w.spins){const li=el('li');li.append(el('span','',(x.winner.name?x.winner.name+(x.winner.platform?' · '+(PLATFORM[x.winner.platform]||x.winner.platform):'')+' won ':'Wheel landed on ')+x.label+(x.stopName?' · '+x.stopName:'')+(x.cost?' · $'+x.cost:'')),el('small','',ago(x.at)));L.append(li);}
   if(w.spins.length){const li=el('li','muted','Prizes won so far: $'+w.spend.toLocaleString(undefined,{maximumFractionDigits:2})+(s.cap?' of a $'+s.cap.toLocaleString()+' cap':''));L.append(li);}
 }
-function fillRules(){const f=$('rules'),s=view.settings;f.elements.name.value=s.name;f.banner.value=s.banner;f.alerts.checked=s.alerts;for(const k of ['gift','sub','bits','twitch','youtube','kick'])f.elements[k].checked=s.count[k];f.bitsPer.value=s.count.bitsPer;
+function fillRules(){const f=$('rules'),s=view.settings;f.elements.name.value=s.name;f.banner.value=s.banner;f.alerts.checked=s.alerts;for(const k of ['gift','sub','bits','twitch','youtube','kick'])f.elements[k].checked=s.count[k];f.bitsPer.value=s.count.bitsPer;f.tier2.value=s.count.tier2;f.tier3.value=s.count.tier3;
   f.powerMinutes.value=s.power.minutes;f.powerMultiplier.value=s.power.multiplier;f.lastWithin.value=s.lastCall.within;f.lastMinutes.value=s.lastCall.minutes;f.entryMinutes.value=s.entryMinutes;
   f.passWindow.value=s.passport.windowMinutes;f.passStamps.value=s.passport.stamps;f.passTickets.value=s.passport.tickets;f.announce.checked=s.announce;
   const h=f.hardStop;h.textContent='';const none=el('option','','The last one on the list');none.value='';h.append(none);for(const x of s.stops){const o=el('option','',x.name);o.value=x.id;if(x.id===s.hardStop)o.selected=true;h.append(o);}}
@@ -160,7 +160,7 @@ $('new-year-wheel').onclick=()=>{const b=$('new-year-wheel');if(b.dataset.armed!
   b.dataset.armed='';b.textContent='Load the New Year\'s Eve wheel plan';act('/api/subathon/new-year-wheel',{},'New Year\'s Eve wheel plan loaded: eight stops two hours apart from Auckland to London, 24 slices, a ship unlocked at each target. Change anything and save.');};
 $('rules').addEventListener('input',()=>{rulesDirty=true;});
 $('save-rules').onclick=()=>{const f=$('rules'),n=k=>Number(f.elements[k].value);
-  act('/api/subathon/settings',{name:f.elements.name.value,banner:f.banner.value,alerts:f.alerts.checked,announce:f.announce.checked,count:{gift:f.gift.checked,sub:f.sub.checked,bits:f.bits.checked,bitsPer:n('bitsPer'),twitch:f.twitch.checked,youtube:f.youtube.checked,kick:f.kick.checked},
+  act('/api/subathon/settings',{name:f.elements.name.value,banner:f.banner.value,alerts:f.alerts.checked,announce:f.announce.checked,count:{gift:f.gift.checked,sub:f.sub.checked,bits:f.bits.checked,bitsPer:n('bitsPer'),tier2:n('tier2'),tier3:n('tier3'),twitch:f.twitch.checked,youtube:f.youtube.checked,kick:f.kick.checked},
     power:{minutes:n('powerMinutes'),multiplier:n('powerMultiplier')},lastCall:{within:n('lastWithin'),minutes:n('lastMinutes')},entryMinutes:n('entryMinutes'),passport:{windowMinutes:n('passWindow'),stamps:n('passStamps'),tickets:n('passTickets')},hardStop:f.hardStop.value,...(routeDirty?{}:{})},'Rules saved.');};
 $('adjust-add').onclick=()=>act('/api/subathon/adjust',{amount:Math.abs(Math.round(Number($('adjust-n').value)||0))},'Added to the crew total.');
 $('adjust-take').onclick=()=>act('/api/subathon/adjust',{amount:-Math.abs(Math.round(Number($('adjust-n').value)||0))},'Taken off the crew total.');

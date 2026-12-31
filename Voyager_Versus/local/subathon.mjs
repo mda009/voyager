@@ -14,9 +14,12 @@ import {randomInt} from 'node:crypto';
 
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const int=(v,min,max,label)=>{const n=Number(v);if(!Number.isInteger(n)||n<min||n>max)throw new Error(label+' must be a whole number from '+min+' to '+max+'.');return n;};
+// 3.23.2: what a Twitch sub tier is worth. Streamer.bot sends "tier 1" / "tier 2" / "tier 3" (or 1000 / 2000 / 3000); anything else is 1.
+export function tierUnits(tier,count={}){const m=/^(?:tier\s*)?([123])(?:000)?$/i.exec(String(tier??'').trim());return m&&m[1]==='2'?Math.max(1,Number(count.tier2)||1):m&&m[1]==='3'?Math.max(1,Number(count.tier3)||1):1;}
 export const WHO=['everyone','subs','silver','gold'],WHO_LABEL={everyone:'Everyone in chat',subs:'Subscribers and members',silver:'Silver tier and above',gold:'Gold tier and above'};
 export const SUBATHON_DEFAULTS={enabled:false,name:'Subathon',banner:'',alerts:true,announce:true,
-  count:{gift:true,sub:true,bits:true,bitsPer:500,twitch:true,youtube:true,kick:true},
+  count:{gift:true,sub:true,bits:true,bitsPer:500,twitch:true,youtube:true,kick:true,tier2:2,tier3:4}, // 3.23.2: a Twitch Tier 2 / Tier 3 sub or gift counts for more
+
   power:{minutes:15,multiplier:2},lastCall:{within:5,minutes:10},entryMinutes:2,
   passport:{windowMinutes:5,stamps:5,tickets:10},hardStop:'',stops:[],wheel:{enabled:false,cap:0,slices:[]}};
 /* 3.22.0 Prize wheel. With the wheel on, every stop's giveaway has one winner, and the prize is decided by a spin. A slice with an
@@ -63,6 +66,7 @@ export function normalizeSubathonSettings(raw={},base=SUBATHON_DEFAULTS){
   const out={enabled:r.enabled===undefined?!!base.enabled:!!r.enabled,name:clean(r.name===undefined?base.name:r.name,40)||'Subathon',banner:clean(r.banner===undefined?base.banner:r.banner,50),alerts:r.alerts===undefined?!!base.alerts:!!r.alerts,announce:r.announce===undefined?!!base.announce:!!r.announce};
   out.count={};for(const k of ['gift','sub','bits','twitch','youtube','kick'])out.count[k]=!!pick('count',k);
   out.count.bitsPer=int(pick('count','bitsPer'),100,100000,'Bits for 1');
+  out.count.tier2=int(pick('count','tier2'),1,20,'Tier 2 counts as');out.count.tier3=int(pick('count','tier3'),1,20,'Tier 3 counts as');
   out.power={minutes:int(pick('power','minutes'),0,120,'Power window minutes'),multiplier:int(pick('power','multiplier'),1,5,'Power window multiplier')};
   out.lastCall={within:int(pick('lastCall','within'),0,100,'Last call: missed by'),minutes:int(pick('lastCall','minutes'),0,60,'Last call minutes')};
   out.entryMinutes=int(r.entryMinutes===undefined?base.entryMinutes:r.entryMinutes,1,30,'Minutes to enter');
@@ -154,8 +158,9 @@ export class Subathon{
     const k=kind==='resub'?'sub':kind;if(!['gift','sub','bits'].includes(k)||!s.count[k])return null;
     const platform=['twitch','youtube','kick'].includes(extra.platform)?extra.platform:'';if(platform&&!s.count[platform])return null;
     const mult=this.inPower(now)?s.power.multiplier:1,amount=Math.max(0,Math.floor(Number(extra.amount)||0));let units=0;
-    if(k==='gift'){units=Math.max(1,amount)*mult;S.counts.gift+=Math.max(1,amount);}
-    else if(k==='sub'){units=mult;S.counts.sub+=1;}
+    const worth=k!=='bits'&&platform!=='youtube'&&platform!=='kick'?tierUnits(extra.tier,s.count):1; // Tier 2 / Tier 3 on Twitch
+    if(k==='gift'){units=Math.max(1,amount)*worth*mult;S.counts.gift+=Math.max(1,amount);}
+    else if(k==='sub'){units=worth*mult;S.counts.sub+=1;}
     else{if(amount<=0)return null;S.counts.bits+=amount;S.bitsCarry+=amount*mult;units=Math.floor(S.bitsCarry/s.count.bitsPer);S.bitsCarry-=units*s.count.bitsPer;}
     const id=String(extra.userId||''),key=platform&&/^\d{1,25}$|^[A-Za-z0-9_-]{2,64}$/.test(id)?platform+':'+id:'',p=this.person(key,name,platform);
     if(p){p.units+=units;p[k]+=k==='gift'?Math.max(1,amount):k==='sub'?1:amount;if(!p.boarded){p.boarded=now;try{this.onBoarding({key,name:p.name,login:String(extra.login||'').toLowerCase(),platform});}catch{}}}

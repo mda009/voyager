@@ -2,6 +2,13 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.23.2 (31 December 2026)
+
+- **Subathon: Tier 2 and Tier 3 subs count for more.** A Twitch Tier 2 sub or gifted sub now adds 2 to the crew total
+  and a Tier 3 adds 4 (each gifted sub in a bundle counts that way too). Two new boxes in the rules, "Tier 2 sub
+  counts as" and "Tier 3 sub counts as", let you change the numbers. Tier 1, Prime, YouTube and Kick still add 1.
+  The numbers follow what you earn at a 60% split: about $3.59 for Tier 1, $5.99 for Tier 2 and $14.99 for Tier 3.
+
 ## 3.23.1 (31 December 2026)
 
 - **Voyager Wrapped: podium reveals and a slower pace.** Each of the nine awards is now a podium: 3rd place rises
