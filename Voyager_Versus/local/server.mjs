@@ -33,6 +33,7 @@ import {ledgerFolder as tierLedgerFolder,readMovements as readLedgerMovements} f
 import {scanTierSubs,TIER_REASON} from './tier-sub-correction.mjs';
 import {PointsAudit} from './points-audit.mjs';
 import {StreamAwards} from './awards.mjs';
+import {Wrapped} from './wrapped.mjs';
 import {FlightDesk} from './flight.mjs';
 import {LiveFeed} from './live-feed.mjs';
 import {YoutubeSubs} from './youtube-subs.mjs';
@@ -359,6 +360,7 @@ const FLEET_TEST={follow:[1,'OrbitOtter',1,1],sub:[2,'NebulaKnight',1,1],gift:[3
 const crewName=name=>{const k=String(name||'').toLowerCase();try{return cards.crewRows(5000).find(r=>String(r.name||'').toLowerCase()===k)?.name||null;}catch{return null;}};
 const otherGameBusy=()=>{try{return engage.quizRound()?'Bridge Quiz':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':race.active()?'Slipstream Race':battleship.active()?'Battleship':'';}catch{return '';}};
 const gameBusy=()=>engage.quizRound()?'Bridge Quiz':boss.active()?boss.settings.name||'The Dreadnought':prospect.run&&prospect.run.phase!=='result'?'Prospect Run':bounty.active()?'Bounty Hunt':race.active()?'Slipstream Race':battleship.active()?'Battleship':['calling','countdown','battle','result'].includes(game.phase)?'A Versus battle':'';
+const wrapped=new Wrapped({dataDir,log:m=>console.log('[wrapped] '+m)}); // 3.23.0: the end-of-year show
 // 2.57.0: the end-of-stream awards show (Stream MVP by points, ticket champion, each game's winner). Reads only.
 let tierCredit=null; // 3.5.2, set further down
 const awards=await new StreamAwards({dataDir,tierCredits:()=>tierCredit?.credits(0)||[],say:text=>{void runActionResult('Voyager - Medals',{medalSay:text,medalSayPlatform:''});},log:m=>console.log('[awards] '+m),
@@ -497,6 +499,15 @@ const server=http.createServer(async(req,res)=>{
       }
       response(res,404,{message:'Not found.'});return;
     }
+    // 3.23.0 Voyager Wrapped: the end-of-year show. Reads only.
+    if(url.pathname==='/api/wrapped/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');response(res,200,wrapped.overlay());return;} // OBS source: display names and totals, only while it plays
+    if(url.pathname.startsWith('/api/wrapped')){
+      if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Stream awards.'});return;}
+      if(url.pathname==='/api/wrapped'&&req.method==='GET'){response(res,200,await wrapped.view());return;}
+      if(req.method==='POST'){const input=await body(req,4096);
+        try{if(url.pathname==='/api/wrapped/play'){response(res,200,{ok:true,...await wrapped.play({practice:input?.practice===true})});return;}
+          if(url.pathname==='/api/wrapped/stop'){response(res,200,{ok:true,...wrapped.stop()});return;}}catch(e){response(res,409,{message:e.message});return;}}
+      response(res,404,{message:'Not found.'});return;}
     if(url.pathname==='/api/awards/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');response(res,200,awards.overlay());return;} // OBS source: display names and totals
     if(url.pathname.startsWith('/api/awards')){
       if(!validToken(req)){response(res,403,{message:'Open Voyager Control › Stream awards.'});return;}

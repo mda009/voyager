@@ -1,0 +1,82 @@
+/* Voyager Wrapped (3.23.0): the end-of-year show. Reads only: nothing is paid, granted or changed.
+   One OBS source (Voyager_Wrapped_Overlay.html) plays intro → the year in numbers → what we played → the awards →
+   squadron of the year → outro. The figures are worked out when Play is pressed, from the files Voyager already keeps:
+     medals.json      viewers[key].c  running totals per viewer (watch seconds, days, msgs, damage, bssinks, gifts, bits, …)
+                      viewers[key].m  medals;  days  one entry per stream day
+     community.json   members[key].value  points captured in (raw)
+     mvp-correction.json, tier-sub-correction.json   done[key].lifetime  points later taken back
+     rankings.json (Versus), engage.json (quiz scores, squadron weeks), and the stats of each game's own file.
+   POINTS RULE (owner, 31 Dec 2026): points earned = raw captured-in points minus the points taken back by the two
+   corrections. Points from subs, gifts and bits count. The raw figure alone is wrong: it still holds removed points. */
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
+
+const BOT=/bot\b|bot$|bot_|streamelements|tangia|streamlabs|soundalerts|pokemoncommunity|commanderroot|own3d|botrix|sery_|lumia/i;
+const BUCKETS=new Set(['mdavoyagersilver','mdavoyagergold','mdavoyagerplatinum']);
+const SAMPLE=['NebulaKnight','AuroraFox','StarlingVex','QuasarJo','OrbitOtter','CometCass','IonWake','LunarScout','HelixHart','VantaRay','PulsarPip','DriftMarlow','EchoTarn','ZenithZed','NovaQuill','RiftRunner','SolarisKit','TalonGrey','UmbraJay','WarpWren','XenoPike','YarrowSky','AstraLune','BoltHaven','CinderFay','DeltaRook','EmberNox','FluxMarin'];
+const num=v=>Number.isFinite(Number(v))?Number(v):0,fmt=n=>Math.round(num(n)).toLocaleString('en-US');
+const WINGS={gold:'#f2cd73',red:'#ff6b6b',blue:'#5b8cff'};
+
+// January still belongs to the year that just ended (the show is played on New Year's Eve, often past midnight).
+export function wrappedYear(now=Date.now()){const d=new Date(now);return d.getMonth()===0?d.getFullYear()-1:d.getFullYear();}
+
+// src: the parsed files (any may be missing). Returns everything the overlay shows.
+export function buildWrapped(src={},{now=Date.now(),owner='mda009',top=3}={}){
+  const skip=x=>{const n=String(x?.name||x?.login||'');return !n||BOT.test(n)||n.toLowerCase()===String(owner).toLowerCase()||BUCKETS.has(String(x?.login||'').toLowerCase());};
+  const viewers=Object.entries(src.medals?.viewers||{}).filter(([,v])=>v&&v.c&&!skip(v));
+  const c=(v,k)=>num(typeof v.c[k]==='number'?v.c[k]:0),sum=k=>viewers.reduce((t,[,v])=>t+c(v,k),0),people=k=>viewers.filter(([,v])=>c(v,k)>0).length;
+  const board=(rows,unit)=>rows.filter(r=>r.value>0).sort((a,b)=>b.value-a.value).slice(0,top).map(r=>({name:r.name,platform:r.platform||'',value:r.value,text:(r.text||fmt(r.value))+(unit?' '+unit:'')}));
+  const byCounter=(k,unit)=>board(viewers.map(([,v])=>({name:v.name,platform:v.platform,value:c(v,k)})),unit);
+  // points: raw minus what the corrections took back
+  const back=key=>num(src.mvpFix?.done?.[key]?.lifetime)+num(src.tierFix?.done?.[key]?.lifetime);
+  const members=Object.entries(src.community?.members||{}).filter(([,m])=>m&&!skip(m)).map(([key,m])=>({name:m.name,platform:m.platform,value:Math.max(0,num(m.value)-back(key))}));
+  const points=members.reduce((t,m)=>t+m.value,0),streams=Object.keys(src.medals?.days||{}).length;
+  const medalsTotal=viewers.reduce((t,[,v])=>t+Object.keys(v.m||{}).length,0);
+  const versus=(Array.isArray(src.rankings)?src.rankings:[]).filter(r=>r&&!skip(r));
+  const quiz=Object.values(src.engage?.quiz?.scores||{}).filter(s=>s&&!skip(s));
+  const bs=src.battleship?.stats||{},race=src.race?.stats||{},raffle=src.raffle?.stats||{},pro=src.prospect?.stats||{};
+  const numbers=[[streams,'Streams'],[viewers.length,'Viewers through the doors'],[sum('watch')/3600,'Hours watched'],[points,'Voyager points earned',1],[sum('msgs'),'Chat messages'],[sum('gifts'),'Gifted subs',1],[sum('bits'),'Bits cheered'],[medalsTotal,'Medals awarded',1]]
+    .filter(n=>n[0]>0).map(([value,label,gold])=>({value:Math.round(value),label,gold:!!gold}));
+  const games=[[sum('damage'),'Dreadnought damage','dealt by '+fmt(people('damage'))+' pilots'],[num(bs.battles),'Battleship battles',fmt(bs.won)+' won, '+fmt(sum('bssinks'))+' ships sunk'],
+    [Math.round(versus.reduce((t,r)=>t+num(r.battles),0)/2),'Arena battles',fmt(versus.length)+' pilots in Versus'],[num(race.races),'Slipstream races',fmt(race.racers)+' racers on the grid'],
+    [(src.engage?.quiz?.asked||[]).length,'Bridge Quiz questions',fmt(quiz.reduce((t,s)=>t+num(s.correct),0))+' correct answers'],[num(raffle.raffles),'Giveaways drawn',fmt(raffle.winners)+' winners'],
+    [num(pro.runs),'Prospect runs',fmt(pro.delivered)+' units of ore delivered'],[sum('missions'),'Missions completed','by '+fmt(people('missions'))+' crew']]
+    .filter(g=>g[0]>0).map(([value,label,note])=>({value,label,note}));
+  const awards=[
+    {key:'present',title:'Ever-Present',why:'Most streams attended',rows:byCounter('days').map(r=>({...r,text:r.value+(streams?' of '+streams:'')+' streams'}))},
+    {key:'voice',title:'Voice of the Fleet',why:'Most messages in chat',rows:byCounter('msgs','messages')},
+    {key:'decorated',title:'Most Decorated',why:'Most medals earned',rows:board(viewers.map(([,v])=>({name:v.name,platform:v.platform,value:Object.keys(v.m||{}).length})),'medals')},
+    {key:'patron',title:'Crew Patron',why:'Most subs gifted to the crew',rows:byCounter('gifts','gifted subs')},
+    {key:'gunner',title:'Top Gunner',why:'Most ships sunk in Battleship',rows:byCounter('bssinks','ships sunk')},
+    {key:'fleet',title:'Fleet MVP',why:'Most damage dealt to Dreadnoughts',rows:byCounter('damage','damage')},
+    {key:'quiz',title:'Quiz Master',why:'Most correct Bridge Quiz answers',rows:board(quiz.map(s=>({name:s.name,platform:s.platform,value:num(s.correct)})),'correct answers')},
+    {key:'arena',title:'Arena Champion',why:'Most Versus battles won',rows:board(versus.map(r=>({name:r.name,platform:r.platform||'twitch',value:num(r.wins),text:fmt(r.wins)+' wins, '+fmt(r.losses)+' losses'})))},
+    {key:'mvp',title:'Voyager MVP',why:'Most Voyager points earned all year',final:true,rows:board(members,'points')}
+  ].filter(a=>a.rows.length);
+  // squadron of the year: weeks won, with each wing's points across those weeks
+  const weeks=(src.engage?.squadrons?.history||[]).filter(w=>w&&w.scores),names=src.engage?.settings?.squadrons?.names||{};
+  const wings=Object.keys(WINGS).map(k=>({key:k,name:names[k]||k[0].toUpperCase()+k.slice(1)+' Wing',color:WINGS[k],value:weeks.reduce((t,w)=>t+num(w.scores[k]),0),won:weeks.filter(w=>w.winner===k).length})).filter(w=>w.value>0).sort((a,b)=>b.won-a.won||b.value-a.value);
+  const squadron=wings.length>1&&weeks.length?{wings,weeks:weeks.length,line:wings[0].name+' · '+wings[0].won+' weeks won out of '+weeks.length}:null;
+  return {year:wrappedYear(now),streams,numbers,games,awards,squadron,builtAt:now};
+}
+
+// Practice: the same show with invented names, so it can be rehearsed or shown to anyone.
+export function sampleNames(data){const map=new Map(),pick=n=>{if(!map.has(n))map.set(n,SAMPLE[map.size%SAMPLE.length]+(map.size>=SAMPLE.length?String(1+Math.floor(map.size/SAMPLE.length)):''));return map.get(n);};
+  return {...data,practice:true,awards:data.awards.map(a=>({...a,rows:a.rows.map(r=>({...r,name:pick(r.name),platform:''}))}))};}
+
+// how long the overlay needs for the whole show (kept in step with Voyager_Wrapped_Overlay.html)
+export const WRAPPED_MS={intro:6200,numbers:12000,games:11000,award:8600,final:12500,squadron:9500,outro:9000};
+export const wrappedLength=d=>WRAPPED_MS.intro+(d.numbers.length?WRAPPED_MS.numbers:0)+(d.games.length?WRAPPED_MS.games:0)+d.awards.reduce((t,a)=>t+(a.final?WRAPPED_MS.final:WRAPPED_MS.award),0)+(d.squadron?WRAPPED_MS.squadron:0)+WRAPPED_MS.outro;
+
+export class Wrapped{
+  constructor({dataDir,now=Date.now,owner=()=>'mda009',log=()=>{}}={}){this.dataDir=dataDir;this.now=now;this.owner=owner;this.log=log;this.show=null;this.seq=0;this.last=null;}
+  async read(name){try{return JSON.parse(await readFile(join(this.dataDir,name),'utf8'));}catch{return null;}}
+  async data(){const [medals,community,mvpFix,tierFix,rankings,engage,battleship,race,raffle,prospect]=await Promise.all(['medals.json','community.json','mvp-correction.json','tier-sub-correction.json','rankings.json','engage.json','battleship.json','race.json','raffle.json','prospect.json'].map(f=>this.read(f)));
+    return buildWrapped({medals,community,mvpFix,tierFix,rankings,engage,battleship,race,raffle,prospect},{now:this.now(),owner:this.owner()});}
+  async play({practice=false}={}){const real=await this.data();if(!real.awards.length&&!real.numbers.length)throw new Error('There is nothing to show yet.');const data=practice?sampleNames(real):real;
+    this.show={id:this.now()*10+(++this.seq%10),at:this.now()+1500,until:this.now()+1500+wrappedLength(data)+4000,practice:!!practice,data};this.last={at:this.now(),practice:!!practice};this.log('playing'+(practice?' (practice)':''));return this.view(real);}
+  stop(){this.show=null;return {playing:false};}
+  playing(){if(this.show&&this.now()>this.show.until)this.show=null;return this.show;}
+  overlay(){const s=this.playing();return {serverNow:this.now(),show:s?{id:s.id,at:s.at,practice:s.practice,data:s.data}:null};}
+  async view(real){const s=this.playing(),data=real||await this.data();return {playing:!!s,practice:!!s?.practice,endsAt:s?.until||0,last:this.last,data,seconds:Math.round(wrappedLength(data)/1000)};}
+}

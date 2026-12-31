@@ -2,6 +2,21 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.23.0 (31 December 2026)
+
+- **Voyager Wrapped: the end-of-year show.** A new card on Games & events › Stream awards with **Play Voyager Wrapped**,
+  **Practice with invented names** and Stop, and its own OBS Browser source (`Voyager_Wrapped_Overlay.html`,
+  1920 × 1080, also listed under OBS sources). About two minutes: the title, the year in numbers (streams, viewers,
+  hours watched, points earned, chat messages, gifted subs, bits, medals), what we played (one row per game), nine
+  awards each with a winner and two runners-up (Ever-Present, Voice of the Fleet, Most Decorated, Crew Patron, Top
+  Gunner, Fleet MVP, Quiz Master, Arena Champion, and Voyager MVP of the year), the squadron of the year, and a
+  thank-you with fireworks. It covers the screen with a dark backdrop while it plays (`?clear=1` leaves that out).
+- **Points are counted after corrections.** Points earned include subs, gifted subs and bits, minus the points taken
+  back by the repeated MVP bonus and tier sub corrections. Bot accounts, the tier accounts and your own account are
+  left out. The card lists every winner with their figure before you play it.
+- Reads only: nothing is said in chat, and nothing is paid, granted or changed. Totals run from the day Voyager began
+  counting them (31 October 2026).
+
 ## 3.22.7 (30 December 2026)
 
 - **Spin the wheel for the prize.** A new button on the prize wheel card spins the wheel on stream to decide the prize

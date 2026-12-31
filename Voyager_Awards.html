@@ -54,6 +54,17 @@
 <div class="aw-row"><code class="aw-url" id="overlay-url"></code><button type="button" data-copy="overlay-url">Copy</button></div>
 <p class="st-hint"><b>Play the whole show</b> runs Stream MVP, Ticket Champion and then each game that has a winner this stream, one after another. Each button plays just that one. A stream is the run of watch-time points in the Points Ledger, so these work from a few minutes into the stream until about half an hour after you go offline.</p>
 </section>
+<section class="card aw-card" id="wrapped-card">
+<div class="card-heading"><div><span class="eyebrow">END OF YEAR</span><h2>Voyager Wrapped</h2></div><span class="st-pill" id="wrapped-pill" data-state="wait">—</span></div>
+<div class="aw-frame" id="wrapped-frame"><iframe id="wrapped-preview" title="Voyager Wrapped preview" src="Voyager_Wrapped_Overlay.html"></iframe></div>
+<div class="aw-row"><button type="button" class="primary" id="wrapped-play">▶ Play Voyager Wrapped</button><button type="button" id="wrapped-practice">Practice with invented names</button><button type="button" class="danger" id="wrapped-stop" hidden>Stop</button></div>
+<p class="st-hint" id="wrapped-note">The year's show: the year in numbers, what we played, each award with its winner and runners-up, the squadron of the year and a thank-you.</p>
+<div class="aw-row"><code class="aw-url" id="wrapped-url"></code><button type="button" data-copy="wrapped-url">Copy</button></div>
+<p class="st-hint">Its own OBS Browser source, added once, 1920 × 1080, above everything. It covers the whole screen with a dark backdrop while it plays and is invisible the rest of the time (add <b>?clear=1</b> to the address to leave the backdrop out). The figures are worked out when you press Play. Nothing is said in chat, and nothing is paid or changed.</p>
+<table class="aw-table" id="wrapped-table"></table>
+<p class="st-hint" id="wrapped-numbers"></p>
+<p class="st-hint">Points earned are the points each member gained, including from subs, gifted subs and bits, <b>after</b> the points taken back by the repeated MVP bonus and tier sub corrections. Bot accounts and your own account are left out. Totals run from the day Voyager began counting them.</p>
+</section>
 </div>
 
 <div style="display:flex;flex-direction:column;gap:16px">
@@ -88,7 +99,8 @@
 </main>
 </div>
 <script src="awards-control.js?v=2.57.0"></script>
-<script src="voyager-shell.js?v=3.22.7"></script>
+<script src="wrapped-control.js?v=3.23.0"></script>
+<script src="voyager-shell.js?v=3.23.0"></script>
 <script src="voyager-navigation.js"></script>
 </body>
 </html>
