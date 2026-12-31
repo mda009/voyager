@@ -64,3 +64,10 @@ test('squadron war on the public site: tables pass, leaders follow "Show viewer 
   const hidden=projectCompanion(raw,{...DEFAULT_SETTINGS,showNames:false},true).squadrons.war;assert.deepEqual(hidden.leaders,{});assert.equal(hidden.night.length,3);
   const none=projectCompanion({squadrons:{...raw.squadrons,war:null}},DEFAULT_SETTINGS,true).squadrons;assert.equal(none.war,undefined);
 });
+
+test('3.24.1 with show off nothing goes to the stream, but the war still scores; switched off it does not score',()=>{
+  const w=make(),run=()=>w.race({outcome:'finished',crewList:[{key:'b1',name:'OrbitOtter',place:1},{key:'g1',name:'NebulaKnight',place:2}]});
+  run();assert.equal(w.overlay().events.length,1);assert.equal(w.overlay().show,true);
+  w.configure({show:'off'});run();assert.deepEqual(w.state.night.scores,{red:0,gold:2*18,blue:2*(25+50)});const o=w.overlay({busy:'race'});assert.equal(o.show,false);assert.deepEqual(o.events,[]);assert.equal(w.called('Slipstream Race'),null);
+  w.configure({show:'games'});assert.ok(w.overlay().events.length>=1);
+});

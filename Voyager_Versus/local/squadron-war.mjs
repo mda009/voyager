@@ -115,7 +115,8 @@ export class SquadronWar{
   // ---- what the overlay, the control page and the website read
   overlay({busy=''}={}){const st=this.state,s=st.settings,now=this.now(),events=st.events.filter(e=>now-e.at<90000),recent=events.some(e=>now-e.at<45000);
     const show=s.enabled&&s.show!=='off'&&(s.show==='always'||!!busy||recent||now<st.shownUntil);
-    return {on:s.enabled,show,names:this.names(),scores:{...st.night.scores},league:{...st.season.league},leaders:st.leaders,events};}
+    // 3.24.1: with "show" off nothing at all goes to the stream: the score pop-ups and result cards used to slip through
+    return {on:s.enabled,show,names:this.names(),scores:{...st.night.scores},league:{...st.season.league},leaders:st.leaders,events:s.enabled&&s.show!=='off'?events:[]};}
   // voyagercommand.com: the three tables, last night's result and each wing's leader (names only)
   share(){const st=this.state,rows=s=>this.standings(s).map(({id,name,score})=>({id,name,score})),last=st.history.nights[0];
     return {season:st.season.id||seasonOf(this.now()),nights:st.season.nights,night:rows(st.night.scores),league:rows(st.season.league),all:rows(st.all),

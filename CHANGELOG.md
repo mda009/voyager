@@ -2,6 +2,12 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.24.1 (31 December 2026)
+
+- **Squadron war: "show on stream: off" now hides everything.** With the war's show setting off, the score pop-up
+  and result card after each game still appeared. Now nothing from the war reaches the stream while it is off, and
+  the wings keep scoring in the background.
+
 ## 3.24.0 (31 December 2026)
 
 - **Viewer of the Stream.** A new award in the end-of-stream show: who watched longest this stream, with the top five.
