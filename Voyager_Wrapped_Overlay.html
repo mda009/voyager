@@ -85,6 +85,21 @@ html,body{margin:0;background:transparent;overflow:hidden;width:100%;height:100%
 #s-out .t3{position:absolute;left:0;right:0;top:690px;text-align:center;font:500 34px/1 Inter;color:var(--mute);opacity:0}
 #s-out.on .t1{animation:ttl 1s .3s cubic-bezier(.2,.9,.2,1) forwards}#s-out.on .t2{animation:rise .8s 1.2s forwards}#s-out.on .t3{animation:rise .8s 1.9s forwards}
 
+/* 3.23.1 podium: 3rd, then 2nd, then 1st */
+.aw .pod{position:absolute;left:120px;right:120px;top:392px;bottom:112px;display:grid;grid-template-columns:480px 640px 480px;justify-content:space-between;align-items:end}
+.aw .pl{display:flex;flex-direction:column;opacity:0;transform:translateY(46px);transition:opacity .5s ease,transform .7s cubic-bezier(.2,.9,.2,1)}
+.aw .pl.show{opacity:1;transform:none}
+.aw .pl .pc{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--pc);border-radius:12px 12px 0 0;padding:22px 18px 20px;text-align:center;overflow:hidden}
+.aw .pl .name{font:700 64px/1.08 Rajdhani;letter-spacing:1px;color:var(--cyan);white-space:nowrap}
+.aw .pl .name.lock{color:#fff}
+.aw .pl .stat{margin-top:10px;font:700 30px/1 Rajdhani;letter-spacing:2px;text-transform:uppercase;color:var(--pc)}
+.aw .pl .ped{height:0;display:flex;align-items:center;justify-content:center;font:700 150px/1 Rajdhani;color:var(--pc);background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(12,22,36,.9));border:1px solid var(--line);border-top:0;overflow:hidden;transition:height .9s cubic-bezier(.2,.9,.2,1)}
+.aw .pl .ped span{opacity:.5}
+.aw .pl.show .ped{height:var(--h)}
+.aw .p1{--pc:#f2cd73;--h:300px}.aw .p2{--pc:#cfd8e3;--h:196px}.aw .p3{--pc:#d08a5a;--h:124px}
+.aw .p1 .pc{padding:30px 22px 26px;border-color:rgba(242,205,115,.55);background:linear-gradient(180deg,rgba(242,205,115,.14),rgba(12,22,36,.88))}
+.aw .p1 .name{font-size:96px}.aw .p1 .stat{font-size:44px;margin-top:14px}
+.aw .ring{top:556px}
 .aw .name .vplat{font-size:.42em;vertical-align:middle;margin-right:.3em}
 .aw .ru b{overflow:hidden;text-overflow:ellipsis}
 .tag{position:absolute;right:64px;top:52px;font:700 22px/1 Rajdhani;letter-spacing:5px;text-transform:uppercase;color:var(--gold);border:1px solid rgba(242,205,115,.5);border-radius:6px;padding:8px 14px;z-index:5;display:none}
@@ -105,11 +120,11 @@ const fmt=n=>Math.round(Number(n)||0).toLocaleString('en-US'),esc=s=>String(s??'
 if(Q.has('clear'))stage.className='clear';
 const fit=()=>{const k=Math.min(innerWidth/1920,innerHeight/1080)||1;stage.style.transformOrigin='0 0';stage.style.transform='scale('+k+')';};addEventListener('resize',fit);fit();
 // kept in step with WRAPPED_MS in Voyager_Versus/local/wrapped.mjs
-const MS={intro:6200,numbers:12000,games:11000,award:8600,final:12500,squadron:9500,outro:9000};
+const MS={intro:7500,numbers:14000,games:13000,award:12600,final:16500,squadron:11500,outro:11000};
 const SAMPLE={year:new Date().getFullYear(),streams:52,practice:true,
  numbers:[[52,'Streams'],[15960,'Viewers through the doors'],[55930,'Hours watched'],[676208,'Voyager points earned',1],[140025,'Chat messages'],[2389,'Gifted subs',1],[76996,'Bits cheered'],[5591,'Medals awarded',1]].map(([value,label,gold])=>({value,label,gold:!!gold})),
  games:[[753534,'Dreadnought damage','dealt by 265 pilots'],[91,'Battleship battles','90 won, 364 ships sunk'],[293,'Arena battles','94 pilots in Versus'],[70,'Slipstream races','1,453 racers on the grid'],[261,'Bridge Quiz questions','268 correct answers'],[111,'Giveaways drawn','547 winners'],[19,'Prospect runs','2,252 units of ore delivered'],[1332,'Missions completed','by 226 crew']].map(([value,label,note])=>({value,label,note})),
- awards:[['Ever-Present','Most streams attended',['StarlingVex',50,'50 of 52 streams'],['OrbitOtter',49],['LunarScout',49]],['Arena Champion','Most Versus battles won',['IonWake',62,'62 wins, 5 losses'],['CometCass',36],['VantaRay',34]],['Voyager MVP','Most Voyager points earned all year',['AuroraFox',47068,'47,068 points'],['StarlingVex',31279],['NebulaKnight',26292]]]
+ awards:[['Ever-Present','Most streams attended',['StarlingVex',50,'50 of 52 streams'],['OrbitOtter',49,'49 of 52 streams'],['LunarScout',49,'49 of 52 streams']],['Arena Champion','Most Versus battles won',['IonWake',62,'62 wins, 5 losses'],['CometCass',36,'36 wins'],['VantaRay',34,'34 wins']],['Voyager MVP','Most Voyager points earned all year',['AuroraFox',47068,'47,068 points'],['StarlingVex',31279,'31,279 points'],['NebulaKnight',26292,'26,292 points']]]
    .map((a,i,all)=>({title:a[0],why:a[1],final:i===all.length-1,rows:a.slice(2).map(r=>({name:r[0],platform:'',value:r[1],text:r[2]||fmt(r[1])}))})),
  squadron:{weeks:9,line:'Gold Wing · 9 weeks won out of 9',wings:[['Gold Wing',24292,'#f2cd73'],['Red Wing',8813,'#ff6b6b'],['Blue Wing',6116,'#5b8cff']].map(([name,value,color])=>({name,value,color}))}};
 let timers=[],SCENES=[],cur=-1,showId=0,skew=0,D=null,raf=0,parts=[];
@@ -118,21 +133,23 @@ function clearT(){timers.forEach(t=>{clearTimeout(t);clearInterval(t);});timers=
 const count=(el,ms)=>{const to=+el.dataset.n,t0=performance.now();el._run=t0;const f=t=>{const k=Math.min(1,(t-t0)/ms),e=1-Math.pow(1-k,3);el.textContent=fmt(to*e);if(k<1&&el._run===t0)requestAnimationFrame(f);};requestAnimationFrame(f);};
 const counts=(scene,base,step,ms)=>scene.querySelectorAll('[data-n]').forEach((el,i)=>{el.textContent='0';later(()=>count(el,ms),base+i*step);});
 const GLYPH='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-function award(sc,a){const w=a.rows[0],name=sc.querySelector('.name'),stat=sc.querySelector('.stat'),ring=sc.querySelector('.ring'),ru=sc.querySelectorAll('.ru div'),last=!!a.final,chars=[...String(w.name)];
-  // long names shrink so the card always holds them
-  name.style.fontSize=Math.max(64,Math.min(150,Math.floor(1900/Math.max(8,chars.length))))+'px';
-  const hold=last?4200:2600,t0=performance.now()+1500;
-  const iv=setInterval(()=>{if(performance.now()<t0)return;const k=Math.max(0,Math.min(1,(performance.now()-t0)/hold)),fixed=Math.floor(k*k*chars.length);
-    name.textContent=chars.map((c,j)=>j<fixed||c===' '||c==='_'?c:GLYPH[(Math.random()*GLYPH.length)|0]).join('');
-    if(k>=1){clearInterval(iv);if(VP&&w.platform)VP.name(name,w.name,w.platform,{});else name.textContent=w.name;name.classList.add('lock');ring.classList.add('go');burst(960,585,last?170:70,last);stat.classList.add('show');}},55);
-  timers.push(iv);later(()=>ru.forEach(r=>r.classList.add('show')),1500+hold+900);if(last){later(()=>burst(520,420,90,true),1500+hold+700);later(()=>burst(1400,420,90,true),1500+hold+1100);}}
+function award(sc,a){const last=!!a.final,order=[2,1,0].filter(i=>a.rows[i]),times=[1400,3700,6000].slice(3-order.length),ring=sc.querySelector('.ring');
+  sc.querySelectorAll('.pl').forEach(p=>{p.classList.remove('show');p.querySelector('.name').classList.remove('lock');p.querySelector('.name').textContent='';p.querySelector('.stat').classList.remove('show');});ring.classList.remove('go');
+  order.forEach((i,n)=>{const r=a.rows[i],pl=sc.querySelector('.p'+(i+1)),name=pl.querySelector('.name'),stat=pl.querySelector('.stat'),chars=[...String(r.name)],hold=i?(i===2?900:1200):(last?4200:2600);
+    name.style.fontSize=Math.max(28,Math.min(i?64:96,Math.floor((i?430:590)/(.56*Math.max(4,chars.length)))))+'px';
+    later(()=>{pl.classList.add('show');const t0=performance.now()+600;
+      const iv=setInterval(()=>{if(performance.now()<t0)return;const k=Math.max(0,Math.min(1,(performance.now()-t0)/hold)),fixed=Math.floor(k*k*chars.length);
+        name.textContent=chars.map((c,j)=>j<fixed||c===' '||c==='_'?c:GLYPH[(Math.random()*GLYPH.length)|0]).join('');
+        if(k>=1){clearInterval(iv);if(VP&&r.platform)VP.name(name,r.name,r.platform,{});else name.textContent=r.name;name.classList.add('lock');stat.classList.add('show');
+          if(i===0){ring.classList.add('go');burst(960,556,last?170:80,true);if(last){later(()=>burst(420,430,90,true),700);later(()=>burst(1500,430,90,true),1100);}}else burst(i===1?360:1560,i===1?640:720,26,false);}},55);
+      timers.push(iv);},times[n]);});}
 function build(d){D=d;const S=[],year=esc(d.year),A=d.awards||[];let h='';
   const word=(t,off)=>[...t].map((c,i)=>`<span style="--i:${i+off}">${c}</span>`).join('');
   h+=`<section class="scene" id="s-intro"><div class="sweep"></div><div class="big"><div class="w1">${word('VOYAGER',0)}</div><div class="w2">${word('WRAPPED',7)}</div></div><div class="yr">${year}</div><div class="sub">${d.streams?fmt(d.streams)+' streams · ':''}one crew · here is your year</div></section>`;S.push({id:'s-intro',ms:MS.intro});
   if(d.numbers?.length){h+=`<section class="scene" id="s-num"><div class="head"><small>The top sheet</small><h2>The year in numbers</h2></div><div class="tiles">${d.numbers.slice(0,8).map((n,i)=>`<div class="tile ${n.gold?'g':''}" style="--i:${i}"><b data-n="${Number(n.value)||0}">0</b><span>${esc(n.label)}</span></div>`).join('')}</div></section>`;S.push({id:'s-num',ms:MS.numbers,run:s=>counts(s,1000,230,1900)});}
   if(d.games?.length){h+=`<section class="scene" id="s-games"><div class="head"><small>On the flight deck</small><h2>What we played</h2></div><div class="rows">${d.games.slice(0,8).map((g,i)=>`<div class="row" style="--i:${i}"><b data-n="${Number(g.value)||0}">0</b><div><strong>${esc(g.label)}</strong><span>${esc(g.note)}</span></div></div>`).join('')}</div></section>`;S.push({id:'s-games',ms:MS.games,run:s=>counts(s,1000,190,1500)});}
-  A.forEach((a,i)=>{const r=a.rows,ru=r.slice(1,3).map((x,j)=>`<div><i>${j?'3RD':'2ND'}</i><b>${esc(x.name)}</b><span>${fmt(x.value)}</span></div>`).join('');
-    h+=`<section class="scene aw ${a.final?'final':''}" id="s-aw${i}"><div class="eb">${a.final?'The big one':'Award '+(i+1)+' of '+A.length}</div><div class="ttl">${esc(a.title)}${a.final?' of the year':''}</div><div class="why">${esc(a.why)}</div><div class="ring"></div><div class="card"><div class="name"></div><div class="stat">${esc(r[0].text)}</div></div><div class="ru">${ru}</div></section>`;
+  A.forEach((a,i)=>{const r=a.rows;
+    h+=`<section class="scene aw ${a.final?'final':''}" id="s-aw${i}"><div class="eb">${a.final?'The big one':'Award '+(i+1)+' of '+A.length}</div><div class="ttl">${esc(a.title)}${a.final?' of the year':''}</div><div class="why">${esc(a.why)}</div><div class="ring"></div><div class="pod">${[1,0,2].map(i=>r[i]?`<div class="pl p${i+1}"><div class="pc"><div class="name"></div><div class="stat">${esc(r[i].text)}</div></div><div class="ped"><span>${i+1}</span></div></div>`:'<div></div>').join('')}</div></section>`;
     S.push({id:'s-aw'+i,ms:a.final?MS.final:MS.award,run:s=>award(s,a)});});
   if(d.squadron?.wings?.length){const top=Math.max(...d.squadron.wings.map(w=>w.value))||1;
     h+=`<section class="scene" id="s-sq"><div class="head"><small>Squadron of the year</small><h2>The wings at war</h2></div><div class="bars">${d.squadron.wings.map((w,i)=>`<div class="bar" style="--i:${i};--c:${esc(w.color)}"><strong style="color:${esc(w.color)}">${esc(w.name)}</strong><div class="track"><i data-w="${w.value/top*100}"></i></div><b data-n="${w.value}">0</b></div>`).join('')}</div><div class="crown" id="crown">${esc(d.squadron.line)}</div></section>`;

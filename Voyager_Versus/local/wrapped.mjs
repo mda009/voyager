@@ -65,7 +65,7 @@ export function sampleNames(data){const map=new Map(),pick=n=>{if(!map.has(n))ma
   return {...data,practice:true,awards:data.awards.map(a=>({...a,rows:a.rows.map(r=>({...r,name:pick(r.name),platform:''}))}))};}
 
 // how long the overlay needs for the whole show (kept in step with Voyager_Wrapped_Overlay.html)
-export const WRAPPED_MS={intro:6200,numbers:12000,games:11000,award:8600,final:12500,squadron:9500,outro:9000};
+export const WRAPPED_MS={intro:7500,numbers:14000,games:13000,award:12600,final:16500,squadron:11500,outro:11000}; // 3.23.1: slower, and each award is a podium (3rd, 2nd, 1st)
 export const wrappedLength=d=>WRAPPED_MS.intro+(d.numbers.length?WRAPPED_MS.numbers:0)+(d.games.length?WRAPPED_MS.games:0)+d.awards.reduce((t,a)=>t+(a.final?WRAPPED_MS.final:WRAPPED_MS.award),0)+(d.squadron?WRAPPED_MS.squadron:0)+WRAPPED_MS.outro;
 
 export class Wrapped{

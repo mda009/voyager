@@ -2,6 +2,13 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.23.1 (31 December 2026)
+
+- **Voyager Wrapped: podium reveals and a slower pace.** Each of the nine awards is now a podium: 3rd place rises
+  first, then 2nd, then the winner in the centre with the long name scramble and the gold burst. Every place shows
+  its figure. Every scene holds about two seconds longer, and each award runs about 12.6 seconds (the MVP 16.5), so
+  the whole show is about 2.9 minutes. Refresh the Voyager Wrapped source in OBS once.
+
 ## 3.23.0 (31 December 2026)
 
 - **Voyager Wrapped: the end-of-year show.** A new card on Games & events › Stream awards with **Play Voyager Wrapped**,
