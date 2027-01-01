@@ -57,3 +57,25 @@ test('3.24.2 Lucky Star: prize giveaways won plus raffle wins; the raffle tally 
   await rf([{id:'c',at:3,winners:[{name:'IonWake',platform:'kick'}]},{id:'b',at:2,winners:[{name:'aurorafox',platform:'twitch'}]}]); // a rotated out, c is new, b is not counted twice
   t=await w.syncWins();t=await w.syncWins();assert.deepEqual([t.wins['twitch:aurorafox'].n,t.wins['kick:ionwake'].n,Object.keys(t.seen).length],[2,2,3]);
 });
+
+test('3.26.0 the year\'s award winners get their award on their membership card, once',async()=>{
+  const {Medals,MEDALS,MEDAL_ICONS,honourId,medalById,WRAPPED_HONOURS}=await import('../local/medals.mjs');const {readFile}=await import('node:fs/promises');
+  assert.equal(honourId(2026,'mvp'),'y26mvp');assert.equal(medalById('y26mvp').name,'Voyager MVP 2026');assert.equal(medalById('y26present').cat,'honour');assert.equal(medalById('y26quiz').kind,'secret','hidden from everyone who did not win it');
+  assert.equal(MEDALS.filter(m=>m.wrapped===2026).length,Object.keys(WRAPPED_HONOURS).length);assert.ok(MEDALS.filter(m=>m.wrapped).every(m=>MEDAL_ICONS[m.id]),'every honour has an icon');
+  const dir=await mkdtemp(join(tmpdir(),'vhonour-'));const now=Date.UTC(2027,0,1,10);
+  for(const [f,k] of [['medals.json','medals'],['community.json','community'],['mvp-correction.json','mvpFix'],['tier-sub-correction.json','tierFix'],['rankings.json','rankings'],['engage.json','engage']])await writeFile(join(dir,f),JSON.stringify(k==='medals'?{schema:1,...SRC.medals}:SRC[k]));
+  const medals=await new Medals({dataDir:dir,now:()=>now,say:()=>{}}).load(),w=new Wrapped({dataDir:dir,now:()=>now});medals.state.backfilled=true;
+  assert.equal(medals.keyByName('twitch','aurorafox'),'twitch:2');assert.equal(medals.keyByName('kick','StarlingVex'),'kick:3');assert.equal(medals.keyByName('twitch','Nobody'),'');
+  assert.equal(medals.flag('twitch:2',{},'y26nope'),false,'only real honours can be flagged');
+  assert.equal((await w.view()).honours,null);
+  const r=await w.awardHonours(medals,{honourId,medalById});assert.equal(r.year,2026);assert.equal(r.already,false);
+  const by=Object.fromEntries(r.winners.map(x=>[x.award,x]));assert.equal(by.mvp.name,'AuroraFox');assert.equal(by.mvp.medal,'y26mvp');assert.equal(by.mvp.ok,true);assert.equal(by.quiz.name,'StarlingVex');assert.equal(by.fleet.name,'NebulaKnight');
+  medals.evaluate();
+  assert.ok(medals.state.viewers['twitch:2'].m.y26mvp,'the MVP medal is on the winner\'s record');assert.ok(medals.state.viewers['kick:3'].m.y26quiz);assert.ok(medals.state.viewers['twitch:1'].m.y26fleet);
+  assert.equal(medals.state.viewers['twitch:1'].m.y26mvp,undefined,'second place gets no winner\'s medal');assert.equal(medals.state.viewers['twitch:9'].m.y26patron,undefined,'the owner is never a winner');
+  // pressed again, or after the totals moved: the record of the day stands and nobody else is added
+  medals.state.viewers['twitch:1'].c.msgs=99999;await writeFile(join(dir,'medals.json'),JSON.stringify(medals.state));
+  const again=await w.awardHonours(medals,{honourId,medalById});assert.equal(again.already,true);assert.equal(again.winners.find(x=>x.award==='voice').name,'AuroraFox');medals.evaluate();assert.equal(medals.state.viewers['twitch:1'].m.y26voice,undefined);
+  assert.equal((await w.view()).honours.winners.length,r.winners.length);assert.equal(JSON.parse(await readFile(join(dir,'wrapped-honours.json'),'utf8')).years[2026].winners.length,r.winners.length);
+  const root=new URL('../../',import.meta.url);assert.match(await readFile(new URL('Voyager_Awards.html',root),'utf8'),/id="wrapped-honours"/);assert.match(await readFile(new URL('Voyager_Versus/local/server.mjs',root),'utf8'),/\/api\/wrapped\/honours'\)\{if\(input\?\.confirm!=='AWARD'\)/);
+});

@@ -16,6 +16,14 @@ export const CATEGORIES={
   loyalty:{label:'Time & loyalty',featured:true},support:{label:'Subs & support',featured:true},honour:{label:'Hall of Honour',featured:true},
   games:{label:'Versus & Dreadnought',featured:false},community:{label:'Community',featured:false},special:{label:'Special',featured:false}
 };
+// 3.26.0 Voyager Wrapped honours: one permanent medal per end-of-year award and year, given once to that year's winner
+// (Stream awards > Voyager Wrapped > "Add the awards to the winners' cards"). id = 'y' + two-digit year + award key.
+export const WRAPPED_HONOURS={present:['Ever-Present','most streams attended'],voice:['Voice of the Fleet','most messages in chat'],decorated:['Most Decorated','most medals earned'],
+  patron:['Crew Patron','most subs gifted to the crew'],gunner:['Top Gunner','most ships sunk in Battleship'],fleet:['Fleet MVP','most damage dealt to Dreadnoughts'],quiz:['Quiz Master','most correct Bridge Quiz answers'],
+  arena:['Arena Champion','most Versus battles won'],lucky:['Lucky Star','most giveaways won'],viewer:['Viewer of the Year','most hours watched live'],mvp:['Voyager MVP','most Voyager points earned all year']};
+export const WRAPPED_YEARS=[2026];
+export const honourId=(year,award)=>'y'+String(year).slice(-2)+award;
+const wrappedMedals=()=>WRAPPED_YEARS.flatMap(y=>Object.entries(WRAPPED_HONOURS).map(([k,[name,why]])=>({id:honourId(y,k),name:name+' '+y,cat:'honour',kind:'secret',wrapped:y,desc:'Voyager Wrapped '+y+' award: '+why})));
 // kind: count (higher is better), rank (top N viewers; grades are N for Bronze..Legend), special (one-off), secret (one-off, hidden until earned)
 export const MEDALS=[
   {id:'watch',name:'Time Watched',cat:'loyalty',kind:'count',unit:'hours',grades:[10,100,500,1500],desc:'Hours watched live (Community Tracker presence)'},
@@ -64,7 +72,8 @@ export const MEDALS=[
   {id:'nightwatch',name:'Night Watch',cat:'special',kind:'secret',desc:'Earned Voyager points between midnight and 5 am on five different nights'},
   {id:'boardingpass',name:'Boarding Pass',cat:'special',kind:'special',desc:'Supported the crew during a Voyager subathon'},
   {id:'passport',name:'Midnight Passport',cat:'special',kind:'special',desc:'In chat for enough stops of a Voyager subathon to fill a passport'},
-  {id:'sqchampion',name:'Squadron Champion',cat:'special',kind:'special',desc:'Scored for the wing that won a season of the squadron war'}
+  {id:'sqchampion',name:'Squadron Champion',cat:'special',kind:'special',desc:'Scored for the wing that won a season of the squadron war'},
+  ...wrappedMedals()
 ];
 // Line icons (24 × 24) for each medal, shared with the membership card's badge wall.
 export const MEDAL_ICONS={watch:'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 7v5l3 2',follow:'M4 6h16v15H4z M4 10h16 M8 3v5 M16 3v5 M8 14h2 M12 14h2 M16 14h2',
@@ -84,6 +93,7 @@ export const MEDAL_ICONS={watch:'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 7
   gunner:'M4 15h10l4-6h2v3h-2l-2 3v3H4z M7 15V9h4v6',shipsinker:'M3 14h18l-2.5 5h-13z M7 14V9h6v5 M10 9V5 M3 21c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0',bullseye:'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0 M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0',
   bountyhunter:'M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M12 2v4 M12 18v4 M2 12h4 M18 12h4',reckoning:'M12 3l2.6 5.6 6 .7-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.3l6-.7z',lastsecond:'M12 13m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M12 13V8 M12 13l3 2 M9 2h6',
   nightwatch:'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z',boardingpass:'M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z M15 7v12',passport:'M6 3h12v18H6z M12 11m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M9 17h6',sqchampion:'M12 2l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V5z M9 11l2 2 4-4',secret:'M9 9a3 3 0 1 1 4 2.8c-.8.4-1 1-1 2v.7 M12 18v.01'};
+for(const m of MEDALS)if(m.wrapped)MEDAL_ICONS[m.id]=m.id.endsWith('mvp')?MEDAL_ICONS.patron:MEDAL_ICONS.seasonpatron; // a cup; a crown for the MVP
 const BY_ID=Object.fromEntries(MEDALS.map(m=>[m.id,m]));
 export function medalById(id){return BY_ID[id]||null;}
 export const MEDAL_DEFAULTS={enabled:true,chat:true,toastMin:1,off:[],grades:{}};
@@ -148,8 +158,12 @@ export class Medals{
     return v;
   }
   first(v,at){at=num(at);if(at&&at<v.first)v.first=at;}
+  // 3.26.0: the viewer a display name belongs to (Wrapped rows carry names, not keys). Two with the same name: the one seen most.
+  keyByName(platform,name){const n=String(name||'').toLowerCase(),p=String(platform||'').toLowerCase();if(!n)return '';let best='',score=-1;
+    for(const [key,v] of Object.entries(this.state.viewers)){if(p&&(v.platform||key.split(':')[0])!==p)continue;if(String(v.name||'').toLowerCase()!==n&&String(v.login||'').toLowerCase()!==n)continue;const s=num(v.c?.msgs)+num(v.c?.days)*50+num(v.c?.watch)/60;if(s>score){score=s;best=key;}}
+    return best;}
   // 3.14.0 Subathon: one-off medals earned on the night (boardingpass, passport). Awarded on the next recount.
-  flag(key,info,flag){if(!['boardingpass','passport','sqchampion'].includes(flag))return false;const v=this.viewer(clean(key,140),info||{});if(!v||v.c[flag])return false;v.c[flag]=1;this.persist();return true;}
+  flag(key,info,flag){if(!['boardingpass','passport','sqchampion'].includes(flag)&&!BY_ID[flag]?.wrapped)return false;const v=this.viewer(clean(key,140),info||{});if(!v||v.c[flag])return false;v.c[flag]=1;this.persist();return true;}
   // 2.20.19: chat messages seen by Voyager (Twitch, Kick and YouTube), counted from this version on. Saved with the medals file.
   chatSeen(chat){const key=chat?.platform&&chat?.userId?chat.platform+':'+chat.userId:'';const v=this.viewer(key,{name:chat?.name,login:chat?.login,platform:chat?.platform});if(!v)return;v.c.msgs=(v.c.msgs||0)+1;this.persist();}
   max(v,k,value){value=num(value);if(value>(v.c[k]||0)){v.c[k]=value;return true;}return false;}
@@ -346,6 +360,7 @@ export class Medals{
         else if(m.id==='boardingpass')g=v.c.boardingpass?0:-1;
         else if(m.id==='passport')g=v.c.passport?0:-1;
         else if(m.id==='sqchampion')g=v.c.sqchampion?0:-1;
+        else if(m.wrapped)g=v.c[m.id]?0:-1;
         if(g>=0&&(v.m[m.id]?.g??-1)<g)awarded.push(this.award(key,v,m,g,x,now));
       }
       scored.push([key,v,this.scores(v,x)]);

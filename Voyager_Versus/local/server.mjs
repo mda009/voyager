@@ -17,7 +17,7 @@ import {PublicSite} from './public-site.mjs';
 import {readConnection,updateConnection,savedConnection} from './connection-config.mjs';
 import {Community} from './community.mjs';
 import {BossFight} from './boss.mjs';
-import {Medals,MEDAL_ICONS} from './medals.mjs';
+import {Medals,MEDAL_ICONS,honourId,medalById} from './medals.mjs';
 import {Actions,INSTALL,csVersion} from './actions.mjs';
 import {Cards,INSIGNIA as RANK_INSIGNIA} from './cards.mjs';
 import {FleetCamera} from './fleet-camera.mjs';
@@ -515,7 +515,8 @@ const server=http.createServer(async(req,res)=>{
       if(url.pathname==='/api/wrapped'&&req.method==='GET'){response(res,200,await wrapped.view());return;}
       if(req.method==='POST'){const input=await body(req,4096);
         try{if(url.pathname==='/api/wrapped/play'){response(res,200,{ok:true,...await wrapped.play({practice:input?.practice===true})});return;}
-          if(url.pathname==='/api/wrapped/stop'){response(res,200,{ok:true,...wrapped.stop()});return;}}catch(e){response(res,409,{message:e.message});return;}}
+          if(url.pathname==='/api/wrapped/stop'){response(res,200,{ok:true,...wrapped.stop()});return;}
+          if(url.pathname==='/api/wrapped/honours'){if(input?.confirm!=='AWARD'){response(res,400,{message:'Send confirm: AWARD.'});return;}const honours=await wrapped.awardHonours(medals,{honourId,medalById});response(res,200,{ok:true,honours,...await wrapped.view()});return;}}catch(e){response(res,409,{message:e.message});return;}}
       response(res,404,{message:'Not found.'});return;}
     if(url.pathname==='/api/awards/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');response(res,200,awards.overlay());return;} // OBS source: display names and totals
     if(url.pathname.startsWith('/api/awards')){

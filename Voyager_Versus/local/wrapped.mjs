@@ -91,6 +91,18 @@ export class Wrapped{
     this.show={id:this.now()*10+(++this.seq%10),at:this.now()+1500,until:this.now()+1500+wrappedLength(data)+4000,practice:!!practice,data};this.last={at:this.now(),practice:!!practice};this.log('playing'+(practice?' (practice)':''));return this.view(real);}
   stop(){this.show=null;return {playing:false};}
   playing(){if(this.show&&this.now()>this.show.until)this.show=null;return this.show;}
+  // 3.26.0: the year's winners get their award on their membership card as a permanent medal. Done once per year and kept in
+  // wrapped-honours.json, so the record stays as it was on the day even though the running totals move on.
+  async honours(){const rec=(await this.read('wrapped-honours.json'))||{};return rec.years&&typeof rec.years==='object'?rec:{years:{}};}
+  async awardHonours(medals,{honourId,medalById}){const data=await this.data(),year=data.year,rec=await this.honours();
+    if(rec.years[year])return {...rec.years[year],year,already:true};
+    const winners=[];for(const a of data.awards){const id=honourId(year,a.key),w=a.rows?.[0];if(!w||!medalById(id))continue;
+      const key=medals.keyByName(w.platform,w.name);if(key)medals.flag(key,{name:w.name,platform:w.platform},id);
+      winners.push({award:a.key,medal:id,title:a.title,name:w.name,platform:w.platform,text:w.text,ok:!!key});}
+    if(!winners.length)throw new Error('There are no '+year+' award medals to give, or no winners yet.');
+    rec.years[year]={at:this.now(),winners};await writeFile(join(this.dataDir,'wrapped-honours.json'),JSON.stringify(rec));
+    try{medals.evaluate();}catch(e){this.log('medals recount after the honours: '+e.message);}
+    this.log('honours for '+year+': '+winners.filter(w=>w.ok).length+' of '+winners.length+' added to cards');return {...rec.years[year],year,already:false};}
   overlay(){const s=this.playing();return {serverNow:this.now(),show:s?{id:s.id,at:s.at,practice:s.practice,data:s.data}:null};}
-  async view(real){const s=this.playing(),data=real||await this.data();return {playing:!!s,practice:!!s?.practice,endsAt:s?.until||0,last:this.last,data,seconds:Math.round(wrappedLength(data)/1000)};}
+  async view(real){const s=this.playing(),data=real||await this.data(),honours=(await this.honours()).years[data.year]||null;return {honours,playing:!!s,practice:!!s?.practice,endsAt:s?.until||0,last:this.last,data,seconds:Math.round(wrappedLength(data)/1000)};}
 }

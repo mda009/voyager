@@ -2,6 +2,12 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.26.0 (1 January 2027)
+
+- **Voyager Wrapped award winners carry their award on their membership card.** Stream awards › Voyager Wrapped has a new button, "Add the awards to the winners' membership cards". Each of the eleven winners gets a permanent medal named for the award and the year ("Voyager MVP 2026", "Quiz Master 2026", …) in the Hall of Honour: it shows on the `!voyager badges` side of the card and on the website card, counts towards Honour, and can be worn with `!voyager title`.
+- Done once per year with the winners as they stand when the button is pressed; the list is kept in `wrapped-honours.json`, so it stays as it was on the day although the running totals move on. Pressing again adds nobody.
+- The medals are hidden from everyone who did not win them, so nobody sees eleven medals they can never earn.
+
 ## 3.25.0 (1 January 2027)
 
 - **The stage no longer needs a folder in OBS.** The game source on Voyager Dreadnought › Stage can be left empty: the Streamer.bot action (v1.8) then finds your game by itself, the largest visible capture (video capture device, game, window or display capture) sitting directly in the live scene, leaving out the stage cameras and the sources hidden while the stage is up. Naming a source, folder or nested scene still works.
