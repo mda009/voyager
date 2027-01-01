@@ -32,6 +32,7 @@ import {TierCredit,tierPrice} from './tier-credit.mjs';
 import {ledgerFolder as tierLedgerFolder,readMovements as readLedgerMovements} from './points-audit.mjs';
 import {scanTierSubs,TIER_REASON} from './tier-sub-correction.mjs';
 import {LostCredit} from './lost-credit.mjs';
+import {BackPay} from './back-pay.mjs';
 import {PointsAudit} from './points-audit.mjs';
 import {StreamAwards} from './awards.mjs';
 import {Wrapped} from './wrapped.mjs';
@@ -426,6 +427,9 @@ const tierFix=await new MvpCorrection({dataDir,file:'tier-sub-correction.json',r
 const lostFix=await new LostCredit({dataDir,folder:tierLedgerFolder,call:(op,a)=>{if(!payer)throw new Error('The Points Ledger is not available.');return payer.call(op,a);},
   lifetime:(key,amount)=>{const cur=cards.memberLife(key);if(!cur)throw new Error('not in the points list');cards.correctLifetime(key,Math.max(0,Math.round(cur.lifetime-amount)));},log:m=>console.log('[lost-credit] '+m)}).load();
 let lostFixAt=Date.now()-29*60000,lostFixDue=0;
+// 3.26.1: one-off back-pay the owner approved (back-pay.mjs): paid once, by itself, when Streamer.bot is connected.
+const backPay=await new BackPay({dataDir,call:(op,a)=>{if(!payer)throw new Error('The Points Ledger is not available.');return payer.call(op,a);},log:m=>console.log('[back-pay] '+m)}).load();
+async function backPayAuto(){if(backPay.busy||!bot.status.connected||!payer||!backPay.pending().length)return;try{await backPay.pay();}catch(e){console.log('[back-pay] '+(e?.message||'failed'));}}
 async function lostFixAuto(){const now=Date.now(),due=lostFixDue&&now>=lostFixDue;if((!due&&now-lostFixAt<30*60000)||lostFix.busy||!bot.status.connected||!payer)return;lostFixAt=now;if(due)lostFixDue=0;
   try{const plan=await lostFix.plan();if(!(plan.toPay>0)&&!plan.rows.some(r=>r.lifetimeLeft>0))return;const r=await lostFix.apply();if(r.last.paid||r.last.failed)console.log('[lost-credit] automatic: paid back '+r.last.paid+' to '+r.last.members+' member(s)'+(r.last.failed?', '+r.last.failed+' failed':''));}catch(e){console.log('[lost-credit] automatic: '+(e?.message||'failed'));}}
 // Once the owner has run it once, new cases are corrected by themselves. 3.0.4: two minutes after the sub instead of twenty.
@@ -698,6 +702,7 @@ const server=http.createServer(async(req,res)=>{
       if(url.pathname==='/api/community/points-check'&&req.method==='GET'){response(res,200,{ok:true,...pointsAudit.view()});return;}
       if(url.pathname==='/api/community/mvp-correction'&&req.method==='GET'){try{response(res,200,{ok:true,connected:bot.status.connected,...await mvpFix.plan()});}catch(e){response(res,200,{ok:false,message:e?.message||'Could not read the Points Ledger.',rows:[]});}return;}
       if(url.pathname==='/api/community/tier-credit'&&req.method==='GET'){response(res,200,{ok:true,connected:bot.status.connected,...tierCredit.view()});return;}
+      if(url.pathname==='/api/points/back-pay'&&req.method==='GET'){response(res,200,{ok:true,connected:bot.status.connected,...backPay.view()});return;}
       if(url.pathname==='/api/community/lost-credit'&&req.method==='GET'){try{response(res,200,{ok:true,connected:bot.status.connected,...await lostFix.plan()});}catch(e){response(res,200,{ok:false,message:e?.message||'Could not read the Points Ledger.',rows:[]});}return;}
       if(url.pathname==='/api/community/tier-correction'&&req.method==='GET'){try{response(res,200,{ok:true,connected:bot.status.connected,...await tierFix.plan()});}catch(e){response(res,200,{ok:false,message:e?.message||'Could not read the Points Ledger.',rows:[]});}return;}
       if(url.pathname==='/api/community'&&req.method==='GET'){community.roll(Date.now());response(res,200,{...community.view(),sourceAt:sourceSeen.community,autoPay:payer?.view()||null,youtube:youtubeSubs?.view()||null,ticketGrants:ticketGranter.view()});return;}
@@ -719,6 +724,7 @@ const server=http.createServer(async(req,res)=>{
         if(url.pathname==='/api/community/mvp-correction-balances'){response(res,200,{ok:true,adjusted:await correctionOnBalances()});return;}
         if(url.pathname==='/api/community/mvp-correction'){if(!bot.status.connected&&(await mvpFix.plan()).toTake>0)throw new Error('Voyager is not connected to Streamer.bot, so the Points Ledger cannot be reached.');if(input?.confirm!=='REMOVE')throw new Error('Not confirmed.');response(res,200,await mvpFix.apply({lifetime:input?.lifetime!==false}));return;}
         if(url.pathname==='/api/community/tier-credit'){if(input?.add)tierCreditAdd(input.add);else tierCredit.configure(input||{});await tierCredit.tick();tierCreditBoard();response(res,200,{ok:true,...tierCredit.view()});return;}
+        if(url.pathname==='/api/points/back-pay'){if(input?.confirm!=='QUEUE')throw new Error('Not confirmed.');await backPay.add(input);void backPayAuto();response(res,200,{ok:true,...backPay.view()});return;}
         if(url.pathname==='/api/community/lost-credit'){if(!bot.status.connected)throw new Error('Voyager is not connected to Streamer.bot, so the Points Ledger cannot be reached.');if(input?.confirm!=='PAY')throw new Error('Not confirmed.');response(res,200,await lostFix.apply());return;}
         if(url.pathname==='/api/community/tier-correction'){if(!bot.status.connected&&(await tierFix.plan()).toTake>0)throw new Error('Voyager is not connected to Streamer.bot, so the Points Ledger cannot be reached.');if(input?.confirm!=='REMOVE')throw new Error('Not confirmed.');const out=await tierFix.apply({lifetime:input?.lifetime!==false});try{await correctionOnBalances();}catch{}response(res,200,out);return;}
         if(url.pathname==='/api/community/autopay'){response(res,200,{ok:true,autoPay:payer?payer.configure(input||{}):null});return;}
@@ -969,7 +975,7 @@ let ticks=0,lastStatsAsk=0,lastPointsAsk=0;const timer=setInterval(()=>{
   if(ticks%5===4)try{subathon.tick();}catch{}
   if(ticks%5===2)try{awards.tick();}catch{}
   if(ticks%5===3)try{flight.tick();}catch{}
-  if(ticks%50===7)void liveFeed.tick();if(ticks%50===31)void tierFixAuto().catch(()=>{});if(ticks%50===37)void lostFixAuto().catch(()=>{});if(ticks%50===43)void tierCredit.tick().then(tierCreditBoard).catch(()=>{}); // every 5 s: new ledger lines and ticket grants
+  if(ticks%50===7)void liveFeed.tick();if(ticks%50===31)void tierFixAuto().catch(()=>{});if(ticks%50===37)void lostFixAuto().catch(()=>{});if(ticks%50===41)void backPayAuto().catch(()=>{});if(ticks%50===43)void tierCredit.tick().then(tierCreditBoard).catch(()=>{}); // every 5 s: new ledger lines and ticket grants
   if(ticks%100===33)void requests.poll().catch(()=>{}); // every 10 s
   if(ticks%10===5)void rotation.tick({stageUp:!!stage.mode(...stageState()),connected:bot.status.connected}).catch(()=>{});
   if(ticks%20===0)try{moments.tick();}catch{}

@@ -2,6 +2,10 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.26.1 (2 January 2027)
+
+- **Back-pay.** A short list of one-off point payments the owner has approved (`back-pay.json` in the data folder, or `POST /api/points/back-pay`). Each is paid once through the Points Ledger as soon as Streamer.bot is connected, with the reason "Back-pay: …", and recorded so it is never paid twice. If a payment could not be confirmed it is not tried again by itself. First use: first words missed by a regular because Streamer.bot's first-words list did not reset between streams.
+
 ## 3.26.0 (1 January 2027)
 
 - **Voyager Wrapped award winners carry their award on their membership card.** Stream awards › Voyager Wrapped has a new button, "Add the awards to the winners' membership cards". Each of the eleven winners gets a permanent medal named for the award and the year ("Voyager MVP 2026", "Quiz Master 2026", …) in the Hall of Honour: it shows on the `!voyager badges` side of the card and on the website card, counts towards Honour, and can be worn with `!voyager title`.
