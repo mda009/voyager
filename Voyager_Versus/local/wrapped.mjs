@@ -28,7 +28,7 @@ export function buildWrapped(src={},{now=Date.now(),owner='mda009',top=3}={}){
   const board=(rows,unit)=>rows.filter(r=>r.value>0).sort((a,b)=>b.value-a.value).slice(0,top).map(r=>({name:r.name,platform:r.platform||'',value:r.value,text:(r.text||fmt(r.value))+(unit?' '+unit:'')}));
   const byCounter=(k,unit)=>board(viewers.map(([,v])=>({name:v.name,platform:v.platform,value:c(v,k)})),unit);
   // points: raw minus what the corrections took back
-  const back=key=>num(src.mvpFix?.done?.[key]?.lifetime)+num(src.tierFix?.done?.[key]?.lifetime);
+  const back=key=>num(src.mvpFix?.done?.[key]?.lifetime)+num(src.tierFix?.done?.[key]?.lifetime)+num(src.lostFix?.done?.[key]?.lifetime); // 3.24.3: a repaid lost credit was counted twice in the raw figure
   const members=Object.entries(src.community?.members||{}).filter(([,m])=>m&&!skip(m)).map(([key,m])=>({name:m.name,platform:m.platform,value:Math.max(0,num(m.value)-back(key))}));
   const points=members.reduce((t,m)=>t+m.value,0),streams=Object.keys(src.medals?.days||{}).length;
   const medalsTotal=viewers.reduce((t,[,v])=>t+Object.keys(v.m||{}).length,0);
@@ -85,8 +85,8 @@ export class Wrapped{
     for(const r of Array.isArray(raffle?.history)?raffle.history:[]){const id=String(r?.id||'');if(!id||tally.seen[id])continue;tally.seen[id]=Number(r.at)||this.now();changed=true;
       for(const w of Array.isArray(r.winners)?r.winners:[]){const name=String(w?.name||'').slice(0,40);if(!name)continue;const platform=String(w.platform||'twitch').toLowerCase(),k=platform+':'+name.toLowerCase(),x=tally.wins[k]||(tally.wins[k]={name,platform,n:0});x.n++;}}
     if(changed){try{await writeFile(join(this.dataDir,'wrapped-wins.json'),JSON.stringify(tally));}catch(e){this.log('could not save the giveaway tally: '+e.message);}}return tally;}
-  async data(){const wins=await this.syncWins();const [medals,community,mvpFix,tierFix,rankings,engage,battleship,race,raffle,prospect]=await Promise.all(['medals.json','community.json','mvp-correction.json','tier-sub-correction.json','rankings.json','engage.json','battleship.json','race.json','raffle.json','prospect.json'].map(f=>this.read(f)));
-    return buildWrapped({medals,community,mvpFix,tierFix,rankings,engage,battleship,race,raffle,prospect,wins},{now:this.now(),owner:this.owner()});}
+  async data(){const wins=await this.syncWins();const [lostFix,medals,community,mvpFix,tierFix,rankings,engage,battleship,race,raffle,prospect]=await Promise.all(['lost-credit.json','medals.json','community.json','mvp-correction.json','tier-sub-correction.json','rankings.json','engage.json','battleship.json','race.json','raffle.json','prospect.json'].map(f=>this.read(f)));
+    return buildWrapped({lostFix,medals,community,mvpFix,tierFix,rankings,engage,battleship,race,raffle,prospect,wins},{now:this.now(),owner:this.owner()});}
   async play({practice=false}={}){const real=await this.data();if(!real.awards.length&&!real.numbers.length)throw new Error('There is nothing to show yet.');const data=practice?sampleNames(real):real;
     this.show={id:this.now()*10+(++this.seq%10),at:this.now()+1500,until:this.now()+1500+wrappedLength(data)+4000,practice:!!practice,data};this.last={at:this.now(),practice:!!practice};this.log('playing'+(practice?' (practice)':''));return this.view(real);}
   stop(){this.show=null;return {playing:false};}

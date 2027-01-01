@@ -2,6 +2,19 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.24.3 (1 January 2027)
+
+- **A sub credit lost when two payments landed together is now found and paid back by itself.** On a Tier 2 or Tier 3
+  sub, Streamer.bot's fast track (credit the tier price, buy the tier) and the sub reward write the member's balance at
+  the same moment. When they overlap, one credit is overwritten: the member ends the tier price short (the purchase
+  still takes it), or loses the sub reward. Voyager now checks the Points Ledger's own sums around every tier-price
+  movement, and when a member ended lower than the sums say by exactly one of the credits, pays that credit back through
+  the Points Ledger with the reason "Correction: sub credit lost when two payments landed together". It looks two
+  minutes after a large credit, a minute after start and every half hour, whenever Streamer.bot is connected. It only
+  ever pays, never takes, and never pays the same case twice. Lifetime points are kept right (the lost credit was
+  already counted there once).
+- On first run it repays the two cases from the New Year's Eve stream: 3,000 points and 265 points.
+
 ## 3.24.2 (1 January 2027)
 
 - **Voyager Wrapped: Lucky Star, an eleventh award.** Most giveaways won, shown before Viewer of the Year and the MVP.
