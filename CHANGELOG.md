@@ -2,6 +2,13 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.25.0 (1 January 2027)
+
+- **The stage no longer needs a folder in OBS.** The game source on Voyager Dreadnought › Stage can be left empty: the Streamer.bot action (v1.8) then finds your game by itself, the largest visible capture (video capture device, game, window or display capture) sitting directly in the live scene, leaving out the stage cameras and the sources hidden while the stage is up. Naming a source, folder or nested scene still works.
+- The action now works out where the picture really is for every OBS sizing mode. A capture that OBS "scales to inner bounds" was measured wrongly before and could shrink to nothing in the window.
+- The item that was moved is the one put back, even when the name on the page was changed, or the source was deleted in OBS, while the stage was up; hidden sources and cameras are still returned in that case.
+- **Paste `Voyager_Dreadnought_Stage.cs` v1.8 into the "Voyager - Dreadnought Stage" action** (Compile, Save). With v1.7 the game source still has to be named.
+
 ## 3.24.3 (1 January 2027)
 
 - **A sub credit lost when two payments landed together is now found and paid back by itself.** On a Tier 2 or Tier 3

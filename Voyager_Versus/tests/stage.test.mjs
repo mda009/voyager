@@ -170,7 +170,7 @@ test('3.9.1 your scene fills its window: same view as on stream by default, bars
   assert.equal(STAGE_DEFAULTS.fit,'screen');const old=normalizeSettings({pip:'br'});assert.equal(old.fit,'screen');assert.equal(old.trimTop,0);assert.equal(old.trimBottom,0);
   assert.equal(normalizeSettings({fit:'source',trimTop:13}).trimTop,13);assert.throws(()=>normalizeSettings({trimTop:41}),/Trim/);assert.throws(()=>normalizeSettings({trimBottom:-1}),/Trim/);assert.throws(()=>normalizeSettings({fit:'x'}),/fit/);
   assert.deepEqual(windowView({}),{stageZoom:1,stageShift:0});
-  assert.match(cs.split('\n')[0],/v1\.7/);assert.match(cs,/\["backendVersion"\]="1\.7"/);assert.match(cs,/Read\("stageFit"\)=="screen"/);assert.match(cs,/stretch\?"OBS_BOUNDS_STRETCH":"OBS_BOUNDS_SCALE_INNER"/);assert.match(cs,/canvas\[1\]\*\(\.5\+shift\)/);
+  assert.match(cs.split('\n')[0],/v1\.8/);assert.match(cs,/\["backendVersion"\]="1\.8"/);assert.match(cs,/Read\("stageFit"\)=="screen"/);assert.match(cs,/stretch\?"OBS_BOUNDS_STRETCH":"OBS_BOUNDS_SCALE_INNER"/);assert.match(cs,/canvas\[1\]\*\(\.5\+shift\)/);
   // The same sum the action does, with the owner's layout: a group larger than the canvas, placed partly off screen.
   const canvas=[3840,2160],home=[-1239,-1034,6498,4382],pip=[1144*2,640*2,768*2,432*2],fit=({stageZoom:z,stageShift:sh})=>{const kx=pip[2]/canvas[0]*z,ky=pip[3]/canvas[1]*z;return {r:[pip[0]+pip[2]/2+(home[0]-canvas[0]/2)*kx,pip[1]+pip[3]/2+(home[1]-canvas[1]*(.5+sh))*ky,home[2]*kx,home[3]*ky],row:y=>pip[1]+pip[3]/2+(y-canvas[1]*(.5+sh))*ky};};
   let v=fit(windowView({})),r=v.r;assert.ok(r[0]<pip[0]&&r[1]<pip[1]&&r[0]+r[2]>pip[0]+pip[2]&&r[1]+r[3]>pip[1]+pip[3],'the source covers the whole window');
@@ -284,4 +284,30 @@ test('3.21.8: a stage answer that shows OBS did not respond is flagged as the St
   s.result({ok:false,phase:'show',message:" Not found in '': SC Ref."});assert.equal(s.obsLink().down,true);
   s.result({ok:false,phase:'show',message:" Not found in 'MDA Solo': SC Ref."});assert.equal(s.obsLink().down,false,'a missing source in a scene OBS did report is not a link fault');
   s.result({ok:true,phase:'on',message:"'GAME' moved."});assert.equal(s.obsLink().down,false);
+});
+
+test('3.25.0 the stage needs no folder: the game capture is found by itself and measured in every sizing mode',async()=>{
+  const fs=await import('node:fs/promises'),os=await import('node:os'),path=await import('node:path');
+  const sent=[],st=new Stage({dataDir:await fs.mkdtemp(path.join(os.tmpdir(),'vstage-')),now:()=>1e6,run:async a=>{sent.push(a);return {ok:true};},uuid:()=>'id'});
+  st.configure({scene:'MDA Solo',source:'',splashSeconds:0});await st.tick({phase:'lobby'});
+  assert.equal(sent.length,1,'a scene alone is enough to send the cue');assert.equal(sent[0].stageSource,'auto');assert.equal(sent[0].stagePhase,'on');
+  st.configure({source:'Elgato 4K Verya'});await st.tick(null);assert.equal(sent[1].stageSource,'Elgato 4K Verya','a named source is still sent as named');
+  const root=new URL('../../',import.meta.url),read=f=>fs.readFile(new URL(f,root),'utf8'),cs=await read('Voyager_Dreadnought_Stage.cs');
+  assert.match(cs,/bool auto=source\.Length==0\|\|String\.Equals\(source,"auto"/);assert.match(cs,/JObject Pick\(string scene\)/);assert.match(cs,/scene=\(string\)saved\["scene"\];long id=\(long\)saved\["id"\]/,'the item that was moved is the one put back');
+  assert.match(cs,/if\(D\(t\["scaleX"\]\)!=0\)restore\["scaleX"\]/,'a zero scale (OBS writes one for a bounds item) is never sent back');assert.doesNotMatch(cs,/Put your game and camera in one nested scene or group/);
+  // The same sums as Rect() in the action.
+  const rect=t=>{const a=t.alignment??5,bt=t.boundsType||'OBS_BOUNDS_NONE',px=t.positionX,py=t.positionY;
+    if(bt==='OBS_BOUNDS_NONE'){const w=Math.abs(t.width),h=Math.abs(t.height);return [px-(a&1?0:a&2?w:w/2),py-(a&4?0:a&8?h:h/2),w,h];}
+    const bw=t.boundsWidth,bh=t.boundsHeight,bl=px-(a&1?0:a&2?bw:bw/2),btop=py-(a&4?0:a&8?bh:bh/2),sw=t.sourceWidth-(t.cropLeft||0)-(t.cropRight||0),sh=t.sourceHeight-(t.cropTop||0)-(t.cropBottom||0);
+    if(bt==='OBS_BOUNDS_STRETCH'||sw<=0||sh<=0)return [bl,btop,bw,bh];
+    const kx=bw/sw,ky=bh/sh,k=bt==='OBS_BOUNDS_SCALE_OUTER'?Math.max(kx,ky):bt==='OBS_BOUNDS_SCALE_TO_WIDTH'?kx:bt==='OBS_BOUNDS_SCALE_TO_HEIGHT'?ky:bt==='OBS_BOUNDS_MAX_ONLY'?Math.min(1,kx,ky):Math.min(kx,ky),dw=sw*k,dh=sh*k,ba=t.boundsAlignment||0;
+    return [bl+(ba&1?0:ba&2?bw-dw:(bw-dw)/2),btop+(ba&4?0:ba&8?bh-dh:(bh-dh)/2),dw,dh];};
+  // A 3840 x 2160 capture dropped straight into a 3840 x 2160 scene: it covers the canvas.
+  assert.deepEqual(rect({positionX:0,positionY:0,alignment:5,boundsType:'OBS_BOUNDS_NONE',width:3840,height:2160}),[0,0,3840,2160]);
+  // The same capture "scaled to inner bounds" in a taller box: OBS reports width 0 (scale 0) for it, the picture is 16:9 in the middle of the box.
+  const inner=rect({positionX:732,positionY:165,alignment:5,boundsType:'OBS_BOUNDS_SCALE_INNER',boundsAlignment:0,boundsWidth:6673,boundsHeight:4382,sourceWidth:3840,sourceHeight:2160,width:0,height:0});
+  assert.ok(Math.abs(inner[2]-6673)<.01&&Math.abs(inner[3]-6673*2160/3840)<.01,'drawn at the box width, 16:9');assert.equal(inner[0],732);assert.ok(Math.abs(inner[1]-(165+(4382-inner[3])/2))<.01,'centred in the box');
+  assert.deepEqual(rect({positionX:16,positionY:1332,alignment:5,boundsType:'OBS_BOUNDS_STRETCH',boundsWidth:876,boundsHeight:492,sourceWidth:1920,sourceHeight:1080}),[16,1332,876,492]);
+  assert.deepEqual(rect({positionX:100,positionY:100,alignment:0,boundsType:'OBS_BOUNDS_SCALE_INNER',boundsAlignment:5,boundsWidth:400,boundsHeight:400,sourceWidth:200,sourceHeight:100,cropLeft:50,cropRight:50}),[-100,-100,400,400],'crop is taken off before fitting; centre alignment');
+  const page=await read('Voyager_Dreadnought.html');assert.match(page,/leave empty: found automatically/);assert.doesNotMatch(page,/nested scene or group\)/);assert.match(await read('dreadnought.js'),/Number\(st\.obs\.version\)<1\.8/);
 });

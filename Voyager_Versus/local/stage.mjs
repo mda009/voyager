@@ -188,14 +188,14 @@ export class Stage{
   obsLink(){const o=this.cue.obs;if(!o||o.ok)return {down:false};const down=/not found in OBS|Not found in '':/.test(o.message);return down?{down:true,at:o.at}:{down:false};}
   view(){return {obsLink:this.obsLink(),settings:this.settings,defaults:STAGE_DEFAULTS,slotKinds:SLOT_KINDS,stackKinds:STACK_KINDS,layouts:LAYOUTS,fits:FITS,geometry:geometryFor(this.settings.layout,this.settings.pip),cue:this.cue.last,obs:this.cue.obs||null,forced:this.forcedUntil>this.now(),forcedMode:this.forcedMode,chatCount:this.messages.length,versusRewards:this.versusRewards.slice(-5)};}
   // Shrink / restore cue to Streamer.bot: once when the stage comes up, once when it goes down. Needs the scene and the
-  // nested scene / group that holds the streamer's game, named on the Dreadnought page.
+  // source that shows the streamer's game: named on the Dreadnought page, or (3.25.0) left empty and found by the action.
   async tick(boss,versus,games){
     const mode=this.mode(boss,versus,games),want=!!mode,s=this.settings;if(want===this.cue.on||this.cue.sending)return null;
     // Coming up: wait out the splash first, so the game shrinks when the panels arrive, not under the "called" slam.
     if(want){if(!this.cue.dueAt)this.cue.dueAt=this.now()+(mode==='versus'?(versus?.phase==='calling'?s.versus.splashSeconds:versus?.phase==='countdown'?Math.min(s.versus.splashSeconds,4):0):s.splashSeconds)*1000;if(this.now()<this.cue.dueAt)return null;}
-    this.cue.dueAt=0;this.cue.on=want;if(!this.run||!s.scene||!s.source)return null;
+    this.cue.dueAt=0;this.cue.on=want;if(!this.run||!s.scene)return null; /* 3.25.0: no source named = the action finds the game capture itself */
     this.cue.sending=true;const pip=geometryFor(s.layout,s.pip).pip;
-    try{const args={stagePhase:want?'on':'off',stageScene:s.scene,stageSource:s.source,stageX:pip.x,stageY:pip.y,stageW:pip.w,stageH:pip.h,stageFit:s.fit,...windowView(s),...(()=>{const c=want?this.layout(mode).camera:null;return c?{stageCam:s.camera,stageCamX:c.x,stageCamY:c.y,stageCamW:c.w,stageCamH:c.h}:{stageCam:''};})(),...(()=>{const c=want?this.layout(mode).camera2:null;return c?{stageCam2:s.camera2,stageCam2X:c.x,stageCam2Y:c.y,stageCam2W:c.w,stageCam2H:c.h}:{stageCam2:''};})(),stageMs:s.animationMs,stageHide:JSON.stringify(s.hide),requestId:this.uuid()};
+    try{const args={stagePhase:want?'on':'off',stageScene:s.scene,stageSource:s.source||'auto',stageX:pip.x,stageY:pip.y,stageW:pip.w,stageH:pip.h,stageFit:s.fit,...windowView(s),...(()=>{const c=want?this.layout(mode).camera:null;return c?{stageCam:s.camera,stageCamX:c.x,stageCamY:c.y,stageCamW:c.w,stageCamH:c.h}:{stageCam:''};})(),...(()=>{const c=want?this.layout(mode).camera2:null;return c?{stageCam2:s.camera2,stageCam2X:c.x,stageCam2Y:c.y,stageCam2W:c.w,stageCam2H:c.h}:{stageCam2:''};})(),stageMs:s.animationMs,stageHide:JSON.stringify(s.hide),requestId:this.uuid()};
       let r;try{r=await this.run(args);}catch(e){r={ok:false,message:e.message};}
       this.cue.last={at:this.now(),phase:args.stagePhase,ok:!!r?.ok,message:String(r?.message||'')};this.log('stage '+args.stagePhase+' cue: '+(r?.ok?'sent':r?.message));return this.cue.last;}
     finally{this.cue.sending=false;}
