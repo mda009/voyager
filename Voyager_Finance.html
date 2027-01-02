@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voyager • Finance</title>
+<link rel="icon" href="brand-assets/voyager.png">
+<link rel="stylesheet" href="stream-command.css">
+<link rel="stylesheet" href="voyager-brand.css">
+<link rel="stylesheet" href="settings.css?v=2.18">
+<link rel="stylesheet" href="community.css?v=2.20.48">
+<link rel="stylesheet" href="voyager-glass.css?v=2.21.0"><link rel="stylesheet" href="voyager-next.css?v=3.0.0">
+<style>
+/* Finance (3.27.0): what the stream earns and spends, as it happens. Owner-only; nothing here is shown on stream. */
+.fi-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.fi-tile{padding:18px 20px;display:flex;flex-direction:column;gap:6px}
+.fi-tile span{font:700 11px/1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:1.6px;color:#8ea6bd;text-transform:uppercase}
+.fi-tile b{font:700 34px/1 Rajdhani,'Segoe UI',sans-serif;color:#e6eef7;font-variant-numeric:tabular-nums}
+.fi-tile small{font-size:12px;color:#8ea6bd}
+.fi-tile.in b{color:#3ddc97}.fi-tile.out b{color:#ff8fa3}.fi-tile.net b{color:#ffb454}.fi-tile.neg b{color:#ff8fa3}
+.fi-plats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.fi-plat{padding:16px 18px;display:flex;flex-direction:column;gap:8px;border-top:3px solid var(--c,#6cb6ff)}
+.fi-plat h3{margin:0;font:700 15px/1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:var(--c,#6cb6ff)}
+.fi-plat b{font:700 28px/1 Rajdhani,'Segoe UI',sans-serif;color:#e6eef7;font-variant-numeric:tabular-nums}
+.fi-plat small{font-size:12px;color:#8ea6bd}
+.fi-plat ul{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px;color:#c9d7e4}
+.fi-plat li{display:flex;justify-content:space-between;gap:10px}.fi-plat li span:last-child{font-variant-numeric:tabular-nums;color:#e6eef7}
+.fi-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
+.fi-card{padding:18px 22px;display:flex;flex-direction:column;gap:12px}
+.fi-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fi-table{width:100%;border-collapse:collapse;font-size:13px;color:#c9d7e4}
+.fi-table td,.fi-table th{padding:6px 8px;border-bottom:1px solid rgba(151,223,255,.1);text-align:left;vertical-align:top}
+.fi-table td.n,.fi-table th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fi-table th{font:700 11px/1 Rajdhani,'Segoe UI',sans-serif;letter-spacing:1.6px;color:#8ea6bd;text-transform:uppercase}
+.fi-table td small{display:block;color:#8ea6bd;font-size:12px}.fi-table tr.review td{color:#ffb454}
+.fi-table button{height:26px;padding:0 8px;font-size:12px}
+.fi-scroll{max-height:460px;overflow:auto}
+.fi-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end}
+.fi-form label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#9ab0c5;min-width:0}
+.fi-form .wide{grid-column:span 2}
+.fi-form input,.fi-form select{height:36px;padding:0 10px;border:1px solid rgba(151,223,255,.18);background:rgba(8,15,24,.55);color:#e6eef7;font:14px 'Segoe UI',sans-serif;min-width:0;width:100%}
+.fi-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c,#6cb6ff);margin-right:6px}
+.fi-periods{display:flex;gap:6px;flex-wrap:wrap}body.voyager-console .fi-periods button[aria-pressed=true]{background:#6cb6ff!important;color:#06101f!important;border-color:#6cb6ff!important}
+.fi-table td:first-child{white-space:nowrap}
+details.fi-rates summary{cursor:pointer;font:700 13px/1.2 Rajdhani,'Segoe UI',sans-serif;letter-spacing:1.2px;text-transform:uppercase;color:#9fd4ff}
+@media(max-width:1200px){.fi-tiles,.fi-plats{grid-template-columns:repeat(2,minmax(0,1fr))}.fi-grid{grid-template-columns:1fr}.fi-form{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body class="voyager-console voyager-settings voyager-community">
+<div class="shell">
+<aside class="rail"><a class="brand" href="Voyager_Stream_Deck.html"><img class="logo-voyager" src="brand-assets/voyager.png" alt="Voyager membership program" width="68" height="68"><span>VOYAGER<small>MDA009 · MISSION CONTROL</small></span></a></aside>
+<main>
+<header class="top"><div><span class="eyebrow">OPERATE</span><h1>Finance</h1></div><div class="toolbar"><span class="st-note" id="since-note">—</span><div class="fi-periods" id="periods"></div><button type="button" id="export">Export CSV</button></div></header>
+<p class="st-notice" id="notice" hidden></p>
+<p class="st-notice" id="not-hosted" hidden>Open this page from the Voyager app (or START-VOYAGER-CONTROL.bat).</p>
+
+<div style="display:flex;flex-direction:column;gap:16px">
+<div class="fi-tiles">
+<section class="card fi-tile in"><span>Income (your share)</span><b id="t-income">—</b><small id="t-gross">—</small></section>
+<section class="card fi-tile out"><span>Expenses</span><b id="t-expenses">—</b><small id="t-cats">—</small></section>
+<section class="card fi-tile net" id="tile-net"><span>Net</span><b id="t-net">—</b><small>Income less expenses</small></section>
+<section class="card fi-tile"><span>Support events</span><b id="t-count">—</b><small id="t-review">—</small></section>
+</div>
+<div class="fi-plats" id="plats"></div>
+<p class="st-hint">These are <b>estimates in US dollars</b>, worked out from what Voyager hears on stream and the rates at the bottom of this page. They are not payout figures: your Twitch, YouTube and Kick dashboards are the truth. Voyager cannot see subs that renew without a message in chat, adverts, sponsorships or anything paid elsewhere; add those by hand. Nothing on this page is shown on stream, on the website or in chat.</p>
+
+<div class="fi-grid">
+<section class="card fi-card">
+<div class="card-heading"><div><span class="eyebrow">AS IT HAPPENS</span><h2>Income</h2></div><span class="st-pill" id="live-pill" data-state="wait">—</span></div>
+<div class="fi-scroll"><table class="fi-table"><thead><tr><th>When</th><th>From</th><th>What</th><th class="n">Paid</th><th class="n">Your share</th><th></th></tr></thead><tbody id="income"></tbody></table></div>
+<p class="st-hint" id="income-empty" hidden>Nothing yet. Subs, gifted subs, bits, memberships, Super Chats and Kick support appear here the moment they happen.</p>
+<form class="fi-form" id="income-form">
+<label>Platform<select name="platform"><option value="twitch">Twitch</option><option value="youtube">YouTube</option><option value="kick">Kick</option><option value="other" selected>Other</option></select></label>
+<label>What<input name="kind" maxlength="40" placeholder="adverts, sponsor, tip"></label>
+<label>Your share (US$)<input name="net" type="number" min="0.01" step="0.01" required></label>
+<label>Date<input name="date" type="date"></label>
+<label class="wide">Note<input name="note" maxlength="200" placeholder="optional"></label>
+<button type="submit" class="primary">Add income by hand</button>
+</form>
+</section>
+
+<section class="card fi-card">
+<div class="card-heading"><div><span class="eyebrow">WHAT IT COST</span><h2>Expenses</h2></div></div>
+<div class="fi-scroll"><table class="fi-table"><thead><tr><th>When</th><th>What</th><th class="n">Cost</th><th></th></tr></thead><tbody id="expenses"></tbody></table></div>
+<p class="st-hint" id="expenses-empty" hidden>Nothing yet. A prize the Subathon wheel lands on is added by itself at its listed cost; add every other giveaway prize and cost here.</p>
+<form class="fi-form" id="expense-form">
+<label>Category<select name="category" id="expense-category"></select></label>
+<label class="wide">What<input name="label" maxlength="120" required placeholder="e.g. Cutlass Black for the giveaway"></label>
+<label>Cost (US$)<input name="amount" type="number" min="0.01" step="0.01" required></label>
+<label>Date<input name="date" type="date"></label>
+<label class="wide">Note<input name="note" maxlength="200" placeholder="optional: who won it"></label>
+<button type="submit" class="primary">Add expense</button>
+</form>
+</section>
+</div>
+
+<section class="card fi-card">
+<details class="fi-rates"><summary>Rates used for the estimates</summary>
+<form class="fi-form" id="rates" style="margin-top:14px">
+<label>Twitch: your split (%)<input name="twitch.split" type="number" min="0" max="100" step="1"></label>
+<label>Twitch Tier 1 price<input name="twitch.tier1" type="number" min="0" step="0.01"></label>
+<label>Twitch Tier 2 price<input name="twitch.tier2" type="number" min="0" step="0.01"></label>
+<label>Twitch Tier 3 price<input name="twitch.tier3" type="number" min="0" step="0.01"></label>
+<label>Twitch Prime sub (you get)<input name="twitch.prime" type="number" min="0" step="0.01"></label>
+<label>One bit (you get)<input name="twitch.bit" type="number" min="0" step="0.0001"></label>
+<label>YouTube: your share (%)<input name="youtube.share" type="number" min="0" max="100" step="1"></label>
+<label>YouTube membership price<input name="youtube.member" type="number" min="0" step="0.01"></label>
+<label>One YouTube Jewel (you get)<input name="youtube.jewel" type="number" min="0" step="0.0001"></label>
+<label>Kick: your share (%)<input name="kick.share" type="number" min="0" max="100" step="1"></label>
+<label>Kick sub price<input name="kick.sub" type="number" min="0" step="0.01"></label>
+<label>One Kick (you get)<input name="kick.kick" type="number" min="0" step="0.0001"></label>
+<label class="wide">Currencies to US$ for Super Chats (e.g. AUD 0.65, EUR 1.08)<input name="fx" maxlength="300"></label>
+<button type="submit">Save rates</button><button type="button" id="rates-reset">Back to the defaults</button>
+</form>
+<p class="st-hint">Prices are US list prices; viewers in other countries often pay less, so income can read a little high. Changing a rate affects new entries only; entries already recorded keep the figure they were given. The Prime, Jewel, Kick and currency figures are starting points, not official numbers: set them to what your own payouts show.</p>
+</details>
+</section>
+</div>
+</main>
+</div>
+<script src="finance-control.js?v=3.27.0"></script>
+<script src="voyager-shell.js?v=3.27.0"></script>
+<script src="voyager-navigation.js"></script>
+</body>
+</html>

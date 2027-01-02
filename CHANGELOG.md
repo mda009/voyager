@@ -2,6 +2,15 @@
 
 Older update notes are listed in `Voyager_Guide.html` (Update history) and kept in `docs/updates/` and `docs/updates/versus/`.
 
+## 3.27.0 (2 January 2027)
+
+- **Finance (new page, under Operate).** What the stream earns and spends, as it happens. Every sub, resub, gifted sub, cheer, YouTube membership, Super Chat, Super Sticker, Jewel gift, Kick sub and Kick gift that Voyager hears is priced at your share and shown by platform: Twitch, YouTube, Kick and Other. Pick "This stream", Today, This month, This year or All time.
+- **Expenses.** A prize the Subathon wheel lands on is booked by itself at its listed cost. Every other giveaway prize or cost is added on the page (category, what, cost, date, note). Income Voyager cannot see (adverts, sponsors, tips paid elsewhere) is added by hand the same way.
+- **Estimates, in US dollars.** The figures come from the rates at the bottom of the page (your Twitch split, tier prices, Prime, bits, YouTube and Kick shares, currency conversions for Super Chats), all of which you can change. They are not payout figures. Subs that renew without a chat message and adverts are not seen. A Super Chat in a currency with no rate is flagged for you to set.
+- Kept in `finance.json` on this computer only, behind the control token. Nothing from it goes to an overlay, the website or chat. Export to CSV from the page.
+- Tracking starts when this version first runs; nothing earlier is filled in.
+- Fix: the back-pay list added in 3.26.1 could not be read or added to through the app (the payments themselves were not affected).
+
 ## 3.26.1 (2 January 2027)
 
 - **Back-pay.** A short list of one-off point payments the owner has approved (`back-pay.json` in the data folder, or `POST /api/points/back-pay`). Each is paid once through the Points Ledger as soon as Streamer.bot is connected, with the reason "Back-pay: …", and recorded so it is never paid twice. If a payment could not be confirmed it is not tried again by itself. First use: first words missed by a regular because Streamer.bot's first-words list did not reset between streams.

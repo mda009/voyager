@@ -33,6 +33,7 @@ import {ledgerFolder as tierLedgerFolder,readMovements as readLedgerMovements} f
 import {scanTierSubs,TIER_REASON} from './tier-sub-correction.mjs';
 import {LostCredit} from './lost-credit.mjs';
 import {BackPay} from './back-pay.mjs';
+import {Finance} from './finance.mjs';
 import {PointsAudit} from './points-audit.mjs';
 import {StreamAwards} from './awards.mjs';
 import {Wrapped} from './wrapped.mjs';
@@ -353,6 +354,10 @@ const subathon=await new Subathon({dataDir,say:text=>runActionResult('Voyager - 
   onBoarding:p=>{try{medals.flag(p.key,p,'boardingpass');}catch{}},
   onPassport:p=>{try{medals.flag(p.key,p,'passport');}catch{}if(p.tickets>0)try{ticketGranter.grant({id:'subathon-passport-'+p.key,reason:'Subathon passport',grants:[{key:p.key,name:p.name,login:p.login,tickets:p.tickets}]});}catch{}}}).load();
 moments.onSupport=(kind,name,extra)=>{subathon.support(kind,name,extra);};
+// 3.27.0 Finance: income from every support event as it arrives; prize-wheel prizes as expenses. Owner-only, this computer only.
+const finance=await new Finance({dataDir,log:m=>console.log('[finance] '+m)}).load();
+moments.onFleet=e=>{finance.record(e);};
+subathon.onPrize=p=>{if(p.cost>0)finance.addExpense({category:'Giveaway prize',label:p.label+(p.stop?' ('+p.stop+')':''),amount:p.cost,at:p.at,auto:true,ref:'wheel:'+p.at+':'+p.slice,note:'Prize wheel'});};
 const sctcLog=new SctcLog({dataDir}); // 3.18.1: keeps the SCTC chat bot's own lines (sctc-lines.jsonl) so its key events can be turned into notifications later
 const fleetLook=await new FleetLook({dataDir}).load(); // 3.17.0: how the slim support alert line looks (Support alerts page)
 // 3.21.6: test alerts from the Subathon tab, played by the alert line. kind → [stage, sample name, amount, months]
@@ -694,7 +699,7 @@ const server=http.createServer(async(req,res)=>{
         if(url.pathname==='/api/stage/cue'){const r=await stage.resend(...stageState());response(res,200,{ok:true,cue:r||stage.cue.last,...stage.view()});return;}
       }catch(e){response(res,400,{message:e.message});return;}
       response(res,404,{message:'Not found.'});return;}
-    if(url.pathname.startsWith('/api/community')){
+    if(url.pathname.startsWith('/api/community')||url.pathname.startsWith('/api/finance')||url.pathname==='/api/points/back-pay'){ // 3.27.0: finance and back-pay share this block (3.26.1 left back-pay unreachable)
       if(!community){response(res,404,{message:'Missions and seasons need the full Voyager Control package.'});return;}
       // The OBS panel reads this without the control token (local only, no member keys), like /api/live-overlay.
       if(url.pathname==='/api/community/overlay'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');sourceSeen.community=Date.now();response(res,200,{...community.overlay(),stage:stage.active(...stageState())});return;}
@@ -702,6 +707,8 @@ const server=http.createServer(async(req,res)=>{
       if(url.pathname==='/api/community/points-check'&&req.method==='GET'){response(res,200,{ok:true,...pointsAudit.view()});return;}
       if(url.pathname==='/api/community/mvp-correction'&&req.method==='GET'){try{response(res,200,{ok:true,connected:bot.status.connected,...await mvpFix.plan()});}catch(e){response(res,200,{ok:false,message:e?.message||'Could not read the Points Ledger.',rows:[]});}return;}
       if(url.pathname==='/api/community/tier-credit'&&req.method==='GET'){response(res,200,{ok:true,connected:bot.status.connected,...tierCredit.view()});return;}
+      if(url.pathname==='/api/finance'&&req.method==='GET'){response(res,200,{ok:true,connected:bot.status.connected,...finance.view()});return;}
+      if(url.pathname==='/api/finance/export'&&req.method==='GET'){response(res,200,{ok:true,csv:finance.csv()});return;}
       if(url.pathname==='/api/points/back-pay'&&req.method==='GET'){response(res,200,{ok:true,connected:bot.status.connected,...backPay.view()});return;}
       if(url.pathname==='/api/community/lost-credit'&&req.method==='GET'){try{response(res,200,{ok:true,connected:bot.status.connected,...await lostFix.plan()});}catch(e){response(res,200,{ok:false,message:e?.message||'Could not read the Points Ledger.',rows:[]});}return;}
       if(url.pathname==='/api/community/tier-correction'&&req.method==='GET'){try{response(res,200,{ok:true,connected:bot.status.connected,...await tierFix.plan()});}catch(e){response(res,200,{ok:false,message:e?.message||'Could not read the Points Ledger.',rows:[]});}return;}
@@ -724,6 +731,11 @@ const server=http.createServer(async(req,res)=>{
         if(url.pathname==='/api/community/mvp-correction-balances'){response(res,200,{ok:true,adjusted:await correctionOnBalances()});return;}
         if(url.pathname==='/api/community/mvp-correction'){if(!bot.status.connected&&(await mvpFix.plan()).toTake>0)throw new Error('Voyager is not connected to Streamer.bot, so the Points Ledger cannot be reached.');if(input?.confirm!=='REMOVE')throw new Error('Not confirmed.');response(res,200,await mvpFix.apply({lifetime:input?.lifetime!==false}));return;}
         if(url.pathname==='/api/community/tier-credit'){if(input?.add)tierCreditAdd(input.add);else tierCredit.configure(input||{});await tierCredit.tick();tierCreditBoard();response(res,200,{ok:true,...tierCredit.view()});return;}
+        if(url.pathname==='/api/finance/settings'){finance.configure(input||{});response(res,200,{ok:true,...finance.view()});return;}
+        if(url.pathname==='/api/finance/income'){finance.addIncome(input||{});response(res,200,{ok:true,...finance.view()});return;}
+        if(url.pathname==='/api/finance/expense'){finance.addExpense(input||{});response(res,200,{ok:true,...finance.view()});return;}
+        if(url.pathname==='/api/finance/amend'){finance.amend(String(input?.id||''),input||{});response(res,200,{ok:true,...finance.view()});return;}
+        if(url.pathname==='/api/finance/remove'){finance.remove(String(input?.id||''));response(res,200,{ok:true,...finance.view()});return;}
         if(url.pathname==='/api/points/back-pay'){if(input?.confirm!=='QUEUE')throw new Error('Not confirmed.');await backPay.add(input);void backPayAuto();response(res,200,{ok:true,...backPay.view()});return;}
         if(url.pathname==='/api/community/lost-credit'){if(!bot.status.connected)throw new Error('Voyager is not connected to Streamer.bot, so the Points Ledger cannot be reached.');if(input?.confirm!=='PAY')throw new Error('Not confirmed.');response(res,200,await lostFix.apply());return;}
         if(url.pathname==='/api/community/tier-correction'){if(!bot.status.connected&&(await tierFix.plan()).toTake>0)throw new Error('Voyager is not connected to Streamer.bot, so the Points Ledger cannot be reached.');if(input?.confirm!=='REMOVE')throw new Error('Not confirmed.');const out=await tierFix.apply({lifetime:input?.lifetime!==false});try{await correctionOnBalances();}catch{}response(res,200,out);return;}

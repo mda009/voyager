@@ -125,7 +125,8 @@ export class Subathon{
     const S=this.state,slices=this.wheelSlices(),open=slices.map((x,i)=>[x,i]).filter(([x])=>x.state==='open');if(!open.length)return null;
     const [slice,index]=open[randomInt(open.length)],now=this.now(),who=prizeOnly?{name:'',platform:''}:{name:clean(winner?.name,40)||'Winner',platform:winner?.platform||''};
     S.spin={id:++S.seq,at:now+SPIN_LEAD_MS,stop:stop?.id||'',stopName:stop?.name||'',winner:who,index,label:slice.label,group:slice.group,slices:slices.map(({label,group,unlock,state})=>({label,group,unlock,state})),...(test?{test:true}:{}),...(prizeOnly?{prize:true}:{})};
-    if(!test){const W=S.wheel;W.spins.unshift({at:now,stop:stop?.id||'',stopName:stop?.name||'',slice:slice.id,label:slice.label,cost:slice.cost,winner:who});W.spins=W.spins.slice(0,100);if(slice.once)W.won[slice.id]=true;W.spend=Math.round((W.spend+slice.cost)*100)/100;
+    if(!test){const W=S.wheel;W.spins.unshift({at:now,stop:stop?.id||'',stopName:stop?.name||'',slice:slice.id,label:slice.label,cost:slice.cost,winner:who});W.spins=W.spins.slice(0,100);if(slice.once)W.won[slice.id]=true;W.spend=Math.round((W.spend+slice.cost)*100)/100;try{this.onPrize?.({at:now,label:slice.label,cost:slice.cost,slice:slice.id,stop:stop?.name||''});}catch{} // 3.27.0: Finance books the prize as an expense
+      
       const t=setTimeout(()=>this.tell(prizeOnly?'🎡 The prize wheel has landed: this giveaway\'s prize is '+slice.label+'!':'🎡 @'+who.name+' spun the prize wheel and won: '+slice.label+'! Congratulations.'),SPIN_LEAD_MS+SPIN_MS+1500);t.unref?.();}
     return {slice,index};
   }

@@ -100,7 +100,8 @@ export class Moments{
   bonusPayables(){return this.bonuses.map(b=>({missionId:'surge-'+b.id,title:'Crew surge x'+b.multiplier+': '+(b.kind==='gift'?b.amount+' gifted sub'+(b.amount===1?'':'s'):b.amount.toLocaleString()+' bits'),reward:b.bonus,key:b.key,name:b.name,platform:b.platform,week:b.surgeAt||b.at,scope:'surge',label:'Crew surge '+new Date(b.surgeAt||b.at).toLocaleDateString(),...(b.key?{}:{account:false})}));}
   // Fleet Alerts queue: every new entry is a support event (follow, sub, gift, resub, bits, raid). The first sync only primes.
   fleet(ev){const q=Array.isArray(ev?.state?.queue)?ev.state.queue:[];if(!this.fleetPrimed){for(const e of q)this.seenFleet.add(String(e.id));this.fleetPrimed=true;return;}
-    for(const e of q){const id=String(e.id||'');if(!id||this.seenFleet.has(id))continue;this.seenFleet.add(id);if(e.test)continue;const kind=STAGE[Number(e.stage)]||'support';
+    for(const e of q){const id=String(e.id||'');if(!id||this.seenFleet.has(id))continue;this.seenFleet.add(id);if(e.test)continue;const kind=STAGE[Number(e.stage)]||'support';try{this.onFleet?.(e,kind);}catch{} // 3.27.0: Finance prices the raw event
+      
       this.support(kind,e.name,{amount:Number(e.amount)||0,months:Number(e.months)||0,tier:clean(e.tier,16),platform:['twitch','youtube','kick'].includes(e.platform)?e.platform:'',userId:clean(e.userId,128),login:clean(e.login,100)});}
     if(this.seenFleet.size>500)this.seenFleet=new Set([...this.seenFleet].slice(-250));}
   // Medals: new awards since the last look (recent[] is newest first with increasing ids).

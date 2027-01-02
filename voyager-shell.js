@@ -18,6 +18,8 @@ const GIVEAWAY_FILES=['Giveaway_Control.html','Voyager_Ticket_Giveaway.html','Vo
 const DESTINATIONS=[
  {id:'live',label:'Live',ico:'▶',group:'Operate',live:true,help:'Voyager_Guide.html',keys:'live stream deck dashboard stats viewers audience operate connect chat dreadnought versus games battleship race prospect raffle panels overlays goal fx tests new stream reset publish awards end of stream cockpit',
   tabs:[['Voyager_Command_Center.html?page=live','Live']]},  // 2.59.0: the Live panel and the Dashboard are one page
+ {id:'finance',label:'Finance',ico:'$',group:'Operate',live:true,help:'Voyager_Guide.html',keys:'finance money revenue income earnings earn made profit loss expenses cost costs spend prizes giveaway subs gifted bits super chat membership kick twitch youtube payout tracker ledger',
+  tabs:[['Voyager_Finance.html','Finance']]},  // 3.27.0
  {id:'dread',label:'Dreadnought',ico:'☄',group:'Games & events',help:'DREADNOUGHT_SETUP.html',keys:'dreadnought boss fight raid co-op chat game fire join stage mvp',
   tabs:[['Voyager_Dreadnought.html','Dreadnought']]},
  {id:'versus',label:'Versus',ico:'⚔',group:'Games & events',help:'VERSUS_SETUP.html',keys:'versus battle pilots fleet game arena hangar',
